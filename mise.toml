@@ -78,6 +78,10 @@ run = [
 description = "Run partycast-server with a local development data directory"
 run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/partycast.toml"
 
+[tasks.smoke]
+description = "Run a release server, drive join, chat and reconnect against it, and check its idle memory (Linux)"
+run = "scripts/smoke.sh"
+
 [tasks."desktop:dev"]
 description = "Run the desktop app with hot reload"
 run = "pnpm --filter @partycast/desktop dev"
