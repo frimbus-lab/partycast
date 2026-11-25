@@ -1,4 +1,5 @@
-use std::net::{Ipv4Addr, SocketAddr};
+use std::fmt;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
@@ -21,12 +22,97 @@ pub struct Config {
     pub data_dir: PathBuf,
     /// Community name shown to people joining.
     pub server_name: String,
-    /// Public LiveKit signaling URL advertised to clients, once media is set up.
+    /// Voice, video and screen sharing. Absent means the server offers chat only.
     #[serde(default)]
-    pub livekit_url: Option<String>,
+    pub livekit: Option<LiveKitConfig>,
     /// How new members may join.
     #[serde(default = "default_access")]
     pub access: Vec<AccessMode>,
+}
+
+/// Where the LiveKit media server comes from. Clients always reach its signaling
+/// through this server's `/rtc` path, so a host needs one hostname either way.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "mode", rename_all = "lowercase")]
+pub enum LiveKitConfig {
+    /// `partycast-server` runs `livekit-server` itself and restarts it if it exits.
+    Managed(ManagedLiveKit),
+    /// An existing LiveKit deployment.
+    External(ExternalLiveKit),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagedLiveKit {
+    /// Path or name of the `livekit-server` executable.
+    #[serde(default = "default_livekit_binary")]
+    pub binary: PathBuf,
+    /// LiveKit's HTTP and signaling port. It binds to loopback; clients reach it
+    /// through this server.
+    #[serde(default = "default_signaling_port")]
+    pub signaling_port: u16,
+    /// ICE over TCP fallback; must be reachable from the internet.
+    #[serde(default = "default_rtc_tcp_port")]
+    pub rtc_tcp_port: u16,
+    /// WebRTC media; must be reachable from the internet.
+    #[serde(default = "default_rtc_udp_port")]
+    pub rtc_udp_port: u16,
+    /// Embedded TURN relay for restrictive networks; must be reachable from the internet.
+    #[serde(default = "default_turn_udp_port")]
+    pub turn_udp_port: u16,
+    /// Public IP address to advertise for media. Discovered through STUN when absent.
+    #[serde(default)]
+    pub node_ip: Option<IpAddr>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExternalLiveKit {
+    /// Base URL this server proxies signaling to and calls the API on, e.g. `http://livekit:7880`.
+    pub url: String,
+    pub api_key: String,
+    pub api_secret: Secret,
+}
+
+/// A configuration value that never appears in `Debug` output or logs.
+#[derive(Clone, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(value: String) -> Self {
+        Self(value)
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(<redacted>)")
+    }
+}
+
+fn default_livekit_binary() -> PathBuf {
+    PathBuf::from("livekit-server")
+}
+
+const fn default_signaling_port() -> u16 {
+    7880
+}
+
+const fn default_rtc_tcp_port() -> u16 {
+    7881
+}
+
+const fn default_rtc_udp_port() -> u16 {
+    7882
+}
+
+const fn default_turn_udp_port() -> u16 {
+    3478
 }
 
 fn default_listen() -> SocketAddr {
@@ -79,6 +165,31 @@ mod tests {
             let config =
                 Config::load(Some("partycast.toml".as_ref())).map_err(|e| e.to_string())?;
             assert_eq!(config.server_name, "Env");
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn livekit_modes_parse_and_secrets_stay_out_of_debug_output() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "partycast.toml",
+                "data_dir = \"d\"\nserver_name = \"n\"\n[livekit]\nmode = \"external\"\n\
+                 url = \"http://livekit:7880\"\napi_key = \"k\"\napi_secret = \"hunter2\"",
+            )?;
+            let config =
+                Config::load(Some("partycast.toml".as_ref())).map_err(|e| e.to_string())?;
+            assert!(matches!(
+                config.livekit,
+                Some(super::LiveKitConfig::External(_))
+            ));
+            assert!(!format!("{config:?}").contains("hunter2"));
+            jail.set_env("PARTYCAST_LIVEKIT__MODE", "managed");
+            let config = Config::load(Some("partycast.toml".as_ref()));
+            assert!(
+                config.is_err(),
+                "external-only keys are rejected in managed mode"
+            );
             Ok(())
         });
     }

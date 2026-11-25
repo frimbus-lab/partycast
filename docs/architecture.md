@@ -65,12 +65,13 @@ Rules:
 
 ## Networking
 
-| Port | Protocol | Purpose                                              |
-| ---- | -------- | ---------------------------------------------------- |
-| 443  | TCP      | HTTPS, realtime WebSocket, proxied LiveKit signaling |
-| 7881 | TCP      | ICE over TCP fallback                                |
-| 7882 | UDP      | WebRTC media, one multiplexed port                   |
-| 3478 | UDP      | Embedded TURN for restrictive networks               |
+| Port        | Protocol | Purpose                                              |
+| ----------- | -------- | ---------------------------------------------------- |
+| 443         | TCP      | HTTPS, realtime WebSocket, proxied LiveKit signaling |
+| 7881        | TCP      | ICE over TCP fallback                                |
+| 7882        | UDP      | WebRTC media, one multiplexed port                   |
+| 3478        | UDP      | Embedded TURN for restrictive networks               |
+| 30000–40000 | UDP      | TURN relay allocations                               |
 
 ## Desktop security
 

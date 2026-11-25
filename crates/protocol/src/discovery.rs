@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub struct Discovery {
     pub protocol: ProtocolRange,
     pub server: ServerInfo,
-    /// Absent until the server has a media (LiveKit) endpoint configured.
+    /// Present when the server offers voice, video and screen sharing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub media: Option<MediaInfo>,
@@ -45,8 +45,11 @@ pub struct ServerInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MediaInfo {
-    /// WebSocket URL of the LiveKit signaling endpoint.
-    pub livekit_url: String,
+    /// LiveKit server URL for clients. Absent means this server's own origin,
+    /// which proxies LiveKit signaling under `/rtc`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub livekit_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

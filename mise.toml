@@ -2,6 +2,8 @@
 rust = { version = "1.100.0", components = "clippy,rustfmt" }
 node = "26.13.1"
 pnpm = "12.23.0"
+# Media server for `server:dev`. Upstream publishes no macOS binary; use `brew install livekit`.
+"github:livekit/livekit" = { version = "1.13.11", os = ["linux", "windows"] }
 
 [tasks.setup]
 description = "Install JavaScript dependencies and fetch Rust crates"

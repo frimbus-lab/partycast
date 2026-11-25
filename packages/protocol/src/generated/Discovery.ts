@@ -12,7 +12,7 @@ import type { ServerInfo } from "./ServerInfo";
  */
 export type Discovery = { protocol: ProtocolRange, server: ServerInfo, 
 /**
- * Absent until the server has a media (LiveKit) endpoint configured.
+ * Present when the server offers voice, video and screen sharing.
  */
 media?: MediaInfo, 
 /**

@@ -2,6 +2,7 @@
 
 export type MediaInfo = { 
 /**
- * WebSocket URL of the LiveKit signaling endpoint.
+ * LiveKit server URL for clients. Absent means this server's own origin,
+ * which proxies LiveKit signaling under `/rtc`.
  */
-livekitUrl: string, };
+livekitUrl?: string, };

@@ -42,7 +42,7 @@ Install [mise](https://mise.jdx.dev), then:
 mise install          # pinned Rust, Node and pnpm
 mise run setup        # JavaScript dependencies and Rust crates
 mise run check        # everything CI runs: lint, tests, generated-code and vector checks
-mise run server:dev   # serve http://127.0.0.1:8480/.well-known/partycast
+mise run server:dev   # serve http://127.0.0.1:8480/.well-known/partycast, with LiveKit
 ```
 
 `mise tasks` lists every task. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before

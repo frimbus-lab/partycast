@@ -3,3 +3,13 @@ listen = "127.0.0.1:8480"
 data_dir = ".data/dev"
 server_name = "PartyCast Dev"
 access = ["invite"]
+
+# LiveKit runs as a child process. Ports are offset from the defaults so a
+# development server never collides with a real LiveKit on the same machine.
+[livekit]
+mode = "managed"
+signaling_port = 17880
+rtc_tcp_port = 17881
+rtc_udp_port = 17882
+turn_udp_port = 13478
+node_ip = "127.0.0.1"

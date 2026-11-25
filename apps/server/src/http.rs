@@ -1,24 +1,30 @@
 use std::sync::Arc;
 
-use axum::extract::State;
-use axum::routing::get;
+use axum::extract::{Request, State};
+use axum::response::Response;
+use axum::routing::{any, get};
 use axum::{Json, Router};
 use partycast_identity::{PublicKey, SigningKey};
 use partycast_protocol::{DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
 use tower_http::trace::TraceLayer;
 
 use crate::Config;
+use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 
 /// Shared, immutable request state.
 #[derive(Debug, Clone)]
 pub struct AppState {
     discovery: Arc<Discovery>,
+    signaling: Option<SignalingProxy>,
 }
 
 impl AppState {
-    pub fn new(config: &Config, key: &SigningKey) -> Self {
+    /// `livekit_url` is LiveKit's base URL when media is enabled.
+    pub fn new(config: &Config, key: &SigningKey, livekit_url: Option<String>) -> Self {
+        let signaling = livekit_url.map(SignalingProxy::new);
         Self {
-            discovery: Arc::new(discovery_document(config, key)),
+            discovery: Arc::new(discovery_document(config, key, signaling.is_some())),
+            signaling,
         }
     }
 
@@ -28,18 +34,29 @@ impl AppState {
 }
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .route(DISCOVERY_PATH, get(discovery))
-        .route("/healthz", get(|| async { "ok" }))
-        .layer(TraceLayer::new_for_http())
-        .with_state(state)
+        .route("/healthz", get(|| async { "ok" }));
+    if state.signaling.is_some() {
+        router = router
+            .route(SIGNALING_PATH, any(signaling))
+            .route(&format!("{SIGNALING_PATH}/{{*rest}}"), any(signaling));
+    }
+    router.layer(TraceLayer::new_for_http()).with_state(state)
 }
 
 async fn discovery(State(state): State<AppState>) -> Json<Discovery> {
     Json(Discovery::clone(&state.discovery))
 }
 
-fn discovery_document(config: &Config, key: &SigningKey) -> Discovery {
+async fn signaling(State(state): State<AppState>, request: Request) -> Response {
+    let proxy = state
+        .signaling
+        .expect("route exists only with a signaling proxy");
+    proxy.forward(request).await
+}
+
+fn discovery_document(config: &Config, key: &SigningKey, media: bool) -> Discovery {
     let public = PublicKey::of(key);
     Discovery {
         protocol: PROTOCOL,
@@ -49,10 +66,7 @@ fn discovery_document(config: &Config, key: &SigningKey) -> Discovery {
             fingerprint: public.fingerprint().to_string(),
             software_version: env!("CARGO_PKG_VERSION").to_owned(),
         },
-        media: config
-            .livekit_url
-            .clone()
-            .map(|livekit_url| MediaInfo { livekit_url }),
+        media: media.then_some(MediaInfo { livekit_url: None }),
         access: config.access.clone(),
     }
 }

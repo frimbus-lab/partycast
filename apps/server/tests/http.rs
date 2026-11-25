@@ -11,7 +11,7 @@ fn config(data_dir: &std::path::Path) -> Config {
         listen: "127.0.0.1:0".parse().unwrap(),
         data_dir: data_dir.to_path_buf(),
         server_name: "Os Amigos".into(),
-        livekit_url: Some("wss://amigos.example/rtc".into()),
+        livekit: None,
         access: vec![AccessMode::Invite],
     }
 }
@@ -38,7 +38,11 @@ async fn discovery_advertises_the_server_identity() {
     let config = config(dir.path());
     let key = keys::load_or_create(dir.path()).unwrap();
 
-    let (status, body) = get(http::AppState::new(&config, &key), "/.well-known/partycast").await;
+    let (status, body) = get(
+        http::AppState::new(&config, &key, None),
+        "/.well-known/partycast",
+    )
+    .await;
 
     assert_eq!(status, StatusCode::OK);
     let discovery: Discovery = serde_json::from_slice(&body).unwrap();
@@ -50,17 +54,18 @@ async fn discovery_advertises_the_server_identity() {
         discovery.server.fingerprint,
         public.fingerprint().to_string()
     );
-    assert_eq!(
-        discovery.media.unwrap().livekit_url,
-        "wss://amigos.example/rtc"
-    );
+    assert_eq!(discovery.media, None, "no media without LiveKit");
 }
 
 #[tokio::test]
 async fn health_check_responds() {
     let dir = tempfile::tempdir().unwrap();
     let key = keys::load_or_create(dir.path()).unwrap();
-    let (status, body) = get(http::AppState::new(&config(dir.path()), &key), "/healthz").await;
+    let (status, body) = get(
+        http::AppState::new(&config(dir.path()), &key, None),
+        "/healthz",
+    )
+    .await;
     assert_eq!(
         (status, body.as_slice()),
         (StatusCode::OK, b"ok".as_slice())

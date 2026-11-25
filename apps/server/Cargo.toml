@@ -12,8 +12,11 @@ publish.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 clap.workspace = true
+data-encoding.workspace = true
 figment.workspace = true
 getrandom.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
 partycast-identity.workspace = true
 partycast-protocol.workspace = true
 serde.workspace = true
@@ -24,10 +27,13 @@ tracing-subscriber.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+axum = { workspace = true, features = ["ws"] }
 figment = { workspace = true, features = ["test"] }
+futures-util.workspace = true
 http-body-util.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+tokio-tungstenite.workspace = true
 tower.workspace = true
 
 [lints]

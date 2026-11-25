@@ -18,19 +18,20 @@ authentication. It is the first request a client makes to a server.
     "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
     "softwareVersion": "0.1.0"
   },
-  "media": { "livekitUrl": "wss://amigos.example.com/rtc" },
+  "media": {},
   "access": ["invite"]
 }
 ```
 
-| Field                              | Meaning                                                                                                  |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `protocol`                         | Inclusive range of protocol major versions the server implements                                         |
-| `server.name`                      | Community name shown to people joining                                                                   |
-| `server.key`, `server.fingerprint` | Server identity; see [`identity.md`](identity.md)                                                        |
-| `server.softwareVersion`           | For diagnostics only. Clients MUST NOT enable or disable features based on it.                           |
-| `media`                            | Present once the server has a LiveKit endpoint configured                                                |
-| `access`                           | Allowed ways to join: `invite`, `request`, `password`, `open`. An empty list means the server is closed. |
+| Field                              | Meaning                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `protocol`                         | Inclusive range of protocol major versions the server implements                                                              |
+| `server.name`                      | Community name shown to people joining                                                                                        |
+| `server.key`, `server.fingerprint` | Server identity; see [`identity.md`](identity.md)                                                                             |
+| `server.softwareVersion`           | For diagnostics only. Clients MUST NOT enable or disable features based on it.                                                |
+| `media`                            | Present when the server offers voice, video and screen sharing                                                                |
+| `media.livekitUrl`                 | LiveKit URL for clients. When absent, clients use the server's own origin: the server proxies LiveKit signaling under `/rtc`. |
+| `access`                           | Allowed ways to join: `invite`, `request`, `password`, `open`. An empty list means the server is closed.                      |
 
 ## Client checks
 
