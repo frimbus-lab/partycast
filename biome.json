@@ -101,6 +101,38 @@
       }
     },
     {
+      "includes": [
+        "apps/desktop/src/renderer/**/*.test.ts",
+        "apps/desktop/src/renderer/**/*.test.tsx",
+        "apps/desktop/src/renderer/test-support/**",
+        "apps/desktop/src/renderer/test-setup.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["electron", "electron/**"],
+                    "message": "The renderer is untrusted web content; reach native features through the preload bridge (window.partycast)."
+                  },
+                  {
+                    "group": ["**/main/**", "**/preload/**", "../**/main", "../**/preload"],
+                    "message": "The renderer must not import main-process or preload code; use the preload bridge (window.partycast)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/src/shared/**"],
       "linter": {
         "rules": {

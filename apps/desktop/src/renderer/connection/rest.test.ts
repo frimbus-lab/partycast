@@ -1,0 +1,157 @@
+import { fc, test } from '@fast-check/vitest';
+import { build, buildList } from '@partycast/testing';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Result, ServerSession } from '../../shared/servers';
+import { FakeClock } from '../test-support/clock';
+import type { HttpFetch, HttpRequest, HttpResponse } from './ports';
+import { MAX_RATE_LIMIT_RETRIES, RestClient, retryAfterMs } from './rest';
+import { SessionKeeper } from './session';
+
+const ORIGIN = 'https://amigos.example.com';
+
+function response(
+  status: number,
+  body: unknown = '',
+  headers: Record<string, string> = {},
+): HttpResponse {
+  return {
+    status,
+    headers: { get: (name) => headers[name.toLowerCase()] ?? null },
+    text: () => Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)),
+  };
+}
+
+function session(token: string): Result<ServerSession> {
+  const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
+  return { ok: true, value: { server, token, expiresAt: 2 ** 40, member: build('Member') } };
+}
+
+function setup(answers: HttpResponse[]) {
+  const clock = new FakeClock();
+  const requests: [string, HttpRequest][] = [];
+  const fetch = vi.fn<HttpFetch>((url, init) => {
+    requests.push([url, init]);
+    const next = answers.shift();
+    return next ? Promise.resolve(next) : Promise.reject(new TypeError('Failed to fetch'));
+  });
+  let signIns = 0;
+  const signIn = vi.fn(() => Promise.resolve(session(`token-${++signIns}`)));
+  const keeper = new SessionKeeper(ORIGIN, signIn, clock, { token: 'token-0', expiresAt: 2 ** 40 });
+  const client = new RestClient({ origin: ORIGIN, fetch, session: keeper, clock });
+  const auth = () => requests.map(([, init]) => init.headers.authorization);
+  return { client, clock, requests, signIn, auth };
+}
+
+/** Lets pending promise callbacks run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('RestClient', () => {
+  it('sends the bearer token to the API under the origin and decodes the body', async () => {
+    const members = buildList('Member', 3);
+    const { client, requests } = setup([response(200, members)]);
+    expect(await client.get('/members')).toEqual({ ok: true, value: members });
+    expect(requests).toEqual([
+      [`${ORIGIN}/api/v1/members`, { method: 'GET', headers: { authorization: 'Bearer token-0' } }],
+    ]);
+  });
+
+  it('sends JSON bodies and accepts empty answers', async () => {
+    const { client, requests } = setup([response(204)]);
+    expect(await client.request('PUT', '/channels/1/read', { messageId: 4 })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(requests[0]?.[1]).toEqual({
+      method: 'PUT',
+      headers: { authorization: 'Bearer token-0', 'content-type': 'application/json' },
+      body: '{"messageId":4}',
+    });
+  });
+
+  it('signs in once on 401 and retries with the new token', async () => {
+    const { client, signIn, auth } = setup([
+      response(401, build('ApiError', { error: 'unauthorized' })),
+      response(200, []),
+    ]);
+    expect(await client.get('/channels')).toEqual({ ok: true, value: [] });
+    expect(signIn).toHaveBeenCalledExactlyOnceWith(ORIGIN);
+    expect(auth()).toEqual(['Bearer token-0', 'Bearer token-1']);
+  });
+
+  it('gives up when the new token is rejected too', async () => {
+    const rejected = () => response(401, build('ApiError', { error: 'unauthorized' }));
+    const { client, signIn } = setup([rejected(), rejected(), response(200, [])]);
+    expect(await client.get('/channels')).toEqual({ ok: false, reason: 'unauthorized' });
+    expect(signIn).toHaveBeenCalledOnce();
+  });
+
+  it('reports why signing in again failed', async () => {
+    const { client, signIn } = setup([response(401, build('ApiError', { error: 'unauthorized' }))]);
+    signIn.mockResolvedValueOnce({ ok: false, reason: 'not_a_member' });
+    expect(await client.get('/me')).toEqual({ ok: false, reason: 'not_a_member' });
+  });
+
+  it('waits out Retry-After on 429, then retries', async () => {
+    const limited = response(429, build('ApiError', { error: 'rate_limited' }), {
+      'retry-after': '3',
+    });
+    const { client, clock, requests } = setup([limited, response(200, [])]);
+    const result = client.get('/members');
+    await settle();
+    expect(clock.pending()).toEqual([3_000]);
+    clock.advance(2_999);
+    await settle();
+    expect(requests).toHaveLength(1);
+    clock.advance(1);
+    expect(await result).toEqual({ ok: true, value: [] });
+    expect(requests).toHaveLength(2);
+  });
+
+  it('reports rate_limited after a few waits, or when the wait is too long', async () => {
+    const limited = (seconds: string) => response(429, '', { 'retry-after': seconds });
+    const many = setup(Array.from({ length: MAX_RATE_LIMIT_RETRIES + 1 }, () => limited('0')));
+    const pending = many.client.get('/members');
+    for (let wait = 0; wait < MAX_RATE_LIMIT_RETRIES; wait += 1) {
+      await settle();
+      many.clock.advance(0);
+    }
+    expect(await pending).toEqual({ ok: false, reason: 'rate_limited' });
+    expect(many.requests).toHaveLength(MAX_RATE_LIMIT_RETRIES + 1);
+
+    const long = setup([limited('3600')]);
+    expect(await long.client.get('/members')).toEqual({ ok: false, reason: 'rate_limited' });
+  });
+
+  it('turns network errors, unknown codes and broken bodies into failures', async () => {
+    expect(await setup([]).client.get('/me')).toEqual({ ok: false, reason: 'unreachable' });
+    const unknown = setup([response(418, { error: 'teapot', message: '' })]);
+    expect(await unknown.client.get('/me')).toEqual({ ok: false, reason: 'internal' });
+    expect(await setup([response(502, '<html>')]).client.get('/me')).toEqual({
+      ok: false,
+      reason: 'unexpected',
+    });
+    expect(await setup([response(500, '')]).client.get('/me')).toEqual({
+      ok: false,
+      reason: 'unexpected',
+    });
+    expect(
+      await setup([response(403, build('ApiError', { error: 'forbidden' }))]).client.get('/me'),
+    ).toEqual({
+      ok: false,
+      reason: 'forbidden',
+    });
+  });
+});
+
+describe('retryAfterMs', () => {
+  test.prop([fc.integer({ min: 0, max: 999_999 })])('reads whole seconds', (seconds) => {
+    expect(retryAfterMs(` ${seconds} `)).toBe(seconds * 1000);
+  });
+
+  it('falls back to one second for anything else', () => {
+    for (const header of [null, '', '-1', '1.5', 'Wed, 21 Oct 2026 07:28:00 GMT', '9999999']) {
+      expect(retryAfterMs(header)).toBe(1_000);
+    }
+  });
+});

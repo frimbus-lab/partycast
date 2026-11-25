@@ -34,6 +34,7 @@ export default defineConfig({
       exclude: [
         'src/main/{capture,deep-links,dialogs,identity,index,ipc,security}.ts',
         'src/main/test-support/**',
+        'src/renderer/test-support/**',
         'src/preload/**',
         'src/renderer/main.tsx',
         'src/renderer/test-setup.ts',

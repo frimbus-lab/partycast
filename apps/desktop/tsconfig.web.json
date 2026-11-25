@@ -5,5 +5,12 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["src/renderer", "src/shared"]
+  "include": ["src/renderer", "src/shared"],
+  // Tests run under Node.js (Vitest) and use its types; tsconfig.web-tests.json checks them.
+  "exclude": [
+    "src/renderer/**/*.test.ts",
+    "src/renderer/**/*.test.tsx",
+    "src/renderer/test-support",
+    "src/renderer/test-setup.ts"
+  ]
 }

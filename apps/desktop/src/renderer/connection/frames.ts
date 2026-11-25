@@ -1,0 +1,50 @@
+// Decodes realtime frames. Both sides ignore frame types they do not know
+// (docs/spec/realtime.md §1), so a newer server's frames are dropped, never fatal.
+
+import type { ClientFrame, ServerFrame } from '@partycast/protocol';
+
+type FrameType = ServerFrame['type'];
+
+/** Every frame type this client handles; the `Record` stops compiling when one is added. */
+const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
+  ready: true,
+  messageCreated: true,
+  messageUpdated: true,
+  messageDeleted: true,
+  channelCreated: true,
+  channelUpdated: true,
+  channelDeleted: true,
+  memberJoined: true,
+  memberUpdated: true,
+  presence: true,
+  typing: true,
+  readStateUpdated: true,
+};
+
+/** A frame the server sent, or `undefined` for anything this client does not know. */
+export function decodeFrame(text: string): ServerFrame | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const { type, seq } = value as { type?: unknown; seq?: unknown };
+  if (typeof type !== 'string' || !Object.hasOwn(FRAME_TYPES, type)) {
+    return undefined;
+  }
+  if (type !== 'ready' && !Number.isSafeInteger(seq)) {
+    return undefined;
+  }
+  return value as ServerFrame;
+}
+
+export function encodeFrame(frame: ClientFrame): string {
+  return JSON.stringify(frame);
+}
+
+/** Events are every frame except `ready`; each carries `seq`. */
+export type ServerEvent = Exclude<ServerFrame, { type: 'ready' }>;
