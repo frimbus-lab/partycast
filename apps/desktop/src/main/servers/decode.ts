@@ -2,7 +2,9 @@
 // each decoder checks exactly the fields the client uses and ignores the rest, so newer
 // servers that add fields keep working (docs/spec/discovery.md, compatibility rules).
 
-import type { Challenge, ErrorCode, Member, ProtocolRange, Role } from '@partycast/protocol';
+import type { Challenge, Member, ProtocolRange, Role } from '@partycast/protocol';
+
+export { decodeErrorCode } from '../../shared/error-code';
 
 /** The parts of the discovery document a client checks before signing in. */
 export interface DiscoveryEssentials {
@@ -15,24 +17,6 @@ export interface DecodedSession {
   readonly expiresAt: number;
   readonly member: Member;
 }
-
-/** Every known code; the `Record` stops compiling when the protocol adds or removes one. */
-const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
-  bad_request: true,
-  authentication_failed: true,
-  unauthorized: true,
-  not_a_member: true,
-  invitation_invalid: true,
-  invalid_nickname: true,
-  forbidden: true,
-  invalid_channel_name: true,
-  invalid_message: true,
-  reaction_limit: true,
-  rate_limited: true,
-  busy: true,
-  not_found: true,
-  internal: true,
-};
 
 const ROLES: Readonly<Record<Role, true>> = {
   owner: true,
@@ -97,16 +81,4 @@ function decodeMember(value: unknown): Member | undefined {
     return undefined;
   }
   return { id, nickname, role: Object.hasOwn(ROLES, role) ? (role as Role) : 'member', joinedAt };
-}
-
-/**
- * The `error` code of an error body, with unknown codes read as `internal` (joining spec
- * §3), or `undefined` if `body` is not an error body at all.
- */
-export function decodeErrorCode(body: unknown): ErrorCode | undefined {
-  const { error } = isRecord(body) ? body : {};
-  if (typeof error !== 'string') {
-    return undefined;
-  }
-  return Object.hasOwn(ERROR_CODES, error) ? (error as ErrorCode) : 'internal';
 }

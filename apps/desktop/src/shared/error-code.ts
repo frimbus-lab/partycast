@@ -1,0 +1,35 @@
+// Error codes of the PartyCast API (docs/spec/joining.md §3), decoded the same way in the
+// main process and the renderer: unknown codes read as `internal`.
+
+import type { ErrorCode } from '@partycast/protocol';
+
+/** Every known code; the `Record` stops compiling when the protocol adds or removes one. */
+const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
+  bad_request: true,
+  authentication_failed: true,
+  unauthorized: true,
+  not_a_member: true,
+  invitation_invalid: true,
+  invalid_nickname: true,
+  forbidden: true,
+  invalid_channel_name: true,
+  invalid_message: true,
+  reaction_limit: true,
+  rate_limited: true,
+  busy: true,
+  not_found: true,
+  internal: true,
+};
+
+/**
+ * The `error` code of an error body, with unknown codes read as `internal` (joining spec
+ * §3), or `undefined` if `body` is not an error body at all.
+ */
+export function decodeErrorCode(body: unknown): ErrorCode | undefined {
+  const error =
+    typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
+  if (typeof error !== 'string') {
+    return undefined;
+  }
+  return Object.hasOwn(ERROR_CODES, error) ? (error as ErrorCode) : 'internal';
+}
