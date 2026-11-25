@@ -1,12 +1,11 @@
 //! Sign-in (identity spec §7) and sessions. The flow is specified in
 //! `docs/spec/joining.md`.
 
+use axum::Json;
 use axum::extract::{FromRequestParts, State};
 use axum::http::StatusCode;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use partycast_identity::{
     AuthContext, Fingerprint, IdentityError, Origin, PublicKey, SigningKey, decode_signature,
     encode_signature, sign_server_proof, verify_member_auth,
@@ -16,12 +15,15 @@ use partycast_protocol::{
     SessionRequest,
 };
 use rusqlite::{Connection, TransactionBehavior};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
-use super::{ApiError, ApiJson, ClientIp};
+use super::{ApiError, ApiJson, ClientIp, ErrorBody};
 use crate::challenges::Pending;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
+use crate::openapi::RateLimited;
 use crate::permissions::{self, Permission};
 use crate::{audit, invitations, members, sessions, text, token};
 
@@ -62,13 +64,27 @@ impl ServerIdentity {
     }
 }
 
-pub fn routes() -> Router<AppState> {
-    Router::new()
-        .route("/auth/challenge", post(challenge))
-        .route("/auth/session", post(sign_in).delete(sign_out))
-        .route("/me", get(me))
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(challenge))
+        .routes(routes!(sign_in, sign_out))
+        .routes(routes!(me))
 }
 
+/// Starts a sign-in.
+///
+/// The server proves its identity and issues a single-use challenge that
+/// expires after 60 seconds.
+#[utoipa::path(
+    post, path = "/auth/challenge",
+    operation_id = "createChallenge", tag = "auth",
+    request_body = ChallengeRequest,
+    responses(
+        (status = 200, body = Challenge),
+        (status = 429, response = RateLimited),
+        (status = 503, description = "Too many sign-ins in progress (`busy`)", body = ErrorBody),
+    ),
+)]
 async fn challenge(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
@@ -96,6 +112,24 @@ async fn challenge(
     }))
 }
 
+/// Signs in with a signed challenge.
+///
+/// A key that is not a member yet joins first with `join`.
+#[utoipa::path(
+    post, path = "/auth/session",
+    operation_id = "signIn", tag = "auth",
+    request_body = SessionRequest,
+    responses(
+        (status = 200, body = Session),
+        (status = 400, body = ErrorBody, description = "The body is malformed (`bad_request`), \
+            or the nickname breaks the rules (`invalid_nickname`)"),
+        (status = 401, body = ErrorBody, description = "The challenge or signature was rejected \
+            (`authentication_failed`); request a new challenge"),
+        (status = 403, body = ErrorBody, description = "The key is not a member (`not_a_member`), \
+            or the invitation is unknown, expired, revoked or used up (`invitation_invalid`)"),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn sign_in(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
@@ -180,6 +214,13 @@ fn join_with(
     Ok(member)
 }
 
+/// Ends the session.
+#[utoipa::path(
+    delete, path = "/auth/session",
+    operation_id = "signOut", tag = "auth",
+    security(("session" = [])),
+    responses((status = 204, description = "The session ended")),
+)]
 async fn sign_out(
     State(state): State<AppState>,
     session: Authenticated,
@@ -191,6 +232,13 @@ async fn sign_out(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The signed-in member.
+#[utoipa::path(
+    get, path = "/me",
+    operation_id = "getMe", tag = "auth",
+    security(("session" = [])),
+    responses((status = 200, body = Member)),
+)]
 async fn me(session: Authenticated) -> Json<Member> {
     Json(session.member)
 }

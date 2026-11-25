@@ -41,6 +41,18 @@ mv "$out" docs/spec/test-vectors/identity-v1.json
 description = "Fail if the committed identity test vectors differ from the reference implementation"
 run = "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -"
 
+[tasks."openapi:generate"]
+description = "Rewrite the OpenAPI document from the server's route annotations"
+run = '''
+out="$(mktemp)"
+cargo run --locked -q -p partycast-server --example openapi > "$out"
+mv "$out" docs/spec/openapi.json
+'''
+
+[tasks."openapi:check"]
+description = "Fail if the committed OpenAPI document differs from the server's routes"
+run = "cargo run --locked -q -p partycast-server --example openapi | diff -u docs/spec/openapi.json -"
+
 [tasks."lint:rust"]
 description = "Check Rust formatting and run clippy"
 run = ["cargo fmt --all --check", "cargo clippy --locked --workspace --all-targets -- -D warnings"]
@@ -70,6 +82,7 @@ description = "Everything CI runs, in order: generated-file drift, then lint, th
 run = [
   "mise run protocol:check",
   "mise run vectors:check",
+  "mise run openapi:check",
   "mise run lint",
   "mise run test",
 ]

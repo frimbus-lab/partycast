@@ -3,6 +3,7 @@
 **Status:** Draft, frozen with protocol v1.
 **Types:** [`crates/protocol/src/realtime.rs`](../../crates/protocol/src/realtime.rs),
 generated into [`packages/protocol`](../../packages/protocol).
+**Endpoints:** [`openapi.json`](openapi.json), generated from the server.
 
 A client keeps one WebSocket per server at `/api/v1/realtime` (`wss://` for
 `https` origins). The server pushes every change described in

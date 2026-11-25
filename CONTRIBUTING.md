@@ -12,7 +12,9 @@ right now are discussions, reviews and focused pull requests that follow the
   superseding ADR.
 - Protocol and identity changes follow [`docs/spec`](docs/spec). They update
   the specification, both reference implementations and the test vectors
-  together.
+  together. HTTP endpoints carry `#[utoipa::path]` annotations, and
+  `mise run openapi:generate` rewrites [`openapi.json`](docs/spec/openapi.json)
+  from them.
 
 ## Setup
 

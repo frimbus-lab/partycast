@@ -1,32 +1,40 @@
 //! Channels and read state.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, patch, put};
-use axum::{Json, Router};
 use partycast_protocol::{
     AuditAction, Channel, ChannelKind, CreateChannel, MarkRead, ReadState, ServerFrame,
     UpdateChannel,
 };
-
 use rusqlite::Connection;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
-use super::{ApiError, ApiJson, ApiPath, Authenticated};
+use super::{ApiError, ApiJson, ApiPath, Authenticated, Id};
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
+use crate::openapi::{Forbidden, InvalidChannelName, NotFound, RateLimited};
 use crate::permissions::Permission;
 use crate::text;
 use crate::{audit, channels};
 
-pub fn routes() -> Router<AppState> {
-    Router::new()
-        .route("/channels", get(list).post(create))
-        .route("/channels/{id}", patch(update).delete(remove))
-        .route("/channels/{id}/read", put(mark_read))
-        .route("/read-states", get(read_states))
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(update, remove))
+        .routes(routes!(mark_read))
+        .routes(routes!(read_states))
 }
 
+/// Every channel, in display order.
+#[utoipa::path(
+    get, path = "/channels",
+    operation_id = "listChannels", tag = "channels",
+    security(("session" = [])),
+    responses((status = 200, body = Vec<Channel>)),
+)]
 async fn list(
     State(state): State<AppState>,
     _session: Authenticated,
@@ -38,6 +46,19 @@ async fn list(
     Ok(Json(list))
 }
 
+/// Creates a text channel, placed last. Needs admin.
+#[utoipa::path(
+    post, path = "/channels",
+    operation_id = "createChannel", tag = "channels",
+    security(("session" = [])),
+    request_body = CreateChannel,
+    responses(
+        (status = 201, body = Channel),
+        (status = 400, response = InvalidChannelName),
+        (status = 403, response = Forbidden),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn create(
     State(state): State<AppState>,
     session: Authenticated,
@@ -71,10 +92,25 @@ async fn create(
     Ok((StatusCode::CREATED, Json(channel)))
 }
 
+/// Renames or moves a channel. Needs admin.
+#[utoipa::path(
+    patch, path = "/channels/{id}",
+    operation_id = "updateChannel", tag = "channels",
+    security(("session" = [])),
+    params(Id),
+    request_body = UpdateChannel,
+    responses(
+        (status = 200, body = Channel),
+        (status = 400, response = InvalidChannelName),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn update(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
     ApiJson(request): ApiJson<UpdateChannel>,
 ) -> Result<Json<Channel>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
@@ -106,10 +142,23 @@ async fn update(
     Ok(Json(channel))
 }
 
+/// Deletes a channel and its messages. Needs admin.
+#[utoipa::path(
+    delete, path = "/channels/{id}",
+    operation_id = "deleteChannel", tag = "channels",
+    security(("session" = [])),
+    params(Id),
+    responses(
+        (status = 204, description = "The channel was deleted"),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn remove(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
 ) -> Result<StatusCode, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let actor = session.member.id;
@@ -177,10 +226,23 @@ fn record(
     audit::record(connection, change, now)
 }
 
+/// Marks the channel read up to a message. Read state only moves forward.
+#[utoipa::path(
+    put, path = "/channels/{id}/read",
+    operation_id = "markRead", tag = "channels",
+    security(("session" = [])),
+    params(Id),
+    request_body = MarkRead,
+    responses(
+        (status = 204, description = "The read state was saved"),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn mark_read(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
     ApiJson(request): ApiJson<MarkRead>,
 ) -> Result<StatusCode, ApiError> {
     let member_id = session.member.id;
@@ -207,6 +269,13 @@ async fn mark_read(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The member's read state, one entry per channel.
+#[utoipa::path(
+    get, path = "/read-states",
+    operation_id = "listReadStates", tag = "channels",
+    security(("session" = [])),
+    responses((status = 200, body = Vec<ReadState>)),
+)]
 async fn read_states(
     State(state): State<AppState>,
     session: Authenticated,

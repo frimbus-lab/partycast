@@ -10,6 +10,8 @@ use partycast_identity::{PublicKey, SigningKey};
 use partycast_protocol::{API_V1, DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
 use rusqlite::Connection;
 use tower_http::trace::TraceLayer;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
@@ -93,8 +95,8 @@ impl AppState {
 }
 
 pub fn router(state: AppState) -> Router {
-    let mut router = Router::new()
-        .route(DISCOVERY_PATH, get(discovery))
+    let (discovery, _) = discovery_routes().split_for_parts();
+    let mut router = discovery
         .route("/healthz", get(|| async { "ok" }))
         .nest(API_V1, api::router());
     if state.signaling.is_some() {
@@ -105,6 +107,16 @@ pub fn router(state: AppState) -> Router {
     router.layer(TraceLayer::new_for_http()).with_state(state)
 }
 
+pub(crate) fn discovery_routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(discovery))
+}
+
+/// The server's identity, protocol versions, media and access modes.
+#[utoipa::path(
+    get, path = DISCOVERY_PATH,
+    operation_id = "getDiscovery", tag = "discovery",
+    responses((status = 200, body = Discovery)),
+)]
 async fn discovery(State(state): State<AppState>) -> Json<Discovery> {
     Json(Discovery::clone(&state.discovery))
 }

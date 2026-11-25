@@ -13,6 +13,7 @@ pub mod limits;
 pub mod livekit;
 pub mod members;
 pub mod messages;
+pub mod openapi;
 pub mod permissions;
 pub mod proxy;
 pub mod realtime;

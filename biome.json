@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!packages/protocol/src/generated"]
+    "includes": ["**", "!packages/protocol/src/generated", "!docs/spec/openapi.json"]
   },
   "formatter": {
     "indentStyle": "space",

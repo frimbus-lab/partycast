@@ -1,38 +1,44 @@
 //! Members, their roles, and invitations.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{delete, get, patch};
-use axum::{Json, Router};
 use partycast_protocol::{
     AuditAction, AuditEntry, CreateInvitation, CreatedInvitation, Invitation, Member, Role,
     ServerFrame, UpdateMember,
 };
-
 use rusqlite::Connection;
 use serde::Deserialize;
+use utoipa::IntoParams;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
-use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, current_role, known};
+use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, Id, current_role, known};
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::invitations::{self, NewInvitation};
 use crate::limits::{Client, Limit};
+use crate::openapi::{Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
 use crate::{audit, members};
 
-pub fn routes() -> Router<AppState> {
-    Router::new()
-        .route("/members", get(list_members))
-        .route("/members/{id}", patch(update_member))
-        .route(
-            "/invitations",
-            get(list_invitations).post(create_invitation),
-        )
-        .route("/invitations/{id}", delete(revoke_invitation))
-        .route("/audit-log", get(audit_log))
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_members))
+        .routes(routes!(update_member))
+        .routes(routes!(list_invitations, create_invitation))
+        .routes(routes!(revoke_invitation))
+        .routes(routes!(audit_log))
 }
 
+/// Every member.
+#[utoipa::path(
+    get, path = "/members",
+    operation_id = "listMembers", tag = "community",
+    security(("session" = [])),
+    responses((status = 200, body = Vec<Member>)),
+)]
 async fn list_members(
     State(state): State<AppState>,
     _session: Authenticated,
@@ -44,10 +50,26 @@ async fn list_members(
     Ok(Json(members))
 }
 
+/// Changes a member's role.
+///
+/// Needs admin. The current and new role must rank below one's own.
+#[utoipa::path(
+    patch, path = "/members/{id}",
+    operation_id = "updateMember", tag = "community",
+    security(("session" = [])),
+    params(Id),
+    request_body = UpdateMember,
+    responses(
+        (status = 200, body = Member),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn update_member(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
     ApiJson(update): ApiJson<UpdateMember>,
 ) -> Result<Json<Member>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
@@ -91,6 +113,16 @@ fn change_role(
     Ok(member)
 }
 
+/// Usable invitations, newest first. Needs admin.
+#[utoipa::path(
+    get, path = "/invitations",
+    operation_id = "listInvitations", tag = "community",
+    security(("session" = [])),
+    responses(
+        (status = 200, body = Vec<Invitation>),
+        (status = 403, response = Forbidden),
+    ),
+)]
 async fn list_invitations(
     State(state): State<AppState>,
     session: Authenticated,
@@ -104,6 +136,21 @@ async fn list_invitations(
     Ok(Json(list))
 }
 
+/// Creates an invitation.
+///
+/// The role is `member` or one below the creator's own. The link is
+/// returned only here.
+#[utoipa::path(
+    post, path = "/invitations",
+    operation_id = "createInvitation", tag = "community",
+    security(("session" = [])),
+    request_body = CreateInvitation,
+    responses(
+        (status = 201, body = CreatedInvitation),
+        (status = 403, response = Forbidden),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn create_invitation(
     State(state): State<AppState>,
     session: Authenticated,
@@ -151,10 +198,23 @@ fn new_invitation(request: &CreateInvitation, now: i64) -> Result<NewInvitation,
     })
 }
 
+/// Revokes an invitation. Needs admin.
+#[utoipa::path(
+    delete, path = "/invitations/{id}",
+    operation_id = "revokeInvitation", tag = "community",
+    security(("session" = [])),
+    params(Id),
+    responses(
+        (status = 204, description = "The invitation was revoked"),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn revoke_invitation(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
 ) -> Result<StatusCode, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     session.require(Permission::ManageInvitations)?;
@@ -186,12 +246,26 @@ async fn revoke_invitation(
 }
 
 /// `?before=<id>` and `limit`, newest first.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct AuditQuery {
+    /// Entries older than this id.
     before: Option<u64>,
+    #[param(minimum = 1, maximum = 100, default = 50)]
     limit: Option<u32>,
 }
 
+/// Audit entries, newest first. Needs admin.
+#[utoipa::path(
+    get, path = "/audit-log",
+    operation_id = "listAuditLog", tag = "community",
+    security(("session" = [])),
+    params(AuditQuery),
+    responses(
+        (status = 200, body = Vec<AuditEntry>),
+        (status = 403, response = Forbidden),
+    ),
+)]
 async fn audit_log(
     State(state): State<AppState>,
     session: Authenticated,

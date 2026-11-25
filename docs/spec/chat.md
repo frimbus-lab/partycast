@@ -4,6 +4,7 @@
 **Types:** [`crates/protocol/src/chat.rs`](../../crates/protocol/src/chat.rs)
 and [`community.rs`](../../crates/protocol/src/community.rs), generated into
 [`packages/protocol`](../../packages/protocol).
+**Endpoints:** [`openapi.json`](openapi.json), generated from the server.
 
 Every endpoint here is under `/api/v1` and requires a session
 ([`joining.md`](joining.md) §2). Errors use the body and codes of

@@ -10,6 +10,8 @@ use partycast_protocol::{ClientFrame, Cursor, Member, ServerFrame, close};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use super::hub::{Event, Hub, Subscription};
 use crate::api::ClientIp;
@@ -37,7 +39,25 @@ const GOING_AWAY: u16 = 1001;
 /// Why a connection ends: the peer left, or the server closes it with a code.
 type End = Option<(u16, &'static str)>;
 
-pub async fn upgrade(
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(upgrade))
+}
+
+/// Opens the event stream.
+///
+/// The first frame must be `hello`; the frames are specified in
+/// `docs/spec/realtime.md`.
+#[utoipa::path(
+    get, path = "/realtime",
+    operation_id = "openRealtime", tag = "realtime",
+    responses(
+        (status = 101, description = "Switching to the WebSocket protocol"),
+        (status = 400, description = "Not a valid WebSocket handshake (plain text)"),
+        (status = 426, description = "The request did not ask to upgrade (plain text)"),
+        (status = 429, response = crate::openapi::RateLimited),
+    ),
+)]
+async fn upgrade(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
     ws: WebSocketUpgrade,

@@ -5,6 +5,7 @@ use crate::Role;
 
 /// `PATCH /api/v1/members/{id}`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateMember {
@@ -13,6 +14,7 @@ pub struct UpdateMember {
 
 /// `POST /api/v1/invitations`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CreateInvitation {
@@ -30,6 +32,7 @@ pub struct CreateInvitation {
 /// An invitation as listed. Codes are stored only as hashes, so only the
 /// response that creates an invitation contains its link.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Invitation {
@@ -53,6 +56,7 @@ pub struct Invitation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CreatedInvitation {
@@ -63,6 +67,7 @@ pub struct CreatedInvitation {
 
 /// `GET /api/v1/audit-log`: one administrative change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AuditEntry {
@@ -88,6 +93,7 @@ pub struct AuditEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum AuditAction {

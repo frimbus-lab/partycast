@@ -11,6 +11,11 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 ts-rs.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[features]
+# OpenAPI schemas for the HTTP types, used to generate docs/spec/openapi.json.
+openapi = ["dep:utoipa"]
 
 [dev-dependencies]
 serde_json.workspace = true

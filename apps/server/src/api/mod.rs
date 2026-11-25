@@ -20,16 +20,35 @@ pub use error::ApiError;
 
 use partycast_protocol::Role;
 use rusqlite::Connection;
+use utoipa_axum::router::OpenApiRouter;
 
 use crate::http::AppState;
 use crate::members;
 
-pub fn router() -> Router<AppState> {
+/// The protocol body of an error response, as opposed to [`ApiError`], which
+/// builds one.
+pub(crate) use partycast_protocol::ApiError as ErrorBody;
+
+/// `{id}` in a path.
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Path)]
+pub(crate) struct Id {
+    /// The id of the member, channel, message or invitation.
+    pub id: u64,
+}
+
+/// The endpoints with their OpenAPI annotations.
+pub fn routes() -> OpenApiRouter<AppState> {
     auth::routes()
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
-        .route("/realtime", axum::routing::get(crate::realtime::upgrade))
+        .merge(crate::realtime::routes())
+}
+
+pub fn router() -> Router<AppState> {
+    let (router, _) = routes().split_for_parts();
+    router
         .fallback(|| async { ApiError::not_found() })
         .method_not_allowed_fallback(|| async { ApiError::method_not_allowed() })
 }

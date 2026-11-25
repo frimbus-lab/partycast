@@ -5,4 +5,4 @@ mod hub;
 mod socket;
 
 pub use hub::Hub;
-pub use socket::upgrade;
+pub use socket::routes;

@@ -3,6 +3,7 @@
 **Status:** Draft, frozen with protocol v1.
 **Types:** [`crates/protocol/src/discovery.rs`](../../crates/protocol/src/discovery.rs),
 generated into [`packages/protocol`](../../packages/protocol).
+**Endpoints:** [`openapi.json`](openapi.json), generated from the server.
 
 ## Discovery document
 

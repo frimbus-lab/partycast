@@ -1,44 +1,70 @@
 //! Message history, sending, editing, deleting and reactions.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, patch, put};
-use axum::{Json, Router};
 use partycast_protocol::{AuditAction, EditMessage, Message, SendMessage, ServerFrame};
 use rusqlite::Connection;
 use serde::Deserialize;
+use utoipa::IntoParams;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
-use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, current_role};
+use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, ErrorBody, Id, current_role};
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::messages::{self, Page};
+use crate::openapi::{Forbidden, InvalidMessage, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
 use crate::{audit, channels, text};
 
-pub fn routes() -> Router<AppState> {
-    Router::new()
-        .route("/channels/{id}/messages", get(history).post(send))
-        .route("/messages/{id}", patch(edit).delete(remove))
-        .route(
-            "/messages/{id}/reactions/{emoji}",
-            put(react).delete(unreact),
-        )
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(history, send))
+        .routes(routes!(edit, remove))
+        .routes(routes!(react, unreact))
 }
 
 /// `?before=<id>` or `?after=<id>`, and `limit`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct HistoryQuery {
+    /// The newest messages older than this id; the newest overall without it.
     before: Option<u64>,
+    /// The oldest messages newer than this id. Not combined with `before`.
     after: Option<u64>,
+    #[param(minimum = 1, maximum = 100, default = 50)]
     limit: Option<u32>,
 }
 
+/// The message and emoji of a reaction.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Path)]
+struct ReactionPath {
+    /// The message's id.
+    id: u64,
+    /// Percent-encoded; 1 to 16 characters without whitespace or control
+    /// characters.
+    emoji: String,
+}
+
+/// A page of history, oldest first.
+#[utoipa::path(
+    get, path = "/channels/{id}/messages",
+    operation_id = "listMessages", tag = "messages",
+    security(("session" = [])),
+    params(Id, HistoryQuery),
+    responses(
+        (status = 200, body = Vec<Message>),
+        (status = 404, response = NotFound),
+    ),
+)]
 async fn history(
     State(state): State<AppState>,
     _session: Authenticated,
-    ApiPath(channel_id): ApiPath<u64>,
+    ApiPath(Id { id: channel_id }): ApiPath<Id>,
     ApiQuery(query): ApiQuery<HistoryQuery>,
 ) -> Result<Json<Vec<Message>>, ApiError> {
     let page = match (query.before, query.after) {
@@ -60,10 +86,26 @@ async fn history(
     Ok(Json(list))
 }
 
+/// Sends a message, which also marks the channel read up to it.
+#[utoipa::path(
+    post, path = "/channels/{id}/messages",
+    operation_id = "sendMessage", tag = "messages",
+    security(("session" = [])),
+    params(Id),
+    request_body = SendMessage,
+    responses(
+        (status = 201, body = Message),
+        (status = 400, body = ErrorBody, description = "The content breaks the message rules \
+            (`invalid_message`), `replyTo` is not in this channel, or the request is \
+            malformed (`bad_request`)"),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn send(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(channel_id): ApiPath<u64>,
+    ApiPath(Id { id: channel_id }): ApiPath<Id>,
     ApiJson(request): ApiJson<SendMessage>,
 ) -> Result<(StatusCode, Json<Message>), ApiError> {
     state.limit(Limit::Message, Client::Member(session.member.id))?;
@@ -109,10 +151,25 @@ fn store(
     Ok(message)
 }
 
+/// Edits one's own message.
+#[utoipa::path(
+    patch, path = "/messages/{id}",
+    operation_id = "editMessage", tag = "messages",
+    security(("session" = [])),
+    params(Id),
+    request_body = EditMessage,
+    responses(
+        (status = 200, body = Message),
+        (status = 400, response = InvalidMessage),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn edit(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
     ApiJson(request): ApiJson<EditMessage>,
 ) -> Result<Json<Message>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
@@ -136,10 +193,23 @@ async fn edit(
     Ok(Json(message))
 }
 
+/// Deletes one's own message; moderators delete anyone's.
+#[utoipa::path(
+    delete, path = "/messages/{id}",
+    operation_id = "deleteMessage", tag = "messages",
+    security(("session" = [])),
+    params(Id),
+    responses(
+        (status = 204, description = "The message was deleted"),
+        (status = 403, response = Forbidden),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn remove(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath(id): ApiPath<u64>,
+    ApiPath(Id { id }): ApiPath<Id>,
 ) -> Result<StatusCode, ApiError> {
     // Moderators are not limited here, so they can keep up with a spammer.
     if session.require(Permission::ManageMessages).is_err() {
@@ -171,20 +241,46 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Adds the member's reaction. Adding one twice changes nothing.
+#[utoipa::path(
+    put, path = "/messages/{id}/reactions/{emoji}",
+    operation_id = "addReaction", tag = "messages",
+    security(("session" = [])),
+    params(ReactionPath),
+    responses(
+        (status = 204, description = "The reaction is present"),
+        (status = 404, response = NotFound),
+        (status = 409, body = ErrorBody, description = "The message already has 20 distinct emoji \
+            (`reaction_limit`)"),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn react(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath((id, emoji)): ApiPath<(u64, String)>,
+    ApiPath(ReactionPath { id, emoji }): ApiPath<ReactionPath>,
 ) -> Result<StatusCode, ApiError> {
     state.limit(Limit::Reaction, Client::Member(session.member.id))?;
     change_reaction(&state, session.member.id, id, emoji, true).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Removes the member's reaction.
+#[utoipa::path(
+    delete, path = "/messages/{id}/reactions/{emoji}",
+    operation_id = "removeReaction", tag = "messages",
+    security(("session" = [])),
+    params(ReactionPath),
+    responses(
+        (status = 204, description = "The reaction is absent"),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
 async fn unreact(
     State(state): State<AppState>,
     session: Authenticated,
-    ApiPath((id, emoji)): ApiPath<(u64, String)>,
+    ApiPath(ReactionPath { id, emoji }): ApiPath<ReactionPath>,
 ) -> Result<StatusCode, ApiError> {
     state.limit(Limit::Reaction, Client::Member(session.member.id))?;
     change_reaction(&state, session.member.id, id, emoji, false).await?;

@@ -3,6 +3,7 @@
 **Status:** Draft, frozen with protocol v1.
 **Types:** [`crates/protocol/src/auth.rs`](../../crates/protocol/src/auth.rs),
 generated into [`packages/protocol`](../../packages/protocol).
+**Endpoints:** [`openapi.json`](openapi.json), generated from the server.
 
 This document specifies invitation links and the HTTP endpoints that carry
 the handshake of the [identity specification](identity.md) §7. Paths are
