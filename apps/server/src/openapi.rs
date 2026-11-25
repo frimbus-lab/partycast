@@ -32,6 +32,7 @@ use crate::http::{self, AppState};
     ),
     tags(
         (name = "discovery", description = "What a client reads before signing in"),
+        (name = "invitations", description = "The page an invitation link opens in a browser"),
         (name = "auth", description = "Sign-in, joining and sessions"),
         (name = "community", description = "Members, invitations and the audit log"),
         (name = "channels", description = "Text channels and read state"),
@@ -90,6 +91,7 @@ pub struct InvalidMessage(pub ErrorBody);
 pub fn document() -> OpenApi {
     let (_, mut document) = OpenApiRouter::<AppState>::with_openapi(Document::openapi())
         .merge(http::discovery_routes())
+        .merge(crate::landing::routes())
         .nest(API_V1, crate::api::routes())
         .split_for_parts();
     apply_conventions(&mut document);
@@ -155,6 +157,9 @@ fn open_enum(schema: &mut Schema) -> Option<Schema> {
 }
 
 fn add_shared_responses(operation: &mut Operation) {
+    if is_page(operation) {
+        return;
+    }
     let needs_session = !operation.security.as_deref().unwrap_or_default().is_empty();
     let has_input = operation.request_body.is_some()
         || !operation
@@ -180,6 +185,19 @@ fn add_shared_responses(operation: &mut Operation) {
             .entry("500".to_owned())
             .or_insert_with(|| shared("Internal"));
     }
+}
+
+/// Whether `operation` serves an HTML page. Pages answer a malformed path
+/// with an HTML `404` and read no database, so they have no `400` or `500`.
+fn is_page(operation: &Operation) -> bool {
+    operation
+        .responses
+        .responses
+        .get("200")
+        .is_some_and(|response| match response {
+            RefOr::T(response) => response.content.contains_key("text/html"),
+            RefOr::Ref(_) => false,
+        })
 }
 
 /// OpenAPI requires a description on every response; a success response

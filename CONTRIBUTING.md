@@ -92,6 +92,9 @@ TypeScript:
 - Desktop unit tests cover code that runs without Electron: pure main-process
   modules under Node.js, and the renderer under jsdom with React Testing
   Library, talking to a test double of `window.partycast`.
+- The server's invitation landing page script (`apps/server/web`) runs under
+  jsdom against the real page template; the Rust tests cover the rest of the
+  page.
 - End-to-end tests (`mise run test:desktop`) launch the production build with
   Playwright, each with its own temporary `--user-data-dir`, so they never
   touch a real profile. Visual scenarios use Playwright screenshots; review

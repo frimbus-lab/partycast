@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use axum::http::HeaderName;
+use axum::http::{HeaderName, Uri};
 use figment::Figment;
 use figment::providers::{Env, Format, Toml};
 use partycast_identity::Origin;
@@ -43,6 +43,10 @@ pub struct Config {
     /// runs; from anywhere else it is ignored.
     #[serde(default)]
     pub client_ip_header: Option<String>,
+    /// Where the download buttons on invitation landing pages lead, as an
+    /// `https://` URL. Absent: the project's GitHub Releases.
+    #[serde(default)]
+    pub download_url: Option<String>,
 }
 
 /// Where the LiveKit media server comes from. Clients always reach its signaling
@@ -120,6 +124,13 @@ fn deserialize_origin<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Orig
     })
 }
 
+/// An absolute `https` URL with a host. The landing page escapes it.
+fn is_download_url(url: &str) -> bool {
+    url.parse::<Uri>().is_ok_and(|uri| {
+        uri.scheme_str() == Some("https") && uri.host().is_some_and(|host| !host.is_empty())
+    })
+}
+
 fn default_livekit_binary() -> PathBuf {
     PathBuf::from("livekit-server")
 }
@@ -168,6 +179,12 @@ impl Config {
         if let Some(name) = &config.client_ip_header {
             HeaderName::from_bytes(name.as_bytes())
                 .with_context(|| format!("client_ip_header `{name}` is not a header name"))?;
+        }
+        if let Some(url) = &config.download_url {
+            anyhow::ensure!(
+                is_download_url(url),
+                "download_url `{url}` is not an https:// URL"
+            );
         }
         Ok(config)
     }
@@ -226,6 +243,37 @@ mod tests {
                 config.is_err(),
                 "external-only keys are rejected in managed mode"
             );
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn download_url_must_be_https() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "partycast.toml",
+                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"",
+            )?;
+            let load = || Config::load(Some("partycast.toml".as_ref()));
+            assert_eq!(load().map_err(|e| e.to_string())?.download_url, None);
+            jail.set_env("PARTYCAST_DOWNLOAD_URL", "https://example.com/partycast");
+            let config = load().map_err(|e| e.to_string())?;
+            assert_eq!(
+                config.download_url.as_deref(),
+                Some("https://example.com/partycast")
+            );
+            for bad in [
+                "http://example.com",
+                "javascript:alert(1)",
+                "https://",
+                "https://a b",
+                "https:///no-host",
+                "/releases",
+                "github.com/ph-cardoso/partycast",
+            ] {
+                jail.set_env("PARTYCAST_DOWNLOAD_URL", bad);
+                assert!(load().is_err(), "{bad}");
+            }
             Ok(())
         });
     }

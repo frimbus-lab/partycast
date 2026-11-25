@@ -1,0 +1,284 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3f1ff;
+  --glow: #e2dcff;
+  --surface: #ffffff;
+  --text: #1b1640;
+  --muted: #575079;
+  --line: #cfc8f0;
+  --accent: #5b47e0;
+  --on-accent: #ffffff;
+  --accent-soft: #ece8ff;
+  --notice: #8a1c3c;
+  --notice-bg: #fde8ee;
+  --shadow: rgb(43 31 120 / 16%);
+  --display:
+    ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, "Varela Round", system-ui,
+    sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  --notch: 0.9rem;
+  --radius: 1.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14112a;
+    --glow: #2a2260;
+    --surface: #1f1a3d;
+    --text: #f3f0ff;
+    --muted: #b8b0de;
+    --line: #463f78;
+    --accent: #8c7cff;
+    --on-accent: #120e2a;
+    --accent-soft: #2c2557;
+    --notice: #ffc2d1;
+    --notice-bg: #3d1830;
+    --shadow: rgb(0 0 0 / 45%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(48rem 28rem at 50% -6rem, var(--glow), transparent 70%), var(--bg);
+  color: var(--text);
+  font: 1rem / 1.5 var(--body);
+}
+
+.page {
+  display: grid;
+  gap: 1.5rem;
+  width: min(100% - 2rem, 34rem);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 6vh, 4rem) 0 2rem;
+}
+
+.brand {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+  font: 800 1.2rem / 1 var(--display);
+  letter-spacing: -0.01em;
+}
+
+.mark {
+  width: 2rem;
+  height: 2rem;
+}
+
+.mark-tile {
+  fill: var(--accent);
+}
+
+.mark-bar {
+  fill: var(--on-accent);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: talk 1.6s ease-in-out infinite;
+}
+
+.mark-bar:nth-of-type(3) {
+  animation-delay: -0.5s;
+}
+
+.mark-bar:nth-of-type(4) {
+  animation-delay: -1s;
+}
+
+@keyframes talk {
+  50% {
+    transform: scaleY(0.5);
+  }
+}
+
+/* The invitation is a ticket: two halves joined by a perforation, with
+   notches cut out of both sides so the page shows through. */
+.ticket {
+  filter: drop-shadow(0 1.25rem 2.5rem var(--shadow));
+}
+
+.ticket-main,
+.ticket-stub {
+  padding: clamp(1.5rem, 5vw, 2.25rem);
+  background: var(--surface);
+}
+
+.ticket-main {
+  border-radius: var(--radius) var(--radius) 0 0;
+  mask:
+    radial-gradient(circle at 0 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px))
+    left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px))
+    right / 51% 100% no-repeat;
+}
+
+.ticket-stub {
+  border-top: 2px dashed var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) left /
+    51% 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px))
+    right / 51% 100% no-repeat;
+}
+
+.ticket-whole {
+  border-radius: var(--radius);
+  mask: none;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+h1 {
+  margin: 0.25rem 0 0.75rem;
+  font: 800 clamp(2.25rem, 9vw, 3.5rem) / 1.05 var(--display);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+h1.title-small {
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+}
+
+h2 {
+  margin: 0;
+  font: 700 1.125rem / 1.3 var(--display);
+}
+
+.lede {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.ticket-whole .lede {
+  margin-bottom: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+h2 + .hint {
+  margin-top: 0.25rem;
+}
+
+.button {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 1rem / 1.2 var(--body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--accent);
+}
+
+.button.primary {
+  width: 100%;
+  min-height: 3.25rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.125rem;
+}
+
+.button.primary:hover {
+  filter: brightness(1.08);
+}
+
+.button.primary:not([href]),
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.notice {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--notice-bg);
+  color: var(--notice);
+}
+
+.downloads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.platform {
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 3.5rem;
+}
+
+.platform[data-detected] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.detected {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.copy {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.copy input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 0.875rem / 1.4 var(--mono);
+}
+
+.footer {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-bar {
+    animation: none;
+  }
+}

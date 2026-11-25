@@ -19,6 +19,7 @@ use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
 use crate::challenges::Challenges;
 use crate::db::Database;
+use crate::landing::{self, Landing};
 use crate::limits::{Client, Limit, Limiter};
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
@@ -32,6 +33,7 @@ pub struct AppState {
     pub(crate) identity: Arc<ServerIdentity>,
     pub(crate) challenges: Arc<Challenges>,
     pub(crate) hub: Arc<Hub>,
+    pub(crate) landing: Arc<Landing>,
     limits: Arc<Limiter>,
     pub(crate) client_ip_header: Option<HeaderName>,
 }
@@ -52,6 +54,7 @@ impl AppState {
             identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
             challenges: Arc::default(),
             hub: Arc::default(),
+            landing: Arc::new(Landing::new(config)),
             limits: Arc::default(),
             client_ip_header: config.client_ip_header(),
         }
@@ -99,6 +102,7 @@ impl AppState {
 pub fn router(state: AppState) -> Router {
     let (discovery, _) = discovery_routes().split_for_parts();
     let mut router = discovery
+        .merge(landing::router())
         .route("/healthz", get(|| async { "ok" }))
         .nest(API_V1, api::router());
     if state.signaling.is_some() {

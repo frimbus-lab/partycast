@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="{{lang}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light dark">
+    <title>{{name}} · PartyCast</title>
+    <link rel="icon" href="data:,">
+    <style>{{style}}</style>
+  </head>
+  <body>
+    <main class="page">
+      <p class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect class="mark-tile" width="32" height="32" rx="10" />
+          <rect class="mark-bar" x="8" y="12" width="4" height="8" rx="2" />
+          <rect class="mark-bar" x="14" y="8" width="4" height="16" rx="2" />
+          <rect class="mark-bar" x="20" y="11" width="4" height="10" rx="2" />
+        </svg>
+        PartyCast
+      </p>
+      <article class="ticket" aria-labelledby="community">
+        <section class="ticket-main">
+          <p class="eyebrow">{{invited}}</p>
+          <h1 id="community">{{name}}</h1>
+          <p class="lede">{{lede}}</p>
+          <a id="open" class="button primary">{{open}}</a>
+          <p id="broken" class="notice" role="alert" hidden>{{broken}}</p>
+          <noscript><p class="notice">{{noscript}}</p></noscript>
+        </section>
+        <section class="ticket-stub" aria-labelledby="get-app">
+          <h2 id="get-app">{{get_app}}</h2>
+          <p class="hint">{{get_app_hint}}</p>
+          <ul class="downloads">
+            <li><a class="button platform" data-platform="windows" href="{{download}}" rel="noreferrer">Windows <span class="detected" hidden>{{detected}}</span></a></li>
+            <li><a class="button platform" data-platform="macos" href="{{download}}" rel="noreferrer">macOS <span class="detected" hidden>{{detected}}</span></a></li>
+            <li><a class="button platform" data-platform="linux" href="{{download}}" rel="noreferrer">Linux <span class="detected" hidden>{{detected}}</span></a></li>
+          </ul>
+          <h2 id="have-app">{{have_app}}</h2>
+          <p class="hint" id="paste-hint">{{paste}}</p>
+          <div class="copy">
+            <input id="link" type="text" readonly aria-label="{{link_label}}" aria-describedby="paste-hint" spellcheck="false">
+            <button id="copy" class="button" type="button" data-copied="{{copied}}" data-failed="{{copy_failed}}" disabled>{{copy}}</button>
+          </div>
+          <p id="copy-status" class="hint" aria-live="polite"></p>
+        </section>
+      </article>
+      <footer class="footer">{{footer}}</footer>
+    </main>
+    <script type="module">{{script}}</script>
+  </body>
+</html>

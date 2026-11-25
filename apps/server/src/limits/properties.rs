@@ -7,8 +7,10 @@ use super::*;
 const ANA: Client = Client::Member(1);
 
 fn limit() -> impl Strategy<Value = Limit> {
-    use Limit::{Change, Connect, Message, Reaction, Read, SignIn};
-    prop::sample::select(vec![SignIn, Connect, Read, Message, Reaction, Change])
+    use Limit::{Change, Connect, Landing, Message, Reaction, Read, SignIn};
+    prop::sample::select(vec![
+        SignIn, Connect, Landing, Read, Message, Reaction, Change,
+    ])
 }
 
 /// Takes requests until one is refused, and returns its wait.

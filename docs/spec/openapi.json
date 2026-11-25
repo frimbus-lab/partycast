@@ -1224,6 +1224,72 @@
           }
         }
       }
+    },
+    "/i/{code}": {
+      "get": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "The page an invitation link opens in a browser: the community name, a\nbutton that opens the invitation in the app, and downloads per platform.\nIt is the same for every well-formed code, valid or not, in English or\nBrazilian Portuguese by `Accept-Language`.",
+        "operationId": "getInvitationPage",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "The invitation code. Valid, unknown and used-up codes get the same page.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`no-store`"
+              },
+              "Content-Security-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Only the page's own inline style and script"
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`no-referrer`"
+              }
+            },
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The path is not an invitation link; a page that says so",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2113,6 +2179,10 @@
     {
       "name": "discovery",
       "description": "What a client reads before signing in"
+    },
+    {
+      "name": "invitations",
+      "description": "The page an invitation link opens in a browser"
     },
     {
       "name": "auth",

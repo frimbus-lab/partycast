@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{lang}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light dark">
+    <title>{{not_found_title}} · {{name}}</title>
+    <link rel="icon" href="data:,">
+    <style>{{style}}</style>
+  </head>
+  <body>
+    <main class="page">
+      <p class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect class="mark-tile" width="32" height="32" rx="10" />
+          <rect class="mark-bar" x="8" y="12" width="4" height="8" rx="2" />
+          <rect class="mark-bar" x="14" y="8" width="4" height="16" rx="2" />
+          <rect class="mark-bar" x="20" y="11" width="4" height="10" rx="2" />
+        </svg>
+        PartyCast
+      </p>
+      <article class="ticket" aria-labelledby="title">
+        <section class="ticket-main ticket-whole">
+          <h1 id="title" class="title-small">{{not_found_title}}</h1>
+          <p class="lede">{{not_found_body}}</p>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>

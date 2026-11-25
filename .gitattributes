@@ -1,0 +1,3 @@
+# The landing page inlines these files and allows them by hash, so their bytes,
+# line endings included, must not change with the checkout.
+apps/server/web/* text eol=lf

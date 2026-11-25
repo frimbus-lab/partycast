@@ -9,6 +9,7 @@ pub mod db;
 pub mod http;
 pub mod invitations;
 pub mod keys;
+mod landing;
 pub mod limits;
 pub mod livekit;
 pub mod members;

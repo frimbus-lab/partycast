@@ -2,8 +2,8 @@ use std::collections::{BTreeSet, HashSet};
 
 use utoipa::openapi::{OpenApi, RefOr, Schema};
 
-use super::document;
 use super::requests::{children, component_name, operations, request_bodies};
+use super::{document, is_page};
 
 #[test]
 fn operation_ids_are_unique_and_errors_are_api_errors() {
@@ -14,9 +14,15 @@ fn operation_ids_are_unique_and_errors_are_api_errors() {
             let id = operation.operation_id.clone().unwrap_or_default();
             assert!(ids.insert(id), "duplicate operation id on {path}");
             for (code, response) in &operation.responses.responses {
+                // A page's 404 is a page too.
+                let format = if is_page(operation) && code == "404" {
+                    "text/html"
+                } else {
+                    "application/json"
+                };
                 let json = match response {
                     RefOr::Ref(_) => true,
-                    RefOr::T(response) => response.content.contains_key("application/json"),
+                    RefOr::T(response) => response.content.contains_key(format),
                 };
                 // The upgrade rejections come from axum as plain text.
                 let plain = path.ends_with("/realtime") && code != "429";

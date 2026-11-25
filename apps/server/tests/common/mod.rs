@@ -36,6 +36,7 @@ pub fn config(data_dir: &Path) -> Config {
         livekit: None,
         access: vec![AccessMode::Invite],
         client_ip_header: None,
+        download_url: None,
     }
 }
 

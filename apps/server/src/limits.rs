@@ -23,6 +23,9 @@ pub enum Limit {
     SignIn,
     /// Realtime connections, per client address.
     Connect,
+    /// Invitation landing pages, per client address. Generous, because
+    /// friends behind one router often open an invitation together.
+    Landing,
     /// Marking channels read, per member.
     Read,
     /// Sent messages, per member.
@@ -39,6 +42,7 @@ impl Limit {
         match self {
             Self::SignIn => (20, Duration::from_secs(3)),
             Self::Connect => (10, Duration::from_secs(6)),
+            Self::Landing => (60, Duration::from_secs(1)),
             Self::Read => (60, Duration::from_millis(250)),
             Self::Message => (10, Duration::from_secs(1)),
             Self::Reaction => (30, Duration::from_millis(500)),

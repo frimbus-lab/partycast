@@ -50,6 +50,28 @@ partycast://amigos.example.com/i/mfrggzdfmztwq2lk#pc1-kzdvvj2umnduyauf35o36k6kw4
 - A client MUST reject a link of either form with user information, a query,
   or any path other than `/i/<code>`.
 
+### Landing page
+
+A web link opened in a browser reaches the server as `GET /i/<code>`. The
+server answers with an HTML page that names the community, offers to open the
+invitation in the app, and links to the app's downloads.
+
+- The server MUST serve the same page for every code of the form in the table
+  above, whether the code is valid, unknown, expired, revoked or used up. The
+  page MUST NOT reveal whether a code is usable: only redeeming it (§2) does,
+  so an unauthenticated visitor cannot use the page to test codes.
+- Any other path under `/i/` gets a `404` page. The code is checked as
+  written, before percent-decoding, so `/i/abc%41` is not found.
+- The fingerprint never reaches the server. The page's script reads the
+  fragment in the browser and builds the app link from the page's host, path
+  and fragment. If the fragment is not a well-formed fingerprint, the page
+  offers no app link and says the link is incomplete.
+- The page loads nothing from other origins, and is served with
+  `Referrer-Policy: no-referrer`, so following a download link does not send
+  the code to the download site, and with `Cache-Control: no-store`.
+- The page is in English or Brazilian Portuguese, chosen by
+  `Accept-Language`, with `Vary: Accept-Language`.
+
 ## 2. Sign-in
 
 ### `POST /api/v1/auth/challenge`
@@ -126,6 +148,7 @@ text for developers.
 `authentication_failed` covers every verification failure, as identity §7
 requires.
 
-Servers rate-limit sign-in per client address and changes per member. A
+Servers rate-limit sign-in and landing pages per client address, and changes
+per member. A
 `429` response carries `Retry-After` in seconds; clients wait at least that
 long before retrying.
