@@ -27,12 +27,11 @@ project operates no central service.
 | Path                                   | What it is                                                                                                           |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `apps/server`                          | `partycast-server`, the Rust community server                                                                        |
+| `apps/desktop`                         | The Electron app                                                                                                     |
 | `crates/protocol`                      | Wire types, the source of the generated TypeScript in `packages/protocol`                                            |
 | `crates/identity`, `packages/identity` | Reference implementations of the [identity specification](docs/spec/identity.md)                                     |
 | `docs/`                                | [Roadmap](docs/roadmap.md), [architecture](docs/architecture.md), [decisions](docs/adr), [specifications](docs/spec) |
 | `deploy/`                              | Development configuration; installers and templates arrive in Phase 4                                                |
-
-The Electron client (`apps/desktop`) lands next.
 
 ## Development
 

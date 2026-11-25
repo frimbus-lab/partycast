@@ -1,0 +1,33 @@
+{
+  "name": "@partycast/desktop",
+  "productName": "PartyCast",
+  "desktopName": "partycast.desktop",
+  "version": "0.1.0",
+  "description": "PartyCast desktop client",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "package": "electron-vite build && electron-builder --publish never",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@partycast/identity": "workspace:*",
+    "@playwright/test": "1.65.1",
+    "@types/node": "catalog:",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "catalog:",
+    "vite": "8.3.8"
+  }
+}

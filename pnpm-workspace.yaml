@@ -14,3 +14,8 @@ catalog:
   "@types/node": 26.6.6
   typescript: 7.0.2
   vitest: 5.1.1
+
+# Install scripts are denied unless listed. electron-winstaller builds Squirrel
+# installers, which PartyCast does not use.
+allowBuilds:
+  electron-winstaller: false

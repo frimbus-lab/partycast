@@ -77,3 +77,19 @@ run = [
 [tasks."server:dev"]
 description = "Run partycast-server with a local development data directory"
 run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/partycast.toml"
+
+[tasks."desktop:dev"]
+description = "Run the desktop app with hot reload"
+run = "pnpm --filter @partycast/desktop dev"
+
+[tasks."test:desktop"]
+description = "Build the desktop app and run its end-to-end tests (Linux needs a display, e.g. xvfb-run)"
+run = [
+  "pnpm --filter @partycast/desktop build",
+  "pnpm --filter @partycast/desktop test:e2e",
+]
+
+[tasks."test:electron-crypto"]
+description = "Run the identity vectors inside Electron's Node.js runtime, which uses BoringSSL"
+env = { ELECTRON_RUN_AS_NODE = "1" }
+run = "pnpm --filter @partycast/desktop exec electron ../../packages/identity/node_modules/vitest/vitest.mjs run --root ../../packages/identity"

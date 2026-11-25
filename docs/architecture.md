@@ -35,6 +35,7 @@ and one hostname.
 | Path                | Contents                                                              |
 | ------------------- | --------------------------------------------------------------------- |
 | `apps/server`       | `partycast-server`                                                    |
+| `apps/desktop`      | Electron main process, preload bridge and React renderer              |
 | `crates/protocol`   | Wire types; source of the generated TypeScript in `packages/protocol` |
 | `crates/identity`   | Rust reference implementation of the identity specification           |
 | `packages/identity` | TypeScript reference implementation, for Node.js and Electron main    |
@@ -76,7 +77,7 @@ Rules:
 ## Desktop security
 
 The renderer displays content from servers the user does not control, so it is
-treated as untrusted:
+treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 
 - The renderer is sandboxed, context-isolated and has no Node.js access. It is
   served from `app://renderer` with a strict Content Security Policy and no

@@ -1,0 +1,22 @@
+# Unsigned development builds. Signing and auto-update arrive with releases.
+appId: io.github.ph-cardoso.partycast
+productName: PartyCast
+executableName: partycast
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+publish: null
+win:
+  target: nsis
+mac:
+  target: dmg
+  category: public.app-category.social-networking
+  # Ad-hoc signature so Apple Silicon will run it; replaced by Developer ID later.
+  identity: "-"
+linux:
+  target: AppImage
+  category: Network
+  executableName: partycast
