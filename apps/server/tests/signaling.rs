@@ -7,11 +7,13 @@ use axum::extract::Request;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::routing::get;
 use futures_util::{SinkExt, StreamExt};
-use partycast_protocol::{AccessMode, Discovery};
-use partycast_server::{Config, http, keys};
+use partycast_protocol::Discovery;
+use partycast_server::http;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite;
+
+mod common;
 
 /// Serves `router` on a random loopback port.
 async fn serve(router: Router) -> SocketAddr {
@@ -46,15 +48,7 @@ async fn fake_livekit() -> SocketAddr {
 /// A PartyCast server whose media points at `livekit`.
 async fn partycast(livekit: Option<SocketAddr>) -> SocketAddr {
     let dir = tempfile::tempdir().unwrap().keep();
-    let key = keys::load_or_create(&dir).unwrap();
-    let config = Config {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        data_dir: dir,
-        server_name: "Os Amigos".into(),
-        livekit: None,
-        access: vec![AccessMode::Invite],
-    };
-    let state = http::AppState::new(&config, &key, livekit.map(|a| format!("http://{a}")));
+    let state = common::state(&dir, livekit.map(|a| format!("http://{a}")));
     serve(http::router(state)).await
 }
 

@@ -80,7 +80,8 @@ fn create_seed(path: &Path) -> anyhow::Result<SecretSeed> {
     Ok(seed)
 }
 
-fn create_private_dir(path: &Path) -> std::io::Result<()> {
+/// Creates `path` and missing parents readable only by their owner.
+pub(crate) fn create_private_dir(path: &Path) -> std::io::Result<()> {
     let mut builder = DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]

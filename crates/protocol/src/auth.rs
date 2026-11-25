@@ -1,0 +1,167 @@
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// `POST /api/v1/auth/challenge`: starts a sign-in (identity spec §7, step 3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ChallengeRequest {
+    /// Fresh base64url of 32 random bytes.
+    pub client_nonce: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Challenge {
+    pub server_nonce: String,
+    /// Unix seconds, as signed in both messages.
+    #[ts(type = "number")]
+    pub issued_at: u64,
+    /// The server's signature over the server message, base64url.
+    pub proof: String,
+}
+
+/// `POST /api/v1/auth/session`: proves the member key and returns a session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionRequest {
+    /// The member's public key for this server, `ed25519:<base64url>`.
+    pub key: String,
+    pub server_nonce: String,
+    /// The member's signature over the member message, base64url.
+    pub signature: String,
+    /// Becomes a member first when `key` is not one yet. Ignored for members.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub join: Option<JoinRequest>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JoinRequest {
+    /// The code from the invitation link.
+    pub invitation: String,
+    pub nickname: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Session {
+    /// Opaque bearer token for `Authorization: Bearer <token>`.
+    pub token: String,
+    /// Unix seconds. Sign in again before then; there is no refresh call.
+    #[ts(type = "number")]
+    pub expires_at: u64,
+    pub member: Member,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Member {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub nickname: String,
+    pub role: Role,
+    /// Unix seconds.
+    #[ts(type = "number")]
+    pub joined_at: u64,
+}
+
+/// Built-in roles, from most to least privileged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Role {
+    Owner,
+    Admin,
+    Moderator,
+    Member,
+    /// A role added by a newer server. Clients treat it as `member`.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
+}
+
+impl Role {
+    /// The name used on the wire and in storage.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Admin => "admin",
+            Self::Moderator => "moderator",
+            Self::Member | Self::Unknown => "member",
+        }
+    }
+
+    /// Parses a name produced by [`Role::as_str`].
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Owner, Self::Admin, Self::Moderator, Self::Member]
+            .into_iter()
+            .find(|role| role.as_str() == name)
+    }
+}
+
+/// Body of every error response.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ApiError {
+    pub error: ErrorCode,
+    /// English explanation for logs and developers; clients localize `error`.
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ErrorCode {
+    /// The request is malformed; `message` says how.
+    BadRequest,
+    /// The sign-in proof was rejected. Request a new challenge.
+    AuthenticationFailed,
+    /// The session token is missing, unknown or expired. Sign in again.
+    Unauthorized,
+    /// The key is valid but belongs to no member; join with an invitation.
+    NotAMember,
+    /// The invitation is unknown, expired, revoked or used up.
+    InvitationInvalid,
+    /// Nicknames are 1–32 characters, without invisible or text-direction ones.
+    InvalidNickname,
+    /// The server is overloaded; retry later.
+    Busy,
+    NotFound,
+    Internal,
+    /// A code added by a newer server.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roles_round_trip_through_their_names() {
+        for role in [Role::Owner, Role::Admin, Role::Moderator, Role::Member] {
+            assert_eq!(Role::from_name(role.as_str()), Some(role));
+            assert_eq!(
+                serde_json::to_value(role).unwrap(),
+                serde_json::Value::from(role.as_str())
+            );
+        }
+        assert_eq!(Role::from_name("root"), None);
+    }
+
+    #[test]
+    fn unknown_values_from_newer_servers_parse() {
+        let role: Role = serde_json::from_str(r#""streamer""#).unwrap();
+        let code: ErrorCode = serde_json::from_str(r#""slow_down""#).unwrap();
+        assert_eq!((role, code), (Role::Unknown, ErrorCode::Unknown));
+    }
+}

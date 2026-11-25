@@ -2,19 +2,11 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use partycast_identity::PublicKey;
-use partycast_protocol::{AccessMode, Discovery, PROTOCOL};
-use partycast_server::{Config, http, keys};
+use partycast_protocol::{Discovery, PROTOCOL};
+use partycast_server::{http, keys};
 use tower::ServiceExt;
 
-fn config(data_dir: &std::path::Path) -> Config {
-    Config {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        data_dir: data_dir.to_path_buf(),
-        server_name: "Os Amigos".into(),
-        livekit: None,
-        access: vec![AccessMode::Invite],
-    }
-}
+mod common;
 
 async fn get(state: http::AppState, path: &str) -> (StatusCode, Vec<u8>) {
     let request = Request::get(path).body(Body::empty()).unwrap();
@@ -35,14 +27,10 @@ async fn get(state: http::AppState, path: &str) -> (StatusCode, Vec<u8>) {
 #[tokio::test]
 async fn discovery_advertises_the_server_identity() {
     let dir = tempfile::tempdir().unwrap();
-    let config = config(dir.path());
-    let key = keys::load_or_create(dir.path()).unwrap();
+    let state = common::state(dir.path(), None);
+    let key = keys::load(dir.path()).unwrap();
 
-    let (status, body) = get(
-        http::AppState::new(&config, &key, None),
-        "/.well-known/partycast",
-    )
-    .await;
+    let (status, body) = get(state, "/.well-known/partycast").await;
 
     assert_eq!(status, StatusCode::OK);
     let discovery: Discovery = serde_json::from_slice(&body).unwrap();
@@ -60,12 +48,7 @@ async fn discovery_advertises_the_server_identity() {
 #[tokio::test]
 async fn health_check_responds() {
     let dir = tempfile::tempdir().unwrap();
-    let key = keys::load_or_create(dir.path()).unwrap();
-    let (status, body) = get(
-        http::AppState::new(&config(dir.path()), &key, None),
-        "/healthz",
-    )
-    .await;
+    let (status, body) = get(common::state(dir.path(), None), "/healthz").await;
     assert_eq!(
         (status, body.as_slice()),
         (StatusCode::OK, b"ok".as_slice())

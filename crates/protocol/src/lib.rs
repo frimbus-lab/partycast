@@ -8,8 +8,13 @@
 //! New optional fields and new enum variants are allowed; renaming, removing or
 //! changing the meaning of a field requires a new major version.
 
+mod auth;
 mod discovery;
 
+pub use auth::{
+    ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,
+    SessionRequest,
+};
 pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
 
 /// The protocol major versions this build implements.
@@ -17,3 +22,6 @@ pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };
 
 /// Path of the discovery document, relative to the server origin.
 pub const DISCOVERY_PATH: &str = "/.well-known/partycast";
+
+/// Prefix of every protocol v1 endpoint, relative to the server origin.
+pub const API_V1: &str = "/api/v1";

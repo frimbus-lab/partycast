@@ -119,8 +119,8 @@ server message = "partycast-server-proof-v1" LF origin LF fingerprint
 
 ## 7. Handshake
 
-The HTTP endpoints are specified with protocol v1. The cryptographic exchange
-is:
+The HTTP endpoints are specified in [`joining.md`](joining.md). The
+cryptographic exchange is:
 
 1. The client takes the **origin** from the invitation link (or, for a server
    already joined, from what it stored when joining). It sends every handshake

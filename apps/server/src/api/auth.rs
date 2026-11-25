@@ -1,0 +1,202 @@
+//! Sign-in (identity spec §7) and sessions. The flow is specified in
+//! `docs/spec/joining.md`.
+
+use axum::extract::{FromRequestParts, State};
+use axum::http::StatusCode;
+use axum::http::header::AUTHORIZATION;
+use axum::http::request::Parts;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use partycast_identity::{
+    AuthContext, Fingerprint, IdentityError, Origin, PublicKey, SigningKey, decode_signature,
+    encode_signature, sign_server_proof, verify_member_auth,
+};
+use partycast_protocol::{
+    Challenge, ChallengeRequest, JoinRequest, Member, Session, SessionRequest,
+};
+use rusqlite::{Connection, TransactionBehavior};
+
+use super::{ApiError, ApiJson};
+use crate::challenges::Pending;
+use crate::db::unix_time;
+use crate::http::AppState;
+use crate::{invitations, members, sessions, token};
+
+/// What the server signs with, and the origin and fingerprint it signs for.
+#[derive(Debug)]
+pub struct ServerIdentity {
+    origin: Origin,
+    fingerprint: Fingerprint,
+    key: SigningKey,
+}
+
+impl ServerIdentity {
+    pub fn new(origin: Origin, key: SigningKey) -> Self {
+        Self {
+            origin,
+            fingerprint: PublicKey::of(&key).fingerprint(),
+            key,
+        }
+    }
+
+    pub const fn fingerprint(&self) -> &Fingerprint {
+        &self.fingerprint
+    }
+
+    fn context(
+        &self,
+        server_nonce: &str,
+        client_nonce: &str,
+        issued_at: u64,
+    ) -> Result<AuthContext, IdentityError> {
+        let (origin, fingerprint) = (self.origin.clone(), self.fingerprint.clone());
+        AuthContext::new(origin, fingerprint, server_nonce, client_nonce, issued_at)
+    }
+}
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/auth/challenge", post(challenge))
+        .route("/auth/session", post(sign_in).delete(sign_out))
+        .route("/me", get(me))
+}
+
+async fn challenge(
+    State(state): State<AppState>,
+    ApiJson(request): ApiJson<ChallengeRequest>,
+) -> Result<Json<Challenge>, ApiError> {
+    let server_nonce = token::generate::<32>()?;
+    let issued_at = unix_time().unsigned_abs();
+    let context = state
+        .identity
+        .context(&server_nonce, &request.client_nonce, issued_at)
+        .map_err(|_| ApiError::bad_request("clientNonce must be base64url of 32 bytes"))?;
+    let proof = encode_signature(&sign_server_proof(&state.identity.key, &context));
+    let pending = Pending {
+        client_nonce: request.client_nonce,
+        issued_at,
+    };
+    if !state.challenges.insert(server_nonce.clone(), pending) {
+        return Err(ApiError::busy());
+    }
+    Ok(Json(Challenge {
+        server_nonce,
+        issued_at,
+        proof,
+    }))
+}
+
+async fn sign_in(
+    State(state): State<AppState>,
+    ApiJson(request): ApiJson<SessionRequest>,
+) -> Result<Json<Session>, ApiError> {
+    let key = verify(&state, &request).ok_or_else(ApiError::authentication_failed)?;
+    let join = request.join;
+    let now = unix_time();
+    let session = state
+        .db
+        .call(move |connection| start_session(connection, &key.to_string(), join, now))
+        .await?;
+    Ok(Json(session))
+}
+
+/// Checks the member's signature against a challenge this server issued. The
+/// challenge is consumed whether or not the check passes.
+fn verify(state: &AppState, request: &SessionRequest) -> Option<PublicKey> {
+    let pending = state.challenges.take(&request.server_nonce)?;
+    let key: PublicKey = request.key.parse().ok()?;
+    let signature = decode_signature(&request.signature).ok()?;
+    let context = state
+        .identity
+        .context(
+            &request.server_nonce,
+            &pending.client_nonce,
+            pending.issued_at,
+        )
+        .ok()?;
+    verify_member_auth(&key, &context, &signature).ok()?;
+    Some(key)
+}
+
+/// Signs in an existing member, or joins first with the invitation. One
+/// transaction, so a failed join neither spends the invitation nor leaves a
+/// member without a session.
+fn start_session(
+    connection: &mut Connection,
+    key: &str,
+    join: Option<JoinRequest>,
+    now: i64,
+) -> Result<Session, ApiError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let member = members::find_by_key(&transaction, key)?
+        .map_or_else(|| join_with(&transaction, key, join, now), Ok)?;
+    let (token, expires_at) = sessions::create(&transaction, key, now)?;
+    transaction.commit()?;
+    Ok(Session {
+        token,
+        expires_at: expires_at.unsigned_abs(),
+        member,
+    })
+}
+
+fn join_with(
+    connection: &Connection,
+    key: &str,
+    join: Option<JoinRequest>,
+    now: i64,
+) -> Result<Member, ApiError> {
+    let join = join.ok_or_else(ApiError::not_a_member)?;
+    let nickname =
+        members::normalize_nickname(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
+    let role = invitations::redeem(connection, &join.invitation, now)?
+        .ok_or_else(ApiError::invitation_invalid)?;
+    Ok(members::create(connection, &nickname, role, key, now)?)
+}
+
+async fn sign_out(
+    State(state): State<AppState>,
+    session: Authenticated,
+) -> Result<StatusCode, ApiError> {
+    state
+        .db
+        .call(move |connection| Ok::<_, ApiError>(sessions::delete(connection, &session.token)?))
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn me(session: Authenticated) -> Json<Member> {
+    Json(session.member)
+}
+
+/// Extracts the member behind `Authorization: Bearer <token>`, or rejects the
+/// request with `unauthorized`.
+#[derive(Debug)]
+pub struct Authenticated {
+    pub member: Member,
+    token: String,
+}
+
+impl FromRequestParts<AppState> for Authenticated {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let token = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.split_once(' '))
+            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+            .map(|(_, token)| token.trim())
+            .ok_or_else(ApiError::unauthorized)?
+            .to_owned();
+        let lookup = token.clone();
+        let member = state
+            .db
+            .call(move |connection| {
+                Ok::<_, ApiError>(sessions::authenticate(connection, &lookup, unix_time())?)
+            })
+            .await?
+            .ok_or_else(ApiError::unauthorized)?;
+        Ok(Self { member, token })
+    }
+}

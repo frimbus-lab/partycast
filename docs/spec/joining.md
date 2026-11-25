@@ -1,0 +1,101 @@
+# Joining and Sign-in
+
+**Status:** Draft, frozen with protocol v1.
+**Types:** [`crates/protocol/src/auth.rs`](../../crates/protocol/src/auth.rs),
+generated into [`packages/protocol`](../../packages/protocol).
+
+This document specifies invitation links and the HTTP endpoints that carry
+the handshake of the [identity specification](identity.md) §7. Paths are
+relative to the server origin. Bodies are JSON with camelCase names.
+
+The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
+
+## 1. Invitation links
+
+```text
+<origin>/i/<code>#<fingerprint>
+https://amigos.example.com/i/mfrggzdfmztwq2lk#pc1-kzdvvj2umnduyauf35o36k6kw462mujv
+```
+
+| Part          | Meaning                                                                                |
+| ------------- | -------------------------------------------------------------------------------------- |
+| `origin`      | The server origin as defined in identity §2. The client sends every request to it.     |
+| `code`        | The invitation code: opaque and case-insensitive, at most 64 ASCII letters and digits. |
+| `fingerprint` | The server fingerprint the client pins before signing in (identity §3).                |
+
+- The fingerprint is in the fragment, so browsers never send it to the
+  server and a server cannot alter it in transit.
+- Servers SHOULD generate codes with at least 80 bits of randomness and store
+  only their hashes.
+- A client given a link MUST reject it if the origin or fingerprint is
+  malformed, and MUST NOT sign in if the discovery document's fingerprint
+  differs from the link's.
+
+## 2. Sign-in
+
+### `POST /api/v1/auth/challenge`
+
+Request: `{ "clientNonce" }`, a fresh `b64u` of 32 random bytes.
+
+Response: `{ "serverNonce", "issuedAt", "proof" }`, where `proof` is the
+server's signature over the server message (identity §6). The client MUST
+verify `proof` with the pinned key before sending anything else.
+
+### `POST /api/v1/auth/session`
+
+Request:
+
+```json
+{
+  "key": "ed25519:…",
+  "serverNonce": "…",
+  "signature": "…",
+  "join": { "invitation": "mfrggzdfmztwq2lk", "nickname": "Ana" }
+}
+```
+
+`signature` is the member's signature over the member message. `join` is
+optional: a key that already belongs to a member signs in and `join` is
+ignored; any other key becomes a new member with the role the invitation
+grants. Nicknames are trimmed and MUST be 1 to 32 characters, at least one
+of them visible, with no control, format or other invisible characters
+(zero-width joiners and variation selectors inside emoji are allowed).
+
+A body that is not valid JSON of this shape is rejected with `bad_request`
+before the challenge is looked up, so it does not use the challenge.
+
+Response: `{ "token", "expiresAt", "member" }`. The token is opaque and lasts
+24 hours; clients sign in again to get a new one. Joining and the first
+session happen atomically: a failed join does not use the invitation.
+
+### Sessions
+
+Authenticated requests send `Authorization: Bearer <token>`; the scheme name
+is case-insensitive.
+
+| Endpoint                      | Result                             |
+| ----------------------------- | ---------------------------------- |
+| `GET /api/v1/me`              | The signed-in `member`             |
+| `DELETE /api/v1/auth/session` | Ends the session; `204 No Content` |
+
+## 3. Errors
+
+Every error response has the body `{ "error", "message" }`. Clients act on
+`error` and MUST treat unknown codes like `internal`; `message` is English
+text for developers.
+
+| Status | `error`                 | Meaning                                                          |
+| ------ | ----------------------- | ---------------------------------------------------------------- |
+| 400    | `bad_request`           | The body is malformed; `message` says how                        |
+| 400    | `invalid_nickname`      | The nickname breaks the rules above                              |
+| 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge |
+| 401    | `unauthorized`          | The session token is missing, unknown or expired                 |
+| 403    | `not_a_member`          | The key is valid but not a member; join with an invitation       |
+| 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up           |
+| 404    | `not_found`             | No such endpoint                                                 |
+| 405    | `bad_request`           | The endpoint does not support the method                         |
+| 500    | `internal`              | An unexpected server error; details are in the server log        |
+| 503    | `busy`                  | Too many sign-ins in progress; retry later                       |
+
+`authentication_failed` covers every verification failure, as identity §7
+requires.

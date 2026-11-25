@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 use figment::Figment;
 use figment::providers::{Env, Format, Toml};
+use partycast_identity::Origin;
 use partycast_protocol::AccessMode;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
 /// environment variables (`PARTYCAST_SERVER_NAME` sets `server_name`; `__`
@@ -18,6 +19,11 @@ pub struct Config {
     /// built-in TLS listener (later phase) or a reverse proxy, never directly.
     #[serde(default = "default_listen")]
     pub listen: SocketAddr,
+    /// The address members reach the server at, such as
+    /// `https://amigos.example.com`. Sign-in proofs and invitation links are
+    /// bound to it, so changing it invalidates every invitation.
+    #[serde(deserialize_with = "deserialize_origin")]
+    pub origin: Origin,
     /// Holds the server key and, later, the database and attachments.
     pub data_dir: PathBuf,
     /// Community name shown to people joining.
@@ -95,6 +101,16 @@ impl fmt::Debug for Secret {
     }
 }
 
+fn deserialize_origin<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Origin, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    text.parse().map_err(|_| {
+        serde::de::Error::custom(format!(
+            "`{text}` is not an origin like https://amigos.example.com \
+             (lowercase, no path or trailing slash; http only for localhost)"
+        ))
+    })
+}
+
 fn default_livekit_binary() -> PathBuf {
     PathBuf::from("livekit-server")
 }
@@ -128,7 +144,7 @@ impl Config {
     ///
     /// # Errors
     /// Fails when the file is missing or unreadable, a key is unknown, or a
-    /// required value (`data_dir`, `server_name`) is absent.
+    /// required value (`origin`, `data_dir`, `server_name`) is absent or invalid.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
         let mut figment = Figment::new();
         if let Some(path) = path {
@@ -158,7 +174,7 @@ mod tests {
         Jail::expect_with(|jail| {
             jail.create_file(
                 "partycast.toml",
-                "data_dir = \"data\"\nserver_name = \"File\"",
+                "origin = \"https://a.example\"\ndata_dir = \"data\"\nserver_name = \"File\"",
             )?;
             jail.set_env("PARTYCAST_CONFIG", "partycast.toml");
             jail.set_env("PARTYCAST_SERVER_NAME", "Env");
@@ -174,7 +190,7 @@ mod tests {
         Jail::expect_with(|jail| {
             jail.create_file(
                 "partycast.toml",
-                "data_dir = \"d\"\nserver_name = \"n\"\n[livekit]\nmode = \"external\"\n\
+                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n[livekit]\nmode = \"external\"\n\
                  url = \"http://livekit:7880\"\napi_key = \"k\"\napi_secret = \"hunter2\"",
             )?;
             let config =
@@ -199,7 +215,7 @@ mod tests {
         Jail::expect_with(|jail| {
             jail.create_file(
                 "partycast.toml",
-                "data_dir = \"d\"\nserver_name = \"n\"\nlisten_port = 1",
+                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\nlisten_port = 1",
             )?;
             assert!(Config::load(Some("partycast.toml".as_ref())).is_err());
             Ok(())

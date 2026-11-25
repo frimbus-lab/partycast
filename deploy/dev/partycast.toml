@@ -1,5 +1,6 @@
 # Local development configuration used by `mise run server:dev`.
 listen = "127.0.0.1:8480"
+origin = "http://localhost:8480"
 data_dir = ".data/dev"
 server_name = "PartyCast Dev"
 access = ["invite"]

@@ -5,38 +5,53 @@ use axum::response::Response;
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use partycast_identity::{PublicKey, SigningKey};
-use partycast_protocol::{DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
+use partycast_protocol::{API_V1, DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
 use tower_http::trace::TraceLayer;
 
 use crate::Config;
+use crate::api::{self, ServerIdentity};
+use crate::challenges::Challenges;
+use crate::db::Database;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 
-/// Shared, immutable request state.
+/// Shared request state.
 #[derive(Debug, Clone)]
 pub struct AppState {
     discovery: Arc<Discovery>,
     signaling: Option<SignalingProxy>,
+    pub(crate) db: Database,
+    pub(crate) identity: Arc<ServerIdentity>,
+    pub(crate) challenges: Arc<Challenges>,
 }
 
 impl AppState {
     /// `livekit_url` is LiveKit's base URL when media is enabled.
-    pub fn new(config: &Config, key: &SigningKey, livekit_url: Option<String>) -> Self {
+    pub fn new(
+        config: &Config,
+        key: SigningKey,
+        db: Database,
+        livekit_url: Option<String>,
+    ) -> Self {
         let signaling = livekit_url.map(SignalingProxy::new);
         Self {
-            discovery: Arc::new(discovery_document(config, key, signaling.is_some())),
+            discovery: Arc::new(discovery_document(config, &key, signaling.is_some())),
             signaling,
+            db,
+            identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
+            challenges: Arc::default(),
         }
     }
 
     pub fn fingerprint(&self) -> &str {
-        &self.discovery.server.fingerprint
+        self.identity.fingerprint().as_str()
     }
 }
 
 pub fn router(state: AppState) -> Router {
     let mut router = Router::new()
         .route(DISCOVERY_PATH, get(discovery))
-        .route("/healthz", get(|| async { "ok" }));
+        .route("/healthz", get(|| async { "ok" }))
+        .nest(API_V1, api::router());
     if state.signaling.is_some() {
         router = router
             .route(SIGNALING_PATH, any(signaling))
