@@ -69,7 +69,7 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: mise run test:electron-crypto
       # No keyring on the runner: the app must report an unprotected seed.
-      - run: xvfb-run -a mise run test:desktop
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop
         env:
           PARTYCAST_EXPECT_SEED_PROTECTION: none
 

@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 
 import { app, BrowserWindow, dialog, session } from 'electron';
 
+import { allowScreenCapture } from './capture';
 import { DeviceIdentity } from './identity';
 import { registerIpc } from './ipc';
 import {
@@ -41,7 +42,8 @@ if (!app.requestSingleInstanceLock()) {
 
 async function start(): Promise<void> {
   serveRenderer(join(import.meta.dirname, '../renderer'));
-  hardenSession(session.defaultSession, allowedOrigins);
+  hardenSession(session.defaultSession, rendererOrigin, allowedOrigins);
+  allowScreenCapture(session.defaultSession, rendererOrigin);
   const identity = await DeviceIdentity.load(join(app.getPath('userData'), 'device-seed.json'));
   registerIpc(identity, rendererOrigin);
   createMainWindow();

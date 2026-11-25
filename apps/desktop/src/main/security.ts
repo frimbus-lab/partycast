@@ -78,13 +78,27 @@ function notFound(): Response {
   return new Response('Not found', { status: 404 });
 }
 
+/** Permissions the app's own pages may use; every other permission is denied. */
+const APP_PERMISSIONS = new Set(['display-capture']);
+
 /**
- * Denies every permission and every network request outside `allowedOrigins`.
- * Joined servers are added to the allowlist as the client learns them.
+ * Denies every permission except `APP_PERMISSIONS` for `appOrigin`, and every network
+ * request outside `allowedOrigins`. Joined servers are added to the allowlist as the
+ * client learns them.
  */
-export function hardenSession(session: Session, allowedOrigins: readonly string[]): void {
-  session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  session.setPermissionCheckHandler(() => false);
+export function hardenSession(
+  session: Session,
+  appOrigin: string,
+  allowedOrigins: readonly string[],
+): void {
+  const granted = (permission: string, url: string | undefined) =>
+    APP_PERMISSIONS.has(permission) && url !== undefined && originOf(url) === appOrigin;
+  session.setPermissionRequestHandler((_contents, permission, callback, details) =>
+    callback(granted(permission, details.requestingUrl)),
+  );
+  session.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
+    granted(permission, requestingOrigin),
+  );
   session.webRequest.onBeforeRequest((details, callback) => {
     const { protocol: scheme } = new URL(details.url);
     const allowed = LOCAL_SCHEMES.has(scheme) || allowedOrigins.includes(originOf(details.url));

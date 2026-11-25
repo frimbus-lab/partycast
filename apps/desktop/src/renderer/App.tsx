@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { IdentityStatus } from '../shared/api';
+import { StreamCheck } from './StreamCheck';
 
 type Load<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed' };
 
@@ -19,6 +20,7 @@ export function App() {
       <h1>PartyCast</h1>
       <p className="muted">Development preview</p>
       <IdentityNotice identity={identity} />
+      <StreamCheck />
     </main>
   );
 }

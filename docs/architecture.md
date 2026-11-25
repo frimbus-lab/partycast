@@ -82,7 +82,8 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 - The renderer is sandboxed, context-isolated and has no Node.js access. It is
   served from `app://renderer` with a strict Content Security Policy and no
   remote code.
-- The main process denies every permission, navigation, pop-up and webview,
+- The main process denies every permission except screen capture for the
+  app's own pages, and every navigation, pop-up and webview,
   and blocks every network request outside an allowlist of the app itself and
   the servers the user has joined.
 - IPC handlers accept calls only from the app's own origin and validate every
