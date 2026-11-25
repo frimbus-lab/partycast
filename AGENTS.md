@@ -47,8 +47,10 @@ Track the latest stable releases, subject to a three-day release-age window
 (`minimumReleaseAge` in `pnpm-workspace.yaml`, mirrored by Renovate). When a
 release is too new, pin the newest version that has aged, rather than adding an
 exclusion. npm versions live in the pnpm catalog; Rust versions live in the
-workspace `Cargo.toml`. Cargo has no release-age check of its own, so confirm a
-crate version's publish date on crates.io before adding or bumping it.
+workspace `Cargo.toml`. Cargo has no release-age setting, so `mise run
+lint:age` (part of `check`) fails when `Cargo.lock` gains a crate release
+younger than the window; this includes transitive dependencies, so pin them
+back with `cargo update -p <crate> --precise <version>`.
 Tool versions are pinned in `mise.toml` under the same window. A crate whose
 license `deny.toml` does not allow needs a maintainer's review before it lands.
 

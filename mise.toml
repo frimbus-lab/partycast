@@ -89,9 +89,13 @@ run = "scripts/scan-secrets.sh"
 description = "Lint and security-audit the GitHub Actions workflows"
 run = ["actionlint", "zizmor --persona=pedantic ."]
 
+[tasks."lint:age"]
+description = "Fail if Cargo.lock adds a crate release younger than the three-day window"
+run = "node scripts/check-crate-age.mjs"
+
 [tasks."lint:security"]
 description = "Run the supply-chain, secret and workflow security checks"
-depends = ["lint:deny", "lint:secrets", "lint:actions"]
+depends = ["lint:deny", "lint:age", "lint:secrets", "lint:actions"]
 
 [tasks."lint:typos"]
 description = "Check spelling in code and docs (_typos.toml)"
