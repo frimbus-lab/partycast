@@ -1,0 +1,84 @@
+import { createServer, type RequestListener, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { fetchNetwork } from './network';
+
+let server: Server | undefined;
+
+afterEach(async () => {
+  server?.closeAllConnections();
+  await new Promise((resolve) => server?.close(resolve) ?? resolve(undefined));
+  server = undefined;
+});
+
+/** A real HTTP server on a free loopback port, answering with `listener`. */
+async function serve(listener: RequestListener): Promise<string> {
+  server = createServer(listener);
+  await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return `http://127.0.0.1:${port}`;
+}
+
+const network = fetchNetwork({ timeoutMs: 1_000, maxBodyBytes: 1_024 });
+
+describe('fetchNetwork', () => {
+  it('sends JSON and parses JSON responses of any status', async () => {
+    const origin = await serve((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        response.writeHead(request.method === 'POST' ? 403 : 200, {
+          'content-type': 'application/json',
+        });
+        response.end(
+          JSON.stringify({ method: request.method, type: request.headers['content-type'], body }),
+        );
+      });
+    });
+    expect(await network.get(`${origin}/a`)).toEqual({
+      status: 200,
+      body: { method: 'GET', body: '' },
+    });
+    expect(await network.post(`${origin}/a`, { clientNonce: 'x' })).toEqual({
+      status: 403,
+      body: { method: 'POST', type: 'application/json', body: '{"clientNonce":"x"}' },
+    });
+  });
+
+  it('returns redirects without following them', async () => {
+    const origin = await serve((_request, response) => {
+      response.writeHead(302, { location: 'https://elsewhere.example/' });
+      response.end();
+    });
+    expect(await network.get(`${origin}/.well-known/partycast`)).toEqual({
+      status: 302,
+      body: undefined,
+    });
+  });
+
+  it('reads bodies that are not JSON, or too large, as undefined', async () => {
+    const origin = await serve((request, response) => {
+      response.end(request.url === '/large' ? `"${'a'.repeat(4_096)}"` : '<html></html>');
+    });
+    expect(await network.get(`${origin}/html`)).toEqual({ status: 200, body: undefined });
+    expect(await network.get(`${origin}/large`)).toEqual({ status: 200, body: undefined });
+  });
+
+  it('rejects when the server does not answer in time', async () => {
+    const origin = await serve(() => {
+      // Never answers.
+    });
+    await expect(network.get(origin)).rejects.toThrow();
+  });
+
+  it('rejects when nothing listens', async () => {
+    const origin = await serve(() => undefined);
+    await new Promise((resolve) => server?.close(resolve));
+    server = undefined;
+    await expect(network.get(origin)).rejects.toThrow();
+  });
+});

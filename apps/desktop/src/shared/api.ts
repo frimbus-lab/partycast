@@ -1,5 +1,9 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
+import type { InvitationPreview, Result, ServerSession, ServerSummary } from './servers';
+
+export type * from './servers';
+
 /** How the device master seed is protected at rest. */
 export type SeedProtection = 'os' | 'none';
 
@@ -14,9 +18,43 @@ export interface DesktopApi {
     /** The `ed25519:` public key this device presents to the server with `fingerprint`. */
     memberPublicKey(fingerprint: string): Promise<string>;
   };
+  /**
+   * Servers this device has joined. The main process signs in, pins fingerprints and
+   * keeps the network allowlist; the renderer gets session tokens to call each server.
+   */
+  readonly servers: {
+    list(): Promise<readonly ServerSummary[]>;
+    /** Parses an invitation link and checks the server against its pinned fingerprint. */
+    inspect(link: string): Promise<Result<InvitationPreview>>;
+    /**
+     * Joins with an invitation link (or signs in, for a member) and saves the server. A link
+     * the app did not receive from the operating system needs the user's confirmation in a
+     * native dialog first.
+     */
+    join(link: string, nickname: string): Promise<Result<ServerSession>>;
+    /** A new session on a server this device has joined. */
+    signIn(origin: string): Promise<Result<ServerSession>>;
+    /**
+     * Removes a joined server and its pin, after the user confirms in a native dialog, so
+     * an invitation with a new fingerprint can be joined. The server keeps the membership.
+     */
+    forget(origin: string): Promise<Result<null>>;
+    /** The latest invitation link opened with the app, once; `null` when there is none. */
+    takeInvitation(): Promise<string | null>;
+    /** Calls `listener` with each invitation link opened while the app runs. */
+    onInvitation(listener: (link: string) => void): () => void;
+  };
 }
 
 export const IpcChannel = {
   identityStatus: 'identity:status',
   memberPublicKey: 'identity:member-public-key',
+  serversList: 'servers:list',
+  serversInspect: 'servers:inspect',
+  serversJoin: 'servers:join',
+  serversSignIn: 'servers:sign-in',
+  serversForget: 'servers:forget',
+  invitationTake: 'invitation:take',
+  /** Main to renderer: an invitation is waiting for `invitationTake`. */
+  invitationAvailable: 'invitation:available',
 } as const;

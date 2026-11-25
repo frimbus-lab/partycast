@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
 
-import { deriveMemberSeed, publicKeyString, signingKeyFromSeed } from '@partycast/identity';
+import type { AuthContext } from '@partycast/identity';
 import { safeStorage } from 'electron';
 
 import type { SeedProtection } from '../shared/api';
+import { type MemberSignature, memberPublicKey, signMemberContext } from './member-keys';
+import { readOptionalFile, writePrivateFile } from './private-file';
 import { parseStoredSeed, type StoredSeed } from './seed-file';
 
 const SEED_BYTES = 32;
@@ -38,7 +38,15 @@ export class DeviceIdentity {
 
   /** Throws `TypeError` if `fingerprint` is not a server fingerprint. */
   memberPublicKey(fingerprint: string): string {
-    return publicKeyString(signingKeyFromSeed(deriveMemberSeed(this.seed, fingerprint)));
+    return memberPublicKey(this.seed, fingerprint);
+  }
+
+  /**
+   * Signs the member message for `context` with the key derived for `context.server`.
+   * Only the public key and the signature leave this object, never the seed.
+   */
+  signAuth(context: AuthContext): MemberSignature {
+    return signMemberContext(this.seed, context);
   }
 }
 
@@ -55,16 +63,8 @@ async function osProtectionAvailable(): Promise<boolean> {
 }
 
 async function readStoredSeed(file: string): Promise<StoredSeed | undefined> {
-  let text: string;
-  try {
-    text = await readFile(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return undefined;
-    }
-    throw error;
-  }
-  return parseStoredSeed(text, file);
+  const text = await readOptionalFile(file);
+  return text === undefined ? undefined : parseStoredSeed(text, file);
 }
 
 /** Decrypts the seed; `upgrade` asks for a rewrite (rotated key, or a keystore appeared). */
@@ -97,9 +97,6 @@ async function writeSeed(file: string, seed: Uint8Array): Promise<SeedProtection
         ? (await safeStorage.encryptStringAsync(encoded)).toString('base64')
         : encoded,
   };
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-  const temporary = `${file}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(stored)}\n`, { mode: 0o600 });
-  await rename(temporary, file);
+  await writePrivateFile(file, `${JSON.stringify(stored)}\n`);
   return protection;
 }

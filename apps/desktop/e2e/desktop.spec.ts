@@ -1,31 +1,24 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { _electron as electron, expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-const MAIN = join(import.meta.dirname, '../out/main/index.js');
+import { removeProfile, temporaryProfile, withApp as withAppOn } from './support';
+
 const SERVER_A = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
 const SERVER_B = `pc1-${'a'.repeat(32)}`;
 
 let userData: string;
 
 test.beforeEach(async () => {
-  userData = await mkdtemp(join(tmpdir(), 'partycast-e2e-'));
+  userData = await temporaryProfile();
 });
 
 test.afterEach(async () => {
-  await rm(userData, { recursive: true, force: true });
+  await removeProfile(userData);
 });
 
-async function withApp<T>(run: (page: Page) => Promise<T>): Promise<T> {
-  const app = await electron.launch({ args: [MAIN, `--user-data-dir=${userData}`] });
-  try {
-    return await run(await app.firstWindow());
-  } finally {
-    await app.close();
-  }
-}
+const withApp = <T>(run: (page: Page) => Promise<T>) => withAppOn(userData, run);
 
 const memberKey = (page: Page, fingerprint: string) =>
   page.evaluate((fp) => window.partycast.identity.memberPublicKey(fp), fingerprint);

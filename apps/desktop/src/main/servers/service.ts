@@ -1,0 +1,167 @@
+// What the renderer may ask of the main process about servers: inspect an invitation,
+// join, sign in again, forget, list. Everything that needs a key or widens the network
+// allowlist happens here, never in the renderer (ADR 0008). The renderer is untrusted, so
+// joining needs a user action the main process can attribute: a link the operating
+// system delivered, or the user's answer to a native confirmation.
+
+import type { InvitationPreview, Result, ServerSession, ServerSummary } from '../../shared/servers';
+import type { Confirmations } from './confirmations';
+import { formatInvitation, type Invitation, parseInvitation } from './invitation';
+import type { ServerNetwork } from './network';
+import type { RateLimit } from './rate-limit';
+import type { ServerEntry, ServerRegistry } from './registry';
+import { failure } from './result';
+import {
+  authenticate,
+  type DiscoveredServer,
+  discover,
+  type MemberSigner,
+  type SignedIn,
+  signIn,
+} from './sign-in';
+
+/** The part of the network allowlist the service changes. */
+export interface ServerAllowlist {
+  addServer(origin: string): void;
+  removeServer(origin: string): void;
+}
+
+export interface ServerServiceOptions {
+  readonly registry: ServerRegistry;
+  readonly network: ServerNetwork;
+  readonly sign: MemberSigner;
+  readonly allowlist: ServerAllowlist;
+  readonly confirm: Confirmations;
+  /** Whether the operating system delivered this web link to the app (a deep link). */
+  readonly openedByUser: (link: string) => boolean;
+  /** Limits `inspect`, which makes the main process contact any origin the renderer names. */
+  readonly inspectLimit: RateLimit;
+  /** Unix seconds. */
+  readonly now: () => number;
+}
+
+export class ServerService {
+  constructor(private readonly options: ServerServiceOptions) {}
+
+  list(): ServerSummary[] {
+    return this.options.registry.list().map(summary);
+  }
+
+  /** The server behind `link`, checked against the link's fingerprint. Signs nothing. */
+  async inspect(link: string): Promise<Result<InvitationPreview>> {
+    const invitation = parseInvitation(link);
+    if (!invitation) {
+      return failure('invalid_link');
+    }
+    if (!this.options.inspectLimit.take()) {
+      return failure('rate_limited');
+    }
+    const server = await discover(this.options.network, invitation);
+    if (!server.ok) {
+      return server;
+    }
+    const { origin, fingerprint } = invitation;
+    const pinnedFingerprint = this.options.registry.get(origin)?.fingerprint ?? null;
+    const joined = pinnedFingerprint === fingerprint;
+    return {
+      ok: true,
+      value: { origin, fingerprint, name: server.value.name, joined, pinnedFingerprint },
+    };
+  }
+
+  /**
+   * Joins with `link`; a device that is already a member just signs in. Never re-pins an
+   * origin: a different fingerprint is a `pin_conflict` until the server is forgotten.
+   */
+  async join(link: string, nickname: string): Promise<Result<ServerSession>> {
+    const invitation = parseInvitation(link);
+    if (!invitation) {
+      return failure('invalid_link');
+    }
+    const previous = this.options.registry.get(invitation.origin);
+    if (previous && previous.fingerprint !== invitation.fingerprint) {
+      return failure('pin_conflict');
+    }
+    const server = await discover(this.options.network, invitation);
+    if (!server.ok) {
+      return server;
+    }
+    if (!previous && !(await this.approved(invitation, server.value))) {
+      return failure('cancelled');
+    }
+    const join = { invitation: invitation.code, nickname };
+    const { network, sign } = this.options;
+    const signedIn = await authenticate(network, invitation, server.value, sign, join);
+    return signedIn.ok ? this.register(invitation, previous, signedIn.value) : signedIn;
+  }
+
+  /** A new session on a server this device has joined. */
+  async signIn(origin: string): Promise<Result<ServerSession>> {
+    const entry = this.options.registry.get(origin);
+    if (!entry) {
+      return failure('not_joined');
+    }
+    const signedIn = await signIn(this.options.network, entry, this.options.sign);
+    return signedIn.ok ? { ok: true, value: session(entry, signedIn.value) } : signedIn;
+  }
+
+  /** Removes a joined server and its pin once the user confirms, and blocks it again. */
+  async forget(origin: string): Promise<Result<null>> {
+    const entry = this.options.registry.get(origin);
+    if (!entry) {
+      return failure('not_joined');
+    }
+    if (!(await this.options.confirm.forget(summary(entry)))) {
+      return failure('cancelled');
+    }
+    try {
+      await this.options.registry.remove(origin);
+    } catch (error) {
+      console.error('Could not save the server registry', error);
+      return failure('unexpected');
+    }
+    this.options.allowlist.removeServer(origin);
+    return { ok: true, value: null };
+  }
+
+  /** A link the operating system delivered is the user's act; any other needs a yes. */
+  private approved(invitation: Invitation, server: DiscoveredServer): Promise<boolean> {
+    if (this.options.openedByUser(formatInvitation(invitation))) {
+      return Promise.resolve(true);
+    }
+    const { origin, fingerprint } = invitation;
+    return this.options.confirm.join({ name: server.name, origin, fingerprint });
+  }
+
+  /** Saves the server, then opens the allowlist to it, before the renderer gets a token. */
+  private async register(
+    invitation: Invitation,
+    previous: ServerEntry | undefined,
+    signedIn: SignedIn,
+  ): Promise<Result<ServerSession>> {
+    const entry: ServerEntry = {
+      origin: invitation.origin,
+      fingerprint: invitation.fingerprint,
+      key: signedIn.server.key,
+      name: signedIn.server.name,
+      addedAt: previous?.addedAt ?? this.options.now(),
+    };
+    try {
+      await this.options.registry.save(entry);
+    } catch (error) {
+      // The server has the membership; joining again with the same link signs in.
+      console.error('Could not save the server registry', error);
+      return failure('unexpected');
+    }
+    this.options.allowlist.addServer(entry.origin);
+    return { ok: true, value: session(entry, signedIn) };
+  }
+}
+
+function summary({ origin, fingerprint, name, addedAt }: ServerEntry): ServerSummary {
+  return { origin, fingerprint, name, addedAt };
+}
+
+function session(entry: ServerEntry, { session }: SignedIn): ServerSession {
+  return { server: summary(entry), ...session };
+}

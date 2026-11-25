@@ -32,6 +32,24 @@ https://amigos.example.com/i/mfrggzdfmztwq2lk#pc1-kzdvvj2umnduyauf35o36k6kw462mu
   malformed, and MUST NOT sign in if the discovery document's fingerprint
   differs from the link's.
 
+### App links
+
+A server MAY also offer the same invitation as an app link, which opens the
+installed app directly:
+
+```text
+partycast://<host>[:<port>]/i/<code>#<fingerprint>
+partycast://amigos.example.com/i/mfrggzdfmztwq2lk#pc1-kzdvvj2umnduyauf35o36k6kw462mujv
+```
+
+- The origin is that of the URL `https://<host>[:<port>]`, or
+  `http://<host>[:<port>]` when the host is a loopback host (identity §2), as
+  a WHATWG URL parser computes it. The client MUST reject the link unless
+  that origin is valid under identity §2.
+- The code and fingerprint are those of the web link, under the same rules.
+- A client MUST reject a link of either form with user information, a query,
+  or any path other than `/i/<code>`.
+
 ## 2. Sign-in
 
 ### `POST /api/v1/auth/challenge`

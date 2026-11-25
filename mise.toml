@@ -96,7 +96,7 @@ run = "scripts/check-file-size.sh"
 
 [tasks."lint:shell"]
 description = "Run shellcheck on the repository scripts"
-run = "shellcheck scripts/*.sh"
+run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh"
 
 [tasks.lint]
 description = "Run every linter"
@@ -161,6 +161,10 @@ run = [
   "pnpm --filter @partycast/desktop build",
   "pnpm --filter @partycast/desktop test:e2e",
 ]
+
+[tasks."test:desktop-server"]
+description = "Join a release partycast-server from the desktop app's production build (Linux needs a display, e.g. xvfb-run)"
+run = "scripts/desktop-server-e2e.sh"
 
 [tasks."test:electron-crypto"]
 description = "Run the identity vectors inside Electron's Node.js runtime, which uses BoringSSL"

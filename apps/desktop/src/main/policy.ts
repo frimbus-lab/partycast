@@ -6,8 +6,24 @@ import { extname, resolve, sep } from 'node:path';
 /** Origin the packaged renderer is served from. See ADR 0008. */
 export const APP_ORIGIN = 'app://renderer';
 
+/**
+ * Where the renderer may open HTTP and WebSocket connections: any secure origin, and plain
+ * `http`/`ws` only on loopback hosts, as identity spec §2 allows. CSP cannot name the
+ * servers the user joins at runtime, so this is deliberately wide. The real gate is the
+ * network allowlist in `security.ts`, which cancels every request to an origin the user
+ * has not joined; the CSP only keeps plain-text connections off the network. (CSP has no
+ * wildcard for IPv4 addresses, so of 127.0.0.0/8 only 127.0.0.1 is listed.)
+ */
+export const CONNECT_SOURCES = [
+  "'self'",
+  'https:',
+  'wss:',
+  ...['localhost', '127.0.0.1', '[::1]'].flatMap((host) => [`http://${host}:*`, `ws://${host}:*`]),
+];
+
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
+  `connect-src ${CONNECT_SOURCES.join(' ')}`,
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data: blob:",
@@ -86,7 +102,7 @@ export function isPermissionGranted(
 }
 
 /** Whether a network request to `url` may proceed: local schemes and allowlisted origins only. */
-export function isRequestAllowed(url: string, allowedOrigins: readonly string[]): boolean {
+export function isRequestAllowed(url: string, allowedOrigins: ReadonlySet<string>): boolean {
   const { protocol: scheme } = new URL(url);
-  return LOCAL_SCHEMES.has(scheme) || allowedOrigins.includes(originOf(url));
+  return LOCAL_SCHEMES.has(scheme) || allowedOrigins.has(originOf(url));
 }

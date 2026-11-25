@@ -72,6 +72,8 @@ TypeScript:
   Playwright, each with its own temporary `--user-data-dir`, so they never
   touch a real profile. Visual scenarios use Playwright screenshots; review
   every changed screenshot before updating a baseline.
+- `mise run test:desktop-server` also starts a release `partycast-server` on
+  a free loopback port and joins it from the app through `window.partycast`.
 
 ## Code standards
 

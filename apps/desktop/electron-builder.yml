@@ -20,3 +20,7 @@ linux:
   target: AppImage
   category: Network
   executableName: partycast
+# Invitation app links (docs/spec/joining.md §1); the app also registers itself at start.
+protocols:
+  - name: PartyCast invitation
+    schemes: [partycast]

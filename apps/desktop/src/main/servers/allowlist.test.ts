@@ -1,0 +1,71 @@
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect, it } from 'vitest';
+
+import { APP_ORIGIN, CONNECT_SOURCES, CONTENT_SECURITY_POLICY } from '../policy';
+import { serverOrigin } from '../test-support/arbitraries';
+import { NetworkAllowlist, realtimeOrigin } from './allowlist';
+
+const path = fc.webPath();
+
+describe('NetworkAllowlist', () => {
+  test.prop([serverOrigin, path])(
+    'allows a joined server and its realtime socket',
+    (origin, rest) => {
+      const allowlist = new NetworkAllowlist([APP_ORIGIN]);
+      expect(allowlist.allows(`${origin}${rest}`)).toBe(false);
+      allowlist.addServer(origin);
+      expect(allowlist.allows(`${origin}${rest}`)).toBe(true);
+      expect(allowlist.allows(`${realtimeOrigin(origin)}/api/v1/realtime`)).toBe(true);
+      expect(allowlist.allows(`${APP_ORIGIN}/index.html`)).toBe(true);
+    },
+  );
+
+  test.prop([serverOrigin, path])('blocks a server again once it is forgotten', (origin, rest) => {
+    const allowlist = new NetworkAllowlist([APP_ORIGIN]);
+    allowlist.addServer(origin);
+    allowlist.removeServer(origin);
+    expect(allowlist.allows(`${origin}${rest}`)).toBe(false);
+    expect(allowlist.allows(`${realtimeOrigin(origin)}/api/v1/realtime`)).toBe(false);
+    expect(allowlist.allows(`${APP_ORIGIN}/index.html`)).toBe(true);
+  });
+
+  test.prop([serverOrigin, serverOrigin])('allows no other server', (joined, other) => {
+    fc.pre(joined !== other);
+    const allowlist = new NetworkAllowlist([]);
+    allowlist.addServer(joined);
+    expect(allowlist.allows(`${other}/api/v1/me`)).toBe(false);
+    expect(allowlist.allows(`${realtimeOrigin(other)}/api/v1/realtime`)).toBe(false);
+  });
+
+  it('pairs each scheme with its WebSocket scheme, keeping host and port', () => {
+    expect(realtimeOrigin('https://amigos.example.com')).toBe('wss://amigos.example.com');
+    expect(realtimeOrigin('http://localhost:8480')).toBe('ws://localhost:8480');
+    expect(realtimeOrigin('http://[::1]:1')).toBe('ws://[::1]:1');
+  });
+});
+
+describe('connect-src (ADR 0008)', () => {
+  it('is part of the policy', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain(`connect-src ${CONNECT_SOURCES.join(' ')};`);
+  });
+
+  it('allows secure origins and loopback plain text only', () => {
+    expect(CONNECT_SOURCES).toEqual([
+      "'self'",
+      'https:',
+      'wss:',
+      'http://localhost:*',
+      'ws://localhost:*',
+      'http://127.0.0.1:*',
+      'ws://127.0.0.1:*',
+      'http://[::1]:*',
+      'ws://[::1]:*',
+    ]);
+  });
+
+  it('keeps scripts, styles and everything else local', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
+    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self';");
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/unsafe-|\s(\*|http:|ws:)[\s;]/);
+  });
+});

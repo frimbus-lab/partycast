@@ -3,39 +3,12 @@
 # drives join, chat and reconnect against it with the protocol client, then
 # checks its idle memory. Linux only: memory is read from /proc.
 set -euo pipefail
+# shellcheck source=scripts/lib/release-server.sh
+source "$(dirname "$0")/lib/release-server.sh"
 
 max_rss_kib=$((50 * 1024))
-port="${PARTYCAST_SMOKE_PORT:-18480}"
-origin="http://localhost:${port}"
-
-cargo build --locked --release -p partycast-server --bin partycast-server --example protocol_client
-server=target/release/partycast-server
-client=target/release/examples/protocol_client
-
-work="$(mktemp -d)"
-log="${work}/server.log"
-pid=""
-cleanup() {
-  if [ -n "${pid}" ]; then
-    kill "${pid}" 2>/dev/null || true
-    wait "${pid}" 2>/dev/null || true
-  fi
-  rm -rf "${work}"
-}
-trap cleanup EXIT
-
-export PARTYCAST_LISTEN="127.0.0.1:${port}"
-export PARTYCAST_ORIGIN="${origin}"
-export PARTYCAST_DATA_DIR="${work}/data"
 export PARTYCAST_SERVER_NAME="Smoke test"
-
-"${server}" serve >"${log}" 2>&1 &
-pid=$!
-for _ in $(seq 1 50); do
-  if curl -fsS "${origin}/healthz" >/dev/null 2>&1; then break; fi
-  sleep 0.1
-done
-curl -fsS "${origin}/healthz" >/dev/null || { cat "${log}"; exit 1; }
+start_release_server "${PARTYCAST_SMOKE_PORT:-18480}"
 
 link="$("${server}" invite create --role owner)"
 "${client}" "${link}" || { cat "${log}"; exit 1; }

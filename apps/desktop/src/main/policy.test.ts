@@ -42,13 +42,13 @@ describe('originOf', () => {
 
 describe('isRequestAllowed (ADR 0008: default deny)', () => {
   test.prop([httpUrl])('blocks every origin that is not allowlisted', (url) => {
-    expect(isRequestAllowed(url, [APP_ORIGIN, 'https://amigos.example.com:8443'])).toBe(
+    expect(isRequestAllowed(url, new Set([APP_ORIGIN, 'https://amigos.example.com:8443']))).toBe(
       originOf(url) === 'https://amigos.example.com:8443',
     );
   });
 
   test.prop([httpUrl])('allows any path on an allowlisted origin', (url) => {
-    expect(isRequestAllowed(url, [originOf(url)])).toBe(true);
+    expect(isRequestAllowed(url, new Set([originOf(url)]))).toBe(true);
   });
 
   it.each([
@@ -57,12 +57,12 @@ describe('isRequestAllowed (ADR 0008: default deny)', () => {
     'blob:app://renderer/1b4e28ba',
     'devtools://devtools/bundled/inspector.html',
   ])('allows the local URL %s', (url) => {
-    expect(isRequestAllowed(url, [])).toBe(true);
+    expect(isRequestAllowed(url, new Set())).toBe(true);
   });
 
   it('allows the dev server hot-reload socket only when allowlisted', () => {
-    expect(isRequestAllowed('ws://localhost:5173/', [])).toBe(false);
-    expect(isRequestAllowed('ws://localhost:5173/', ['ws://localhost:5173'])).toBe(true);
+    expect(isRequestAllowed('ws://localhost:5173/', new Set())).toBe(false);
+    expect(isRequestAllowed('ws://localhost:5173/', new Set(['ws://localhost:5173']))).toBe(true);
   });
 });
 

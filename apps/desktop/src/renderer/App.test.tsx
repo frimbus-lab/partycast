@@ -4,10 +4,21 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DesktopApi, IdentityStatus } from '../shared/api';
 import { App } from './App';
 
+const unused = () => Promise.reject(new Error('not used'));
+
 /** A test double of the preload bridge, the renderer's only way to the main process. */
 function stubBridge(status: () => Promise<IdentityStatus>): void {
   const api: DesktopApi = {
-    identity: { status, memberPublicKey: () => Promise.reject(new Error('not used')) },
+    identity: { status, memberPublicKey: unused },
+    servers: {
+      list: unused,
+      inspect: unused,
+      join: unused,
+      signIn: unused,
+      forget: unused,
+      takeInvitation: unused,
+      onInvitation: () => () => undefined,
+    },
   };
   vi.stubGlobal('partycast', api);
 }

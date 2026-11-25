@@ -3,26 +3,39 @@ import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import type { DeviceIdentity } from './identity';
 import { originOf } from './policy';
+import type { ServerHandlers } from './servers/handlers';
 
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
-export function registerIpc(identity: DeviceIdentity, trustedOrigin: string): void {
-  const assertTrusted = (event: IpcMainInvokeEvent) => {
-    const url = event.senderFrame?.url;
-    if (!url || originOf(url) !== trustedOrigin) {
-      throw new Error('IPC from an untrusted frame');
-    }
+export function registerIpc(
+  identity: DeviceIdentity,
+  servers: ServerHandlers,
+  trustedOrigin: string,
+): void {
+  const handle = (channel: string, handler: (...args: unknown[]) => unknown) => {
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      assertTrusted(event, trustedOrigin);
+      return handler(...args);
+    });
   };
 
-  ipcMain.handle(IpcChannel.identityStatus, (event): IdentityStatus => {
-    assertTrusted(event);
-    return { protection: identity.protection };
-  });
-
-  ipcMain.handle(IpcChannel.memberPublicKey, (event, fingerprint: unknown): string => {
-    assertTrusted(event);
+  handle(IpcChannel.identityStatus, (): IdentityStatus => ({ protection: identity.protection }));
+  handle(IpcChannel.memberPublicKey, (fingerprint) => {
     if (typeof fingerprint !== 'string') {
       throw new TypeError('Fingerprint must be a string');
     }
     return identity.memberPublicKey(fingerprint);
   });
+  handle(IpcChannel.serversList, () => servers.list());
+  handle(IpcChannel.serversInspect, (link) => servers.inspect(link));
+  handle(IpcChannel.serversJoin, (link, nickname) => servers.join(link, nickname));
+  handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
+  handle(IpcChannel.serversForget, (origin) => servers.forget(origin));
+  handle(IpcChannel.invitationTake, () => servers.takeInvitation());
+}
+
+function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {
+  const url = event.senderFrame?.url;
+  if (!url || originOf(url) !== trustedOrigin) {
+    throw new Error('IPC from an untrusted frame');
+  }
 }

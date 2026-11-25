@@ -1,0 +1,57 @@
+// The server API as the renderer calls it over IPC. The renderer is untrusted, so every
+// argument is checked here, and every failure comes back as a `Result`, never a throw.
+
+import { isOrigin } from '@partycast/identity';
+
+import type { InvitationPreview, Result, ServerSession, ServerSummary } from '../../shared/servers';
+import { MAX_LINK_LENGTH } from './invitation';
+import type { InvitationInbox } from './invitation-inbox';
+import { failure } from './result';
+import type { ServerService } from './service';
+
+/** Longer nicknames are refused unread; the server allows 32 characters. */
+const MAX_NICKNAME_LENGTH = 256;
+
+export interface ServerHandlers {
+  list(): readonly ServerSummary[];
+  inspect(link: unknown): Promise<Result<InvitationPreview>>;
+  join(link: unknown, nickname: unknown): Promise<Result<ServerSession>>;
+  signIn(origin: unknown): Promise<Result<ServerSession>>;
+  forget(origin: unknown): Promise<Result<null>>;
+  takeInvitation(): string | null;
+}
+
+export function serverHandlers(service: ServerService, inbox: InvitationInbox): ServerHandlers {
+  return {
+    list: () => service.list(),
+    inspect: (link) =>
+      isText(link, MAX_LINK_LENGTH) ? settle(service.inspect(link)) : invalidRequest(),
+    join: (link, nickname) =>
+      isText(link, MAX_LINK_LENGTH) && isText(nickname, MAX_NICKNAME_LENGTH)
+        ? settle(service.join(link, nickname))
+        : invalidRequest(),
+    signIn: (origin) => (isOriginText(origin) ? settle(service.signIn(origin)) : invalidRequest()),
+    forget: (origin) => (isOriginText(origin) ? settle(service.forget(origin)) : invalidRequest()),
+    takeInvitation: () => inbox.take(),
+  };
+}
+
+function isOriginText(value: unknown): value is string {
+  return typeof value === 'string' && isOrigin(value);
+}
+
+function isText(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && value.length <= maxLength;
+}
+
+function invalidRequest(): Promise<Result<never>> {
+  return Promise.resolve(failure('invalid_request'));
+}
+
+/** The service never rejects by design; if it does, the renderer still gets a `Result`. */
+function settle<T>(result: Promise<Result<T>>): Promise<Result<T>> {
+  return result.catch((error: unknown) => {
+    console.error('Server request failed', error);
+    return failure('unexpected');
+  });
+}

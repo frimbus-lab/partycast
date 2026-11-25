@@ -28,14 +28,15 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       // Modules that import Electron, and entry points, run only in the e2e suite.
       exclude: [
-        'src/main/{capture,identity,index,ipc,security}.ts',
+        'src/main/{capture,deep-links,dialogs,identity,index,ipc,security}.ts',
+        'src/main/test-support/**',
         'src/preload/**',
         'src/renderer/main.tsx',
         'src/renderer/test-setup.ts',
         '**/*.d.ts',
       ],
       reporter: ['text', 'html'],
-      thresholds: { lines: 56, branches: 68, functions: 57, statements: 55 },
+      thresholds: { lines: 86, branches: 89, functions: 88, statements: 86 },
     },
   },
 });

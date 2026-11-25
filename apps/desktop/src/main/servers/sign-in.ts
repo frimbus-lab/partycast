@@ -1,0 +1,152 @@
+// The client side of the sign-in handshake (identity spec §7, joining spec §2), run in
+// the main process. Nothing is signed until the server has matched the pinned
+// fingerprint and proved, over a fresh client nonce, that it holds the pinned key.
+
+import { randomBytes } from 'node:crypto';
+
+import { type AuthContext, verifyServerProof } from '@partycast/identity';
+import { API_V1, DISCOVERY_PATH, type JoinRequest } from '@partycast/protocol';
+
+import type { Result } from '../../shared/servers';
+import type { MemberSignature } from '../member-keys';
+import {
+  type DecodedSession,
+  decodeChallenge,
+  decodeDiscovery,
+  decodeErrorCode,
+  decodeSession,
+} from './decode';
+import type { JsonResponse, ServerNetwork } from './network';
+import { keyMatches } from './registry';
+import { failure, success } from './result';
+
+/** The protocol major version this client implements. */
+export const CLIENT_PROTOCOL = 1;
+
+/** Where to sign in, and the fingerprint the server must have. */
+export interface Pin {
+  readonly origin: string;
+  readonly fingerprint: string;
+}
+
+/** A server whose discovery document matched its pin. */
+export interface DiscoveredServer {
+  readonly name: string;
+  /** The server's public key; its fingerprint is the pinned one. */
+  readonly key: string;
+}
+
+/** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
+export type MemberSigner = (context: AuthContext) => MemberSignature;
+
+export interface SignedIn {
+  readonly server: DiscoveredServer;
+  readonly session: DecodedSession;
+}
+
+/**
+ * Fetches the discovery document and checks it against `pin` (discovery spec, client
+ * checks): the fingerprint first, then the protocol range.
+ */
+export async function discover(
+  network: ServerNetwork,
+  pin: Pin,
+): Promise<Result<DiscoveredServer>> {
+  const response = await reach(() => network.get(`${pin.origin}${DISCOVERY_PATH}`));
+  if (!response.ok) {
+    return response;
+  }
+  const discovery =
+    response.value.status === 200 ? decodeDiscovery(response.value.body) : undefined;
+  if (!discovery) {
+    return failure('not_partycast');
+  }
+  const { server, protocol } = discovery;
+  if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
+    return failure('fingerprint_mismatch');
+  }
+  if (protocol.min > CLIENT_PROTOCOL || protocol.max < CLIENT_PROTOCOL) {
+    const update = protocol.min > CLIENT_PROTOCOL ? 'app' : 'server';
+    return { ok: false, reason: 'incompatible', update };
+  }
+  return success({ name: server.name, key: server.key });
+}
+
+/** Runs the whole handshake and returns a session; `join` makes a new key a member. */
+export async function signIn(
+  network: ServerNetwork,
+  pin: Pin,
+  sign: MemberSigner,
+  join?: JoinRequest,
+): Promise<Result<SignedIn>> {
+  const server = await discover(network, pin);
+  return server.ok ? authenticate(network, pin, server.value, sign, join) : server;
+}
+
+/**
+ * The handshake after `discover` accepted `server`: challenge, proof, signature, session.
+ * Callers that must ask the user first run `discover`, ask, then call this.
+ */
+export async function authenticate(
+  network: ServerNetwork,
+  pin: Pin,
+  server: DiscoveredServer,
+  sign: MemberSigner,
+  join?: JoinRequest,
+): Promise<Result<SignedIn>> {
+  const context = await challenge(network, pin, server.key);
+  if (!context.ok) {
+    return context;
+  }
+  const { key, signature } = sign(context.value);
+  const request = { key, serverNonce: context.value.serverNonce, signature, ...(join && { join }) };
+  const response = await reach(() => network.post(`${pin.origin}${API_V1}/auth/session`, request));
+  if (!response.ok) {
+    return response;
+  }
+  const session = response.value.status === 200 ? decodeSession(response.value.body) : undefined;
+  return session ? success({ server, session }) : serverFailure(response.value);
+}
+
+/** Requests a challenge with a fresh client nonce and verifies the server's proof. */
+async function challenge(
+  network: ServerNetwork,
+  pin: Pin,
+  serverKey: string,
+): Promise<Result<AuthContext>> {
+  const clientNonce = randomBytes(32).toString('base64url');
+  const response = await reach(() =>
+    network.post(`${pin.origin}${API_V1}/auth/challenge`, { clientNonce }),
+  );
+  if (!response.ok) {
+    return response;
+  }
+  const decoded = response.value.status === 200 ? decodeChallenge(response.value.body) : undefined;
+  if (!decoded) {
+    return serverFailure(response.value);
+  }
+  const { serverNonce, issuedAt, proof } = decoded;
+  const context = {
+    origin: pin.origin,
+    server: pin.fingerprint,
+    serverNonce,
+    clientNonce,
+    issuedAt,
+  };
+  return verifyServerProof(serverKey, context, proof) ? success(context) : failure('proof_invalid');
+}
+
+/** A response, or `unreachable` when none arrived. */
+async function reach(request: () => Promise<JsonResponse>): Promise<Result<JsonResponse>> {
+  try {
+    return success(await request());
+  } catch {
+    return failure('unreachable');
+  }
+}
+
+/** The server's error code, or `unexpected` for an answer the protocol does not allow. */
+function serverFailure(response: JsonResponse): Result<never> {
+  const code = response.status >= 400 ? decodeErrorCode(response.body) : undefined;
+  return failure(code ?? 'unexpected');
+}

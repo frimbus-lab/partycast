@@ -227,6 +227,9 @@ importers:
       '@partycast/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@partycast/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@partycast/testing':
         specifier: workspace:*
         version: link:../../packages/testing

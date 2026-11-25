@@ -27,6 +27,10 @@ read those keys, reach other servers, or run code outside its sandbox.
   narrowly in the change that introduces it.
 - **IPC:** handlers accept calls only from frames on the app's own origin and
   validate every argument.
+- **User intent:** joining a server, which widens the allowlist, needs a user
+  action the main process can attribute: an invitation link the operating
+  system delivered, or the user's answer to a native dialog. A pinned
+  fingerprint changes only after the user forgets the server the same way.
 - **Keys:** the device master seed is created and used only in the main
   process. It is encrypted with the OS keystore through Electron
   `safeStorage`. Where no keystore exists (Linux without a keyring), the seed

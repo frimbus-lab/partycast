@@ -15,11 +15,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --project app",
+    "test:e2e:server": "playwright test --project server"
   },
   "devDependencies": {
     "@fast-check/vitest": "catalog:",
     "@partycast/identity": "workspace:*",
+    "@partycast/protocol": "workspace:*",
     "@partycast/testing": "workspace:*",
     "@playwright/test": "1.65.1",
     "@testing-library/dom": "10.4.2",
