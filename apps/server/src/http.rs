@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Request, State};
+use axum::http::HeaderName;
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::{Json, Router};
@@ -14,6 +15,7 @@ use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
 use crate::challenges::Challenges;
 use crate::db::Database;
+use crate::limits::{Client, Limit, Limiter};
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
 
@@ -26,6 +28,8 @@ pub struct AppState {
     pub(crate) identity: Arc<ServerIdentity>,
     pub(crate) challenges: Arc<Challenges>,
     pub(crate) hub: Arc<Hub>,
+    limits: Arc<Limiter>,
+    pub(crate) client_ip_header: Option<HeaderName>,
 }
 
 impl AppState {
@@ -44,7 +48,16 @@ impl AppState {
             identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
             challenges: Arc::default(),
             hub: Arc::default(),
+            limits: Arc::default(),
+            client_ip_header: config.client_ip_header(),
         }
+    }
+
+    /// Takes one request from `client`'s allowance under `limit`.
+    pub(crate) fn limit(&self, limit: Limit, client: Client) -> Result<(), ApiError> {
+        self.limits
+            .check(limit, client)
+            .map_err(ApiError::rate_limited)
     }
 
     /// Runs a change and publishes its events while still holding the

@@ -84,18 +84,23 @@ Every error response has the body `{ "error", "message" }`. Clients act on
 `error` and MUST treat unknown codes like `internal`; `message` is English
 text for developers.
 
-| Status | `error`                 | Meaning                                                          |
-| ------ | ----------------------- | ---------------------------------------------------------------- |
-| 400    | `bad_request`           | The body is malformed; `message` says how                        |
-| 400    | `invalid_nickname`      | The nickname breaks the rules above                              |
-| 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge |
-| 401    | `unauthorized`          | The session token is missing, unknown or expired                 |
-| 403    | `not_a_member`          | The key is valid but not a member; join with an invitation       |
-| 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up           |
-| 404    | `not_found`             | No such endpoint                                                 |
-| 405    | `bad_request`           | The endpoint does not support the method                         |
-| 500    | `internal`              | An unexpected server error; details are in the server log        |
-| 503    | `busy`                  | Too many sign-ins in progress; retry later                       |
+| Status | `error`                 | Meaning                                                           |
+| ------ | ----------------------- | ----------------------------------------------------------------- |
+| 400    | `bad_request`           | The body is malformed; `message` says how                         |
+| 400    | `invalid_nickname`      | The nickname breaks the rules above                               |
+| 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge  |
+| 401    | `unauthorized`          | The session token is missing, unknown or expired                  |
+| 403    | `not_a_member`          | The key is valid but not a member; join with an invitation        |
+| 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up            |
+| 404    | `not_found`             | No such endpoint                                                  |
+| 405    | `bad_request`           | The endpoint does not support the method                          |
+| 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |
+| 500    | `internal`              | An unexpected server error; details are in the server log         |
+| 503    | `busy`                  | Too many sign-ins in progress; retry later                        |
 
 `authentication_failed` covers every verification failure, as identity §7
 requires.
+
+Servers rate-limit sign-in per client address and changes per member. A
+`429` response carries `Retry-After` in seconds; clients wait at least that
+long before retrying.

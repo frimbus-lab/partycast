@@ -4,17 +4,18 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{get, patch, put};
 use axum::{Json, Router};
-use partycast_protocol::{EditMessage, Message, SendMessage, ServerFrame};
+use partycast_protocol::{AuditAction, EditMessage, Message, SendMessage, ServerFrame};
 use rusqlite::Connection;
 use serde::Deserialize;
 
 use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, current_role};
 use crate::db::unix_time;
 use crate::http::AppState;
+use crate::limits::{Client, Limit};
 use crate::messages::{self, Page};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
-use crate::{channels, text};
+use crate::{audit, channels, text};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -65,6 +66,7 @@ async fn send(
     ApiPath(channel_id): ApiPath<u64>,
     ApiJson(request): ApiJson<SendMessage>,
 ) -> Result<(StatusCode, Json<Message>), ApiError> {
+    state.limit(Limit::Message, Client::Member(session.member.id))?;
     if !text::is_valid_message(&request.content) {
         return Err(ApiError::invalid_message());
     }
@@ -113,6 +115,7 @@ async fn edit(
     ApiPath(id): ApiPath<u64>,
     ApiJson(request): ApiJson<EditMessage>,
 ) -> Result<Json<Message>, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
     if !text::is_valid_message(&request.content) {
         return Err(ApiError::invalid_message());
     }
@@ -138,6 +141,10 @@ async fn remove(
     session: Authenticated,
     ApiPath(id): ApiPath<u64>,
 ) -> Result<StatusCode, ApiError> {
+    // Moderators are not limited here, so they can keep up with a spammer.
+    if session.require(Permission::ManageMessages).is_err() {
+        state.limit(Limit::Change, Client::Member(session.member.id))?;
+    }
     let member_id = session.member.id;
     state
         .write(move |connection, hub| {
@@ -149,6 +156,9 @@ async fn remove(
                 return Err(ApiError::forbidden());
             }
             messages::delete(&transaction, id)?;
+            if author_id != Some(member_id) {
+                record_moderation(&transaction, member_id, id, author_id)?;
+            }
             transaction.commit()?;
             hub.broadcast(|seq| ServerFrame::MessageDeleted {
                 seq,
@@ -166,6 +176,7 @@ async fn react(
     session: Authenticated,
     ApiPath((id, emoji)): ApiPath<(u64, String)>,
 ) -> Result<StatusCode, ApiError> {
+    state.limit(Limit::Reaction, Client::Member(session.member.id))?;
     change_reaction(&state, session.member.id, id, emoji, true).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -175,6 +186,7 @@ async fn unreact(
     session: Authenticated,
     ApiPath((id, emoji)): ApiPath<(u64, String)>,
 ) -> Result<StatusCode, ApiError> {
+    state.limit(Limit::Reaction, Client::Member(session.member.id))?;
     change_reaction(&state, session.member.id, id, emoji, false).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -208,6 +220,23 @@ async fn change_reaction(
             Ok(message)
         })
         .await
+}
+
+/// Records a moderator deleting someone else's message.
+fn record_moderation(
+    connection: &Connection,
+    moderator: u64,
+    message_id: u64,
+    author_id: Option<u64>,
+) -> rusqlite::Result<()> {
+    let author = author_id.map(|author| author.to_string());
+    let change = audit::Change {
+        actor: Some(moderator),
+        action: AuditAction::MessageDeleted,
+        target: Some(message_id),
+        detail: author.as_deref(),
+    };
+    audit::record(connection, change, unix_time())
 }
 
 /// Tells every client about an edited message or changed reactions.

@@ -59,6 +59,9 @@ always describes its current state.
 
 ## 3. Closing
 
+Too many connection attempts from one address are refused before the
+upgrade with HTTP `429 rate_limited` and `Retry-After`.
+
 | Code | Meaning                                                               |
 | ---- | --------------------------------------------------------------------- |
 | 4001 | The token is invalid or expired, or the session ended. Sign in again. |

@@ -261,7 +261,8 @@ async fn concurrent_changes_arrive_in_commit_order() {
     let ana = server.member(Role::Member, 1, "Ana").await;
     let bia = server.member(Role::Member, 2, "Bia").await;
     let (mut watcher, _) = connect(address, &ana, Value::Null).await;
-    for round in 0..20 {
+    // Stays within the burst of the message rate limit.
+    for round in 0..8 {
         let message = say(&server, &ana, &format!("round {round}")).await;
         assert_eq!(next(&mut watcher).await["type"], "messageCreated");
         assert_eq!(next(&mut watcher).await["type"], "readStateUpdated");

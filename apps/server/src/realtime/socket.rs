@@ -5,15 +5,17 @@ use std::time::Duration;
 
 use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use partycast_protocol::{ClientFrame, Cursor, Member, ServerFrame, close};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
 
 use super::hub::{Event, Hub, Subscription};
+use crate::api::ClientIp;
 use crate::db::unix_time;
 use crate::http::AppState;
+use crate::limits::{Client, Limit};
 use crate::{channels, sessions};
 
 /// How long a new connection may take to send `hello`.
@@ -35,7 +37,14 @@ const GOING_AWAY: u16 = 1001;
 /// Why a connection ends: the peer left, or the server closes it with a code.
 type End = Option<(u16, &'static str)>;
 
-pub async fn upgrade(State(state): State<AppState>, ws: WebSocketUpgrade) -> Response {
+pub async fn upgrade(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    ws: WebSocketUpgrade,
+) -> Response {
+    if let Err(error) = state.limit(Limit::Connect, Client::address(ip)) {
+        return error.into_response();
+    }
     ws.max_message_size(MAX_FRAME)
         .on_upgrade(move |socket| run(state, socket))
 }
@@ -102,7 +111,7 @@ async fn serve(
     let mut heartbeat = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
     heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut closing = state.hub.closing();
-    let mut client = Client {
+    let mut client = Peer {
         state,
         member_id,
         token,
@@ -168,7 +177,7 @@ async fn forward(
 }
 
 /// The signed-in client on the other end, as the event loop tracks it.
-struct Client<'a> {
+struct Peer<'a> {
     state: &'a AppState,
     member_id: u64,
     token: &'a str,
@@ -176,7 +185,7 @@ struct Client<'a> {
     typed_at: Option<Instant>,
 }
 
-impl Client<'_> {
+impl Peer<'_> {
     async fn receive(&mut self, frame: Option<Result<WsMessage, axum::Error>>) -> Result<(), End> {
         let Some(Ok(frame)) = frame else {
             return Err(None);

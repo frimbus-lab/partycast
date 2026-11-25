@@ -12,16 +12,18 @@ use partycast_identity::{
     encode_signature, sign_server_proof, verify_member_auth,
 };
 use partycast_protocol::{
-    Challenge, ChallengeRequest, JoinRequest, Member, ServerFrame, Session, SessionRequest,
+    AuditAction, Challenge, ChallengeRequest, JoinRequest, Member, ServerFrame, Session,
+    SessionRequest,
 };
 use rusqlite::{Connection, TransactionBehavior};
 
-use super::{ApiError, ApiJson};
+use super::{ApiError, ApiJson, ClientIp};
 use crate::challenges::Pending;
 use crate::db::unix_time;
 use crate::http::AppState;
+use crate::limits::{Client, Limit};
 use crate::permissions::{self, Permission};
-use crate::{invitations, members, sessions, text, token};
+use crate::{audit, invitations, members, sessions, text, token};
 
 /// What the server signs with, and the origin and fingerprint it signs for.
 #[derive(Debug)]
@@ -69,8 +71,10 @@ pub fn routes() -> Router<AppState> {
 
 async fn challenge(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     ApiJson(request): ApiJson<ChallengeRequest>,
 ) -> Result<Json<Challenge>, ApiError> {
+    state.limit(Limit::SignIn, Client::address(ip))?;
     let server_nonce = token::generate::<32>()?;
     let issued_at = unix_time().unsigned_abs();
     let context = state
@@ -94,8 +98,10 @@ async fn challenge(
 
 async fn sign_in(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     ApiJson(request): ApiJson<SessionRequest>,
 ) -> Result<Json<Session>, ApiError> {
+    state.limit(Limit::SignIn, Client::address(ip))?;
     let key = verify(&state, &request).ok_or_else(ApiError::authentication_failed)?;
     let join = request.join;
     let now = unix_time();
@@ -163,7 +169,15 @@ fn join_with(
     let nickname = text::normalize_name(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
     let role = invitations::redeem(connection, &join.invitation, now)?
         .ok_or_else(ApiError::invitation_invalid)?;
-    Ok(members::create(connection, &nickname, role, key, now)?)
+    let member = members::create(connection, &nickname, role, key, now)?;
+    let change = audit::Change {
+        actor: Some(member.id),
+        action: AuditAction::MemberJoined,
+        target: Some(member.id),
+        detail: Some(role.as_str()),
+    };
+    audit::record(connection, change, now)?;
+    Ok(member)
 }
 
 async fn sign_out(

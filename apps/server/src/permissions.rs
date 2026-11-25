@@ -14,6 +14,8 @@ pub enum Permission {
     ManageInvitations,
     /// Change the roles of members ranked below oneself.
     ManageMembers,
+    /// Read the audit log.
+    ViewAuditLog,
 }
 
 /// Owner 3, admin 2, moderator 1, member 0. Unknown roles rank as members.
@@ -30,9 +32,10 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
     let needed = match permission {
         Permission::CreateInvitations => Role::Member,
         Permission::ManageMessages => Role::Moderator,
-        Permission::ManageChannels | Permission::ManageInvitations | Permission::ManageMembers => {
-            Role::Admin
-        }
+        Permission::ManageChannels
+        | Permission::ManageInvitations
+        | Permission::ManageMembers
+        | Permission::ViewAuditLog => Role::Admin,
     };
     rank(role) >= rank(needed)
 }

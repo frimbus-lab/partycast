@@ -8,7 +8,12 @@ mod error;
 mod messages;
 
 use axum::Router;
-use axum::extract::{FromRequest, FromRequestParts};
+use std::convert::Infallible;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts};
+use axum::http::HeaderName;
+use axum::http::request::Parts;
 
 pub use auth::{Authenticated, ServerIdentity};
 pub use error::ApiError;
@@ -27,6 +32,65 @@ pub fn router() -> Router<AppState> {
         .route("/realtime", axum::routing::get(crate::realtime::upgrade))
         .fallback(|| async { ApiError::not_found() })
         .method_not_allowed_fallback(|| async { ApiError::method_not_allowed() })
+}
+
+/// The client's address: from the configured proxy header when present,
+/// otherwise the connection's. Rate limits key on it.
+#[derive(Debug, Clone, Copy)]
+pub struct ClientIp(pub IpAddr);
+
+impl FromRequestParts<AppState> for ClientIp {
+    type Rejection = Infallible;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> impl Future<Output = Result<Self, Infallible>> + Send {
+        let peer = parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ConnectInfo(address)| address.ip());
+        // Only a proxy on this host or the private network can vouch for a
+        // client; anyone else could write the header themselves.
+        let forwarded = state
+            .client_ip_header
+            .as_ref()
+            .filter(|_| peer.is_none_or(|address| is_internal(&address)))
+            .and_then(|name| forwarded_ip(parts, name));
+        let address = forwarded
+            .or(peer)
+            .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+        std::future::ready(Ok(Self(address)))
+    }
+}
+
+/// The address in `header`. A proxy appends the address it saw to a list, so
+/// the last one is the one it vouches for.
+fn forwarded_ip(parts: &Parts, header: &HeaderName) -> Option<IpAddr> {
+    // The last line too: a proxy may add its own line after the client's.
+    let value = parts
+        .headers
+        .get_all(header)
+        .iter()
+        .next_back()?
+        .to_str()
+        .ok()?;
+    value.rsplit(',').next()?.trim().parse().ok()
+}
+
+/// Loopback, private or link-local: where a reverse proxy for this server runs.
+fn is_internal(address: &IpAddr) -> bool {
+    match address {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+        IpAddr::V6(v6) => {
+            v6.is_loopback()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| is_internal(&IpAddr::V4(v4)))
+        }
+    }
 }
 
 /// `axum::Json` whose rejections are [`ApiError`] bodies like every other error.

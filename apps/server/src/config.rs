@@ -3,6 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+use axum::http::HeaderName;
 use figment::Figment;
 use figment::providers::{Env, Format, Toml};
 use partycast_identity::Origin;
@@ -34,6 +35,14 @@ pub struct Config {
     /// How new members may join.
     #[serde(default = "default_access")]
     pub access: Vec<AccessMode>,
+    /// Header a reverse proxy puts the client's address in, such as
+    /// `X-Real-IP` or `CF-Connecting-IP`; for `X-Forwarded-For` the last
+    /// address is used. Absent: the connecting address, which behind a proxy
+    /// is the proxy's, so rate limits would be shared by everyone. The header
+    /// is trusted only from loopback and private addresses, where the proxy
+    /// runs; from anywhere else it is ignored.
+    #[serde(default)]
+    pub client_ip_header: Option<String>,
 }
 
 /// Where the LiveKit media server comes from. Clients always reach its signaling
@@ -152,10 +161,21 @@ impl Config {
         }
         // `PARTYCAST_CONFIG` names the file itself and is read by the CLI.
         let env = Env::prefixed("PARTYCAST_").split("__").ignore(&["config"]);
-        figment
+        let config: Self = figment
             .merge(env)
             .extract()
-            .context("invalid configuration")
+            .context("invalid configuration")?;
+        if let Some(name) = &config.client_ip_header {
+            HeaderName::from_bytes(name.as_bytes())
+                .with_context(|| format!("client_ip_header `{name}` is not a header name"))?;
+        }
+        Ok(config)
+    }
+
+    /// The parsed `client_ip_header`. [`Config::load`] has validated it.
+    pub fn client_ip_header(&self) -> Option<HeaderName> {
+        let name = self.client_ip_header.as_ref()?;
+        HeaderName::from_bytes(name.as_bytes()).ok()
     }
 }
 

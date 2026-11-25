@@ -1,6 +1,7 @@
 //! PartyCast server library. The `partycast-server` binary is a thin CLI over it.
 
 pub mod api;
+pub mod audit;
 pub mod challenges;
 pub mod channels;
 pub mod config;
@@ -8,6 +9,7 @@ pub mod db;
 pub mod http;
 pub mod invitations;
 pub mod keys;
+pub mod limits;
 pub mod livekit;
 pub mod members;
 pub mod messages;
@@ -59,8 +61,9 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
 /// Serves HTTP until a shutdown signal, then closes realtime connections.
 async fn run_http(listener: TcpListener, state: http::AppState) -> anyhow::Result<()> {
     let router = http::router(state.clone());
+    let service = router.into_make_service_with_connect_info::<std::net::SocketAddr>();
     let closer = state.clone();
-    let served = axum::serve(listener, router)
+    let served = axum::serve(listener, service)
         .with_graceful_shutdown(async move {
             shutdown_signal().await;
             closer.shut_down();
@@ -102,7 +105,13 @@ pub async fn invite(
     let db = db::Database::open_existing(&config.data_dir)?;
     let now = db::unix_time();
     let (_, code) = db
-        .call(move |connection| invitations::create(connection, &invitation, None, now))
+        .call(move |connection| {
+            let transaction = connection.transaction()?;
+            let (created, code) = invitations::create(&transaction, &invitation, None, now)?;
+            audit::record(&transaction, invitations::created(&created, None), now)?;
+            transaction.commit()?;
+            Ok::<_, anyhow::Error>((created, code))
+        })
         .await?;
     let fingerprint = partycast_identity::PublicKey::of(&key).fingerprint();
     Ok(invitations::link(&config.origin, &code, &fingerprint))

@@ -31,6 +31,7 @@ pub fn config(data_dir: &Path) -> Config {
         server_name: "Os Amigos".into(),
         livekit: None,
         access: vec![AccessMode::Invite],
+        client_ip_header: None,
     }
 }
 

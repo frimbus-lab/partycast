@@ -5,6 +5,8 @@
 
 export type { AccessMode } from './generated/AccessMode';
 export type { ApiError } from './generated/ApiError';
+export type { AuditAction } from './generated/AuditAction';
+export type { AuditEntry } from './generated/AuditEntry';
 export type { Challenge } from './generated/Challenge';
 export type { ChallengeRequest } from './generated/ChallengeRequest';
 export type { Channel } from './generated/Channel';

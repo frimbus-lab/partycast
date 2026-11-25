@@ -24,6 +24,7 @@ roles below it may.
 | Delete a message                            | member      | One's own; moderators delete anyone's              |
 | Create, rename, reorder and delete channels | admin       |                                                    |
 | List and revoke invitations                 | admin       |                                                    |
+| Read the audit log                          | admin       |                                                    |
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
 
 An additional owner can only be made from the host's command line
@@ -31,25 +32,26 @@ An additional owner can only be made from the host's command line
 
 ## 2. Endpoints
 
-| Endpoint                                  | Body → response                              |
-| ----------------------------------------- | -------------------------------------------- |
-| `GET /members`                            | → `Member[]`                                 |
-| `PATCH /members/{id}`                     | `UpdateMember` → `Member`                    |
-| `GET /invitations`                        | → usable `Invitation[]`, newest first        |
-| `POST /invitations`                       | `CreateInvitation` → `201 CreatedInvitation` |
-| `DELETE /invitations/{id}`                | → `204`                                      |
-| `GET /channels`                           | → `Channel[]` in display order               |
-| `POST /channels`                          | `CreateChannel` → `201 Channel`, placed last |
-| `PATCH /channels/{id}`                    | `UpdateChannel` → `Channel`                  |
-| `DELETE /channels/{id}`                   | → `204`; its messages are deleted            |
-| `GET /channels/{id}/messages`             | → `Message[]`, oldest first (see §3)         |
-| `POST /channels/{id}/messages`            | `SendMessage` → `201 Message`                |
-| `PATCH /messages/{id}`                    | `EditMessage` → `Message`                    |
-| `DELETE /messages/{id}`                   | → `204`                                      |
-| `PUT /messages/{id}/reactions/{emoji}`    | → `204`; adding one twice changes nothing    |
-| `DELETE /messages/{id}/reactions/{emoji}` | → `204`                                      |
-| `PUT /channels/{id}/read`                 | `MarkRead` → `204`                           |
-| `GET /read-states`                        | → `ReadState[]`, one per channel             |
+| Endpoint                                  | Body → response                                   |
+| ----------------------------------------- | ------------------------------------------------- |
+| `GET /members`                            | → `Member[]`                                      |
+| `PATCH /members/{id}`                     | `UpdateMember` → `Member`                         |
+| `GET /invitations`                        | → usable `Invitation[]`, newest first             |
+| `POST /invitations`                       | `CreateInvitation` → `201 CreatedInvitation`      |
+| `DELETE /invitations/{id}`                | → `204`                                           |
+| `GET /channels`                           | → `Channel[]` in display order                    |
+| `POST /channels`                          | `CreateChannel` → `201 Channel`, placed last      |
+| `PATCH /channels/{id}`                    | `UpdateChannel` → `Channel`                       |
+| `DELETE /channels/{id}`                   | → `204`; its messages are deleted                 |
+| `GET /channels/{id}/messages`             | → `Message[]`, oldest first (see §3)              |
+| `POST /channels/{id}/messages`            | `SendMessage` → `201 Message`                     |
+| `PATCH /messages/{id}`                    | `EditMessage` → `Message`                         |
+| `DELETE /messages/{id}`                   | → `204`                                           |
+| `PUT /messages/{id}/reactions/{emoji}`    | → `204`; adding one twice changes nothing         |
+| `DELETE /messages/{id}/reactions/{emoji}` | → `204`                                           |
+| `PUT /channels/{id}/read`                 | `MarkRead` → `204`                                |
+| `GET /read-states`                        | → `ReadState[]`, one per channel                  |
+| `GET /audit-log`                          | → `AuditEntry[]`, newest first; `before`, `limit` |
 
 `{emoji}` is percent-encoded: 1 to 16 characters without whitespace or
 control characters. A message holds at most 20 distinct emoji.
@@ -72,7 +74,20 @@ control characters. A message holds at most 20 distinct emoji.
   message: marking an older message read changes nothing. Sending a message marks the channel read up to it. `mentions`
   counts unread messages that mention the member.
 
-## 4. Errors
+## 4. Audit log
+
+Role changes, invitations created or revoked, channels created, changed or
+deleted, members joining, and moderators deleting others' messages are
+recorded with who acted, when, and on what. Entries are never edited.
+
+`GET /audit-log` returns entries newest first: `limit` is 1 to 100, default
+50, and `?before=<id>` continues from an entry. `targetId` is the member,
+invitation, channel or message acted on. `detail` is the new role for
+`roleChanged`, the invitation's role for `invitationCreated` and
+`memberJoined`, the channel's name for channel actions, and the author's id
+for `messageDeleted`.
+
+## 5. Errors
 
 | Status | `error`                | Meaning                                               |
 | ------ | ---------------------- | ----------------------------------------------------- |
@@ -80,3 +95,4 @@ control characters. A message holds at most 20 distinct emoji.
 | 400    | `invalid_message`      | The content breaks the rules in §3                    |
 | 403    | `forbidden`            | The member's role does not allow the action           |
 | 404    | `not_found`            | The member, channel, message or invitation is missing |
+| 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds   |

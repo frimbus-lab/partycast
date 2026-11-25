@@ -3,10 +3,10 @@
 
 use data_encoding::BASE32_NOPAD;
 use partycast_identity::{Fingerprint, Origin};
-use partycast_protocol::{Invitation, Role};
+use partycast_protocol::{AuditAction, Invitation, Role};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::token;
+use crate::{audit, token};
 
 const COLUMNS: &str = "id, role, uses, max_uses, expires_at, created_by, created_at";
 
@@ -55,6 +55,16 @@ pub fn create(
         from_row,
     )?;
     Ok((invitation, code))
+}
+
+/// The audit entry for a new invitation.
+pub fn created(invitation: &Invitation, actor: Option<u64>) -> audit::Change<'static> {
+    audit::Change {
+        actor,
+        action: AuditAction::InvitationCreated,
+        target: Some(invitation.id),
+        detail: Some(invitation.role.as_str()),
+    }
 }
 
 /// Invitations that can still be used, newest first.

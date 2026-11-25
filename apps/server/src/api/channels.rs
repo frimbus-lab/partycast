@@ -5,15 +5,19 @@ use axum::http::StatusCode;
 use axum::routing::{get, patch, put};
 use axum::{Json, Router};
 use partycast_protocol::{
-    Channel, ChannelKind, CreateChannel, MarkRead, ReadState, ServerFrame, UpdateChannel,
+    AuditAction, Channel, ChannelKind, CreateChannel, MarkRead, ReadState, ServerFrame,
+    UpdateChannel,
 };
 
+use rusqlite::Connection;
+
 use super::{ApiError, ApiJson, ApiPath, Authenticated};
-use crate::channels;
 use crate::db::unix_time;
 use crate::http::AppState;
+use crate::limits::{Client, Limit};
 use crate::permissions::Permission;
 use crate::text;
+use crate::{audit, channels};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -39,16 +43,22 @@ async fn create(
     session: Authenticated,
     ApiJson(request): ApiJson<CreateChannel>,
 ) -> Result<(StatusCode, Json<Channel>), ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let actor = session.member.id;
     session.require(Permission::ManageChannels)?;
-    let name = text::normalize_name(&request.name).ok_or_else(ApiError::invalid_channel_name)?;
-    if request.kind == ChannelKind::Unknown {
-        return Err(ApiError::bad_request("unsupported channel kind"));
-    }
+    let name = new_channel_name(&request)?;
     let now = unix_time();
     let channel = state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
             let channel = channels::create(&transaction, &name, request.kind, now)?;
+            record(
+                &transaction,
+                actor,
+                AuditAction::ChannelCreated,
+                &channel,
+                now,
+            )?;
             transaction.commit()?;
             let created = channel.clone();
             hub.broadcast(|seq| ServerFrame::ChannelCreated {
@@ -65,22 +75,26 @@ async fn update(
     State(state): State<AppState>,
     session: Authenticated,
     ApiPath(id): ApiPath<u64>,
-    ApiJson(mut request): ApiJson<UpdateChannel>,
+    ApiJson(request): ApiJson<UpdateChannel>,
 ) -> Result<Json<Channel>, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let actor = session.member.id;
+    let now = unix_time();
     session.require(Permission::ManageChannels)?;
-    if request
-        .position
-        .is_some_and(|position| position > channels::MAX_POSITION)
-    {
-        return Err(ApiError::bad_request("position must be at most 65535"));
-    }
-    if let Some(name) = &request.name {
-        request.name = Some(text::normalize_name(name).ok_or_else(ApiError::invalid_channel_name)?);
-    }
+    let request = checked_update(request)?;
     let channel = state
         .write(move |connection, hub| {
-            let channel = channels::update(connection, id, &request)?;
+            let transaction = connection.transaction()?;
+            let channel = channels::update(&transaction, id, &request)?;
             let channel = channel.ok_or_else(|| ApiError::missing("channel"))?;
+            record(
+                &transaction,
+                actor,
+                AuditAction::ChannelUpdated,
+                &channel,
+                now,
+            )?;
+            transaction.commit()?;
             let updated = channel.clone();
             hub.broadcast(|seq| ServerFrame::ChannelUpdated {
                 seq,
@@ -97,12 +111,23 @@ async fn remove(
     session: Authenticated,
     ApiPath(id): ApiPath<u64>,
 ) -> Result<StatusCode, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let actor = session.member.id;
+    let now = unix_time();
     session.require(Permission::ManageChannels)?;
     state
         .write(move |connection, hub| {
-            if !channels::delete(connection, id)? {
-                return Err(ApiError::missing("channel"));
-            }
+            let transaction = connection.transaction()?;
+            let channel = channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+            channels::delete(&transaction, id)?;
+            record(
+                &transaction,
+                actor,
+                AuditAction::ChannelDeleted,
+                &channel,
+                now,
+            )?;
+            transaction.commit()?;
             hub.broadcast(|seq| ServerFrame::ChannelDeleted {
                 seq,
                 channel_id: id,
@@ -113,6 +138,45 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// The normalized name of a channel to create, if it can be created.
+fn new_channel_name(request: &CreateChannel) -> Result<String, ApiError> {
+    if request.kind == ChannelKind::Unknown {
+        return Err(ApiError::bad_request("unsupported channel kind"));
+    }
+    text::normalize_name(&request.name).ok_or_else(ApiError::invalid_channel_name)
+}
+
+/// Validates an update and normalizes its name.
+fn checked_update(mut request: UpdateChannel) -> Result<UpdateChannel, ApiError> {
+    if request
+        .position
+        .is_some_and(|position| position > channels::MAX_POSITION)
+    {
+        return Err(ApiError::bad_request("position must be at most 65535"));
+    }
+    if let Some(name) = &request.name {
+        request.name = Some(text::normalize_name(name).ok_or_else(ApiError::invalid_channel_name)?);
+    }
+    Ok(request)
+}
+
+/// Records a channel change, naming the channel as it was or now is.
+fn record(
+    connection: &Connection,
+    actor: u64,
+    action: AuditAction,
+    channel: &Channel,
+    now: i64,
+) -> rusqlite::Result<()> {
+    let change = audit::Change {
+        actor: Some(actor),
+        action,
+        target: Some(channel.id),
+        detail: Some(&channel.name),
+    };
+    audit::record(connection, change, now)
+}
+
 async fn mark_read(
     State(state): State<AppState>,
     session: Authenticated,
@@ -120,14 +184,17 @@ async fn mark_read(
     ApiJson(request): ApiJson<MarkRead>,
 ) -> Result<StatusCode, ApiError> {
     let member_id = session.member.id;
+    state.limit(Limit::Read, Client::Member(member_id))?;
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
             channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+            let before = channels::read_state(&transaction, member_id, id)?;
             channels::mark_read(&transaction, member_id, id, request.message_id)?;
             let read_state = channels::read_state(&transaction, member_id, id)?;
             transaction.commit()?;
-            if let Some(read_state) = read_state {
+            // Only progress is announced, so repeating a mark costs nothing.
+            if let Some(read_state) = read_state.filter(|after| before.as_ref() != Some(after)) {
                 // The member's other devices clear their unread badges.
                 hub.notify(member_id, |seq| ServerFrame::ReadStateUpdated {
                     seq,

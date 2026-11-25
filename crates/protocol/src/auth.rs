@@ -140,6 +140,8 @@ pub enum ErrorCode {
     InvalidMessage,
     /// The message already has the most distinct reactions allowed.
     ReactionLimit,
+    /// Too many requests; retry after the `Retry-After` header's seconds.
+    RateLimited,
     /// The server is overloaded; retry later.
     Busy,
     NotFound,

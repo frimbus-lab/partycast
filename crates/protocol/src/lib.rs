@@ -22,7 +22,9 @@ pub use chat::{
     Channel, ChannelKind, CreateChannel, EditMessage, MarkRead, Message, Reaction, ReadState,
     SendMessage, UpdateChannel,
 };
-pub use community::{CreateInvitation, CreatedInvitation, Invitation, UpdateMember};
+pub use community::{
+    AuditAction, AuditEntry, CreateInvitation, CreatedInvitation, Invitation, UpdateMember,
+};
 pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
 pub use realtime::{ClientFrame, Cursor, ServerFrame, close};
 

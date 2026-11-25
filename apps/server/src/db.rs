@@ -17,6 +17,7 @@ const FILE_NAME: &str = "partycast.db";
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_members.sql"),
     include_str!("migrations/0002_chat.sql"),
+    include_str!("migrations/0003_audit.sql"),
 ];
 
 #[derive(Debug, Clone)]

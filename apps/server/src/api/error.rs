@@ -1,8 +1,10 @@
 use std::borrow::Cow;
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
-use axum::http::StatusCode;
+use axum::http::header::RETRY_AFTER;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use partycast_protocol::{self as protocol, ErrorCode};
 
@@ -12,6 +14,8 @@ pub struct ApiError {
     status: StatusCode,
     code: ErrorCode,
     message: Cow<'static, str>,
+    /// Seconds to send in `Retry-After`.
+    retry_after: Option<u64>,
 }
 
 impl ApiError {
@@ -20,6 +24,7 @@ impl ApiError {
             status,
             code,
             message: message.into(),
+            retry_after: None,
         }
     }
 
@@ -110,6 +115,18 @@ impl ApiError {
         )
     }
 
+    /// The client is over a rate limit and may retry after `wait`.
+    pub fn rate_limited(wait: Duration) -> Self {
+        let mut error = Self::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            ErrorCode::RateLimited,
+            "too many requests; retry later",
+        );
+        // Whole seconds, rounded up, so retrying on time succeeds.
+        error.retry_after = Some(wait.as_secs() + u64::from(wait.subsec_nanos() > 0));
+        error
+    }
+
     pub fn busy() -> Self {
         Self::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -141,7 +158,13 @@ impl IntoResponse for ApiError {
             error: self.code,
             message: self.message.into_owned(),
         };
-        (self.status, Json(body)).into_response()
+        let mut response = (self.status, Json(body)).into_response();
+        if let Some(seconds) = self.retry_after {
+            response
+                .headers_mut()
+                .insert(RETRY_AFTER, HeaderValue::from(seconds));
+        }
+        response
     }
 }
 
