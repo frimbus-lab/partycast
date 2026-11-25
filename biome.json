@@ -37,6 +37,34 @@
   },
   "overrides": [
     {
+      "includes": [
+        "apps/*/src/**",
+        "packages/*/src/**",
+        "!packages/testing/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/test-support/**",
+        "!**/test-setup.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@partycast/testing", "@partycast/testing/**"],
+                    "message": "@partycast/testing is test-only; import it from tests, never from application code."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/src/renderer/**"],
       "linter": {
         "rules": {
@@ -55,6 +83,10 @@
                   {
                     "group": ["**/main/**", "**/preload/**", "../**/main", "../**/preload"],
                     "message": "The renderer must not import main-process or preload code; use the preload bridge (window.partycast)."
+                  },
+                  {
+                    "group": ["@partycast/testing", "@partycast/testing/**"],
+                    "message": "@partycast/testing is test-only; import it from tests, never from application code."
                   }
                 ]
               }
@@ -78,6 +110,10 @@
                   {
                     "group": ["electron", "electron/**"],
                     "message": "Shared code runs in every process, including the renderer; keep it free of Electron."
+                  },
+                  {
+                    "group": ["@partycast/testing", "@partycast/testing/**"],
+                    "message": "@partycast/testing is test-only; import it from tests, never from application code."
                   }
                 ]
               }

@@ -1,0 +1,32 @@
+{
+  "name": "@partycast/testing",
+  "version": "0.1.0",
+  "description": "Test data factories built from the PartyCast OpenAPI document; development only",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vitest-setup": "./src/vitest-setup.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "mutants": "stryker run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@partycast/protocol": "workspace:*",
+    "fast-check": "catalog:"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "ajv": "8.20.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

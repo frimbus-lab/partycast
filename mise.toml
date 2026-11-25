@@ -115,8 +115,17 @@ description = "Run the Rust test suites"
 run = "cargo test --locked --workspace"
 
 [tasks."test:js"]
-description = "Run the TypeScript test suites"
+description = "Run the TypeScript unit and property tests"
 run = "pnpm -r --if-present run test"
+
+[tasks."coverage:js"]
+description = "Run the TypeScript tests with coverage; fails below each package's thresholds"
+run = "pnpm -r --if-present run coverage"
+
+# Slow, so CI runs it weekly (.github/workflows/mutation.yml) rather than in `check`.
+[tasks."mutants:js"]
+description = "Mutation-test packages/identity and packages/testing with StrykerJS"
+run = "pnpm -r --workspace-concurrency=1 --filter @partycast/identity --filter @partycast/testing run mutants"
 
 [tasks.test]
 description = "Run every test suite"
@@ -129,7 +138,9 @@ run = [
   "mise run vectors:check",
   "mise run openapi:check",
   "mise run lint",
-  "mise run test",
+  "mise run test:rust",
+  # The TypeScript tests, run once with their coverage thresholds enforced.
+  "mise run coverage:js",
 ]
 
 [tasks."server:dev"]

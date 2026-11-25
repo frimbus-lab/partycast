@@ -2,7 +2,7 @@ import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import type { DeviceIdentity } from './identity';
-import { originOf } from './security';
+import { originOf } from './policy';
 
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
 export function registerIpc(identity: DeviceIdentity, trustedOrigin: string): void {

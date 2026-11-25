@@ -84,7 +84,7 @@ async function connectLoopback(
  * Starts bandwidth estimation at the preset instead of ramping up from a few hundred
  * kbps, so the check measures the encoder rather than a loopback warm-up.
  */
-function pinBitrate(sdp: string, bitsPerSecond: number): string {
+export function pinBitrate(sdp: string, bitsPerSecond: number): string {
   const kbps = Math.round(bitsPerSecond / 1000);
   return sdp.replace(
     /^(a=fmtp:\d+ .*)$/gm,
@@ -128,7 +128,7 @@ interface ChromiumOutbound extends RTCOutboundRtpStreamStats {
   powerEfficientEncoder?: boolean;
 }
 
-function findOutbound(report: RTCStatsReport): ChromiumOutbound | undefined {
+export function findOutbound(report: RTCStatsReport): ChromiumOutbound | undefined {
   for (const stats of report.values()) {
     if (stats.type === 'outbound-rtp' && stats.kind === 'video') {
       return stats as ChromiumOutbound;
@@ -137,7 +137,11 @@ function findOutbound(report: RTCStatsReport): ChromiumOutbound | undefined {
   return undefined;
 }
 
-function toStats(outbound: ChromiumOutbound, report: RTCStatsReport, kbps: number): StreamStats {
+export function toStats(
+  outbound: ChromiumOutbound,
+  report: RTCStatsReport,
+  kbps: number,
+): StreamStats {
   const codec = outbound.codecId ? report.get(outbound.codecId)?.mimeType : undefined;
   const frames = outbound.framesEncoded ?? 0;
   return {

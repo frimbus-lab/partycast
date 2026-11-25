@@ -12,6 +12,7 @@ export function isOrigin(text: string): boolean {
   if (!match) {
     return false;
   }
+  // Stryker disable next-line StringLiteral: unreachable, the pattern always captures a host
   const [, scheme, host = '', port] = match;
   const loopback = hostKind(host);
   if (loopback === undefined || (scheme === 'http' && !loopback)) {
@@ -33,6 +34,7 @@ function hostKind(host: string): boolean | undefined {
   if (octets.length === 4 && octets.every((o) => OCTET.test(o) && Number(o) <= 255)) {
     return octets[0] === '127';
   }
+  // Stryker disable next-line StringLiteral: unreachable, split() returns at least one element
   const last = octets.at(-1) ?? '';
   const numeric = /^[0-9]*$/.test(last) || last.startsWith('0x');
   if (host.length > 253 || numeric || !octets.every((label) => LABEL.test(label))) {

@@ -8,6 +8,7 @@ export function base32Lower(bytes: Uint8Array): string {
   for (const byte of bytes) {
     buffer = (buffer << 8) | byte;
     bits += 8;
+    // Stryker disable next-line EqualityOperator: a five-bit group left over is emitted later, in order
     while (bits >= 5) {
       bits -= 5;
       output += BASE32_LOWER[(buffer >>> bits) & 31];
@@ -29,6 +30,8 @@ export function base64url(bytes: Uint8Array): string {
 
 /** Decodes unpadded base64url, returning `undefined` unless it is canonical and `length` bytes. */
 export function decodeBase64url(text: string, length: number): Uint8Array | undefined {
+  // Fails fast; the round-trip comparison below also rejects every other character.
+  // Stryker disable next-line ConditionalExpression,BlockStatement,Regex: equivalent to the round trip
   if (!/^[A-Za-z0-9_-]*$/.test(text)) {
     return undefined;
   }

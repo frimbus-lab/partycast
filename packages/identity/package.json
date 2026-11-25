@@ -10,10 +10,18 @@
   },
   "scripts": {
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "mutants": "stryker run",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@partycast/testing": "workspace:*",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -21,9 +21,11 @@ export function signingKeyFromSeed(seed: Uint8Array): KeyObject {
   return createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });
 }
 
-/** Wire form of the public half of `key`: `ed25519:<base64url>`. */
+/** Wire form of the public half of `key`, an Ed25519 private key: `ed25519:<base64url>`. */
 export function publicKeyString(key: KeyObject): string {
-  const { x } = createPublicKey(key).export({ format: 'jwk' });
+  // Other OKP and EC keys also have a JWK `x`; only an Ed25519 key is a member key.
+  const { x } =
+    key.asymmetricKeyType === 'ed25519' ? createPublicKey(key).export({ format: 'jwk' }) : {};
   if (typeof x !== 'string') {
     throw new TypeError('Key is not an Ed25519 key');
   }
@@ -63,6 +65,7 @@ export function fingerprint(publicKey: string): string {
 }
 
 export function isFingerprint(text: string): boolean {
+  // Stryker disable next-line StringLiteral: any fallback that is not 32 base32 characters is rejected alike
   const body = text.startsWith(FINGERPRINT_PREFIX) ? text.slice(FINGERPRINT_PREFIX.length) : '';
   return body.length === FINGERPRINT_BODY_CHARS && isBase32Lower(body);
 }

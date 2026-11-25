@@ -1,0 +1,122 @@
+// The TypeScript type of every component schema, from @partycast/protocol (ts-rs).
+// Strict factories return these types exactly; `Wire<T>` widens them to everything
+// the OpenAPI document allows.
+
+import type {
+  AccessMode,
+  ApiError,
+  AuditAction,
+  AuditEntry,
+  Challenge,
+  ChallengeRequest,
+  Channel,
+  ChannelKind,
+  CreateChannel,
+  CreatedInvitation,
+  CreateInvitation,
+  Discovery,
+  EditMessage,
+  ErrorCode,
+  Invitation,
+  JoinRequest,
+  MarkRead,
+  MediaInfo,
+  Member,
+  Message,
+  ProtocolRange,
+  Reaction,
+  ReadState,
+  Role,
+  SendMessage,
+  ServerInfo,
+  Session,
+  SessionRequest,
+  UpdateChannel,
+  UpdateMember,
+} from '@partycast/protocol';
+
+import type { SchemaName } from './schema';
+
+/** Component schema name to its generated TypeScript type. */
+export interface Protocol {
+  AccessMode: AccessMode;
+  ApiError: ApiError;
+  AuditAction: AuditAction;
+  AuditEntry: AuditEntry;
+  Challenge: Challenge;
+  ChallengeRequest: ChallengeRequest;
+  Channel: Channel;
+  ChannelKind: ChannelKind;
+  CreateChannel: CreateChannel;
+  CreatedInvitation: CreatedInvitation;
+  CreateInvitation: CreateInvitation;
+  Discovery: Discovery;
+  EditMessage: EditMessage;
+  ErrorCode: ErrorCode;
+  Invitation: Invitation;
+  JoinRequest: JoinRequest;
+  MarkRead: MarkRead;
+  MediaInfo: MediaInfo;
+  Member: Member;
+  Message: Message;
+  ProtocolRange: ProtocolRange;
+  Reaction: Reaction;
+  ReadState: ReadState;
+  Role: Role;
+  SendMessage: SendMessage;
+  ServerInfo: ServerInfo;
+  Session: Session;
+  SessionRequest: SessionRequest;
+  UpdateChannel: UpdateChannel;
+  UpdateMember: UpdateMember;
+}
+
+type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+
+/**
+ * Fails to compile unless `Protocol` lists exactly the schemas of openapi.json: add or
+ * remove an entry above when the server adds or removes a component.
+ */
+export type ProtocolMatchesSchemas = Assert<Equal<keyof Protocol, SchemaName>>;
+
+/** Keys of `T` that may be absent. */
+export type OptionalKeys<T> = {
+  [K in keyof T]-?: Record<never, never> extends Pick<T, K> ? K : never;
+}[keyof T];
+
+/**
+ * Fields to fix in a generated value. `undefined` for an optional field makes it
+ * absent; required fields only take values of their type.
+ */
+export type Overrides<T> = T extends object
+  ? { [K in keyof T]?: K extends OptionalKeys<T> ? T[K] | undefined : T[K] }
+  : never;
+
+/** `string & {}` keeps a literal union's members visible in editors while allowing any string. */
+type AnyString = string & Record<never, never>;
+
+type Simplify<T> = { [K in keyof T]: T[K] };
+
+type WireObject<T> = Simplify<
+  { [K in Exclude<keyof T, OptionalKeys<T>>]: Wire<T[K]> } & {
+    [K in OptionalKeys<T>]?: Wire<Exclude<T[K], undefined>> | null;
+  }
+>;
+
+/**
+ * Everything the wire format allows for `T`: string literal unions (open enums) also
+ * take values a newer server may add, and optional fields may also be `null`.
+ */
+export type Wire<T> = T extends string
+  ? string extends T
+    ? string
+    : T | AnyString
+  : T extends readonly (infer U)[]
+    ? Wire<U>[]
+    : T extends object
+      ? WireObject<T>
+      : T;
+
+/** `Wire` applied to every schema type. */
+export type WireProtocol = { [N in SchemaName]: Wire<Protocol[N]> };

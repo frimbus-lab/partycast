@@ -18,6 +18,9 @@ const SMALL_ORDER = new Set([
 
 function mod(value: bigint): bigint {
   const result = value % P;
+  // Callers reduce results again in modPow or test them for zero, so any representative
+  // congruent mod P gives the same answer.
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent for every caller
   return result < 0n ? result + P : result;
 }
 
@@ -51,8 +54,13 @@ export function isValidPoint(bytes: Uint8Array): boolean {
     return false;
   }
   const y2 = (y * y) % P;
+  // a^(p+2) differs from a^(p-2) by the square a^4, which changes neither residuosity nor zero.
+  // Stryker disable next-line ArithmeticOperator: equivalent, see above
   const x2 = mod((y2 - 1n) * modPow(D * y2 + 1n, P - 2n));
+  // x = 0 only for y = ±1: small-order points when the sign is 0, rejected by every path when it is 1.
+  // Stryker disable next-line ConditionalExpression,BlockStatement: equivalent, see above
   if (x2 === 0n) {
+    // Stryker disable next-line ConditionalExpression: equivalent, see above
     return sign === 0n;
   }
   return modPow(x2, (P - 1n) / 2n) === 1n;

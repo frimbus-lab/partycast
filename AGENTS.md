@@ -14,6 +14,12 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
   gitleaks, actionlint, zizmor). Fix findings in code; suppress only a genuine
   false positive (`deny.toml`, `_typos.toml`, `.gitleaksignore` or an inline
   `gitleaks:allow`, a Biome ignore comment), with a comment that says why.
+- Tests follow [ADR 0009](docs/adr/0009-testing-strategy.md). TypeScript test
+  data comes from the factories in `packages/testing` (`build`, `buildList`,
+  `arbitrary`; `wire.*` for values beyond the generated types), never
+  hand-written wire fixtures; override only the fields a test is about.
+  `mise run coverage:js` enforces coverage thresholds, and `mise run mutants:js`
+  runs mutation testing.
 
 ## Sources of truth
 

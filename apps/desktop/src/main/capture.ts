@@ -1,6 +1,6 @@
 import { desktopCapturer, type Session } from 'electron';
 
-import { originOf } from './security';
+import { originOf } from './policy';
 
 /**
  * Answers `getDisplayMedia()` from the app's own origin, after a user gesture, with

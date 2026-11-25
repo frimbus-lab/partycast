@@ -80,6 +80,9 @@ export function verifyMemberAuth(
 /** Any malformed input is simply `false`: verifiers must not reveal which check failed. */
 function verifySignature(publicKey: string, data: () => Uint8Array, signature: string): boolean {
   const bytes = decodeBase64url(signature, 64);
+  // Node's OpenSSL also rejects these signatures, so only Electron's BoringSSL can tell this
+  // check apart (`mise run test:electron-crypto`).
+  // Stryker disable next-line ConditionalExpression,BlockStatement: equivalent under OpenSSL
   if (!bytes || !hasCanonicalScalar(bytes)) {
     return false;
   }

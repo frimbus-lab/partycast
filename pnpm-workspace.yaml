@@ -11,7 +11,12 @@ minimumReleaseAge: 4320
 # `"name": "catalog:"`; Renovate updates them here.
 catalog:
   "@biomejs/biome": 2.6.8
+  "@fast-check/vitest": 0.5.0
+  "@stryker-mutator/core": 10.1.1
+  "@stryker-mutator/vitest-runner": 10.1.1
   "@types/node": 26.6.6
+  "@vitest/coverage-v8": 5.1.1
+  fast-check: 4.11.0
   typescript: 7.0.2
   vitest: 5.1.1
 

@@ -1,0 +1,41 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+
+// Unit tests cover logic that runs without Electron: pure main-process modules under
+// Node.js and the renderer under jsdom. The Playwright suite in e2e/ covers the rest.
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    setupFiles: ['@partycast/testing/vitest-setup'],
+    unstubGlobals: true,
+    projects: [
+      {
+        extends: true,
+        test: { name: 'main', environment: 'node', include: ['src/main/**/*.test.ts'] },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'renderer',
+          environment: 'jsdom',
+          include: ['src/renderer/**/*.test.{ts,tsx}'],
+          setupFiles: ['./src/renderer/test-setup.ts'],
+        },
+      },
+    ],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // Modules that import Electron, and entry points, run only in the e2e suite.
+      exclude: [
+        'src/main/{capture,identity,index,ipc,security}.ts',
+        'src/preload/**',
+        'src/renderer/main.tsx',
+        'src/renderer/test-setup.ts',
+        '**/*.d.ts',
+      ],
+      reporter: ['text', 'html'],
+      thresholds: { lines: 55, branches: 67, functions: 55, statements: 53 },
+    },
+  },
+});

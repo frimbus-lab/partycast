@@ -45,6 +45,34 @@ secrets) on staged files: `mise run hooks:install`, and
   git commit -s
   ```
 
+## Tests
+
+[ADR 0009](docs/adr/0009-testing-strategy.md) sets the strategy. For
+TypeScript:
+
+- `mise run test:js` runs the Vitest unit and property tests, and
+  `mise run coverage:js` runs them with each package's coverage thresholds
+  (`vitest.config.ts`), as `mise run check` does. Thresholds only move up.
+- Property tests use [fast-check](https://fast-check.dev) through
+  `@fast-check/vitest`. A failing test prints its seed; `FC_SEED=<seed>`
+  replays it.
+- Build test data with the factories in [`packages/testing`](packages/testing),
+  which follow `docs/spec/openapi.json`, instead of hand-written fixtures.
+  State only the fields the test is about. `build('Member')` returns exactly
+  the `@partycast/protocol` type; `wire.build('Member')` also produces values
+  a newer server may send, for decoder tests.
+- `mise run mutants:js` runs StrykerJS on `packages/identity` and
+  `packages/testing`, and fails below each package's `break` score; CI runs
+  it weekly. Kill a surviving mutant with a test. Mark a mutant that cannot
+  change behaviour with `// Stryker disable next-line <mutator>: <reason>`.
+- Desktop unit tests cover code that runs without Electron: pure main-process
+  modules under Node.js, and the renderer under jsdom with React Testing
+  Library, talking to a test double of `window.partycast`.
+- End-to-end tests (`mise run test:desktop`) launch the production build with
+  Playwright, each with its own temporary `--user-data-dir`, so they never
+  touch a real profile. Visual scenarios use Playwright screenshots; review
+  every changed screenshot before updating a baseline.
+
 ## Code standards
 
 - Functions stay under about 30 lines, and Rust code is clippy-pedantic clean.

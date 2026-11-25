@@ -1,0 +1,115 @@
+import { join, resolve, sep } from 'node:path';
+
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect, it } from 'vitest';
+
+import {
+  APP_ORIGIN,
+  isPermissionGranted,
+  isRequestAllowed,
+  originOf,
+  rendererFile,
+} from './policy';
+
+const ROOT = resolve('/opt/partycast/renderer');
+const httpUrl = fc.webUrl({ withQueryParameters: true, withFragments: true });
+const pathSegment = fc.oneof(
+  fc.constantFrom('..', '.', '%2e%2e', '%2E%2E%2F', '..%2f', '..%5c', 'index.html', 'a.js'),
+  fc.webSegment(),
+);
+
+describe('originOf', () => {
+  test.prop([httpUrl])('matches URL.origin for web URLs', (url) => {
+    expect(originOf(url)).toBe(new URL(url).origin);
+  });
+
+  it('keeps the host of custom schemes, whose WHATWG origin is opaque', () => {
+    expect(originOf('app://renderer/index.html?x#y')).toBe(APP_ORIGIN);
+    expect(originOf('ws://localhost:5173/')).toBe('ws://localhost:5173');
+  });
+});
+
+describe('isRequestAllowed (ADR 0008: default deny)', () => {
+  test.prop([httpUrl])('blocks every origin that is not allowlisted', (url) => {
+    expect(isRequestAllowed(url, [APP_ORIGIN, 'https://amigos.example.com:8443'])).toBe(
+      originOf(url) === 'https://amigos.example.com:8443',
+    );
+  });
+
+  test.prop([httpUrl])('allows any path on an allowlisted origin', (url) => {
+    expect(isRequestAllowed(url, [originOf(url)])).toBe(true);
+  });
+
+  it.each([
+    'app://renderer/assets/index.js',
+    'data:image/png;base64,AAAA',
+    'blob:app://renderer/1b4e28ba',
+    'devtools://devtools/bundled/inspector.html',
+  ])('allows the local URL %s', (url) => {
+    expect(isRequestAllowed(url, [])).toBe(true);
+  });
+
+  it('allows the dev server hot-reload socket only when allowlisted', () => {
+    expect(isRequestAllowed('ws://localhost:5173/', [])).toBe(false);
+    expect(isRequestAllowed('ws://localhost:5173/', ['ws://localhost:5173'])).toBe(true);
+  });
+});
+
+describe('isPermissionGranted (ADR 0008: narrow capture permission)', () => {
+  it('grants screen capture to the app itself', () => {
+    expect(isPermissionGranted('display-capture', `${APP_ORIGIN}/index.html`, APP_ORIGIN)).toBe(
+      true,
+    );
+    expect(isPermissionGranted('display-capture', APP_ORIGIN, APP_ORIGIN)).toBe(true);
+  });
+
+  test.prop([fc.string().filter((permission) => permission !== 'display-capture')])(
+    'denies every other permission',
+    (permission) => {
+      expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+    },
+  );
+
+  test.prop([httpUrl])('denies screen capture to any other origin', (url) => {
+    expect(isPermissionGranted('display-capture', url, APP_ORIGIN)).toBe(false);
+  });
+
+  it('denies a request without a requesting URL', () => {
+    expect(isPermissionGranted('display-capture', undefined, APP_ORIGIN)).toBe(false);
+  });
+});
+
+describe('rendererFile (ADR 0008: local origin)', () => {
+  it('serves index.html for the root and known file types below the root', () => {
+    expect(rendererFile(ROOT, `${APP_ORIGIN}/`)).toEqual({
+      file: join(ROOT, 'index.html'),
+      contentType: 'text/html; charset=utf-8',
+    });
+    expect(rendererFile(ROOT, `${APP_ORIGIN}/assets/index-x1.js?v=1`)).toEqual({
+      file: join(ROOT, 'assets', 'index-x1.js'),
+      contentType: 'text/javascript; charset=utf-8',
+    });
+  });
+
+  it.each([
+    'app://evil/index.html',
+    'https://renderer/index.html',
+    `${APP_ORIGIN}/%2e%2e%2fsecret.html`,
+    `${APP_ORIGIN}/assets/..%2f..%2fsecret.js`,
+    `${APP_ORIGIN}/assets/`,
+    `${APP_ORIGIN}/main.mjs`,
+    `${APP_ORIGIN}/index.html.map`,
+  ])('refuses %s', (url) => {
+    expect(rendererFile(ROOT, url)).toBeUndefined();
+  });
+
+  test.prop([fc.array(pathSegment, { maxLength: 6 })])(
+    'never resolves a file outside the root',
+    (segments) => {
+      const target = rendererFile(ROOT, `${APP_ORIGIN}/${segments.join('/')}`);
+      if (target) {
+        expect(target.file.startsWith(ROOT + sep)).toBe(true);
+      }
+    },
+  );
+});

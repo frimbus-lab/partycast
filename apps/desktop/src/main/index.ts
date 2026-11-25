@@ -5,14 +5,8 @@ import { app, BrowserWindow, dialog, session } from 'electron';
 import { allowScreenCapture } from './capture';
 import { DeviceIdentity } from './identity';
 import { registerIpc } from './ipc';
-import {
-  APP_ORIGIN,
-  hardenSession,
-  hardenWebContents,
-  originOf,
-  registerAppScheme,
-  serveRenderer,
-} from './security';
+import { APP_ORIGIN, originOf } from './policy';
+import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 
 /** Set by `electron-vite dev`; packaged builds always load the bundled renderer. */
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;

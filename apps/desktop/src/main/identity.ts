@@ -6,16 +6,9 @@ import { deriveMemberSeed, publicKeyString, signingKeyFromSeed } from '@partycas
 import { safeStorage } from 'electron';
 
 import type { SeedProtection } from '../shared/api';
+import { parseStoredSeed, type StoredSeed } from './seed-file';
 
 const SEED_BYTES = 32;
-
-/** On-disk format of the device seed file. */
-interface StoredSeed {
-  readonly version: 1;
-  readonly protection: SeedProtection;
-  /** Base64 of the seed, or of its `safeStorage` ciphertext when `protection` is `os`. */
-  readonly seed: string;
-}
 
 /**
  * The device master seed, held only in the main process. Per-server member keys are
@@ -71,21 +64,7 @@ async function readStoredSeed(file: string): Promise<StoredSeed | undefined> {
     }
     throw error;
   }
-  const value: unknown = JSON.parse(text);
-  if (!isStoredSeed(value)) {
-    throw new Error(`Unrecognized device seed file: ${file}`);
-  }
-  return value;
-}
-
-function isStoredSeed(value: unknown): value is StoredSeed {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const { version, protection, seed } = value as Record<string, unknown>;
-  return (
-    version === 1 && (protection === 'os' || protection === 'none') && typeof seed === 'string'
-  );
+  return parseStoredSeed(text, file);
 }
 
 /** Decrypts the seed; `upgrade` asks for a rewrite (rotated key, or a keystore appeared). */
