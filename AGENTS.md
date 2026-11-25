@@ -20,6 +20,13 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
   hand-written wire fixtures; override only the fields a test is about.
   `mise run coverage:js` enforces coverage thresholds, and `mise run mutants:js`
   runs mutation testing.
+- Rust tests use factories, not fixed fixtures: `server.new_member()`,
+  `new_channel` and `new_message` in `apps/server/tests/common` create real
+  data through the API, and a test sets only the fields it depends on. Check
+  rules from `docs/spec` with `proptest` properties. `mise run coverage:rust`
+  enforces the coverage floor; `mise run test:api` (Schemathesis) and
+  `mise run mutants:rust` (cargo-mutants, Linux only) run outside `check`,
+  so run them when you change endpoints or core logic.
 
 ## Sources of truth
 

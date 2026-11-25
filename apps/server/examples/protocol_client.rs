@@ -5,6 +5,10 @@
 //! cargo run -p partycast-server --example protocol_client -- <invitation link>
 //! ```
 //!
+//! With `--print-token` before the link, it only joins and prints the session
+//! token, for tools such as the API contract tests that need a signed-in
+//! member.
+//!
 //! Plain `http` origins only, which the identity spec allows for loopback.
 
 use std::time::Duration;
@@ -41,35 +45,46 @@ struct Api {
     http: Client<HttpConnector, Full<Bytes>>,
     origin: Origin,
     token: Option<String>,
+    /// Prints no progress, so that standard output holds only the token.
+    quiet: bool,
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let link = std::env::args()
-        .nth(1)
-        .context("usage: protocol_client <invitation link>")?;
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let print_token = args.first().is_some_and(|arg| arg == "--print-token");
+    let link = args
+        .pop()
+        .context("usage: protocol_client [--print-token] <invitation link>")?;
     let invitation = parse(&link)?;
     let mut api = Api {
         http: Client::builder(TokioExecutor::new()).build_http(),
         origin: invitation.origin.clone(),
         token: None,
+        quiet: print_token,
     };
-    let server_key = discover(&api, &invitation).await?;
-    step("discovery matches the pinned fingerprint");
-    let key = member_key(&invitation.fingerprint)?;
-    let session = sign_in(&api, &invitation, &server_key, &key).await?;
+    let session = join(&api, &invitation).await?;
+    if print_token {
+        println!("{}", session.token);
+        return Ok(());
+    }
     api.token = Some(session.token.clone());
-    step(&format!(
-        "joined as member {} ({:?})",
-        session.member.id, session.member.role
-    ));
     chat_and_reconnect(&api, &session).await?;
     println!("protocol client: all steps passed");
     Ok(())
 }
 
-fn step(description: &str) {
-    println!("ok  {description}");
+/// Checks the server against the invitation, then joins as a fresh device.
+async fn join(api: &Api, invitation: &Invitation) -> anyhow::Result<Session> {
+    let server_key = discover(api, invitation).await?;
+    api.step("discovery matches the pinned fingerprint");
+    let key = member_key(&invitation.fingerprint)?;
+    let session = sign_in(api, invitation, &server_key, &key).await?;
+    api.step(&format!(
+        "joined as member {} ({:?})",
+        session.member.id, session.member.role
+    ));
+    Ok(session)
 }
 
 fn parse(link: &str) -> anyhow::Result<Invitation> {
@@ -128,7 +143,7 @@ async fn sign_in(
     )?;
     verify_server_proof(server_key, &context, &decode_signature(&challenge.proof)?)
         .context("the server could not prove its key")?;
-    step("the server proved its key");
+    api.step("the server proved its key");
     let request = json!({
         "key": PublicKey::of(key).to_string(),
         "serverNonce": challenge.server_nonce,
@@ -141,16 +156,16 @@ async fn sign_in(
 async fn chat_and_reconnect(api: &Api, session: &Session) -> anyhow::Result<()> {
     let (mut socket, ready) = connect(api, &session.token, Value::Null).await?;
     let cursor = ready["cursor"].clone();
-    step("realtime connected");
+    api.step("realtime connected");
     let sent = say(api, "hello from the protocol client").await?;
     expect_message(&mut socket, sent.id).await?;
-    step("own message arrived in realtime");
+    api.step("own message arrived in realtime");
     socket.close(None).await?;
     let missed = say(api, "sent while disconnected").await?;
     let (mut socket, ready) = connect(api, &session.token, cursor).await?;
     ensure!(ready["resumed"] == true, "the reconnect did not resume");
     expect_message(&mut socket, missed.id).await?;
-    step("reconnect resumed and replayed the missed message");
+    api.step("reconnect resumed and replayed the missed message");
     socket.close(None).await?;
     Ok(())
 }
@@ -201,6 +216,12 @@ async fn next(socket: &mut Socket) -> anyhow::Result<Value> {
 }
 
 impl Api {
+    fn step(&self, description: &str) {
+        if !self.quiet {
+            println!("ok  {description}");
+        }
+    }
+
     async fn get<T: DeserializeOwned>(&self, path: &str) -> anyhow::Result<T> {
         self.send(Method::GET, path, Bytes::new()).await
     }

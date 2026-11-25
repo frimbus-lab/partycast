@@ -157,3 +157,32 @@ async fn out_of_range_input_is_a_bad_request() {
     let response = server.act(&admin, Method::DELETE, huge, Value::Null).await;
     assert_eq!(error(response), bad_request);
 }
+
+#[tokio::test]
+async fn bodies_other_than_plain_objects_are_bad_requests() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let bad_request = expected(StatusCode::BAD_REQUEST, "bad_request");
+    for (method, path, body) in [
+        (Method::PATCH, "/channels/1", "[null, null]"),
+        (Method::POST, "/channels", r#" ["games", "text"]"#),
+        (
+            Method::POST,
+            "/channels/1/messages",
+            r#"{"content":"a","content":"b"}"#,
+        ),
+        (
+            Method::POST,
+            "/channels/1/messages",
+            r#"{"content":"a"} {}"#,
+        ),
+    ] {
+        let token = Some(admin.token.as_str());
+        let response = server.call_raw(method, path, token, body.to_owned()).await;
+        assert_eq!(error(response), bad_request, "{body}");
+    }
+    let challenge = server
+        .post("/auth/challenge", json!(["A".repeat(43)]))
+        .await;
+    assert_eq!(error(challenge), bad_request);
+}

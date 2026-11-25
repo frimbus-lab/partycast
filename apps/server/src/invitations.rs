@@ -135,3 +135,6 @@ fn generate_code() -> anyhow::Result<String> {
         .encode(&token::random::<CODE_BYTES>()?)
         .to_ascii_lowercase())
 }
+
+#[cfg(test)]
+mod properties;

@@ -8,6 +8,8 @@
 //! New optional fields and new enum variants are allowed; renaming, removing or
 //! changing the meaning of a field requires a new major version.
 
+#[cfg(feature = "arbitrary")]
+pub mod arbitrary;
 mod auth;
 mod chat;
 mod community;

@@ -57,15 +57,20 @@ pub fn mentions(content: &str) -> Vec<u64> {
     ids
 }
 
-/// Controls, format characters and other default-ignorable code points,
-/// except the joiners that emoji sequences need.
+/// Controls, format characters (Unicode category Cf) and other
+/// default-ignorable code points, except the joiners that emoji sequences need.
 fn is_invisible(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
             '\u{00AD}'
                 | '\u{034F}'
+                | '\u{0600}'..='\u{0605}'
                 | '\u{061C}'
+                | '\u{06DD}'
+                | '\u{070F}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08E2}'
                 | '\u{115F}'..='\u{1160}'
                 | '\u{17B4}'..='\u{17B5}'
                 | '\u{180B}'..='\u{180F}'
@@ -77,6 +82,9 @@ fn is_invisible(c: char) -> bool {
                 | '\u{FEFF}'
                 | '\u{FFA0}'
                 | '\u{FFF0}'..='\u{FFFB}'
+                | '\u{110BD}'
+                | '\u{110CD}'
+                | '\u{13430}'..='\u{1343F}'
                 | '\u{1BCA0}'..='\u{1BCA3}'
                 | '\u{1D173}'..='\u{1D17A}'
                 | '\u{E0000}'..='\u{E0FFF}'
@@ -113,6 +121,9 @@ mod tests {
             "A\u{2028}na",
             "A\u{00AD}na",
             "A\u{180E}na",
+            "\u{0600}1",
+            "A\u{110BD}na",
+            "A\u{13430}na",
         ] {
             assert_eq!(normalize_name(invalid), None, "{invalid:?}");
         }
@@ -136,3 +147,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod properties;

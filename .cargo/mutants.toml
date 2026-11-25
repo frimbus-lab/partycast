@@ -1,0 +1,23 @@
+# cargo-mutants settings for `mise run mutants:rust`. The default scope is the
+# core logic where a surviving mutant is a bug to fix with a test (ADR 0009):
+# identity, permissions, text rules, invitations, sessions and challenges.
+# Pass `--file <path>` to the task to mutate other files instead.
+examine_globs = [
+  "crates/identity/src/**/*.rs",
+  "apps/server/src/permissions.rs",
+  "apps/server/src/text.rs",
+  "apps/server/src/invitations.rs",
+  "apps/server/src/sessions.rs",
+  "apps/server/src/challenges.rs",
+]
+test_tool = "nextest"
+
+# The threshold is every viable mutant in scope: cargo-mutants exits non-zero
+# when any survives, which fails `mise run mutants:rust` and the weekly run.
+# Mutants that cannot change observable behaviour are excluded here, each
+# with its reason.
+exclude_re = [
+  # A challenge's age is measured with `Instant::elapsed`; being exactly the
+  # lifetime old cannot be observed, so `<` and `<=` behave the same.
+  'replace < with <= in Challenges::(insert|take)',
+]

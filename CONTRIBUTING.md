@@ -27,6 +27,30 @@ mise run check
 `mise run check` must pass before you request review; it is exactly what CI
 runs. `mise run lint` runs the linters alone, and `mise tasks` lists each one.
 
+## Tests
+
+`mise run check` runs the Rust and TypeScript suites under coverage. Rust
+fails if line coverage drops below `rust_line_coverage_floor` in `mise.toml`.
+The Rust test tasks, following [ADR 0009](docs/adr/0009-testing-strategy.md):
+
+| Task                     | What it runs                                                 |
+| ------------------------ | ------------------------------------------------------------ |
+| `mise run test:rust`     | The Rust suites with cargo-nextest (`cargo test` also works) |
+| `mise run coverage:rust` | The same under cargo-llvm-cov, printing a summary            |
+| `mise run test:api`      | Schemathesis against a release server and `openapi.json`     |
+| `mise run mutants:rust`  | cargo-mutants on the core modules; fails on any survivor     |
+
+`mutants:rust` runs on Linux only, the one platform where mise installs
+cargo-mutants; CI's weekly mutation run covers everyone else.
+
+- Use factories, not fixed fixtures. Server integration tests create data
+  through the real API with `server.new_member()`, `new_channel(&admin)` and
+  `new_message(&author)` from `apps/server/tests/common`, setting only the
+  fields the test depends on. Generated values come from the proptest
+  strategies of `partycast-protocol`'s `arbitrary` feature.
+- State rules from `docs/spec` as `proptest` properties, and turn any failure
+  they find into an explicit test case. `PROPTEST_RNG_SEED` replays a run.
+
 Optional pre-commit hooks run the fast checks (formatting, Biome, spelling,
 secrets) on staged files: `mise run hooks:install`, and
 `mise run hooks:uninstall` to remove them.

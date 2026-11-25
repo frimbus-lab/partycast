@@ -116,7 +116,7 @@ impl Limiter {
             bucket.tokens -= 1.0;
             Ok(())
         } else {
-            Err(interval.mul_f64(1.0 - bucket.tokens))
+            Err(bucket.wait(limit, now))
         }
     }
 }
@@ -142,6 +142,22 @@ impl Bucket {
             now.saturating_duration_since(self.updated).as_secs_f64() / interval.as_secs_f64();
         self.tokens = (self.tokens + earned).min(f64::from(burst));
         self.updated = now;
+    }
+
+    /// How long until the bucket holds one request. Floating-point rounding
+    /// can leave the plain estimate a few nanoseconds short, so it is checked
+    /// against [`Bucket::refill`]: waiting exactly this long always succeeds.
+    fn wait(self, limit: Limit, now: Instant) -> Duration {
+        let (_, interval) = limit.rule();
+        let mut wait = interval.mul_f64(1.0 - self.tokens);
+        loop {
+            let mut later = self;
+            later.refill(limit, now + wait);
+            if later.tokens >= 1.0 {
+                return wait;
+            }
+            wait += Duration::from_nanos(1);
+        }
     }
 
     fn is_full(mut self, limit: Limit, now: Instant) -> bool {
@@ -226,3 +242,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod properties;

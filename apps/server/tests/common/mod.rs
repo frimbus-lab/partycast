@@ -3,7 +3,10 @@
 
 #![allow(dead_code, reason = "each test binary uses a different part")]
 
+mod factories;
+
 use std::path::Path;
+use std::sync::Mutex;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
@@ -18,6 +21,7 @@ use partycast_server::db::Database;
 use partycast_server::http::AppState;
 use partycast_server::invitations::NewInvitation;
 use partycast_server::{Config, http, keys};
+use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -47,13 +51,16 @@ pub type Response = (StatusCode, Value);
 pub struct Server {
     pub dir: tempfile::TempDir,
     pub state: AppState,
+    /// Generates the values factories fill in.
+    runner: Mutex<TestRunner>,
 }
 
 impl Server {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let state = state(dir.path(), None);
-        Self { dir, state }
+        let runner = Mutex::new(factory_runner());
+        Self { dir, state, runner }
     }
 
     /// Creates an invitation the way `partycast-server invite create` does
@@ -84,6 +91,22 @@ impl Server {
         token: Option<&str>,
         body: Value,
     ) -> Response {
+        let body = if body.is_null() {
+            String::new()
+        } else {
+            body.to_string()
+        };
+        self.call_raw(method, path, token, body).await
+    }
+
+    /// Like [`Server::call`], with a body that need not be valid JSON.
+    pub async fn call_raw(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        body: String,
+    ) -> Response {
         let mut request = Request::builder()
             .method(method)
             .uri(format!("/api/v1{path}"))
@@ -91,13 +114,9 @@ impl Server {
         if let Some(token) = token {
             request = request.header("authorization", format!("Bearer {token}"));
         }
-        let body = if body.is_null() {
-            Body::empty()
-        } else {
-            Body::from(body.to_string())
-        };
         let router = partycast_server::http::router(self.state.clone());
-        let response = router.oneshot(request.body(body).unwrap()).await.unwrap();
+        let request = request.body(Body::from(body)).unwrap();
+        let response = router.oneshot(request).await.unwrap();
         let status = response.status();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         (
@@ -122,6 +141,26 @@ impl Server {
     }
 }
 
+/// The generator behind a server's factories. Its seed comes from
+/// `PROPTEST_RNG_SEED`, or is picked at random and printed, so that a failing
+/// test's values can be replayed: nextest shows the output of failed tests.
+fn factory_runner() -> TestRunner {
+    let seed = std::env::var("PROPTEST_RNG_SEED")
+        .ok()
+        .and_then(|seed| seed.parse().ok())
+        .unwrap_or_else(|| {
+            let mut bytes = [0; 8];
+            getrandom::fill(&mut bytes).expect("system randomness");
+            u64::from_le_bytes(bytes)
+        });
+    eprintln!("factory values: PROPTEST_RNG_SEED={seed} replays them");
+    let config = ProptestConfig {
+        rng_seed: RngSeed::Fixed(seed),
+        ..ProptestConfig::default()
+    };
+    TestRunner::new(config)
+}
+
 /// A device that derives its per-server key like the app does.
 pub struct Device {
     pub key: SigningKey,
@@ -129,8 +168,12 @@ pub struct Device {
 
 impl Device {
     pub fn new(server: &Server, seed: u8) -> Self {
+        Self::from_seed(server, [seed; 32])
+    }
+
+    pub fn from_seed(server: &Server, seed: [u8; 32]) -> Self {
         let fingerprint = server.state.fingerprint().parse().unwrap();
-        let master = SecretSeed::from_bytes([seed; 32]);
+        let master = SecretSeed::from_bytes(seed);
         Self {
             key: derive_member_key(&master, &fingerprint).signing_key(),
         }
@@ -185,19 +228,15 @@ pub fn expected(status: StatusCode, code: &str) -> (StatusCode, String) {
 pub struct Client {
     pub id: u64,
     pub token: String,
+    pub nickname: String,
 }
 
 impl Server {
     /// Joins a new member with `role` through a host invitation.
     pub async fn member(&self, role: Role, seed: u8, nickname: &str) -> Client {
-        let code = self.invite(role, Some(1), None).await;
         let device = Device::new(self, seed);
-        let (status, session) = device.sign_in(self, join(&code, nickname)).await;
-        assert_eq!(status, StatusCode::OK, "{session}");
-        Client {
-            id: session["member"]["id"].as_u64().unwrap(),
-            token: session["token"].as_str().unwrap().to_owned(),
-        }
+        let member = self.new_member().role(role).nickname(nickname);
+        member.device(device).create().await
     }
 
     /// Calls an endpoint as `client`.

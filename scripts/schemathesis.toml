@@ -1,0 +1,63 @@
+# Schemathesis settings for `mise run test:api` (scripts/api-contract.sh),
+# which exports the session tokens and seeds the messages below.
+# Reference: https://schemathesis.readthedocs.io/en/stable/reference/configuration/
+#
+# Notes on `checks.positive_data_acceptance` ("schema-valid requests are
+# accepted"), turned off where a rule JSON Schema cannot state applies; every
+# other check still runs on those operations:
+# - JSON Schema counts `2.0` as an integer; the protocol's integers have no
+#   fraction, and the server refuses `2.0` with `bad_request`.
+# - Channel names follow the nickname rules, whose invisible characters
+#   include ones outside the Basic Multilingual Plane that a portable pattern
+#   cannot list.
+# - `before` and `after` cannot be combined.
+#
+# Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
+# once, then 1 message and 2 reactions a second; requests are paced to match.
+
+headers = { Authorization = "Bearer ${PARTYCAST_TOKEN}" }
+
+# Signing out ends the session it is called with, so it gets its own session
+# rather than the one every other operation uses.
+[[operations]]
+include-operation-id = "signOut"
+headers = { Authorization = "Bearer ${PARTYCAST_SIGN_OUT_TOKEN}" }
+
+# The realtime endpoint only upgrades to a WebSocket, which Schemathesis cannot
+# speak; tests/realtime.rs and the smoke test cover it.
+[[operations]]
+include-operation-id = "openRealtime"
+enabled = false
+
+# api-contract.sh seeds message 1 for edits and reactions, and messages 2 to
+# 6 by another member, who deletes messages; the owner's message is then
+# beyond their reach. Dictionaries, unlike fixed parameters, are left out of
+# negative cases and of stateful ones that use an id they just created.
+[dictionaries]
+seeded-message = { values = [1] }
+deletable-messages = { values = [2, 3, 4, 5, 6] }
+
+[[operations]]
+include-operation-id = "editMessage"
+parameters = { "path.id" = { dictionary = "seeded-message", probability = 0.8 } }
+
+[[operations]]
+include-operation-id-regex = "^(add|remove)Reaction$"
+parameters = { "path.id" = { dictionary = "seeded-message", probability = 0.8 } }
+rate-limit = "1/s"
+generation.max-examples = 30
+
+[[operations]]
+include-operation-id = "deleteMessage"
+headers = { Authorization = "Bearer ${PARTYCAST_MEMBER_TOKEN}" }
+parameters = { "path.id" = { dictionary = "deletable-messages", probability = 0.8 } }
+
+[[operations]]
+include-operation-id = "sendMessage"
+rate-limit = "1/s"
+generation.max-examples = 30
+checks.positive_data_acceptance.enabled = false
+
+[[operations]]
+include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages)$"
+checks.positive_data_acceptance.enabled = false

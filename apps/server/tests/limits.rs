@@ -79,30 +79,27 @@ async fn sign_in_is_limited_per_proxied_client_address() {
 }
 
 /// A promotion, a new channel and a moderator's deletion, by three members.
-async fn moderate(server: &Server) -> (Client, Client) {
-    let admin = server.member(Role::Admin, 1, "Ana").await;
-    let member = server.member(Role::Member, 2, "Bia").await;
-    let moderator = server.member(Role::Moderator, 3, "Mod").await;
+/// Returns the admin, the promoted member and the channel's name.
+async fn moderate(server: &Server) -> (Client, Client, String) {
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let member = server.new_member().create().await;
+    let moderator = server.new_member().role(Role::Moderator).create().await;
     let path = format!("/members/{}", member.id);
     let promote = json!({ "role": "moderator" });
     server.act(&admin, Method::PATCH, &path, promote).await;
-    let games = json!({ "name": "games", "kind": "text" });
-    server.act(&admin, Method::POST, "/channels", games).await;
-    let spam = json!({ "content": "spam" });
-    let (_, message) = server
-        .act(&member, Method::POST, "/channels/1/messages", spam)
-        .await;
-    let path = format!("/messages/{}", message["id"]);
+    let channel = server.new_channel(&admin).create().await;
+    let message = server.new_message(&member).create().await;
+    let path = format!("/messages/{}", message.id);
     server
         .act(&moderator, Method::DELETE, &path, Value::Null)
         .await;
-    (admin, member)
+    (admin, member, channel.name)
 }
 
 #[tokio::test]
 async fn admins_read_who_changed_what() {
     let server = Server::new();
-    let (admin, member) = moderate(&server).await;
+    let (admin, member, channel) = moderate(&server).await;
     let (status, log) = server
         .act(&admin, Method::GET, "/audit-log", Value::Null)
         .await;
@@ -124,6 +121,7 @@ async fn admins_read_who_changed_what() {
         member.id.to_string(),
         "the deleted message's author"
     );
+    assert_eq!(log[1]["detail"], channel);
     assert_eq!(log[2]["targetId"], member.id);
     assert_eq!(log[2]["detail"], "moderator");
     let denied = server

@@ -15,6 +15,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Each job installs exactly the tools in its `install_args`; a task that
+  # needs another fails instead of installing it behind the job's back.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 jobs:
   check:
@@ -28,6 +31,11 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
+          install_args: >-
+            rust node pnpm
+            aqua:nextest-rs/nextest/cargo-nextest aqua:taiki-e/cargo-llvm-cov
+            aqua:EmbarkStudios/cargo-deny aqua:gitleaks/gitleaks aqua:zizmorcore/zizmor
+            aqua:rhysd/actionlint aqua:crate-ci/typos aqua:koalaman/shellcheck
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run setup
@@ -53,6 +61,21 @@ jobs:
       # A release server driven by the protocol client, with a memory check.
       - run: mise run smoke
 
+  api:
+    name: API contract (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust uv pipx:schemathesis
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Schemathesis fuzzes a release server against docs/spec/openapi.json.
+      - run: mise run test:api
+
   # Windows and macOS run after merge and on demand, keeping pull request
   # feedback fast; Linux covers every pull request.
   cross-platform:
@@ -71,7 +94,7 @@ jobs:
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           # Tests only; the linters run on Linux.
-          install_args: rust node pnpm
+          install_args: rust node pnpm aqua:nextest-rs/nextest/cargo-nextest
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run setup

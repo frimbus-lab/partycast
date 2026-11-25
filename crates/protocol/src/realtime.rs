@@ -7,6 +7,7 @@ use crate::{Channel, Member, Message, ReadState};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -35,6 +36,7 @@ pub enum ClientFrame {
 
 /// A position in a server's event stream.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Cursor {
@@ -47,6 +49,7 @@ pub struct Cursor {
 /// A frame the server sends. Every frame except `ready` carries `seq`, which
 /// increases across the server; gaps are normal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",

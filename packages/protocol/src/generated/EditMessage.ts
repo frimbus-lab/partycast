@@ -3,4 +3,8 @@
 /**
  * `PATCH /api/v1/messages/{id}`
  */
-export type EditMessage = { content: string, };
+export type EditMessage = { 
+/**
+ * The same rules as `SendMessage.content`.
+ */
+content: string, };

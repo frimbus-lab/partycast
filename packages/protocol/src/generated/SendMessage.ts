@@ -3,4 +3,9 @@
 /**
  * `POST /api/v1/channels/{id}/messages`
  */
-export type SendMessage = { content: string, replyTo?: number, };
+export type SendMessage = { 
+/**
+ * 1 to 4000 characters, not blank, with no control characters except
+ * tab and line feed.
+ */
+content: string, replyTo?: number, };

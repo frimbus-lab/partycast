@@ -4,6 +4,8 @@
 //! `docs/spec/openapi.json` is this document; `mise run openapi:check` fails
 //! when the committed copy is stale.
 
+use std::collections::BTreeMap;
+
 use partycast_protocol::API_V1;
 use utoipa::openapi::path::Operation;
 use utoipa::openapi::schema::{AnyOfBuilder, ObjectBuilder, Type};
@@ -11,6 +13,8 @@ use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
 use utoipa::openapi::{OpenApi, Ref, RefOr, Schema};
 use utoipa::{OpenApi as _, ToResponse};
 use utoipa_axum::router::OpenApiRouter;
+
+mod requests;
 
 use crate::api::ErrorBody;
 use crate::http::{self, AppState};
@@ -101,11 +105,15 @@ fn apply_conventions(document: &mut OpenApi) {
         .description(Some("A session token from `POST /api/v1/auth/session`"))
         .build();
     components.add_security_scheme("session", SecurityScheme::Http(bearer));
-    for schema in components.schemas.values_mut() {
-        if let RefOr::T(schema) = schema {
-            open_enum(schema);
+    let mut closed = BTreeMap::new();
+    for (name, schema) in &mut components.schemas {
+        if let RefOr::T(schema) = schema
+            && let Some(known) = open_enum(schema)
+        {
+            closed.insert(name.clone(), known);
         }
     }
+    requests::close_enums(document, &closed);
     for item in document.paths.paths.values_mut() {
         let operations = [
             &mut item.get,
@@ -124,16 +132,16 @@ fn apply_conventions(document: &mut OpenApi) {
 /// Every enum has an `unknown` variant that parses values from newer servers.
 /// Within v1 enums only grow (`discovery.md`, compatibility rules), so the
 /// document lists the known values and also accepts any other string, which
-/// clients must tolerate.
-fn open_enum(schema: &mut Schema) {
+/// clients must tolerate. Returns the closed list of known values.
+fn open_enum(schema: &mut Schema) -> Option<Schema> {
     let Schema::Object(known) = schema else {
-        return;
+        return None;
     };
-    let Some(values) = &mut known.enum_values else {
-        return;
-    };
+    let values = known.enum_values.as_mut()?;
     values.retain(|value| value != "unknown");
+    let closed = Schema::Object(known.clone());
     let description = known.description.take();
+    let known = Schema::Object(known.clone());
     let other = ObjectBuilder::new()
         .schema_type(Type::String)
         .description(Some("A value added by a newer server"));
@@ -143,6 +151,7 @@ fn open_enum(schema: &mut Schema) {
         .description(description)
         .build()
         .into();
+    Some(closed)
 }
 
 fn add_shared_responses(operation: &mut Operation) {
@@ -193,32 +202,4 @@ fn describe_statuses(operation: &mut Operation) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::HashSet;
-
-    use utoipa::openapi::RefOr;
-
-    use super::document;
-
-    #[test]
-    fn operation_ids_are_unique_and_errors_are_api_errors() {
-        let document = document();
-        let mut ids = HashSet::new();
-        for (path, item) in &document.paths.paths {
-            let operations = [&item.get, &item.put, &item.post, &item.delete, &item.patch];
-            for operation in operations.into_iter().flatten() {
-                let id = operation.operation_id.clone().unwrap_or_default();
-                assert!(ids.insert(id), "duplicate operation id on {path}");
-                for (code, response) in &operation.responses.responses {
-                    let json = match response {
-                        RefOr::Ref(_) => true,
-                        RefOr::T(response) => response.content.contains_key("application/json"),
-                    };
-                    // The upgrade rejections come from axum as plain text.
-                    let plain = path.ends_with("/realtime") && code != "429";
-                    assert!(code.as_str() < "400" || json || plain, "{path} {code}");
-                }
-            }
-        }
-    }
-}
+mod tests;

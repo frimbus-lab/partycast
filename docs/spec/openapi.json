@@ -1065,7 +1065,10 @@
             "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters.",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x20\\x7f-\\xa0  -     　]*$"
             }
           }
         ],
@@ -1129,7 +1132,10 @@
             "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters.",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 16,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x20\\x7f-\\xa0  -     　]*$"
             }
           }
         ],
@@ -1359,7 +1365,8 @@
         "properties": {
           "clientNonce": {
             "type": "string",
-            "description": "Fresh base64url of 32 random bytes."
+            "description": "Fresh base64url of 32 random bytes.",
+            "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
           }
         }
       },
@@ -1423,7 +1430,10 @@
         ],
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/ChannelKind"
+            "type": "string",
+            "enum": [
+              "text"
+            ]
           },
           "name": {
             "type": "string"
@@ -1444,7 +1454,7 @@
             ],
             "format": "int32",
             "description": "Seconds from now. Absent: never expires.",
-            "minimum": 0
+            "minimum": 1
           },
           "maxUses": {
             "type": [
@@ -1453,10 +1463,17 @@
             ],
             "format": "int32",
             "description": "Absent: any number of uses.",
-            "minimum": 0
+            "minimum": 1
           },
           "role": {
-            "$ref": "#/components/schemas/Role"
+            "type": "string",
+            "description": "Built-in roles, from most to least privileged.",
+            "enum": [
+              "owner",
+              "admin",
+              "moderator",
+              "member"
+            ]
           }
         }
       },
@@ -1519,7 +1536,11 @@
         ],
         "properties": {
           "content": {
-            "type": "string"
+            "type": "string",
+            "description": "The same rules as `SendMessage.content`.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
           }
         }
       },
@@ -1848,7 +1869,11 @@
         ],
         "properties": {
           "content": {
-            "type": "string"
+            "type": "string",
+            "description": "1 to 4000 characters, not blank, with no control characters except\ntab and line feed.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
           },
           "replyTo": {
             "type": [
@@ -1972,7 +1997,14 @@
         ],
         "properties": {
           "role": {
-            "$ref": "#/components/schemas/Role"
+            "type": "string",
+            "description": "Built-in roles, from most to least privileged.",
+            "enum": [
+              "owner",
+              "admin",
+              "moderator",
+              "member"
+            ]
           }
         }
       }

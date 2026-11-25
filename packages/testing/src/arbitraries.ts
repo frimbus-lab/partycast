@@ -12,8 +12,7 @@ const ANNOTATIONS = new Set(['description', 'title']);
 
 /** Keywords each part of `compile` understands, by the `type` they apply to. */
 const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
-  // Stryker disable next-line ArrayDeclaration: allowing a keyword no schema uses changes nothing
-  string: [],
+  string: ['minLength', 'maxLength', 'pattern'],
   integer: ['minimum', 'maximum', 'format'],
   array: ['items'],
   object: ['properties', 'required'],
@@ -121,7 +120,7 @@ export class SchemaCompiler {
   private typed(type: string, schema: Schema, path: string): Arb {
     switch (type) {
       case 'string':
-        return fc.string({ unit: 'grapheme' });
+        return string(schema, path);
       case 'integer':
         return integer(schema, path);
       case 'array':
@@ -178,6 +177,39 @@ function withoutNull(schema: Schema): Schema {
   }
   const kept = branches.filter((branch) => !(isSchema(branch) && branch.type === 'null'));
   return kept.length === 1 && isSchema(kept[0]) ? kept[0] : schema;
+}
+
+/**
+ * Lengths count code points, as JSON Schema does; `pattern` is a Unicode regular expression.
+ * Text comes in graphemes, cut to `maxLength` code points. With a pattern, text that matches
+ * it is kept, so values still include emoji and other characters outside the BMP, and any
+ * other text is replaced by a string generated from the pattern.
+ */
+function string(schema: Schema, path: string): Arb {
+  const min = bound(schema.minLength, 0, path);
+  const max = bound(schema.maxLength, Number.MAX_SAFE_INTEGER, path);
+  const cut = (value: string) => [...value].slice(0, max).join('');
+  const text = fc.string({ unit: 'grapheme', minLength: min, maxLength: max }).map(cut);
+  if (schema.pattern === undefined) {
+    return text;
+  }
+  const regex = pattern(schema.pattern, path);
+  const fits = (value: string) => {
+    const length = [...value].length;
+    return length >= min && length <= max;
+  };
+  const matching = fc.stringMatching(regex).filter(fits);
+  return fc
+    .tuple(text, matching)
+    .map(([candidate, fallback]) => (regex.test(candidate) ? candidate : fallback));
+}
+
+function pattern(source: unknown, path: string): RegExp {
+  try {
+    return new RegExp(source as string, 'u');
+  } catch {
+    throw new UnsupportedSchemaError(path, `pattern ${JSON.stringify(source)}`);
+  }
 }
 
 /** Integers without a `format` stay within JavaScript's safe range, like `int64`. */

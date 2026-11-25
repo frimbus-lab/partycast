@@ -259,9 +259,7 @@ impl FromRequestParts<AppState> for Authenticated {
             .headers
             .get(AUTHORIZATION)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.split_once(' '))
-            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
-            .map(|(_, token)| token.trim())
+            .and_then(bearer_token)
             .ok_or_else(ApiError::unauthorized)?
             .to_owned();
         let lookup = token.clone();
@@ -276,6 +274,15 @@ impl FromRequestParts<AppState> for Authenticated {
     }
 }
 
+/// The token in an `Authorization` value of `Bearer <token>`, with the scheme
+/// name in any letter case (joining §2).
+fn bearer_token(value: &str) -> Option<&str> {
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then_some(token.trim())
+}
+
 impl Authenticated {
     /// Checks the member's role.
     ///
@@ -287,3 +294,6 @@ impl Authenticated {
             .ok_or_else(ApiError::forbidden)
     }
 }
+
+#[cfg(test)]
+mod properties;

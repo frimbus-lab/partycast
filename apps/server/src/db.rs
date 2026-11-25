@@ -121,6 +121,11 @@ fn migrate(connection: &mut Connection) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
+mod test_support;
+#[cfg(test)]
+pub(crate) use test_support::in_memory;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

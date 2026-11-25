@@ -5,18 +5,20 @@ mod auth;
 mod channels;
 mod community;
 mod error;
+mod json;
 mod messages;
 
 use axum::Router;
 use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts};
+use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::HeaderName;
 use axum::http::request::Parts;
 
 pub use auth::{Authenticated, ServerIdentity};
 pub use error::ApiError;
+pub use json::ApiJson;
 
 use partycast_protocol::Role;
 use rusqlite::Connection;
@@ -111,11 +113,6 @@ fn is_internal(address: &IpAddr) -> bool {
         }
     }
 }
-
-/// `axum::Json` whose rejections are [`ApiError`] bodies like every other error.
-#[derive(Debug, FromRequest)]
-#[from_request(via(axum::Json), rejection(ApiError))]
-pub struct ApiJson<T>(pub T);
 
 /// `axum::extract::Path` with [`ApiError`] rejections.
 #[derive(Debug, FromRequestParts)]

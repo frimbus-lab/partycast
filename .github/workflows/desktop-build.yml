@@ -11,6 +11,10 @@ concurrency:
   group: desktop-build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
   package:
     name: Package (${{ matrix.os }})

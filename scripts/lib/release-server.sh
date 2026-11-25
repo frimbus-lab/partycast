@@ -1,16 +1,50 @@
-# shellcheck shell=bash
-# Sourced by scripts that drive a release build of partycast-server.
+# shellcheck shell=bash disable=SC2034 # the variables are for the sourcing script
+# Helpers for scripts that drive a release build of partycast-server, such as
+# smoke.sh and api-contract.sh. Source this file from the repository root,
+# then:
+#
+#   port="$(free_port)"            # a free loopback port
+#   start_release_server "${port}" # build, start, and wait until healthy
+#
+# start_release_server sets these variables for the calling script:
+#   server  path of the partycast-server binary
+#   client  path of the protocol_client example (`--print-token <link>`)
+#   origin  http://localhost:<port>, also exported as PARTYCAST_ORIGIN
+#   work    a temporary directory, removed on exit; the data dir is work/data
+#   log     the server's log file, inside work
+#   pid     the server's process id
+# It exports PARTYCAST_LISTEN, PARTYCAST_ORIGIN and PARTYCAST_DATA_DIR, so
+# `"${server}" invite create` acts on the running server. The server stops
+# and the directory is removed when the calling script exits, whether or not
+# it fails. Set PARTYCAST_SERVER_NAME first to name the community.
 
-# Builds the server and the protocol client, then starts the server on
-# 127.0.0.1:$1 with a throwaway data directory. The server stops and the
-# directory is removed when the calling script exits, whether or not it
-# fails. Sets `server`, `client`, `origin`, `work`, `log` and `pid`.
-# shellcheck disable=SC2034 # the variables are for the sourcing script
-start_release_server() {
-  local port="$1"
-  cargo build --locked --release -p partycast-server --bin partycast-server --example protocol_client
+# Prints a loopback port that nothing is listening on.
+free_port() {
+  local port
+  for _ in $(seq 1 50); do
+    port=$((20000 + RANDOM % 40000))
+    # Connecting succeeds only if something already listens there.
+    if ! (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+      echo "${port}"
+      return 0
+    fi
+  done
+  echo "no free loopback port found" >&2
+  return 1
+}
+
+# Builds the server alone, so that it has exactly the features of a release,
+# and then the protocol client, whose dev-dependencies enable test features.
+build_release_server() {
+  cargo build --locked --release -p partycast-server --bin partycast-server
+  cargo build --locked --release -p partycast-server --example protocol_client
   server=target/release/partycast-server
   client=target/release/examples/protocol_client
+}
+
+start_release_server() {
+  local port="$1"
+  build_release_server
   origin="http://localhost:${port}"
   work="$(mktemp -d)"
   log="${work}/server.log"
@@ -24,11 +58,22 @@ start_release_server() {
 
   "${server}" serve >"${log}" 2>&1 &
   pid=$!
-  for _ in $(seq 1 50); do
+  wait_until_healthy
+}
+
+# Waits for /healthz, failing at once with the log if the server exits.
+wait_until_healthy() {
+  for _ in $(seq 1 100); do
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      echo "partycast-server exited during startup:" >&2
+      cat "${log}" >&2
+      return 1
+    fi
     if curl -fsS "${origin}/healthz" >/dev/null 2>&1; then return 0; fi
     sleep 0.1
   done
-  cat "${log}"
+  echo "partycast-server did not become healthy within 10 seconds:" >&2
+  cat "${log}" >&2
   return 1
 }
 

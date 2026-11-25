@@ -2,6 +2,7 @@
 
 use axum::http::{Method, StatusCode};
 use partycast_protocol::Role;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 mod common;
@@ -32,11 +33,10 @@ fn ids(messages: &Value) -> Vec<u64> {
 #[tokio::test]
 async fn history_pages_backwards_and_forwards() {
     let server = Server::new();
-    let ana = server.member(Role::Member, 1, "Ana").await;
+    let ana = server.new_member().create().await;
     let mut sent = Vec::new();
-    for n in 0..5 {
-        let message = send(&server, &ana, &format!("m{n}")).await;
-        sent.push(message["id"].as_u64().unwrap());
+    for _ in 0..5 {
+        sent.push(server.new_message(&ana).create().await.id);
     }
     let newest = get(&server, &ana, &format!("{GENERAL}?limit=2")).await;
     assert_eq!(ids(&newest), sent[3..]);
@@ -51,16 +51,27 @@ async fn history_pages_backwards_and_forwards() {
     assert_eq!(ids(&after), sent[3..]);
 }
 
+#[rstest]
+#[case::both_directions("?before=9&after=1")]
+#[case::empty_page("?limit=0")]
+#[case::page_too_large("?limit=101")]
+#[case::not_a_number("?before=x")]
 #[tokio::test]
-async fn history_rejects_bad_queries() {
+async fn history_rejects_bad_queries(#[case] query: &str) {
     let server = Server::new();
-    let ana = server.member(Role::Member, 1, "Ana").await;
-    let bad_request = expected(StatusCode::BAD_REQUEST, "bad_request");
-    for query in ["?before=9&after=1", "?limit=0", "?limit=101", "?before=x"] {
-        let path = format!("{GENERAL}{query}");
-        let response = server.act(&ana, Method::GET, &path, Value::Null).await;
-        assert_eq!(error(response), bad_request, "{query}");
-    }
+    let ana = server.new_member().create().await;
+    let path = format!("{GENERAL}{query}");
+    let response = server.act(&ana, Method::GET, &path, Value::Null).await;
+    assert_eq!(
+        error(response),
+        expected(StatusCode::BAD_REQUEST, "bad_request")
+    );
+}
+
+#[tokio::test]
+async fn history_of_a_missing_channel_is_not_found() {
+    let server = Server::new();
+    let ana = server.new_member().create().await;
     let path = "/channels/99/messages";
     let missing = server.act(&ana, Method::GET, path, Value::Null).await;
     assert_eq!(error(missing), expected(StatusCode::NOT_FOUND, "not_found"));
@@ -69,10 +80,10 @@ async fn history_rejects_bad_queries() {
 #[tokio::test]
 async fn only_authors_edit() {
     let server = Server::new();
-    let ana = server.member(Role::Member, 1, "Ana").await;
-    let bia = server.member(Role::Member, 2, "Bia").await;
-    let message = send(&server, &ana, "first draft").await;
-    let path = format!("/messages/{}", message["id"]);
+    let ana = server.new_member().create().await;
+    let bia = server.new_member().create().await;
+    let message = server.new_message(&ana).create().await;
+    let path = format!("/messages/{}", message.id);
     let fix = json!({ "content": "second draft" });
 
     let denied = server.act(&bia, Method::PATCH, &path, fix.clone()).await;
@@ -187,29 +198,30 @@ async fn sending_marks_ones_own_message_read() {
     );
 }
 
+#[rstest]
+#[case::blank(" \n ".to_owned())]
+#[case::oversized("a".repeat(4001))]
 #[tokio::test]
-async fn blank_or_oversized_messages_are_refused() {
+async fn blank_or_oversized_messages_are_refused(#[case] content: String) {
     let server = Server::new();
-    let ana = server.member(Role::Member, 1, "Ana").await;
-    for content in [" \n ".to_owned(), "a".repeat(4001)] {
-        let body = json!({ "content": content });
-        let response = server.act(&ana, Method::POST, GENERAL, body).await;
-        assert_eq!(
-            error(response),
-            expected(StatusCode::BAD_REQUEST, "invalid_message")
-        );
-    }
+    let ana = server.new_member().create().await;
+    let body = json!({ "content": content });
+    let response = server.act(&ana, Method::POST, GENERAL, body).await;
+    assert_eq!(
+        error(response),
+        expected(StatusCode::BAD_REQUEST, "invalid_message")
+    );
 }
 
 #[tokio::test]
 async fn ids_of_deleted_messages_are_never_reused() {
     let server = Server::new();
-    let ana = server.member(Role::Member, 1, "Ana").await;
-    let first = send(&server, &ana, "oops").await;
-    let path = format!("/messages/{}", first["id"]);
+    let ana = server.new_member().create().await;
+    let first = server.new_message(&ana).create().await;
+    let path = format!("/messages/{}", first.id);
     server.act(&ana, Method::DELETE, &path, Value::Null).await;
-    let second = send(&server, &ana, "fixed").await;
-    assert!(second["id"].as_u64() > first["id"].as_u64());
+    let second = server.new_message(&ana).create().await;
+    assert!(second.id > first.id);
 }
 
 #[tokio::test]

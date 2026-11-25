@@ -47,6 +47,11 @@ struct ReactionPath {
     id: u64,
     /// Percent-encoded; 1 to 16 characters without whitespace or control
     /// characters.
+    #[param(
+        min_length = 1,
+        max_length = 16,
+        pattern = "^[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]*$"
+    )]
     emoji: String,
 }
 

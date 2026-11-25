@@ -8,7 +8,7 @@ source "$(dirname "$0")/lib/release-server.sh"
 
 max_rss_kib=$((50 * 1024))
 export PARTYCAST_SERVER_NAME="Smoke test"
-start_release_server "${PARTYCAST_SMOKE_PORT:-18480}"
+start_release_server "${PARTYCAST_SMOKE_PORT:-$(free_port)}"
 
 link="$("${server}" invite create --role owner)"
 "${client}" "${link}" || { cat "${log}"; exit 1; }

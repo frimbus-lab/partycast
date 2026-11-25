@@ -66,3 +66,6 @@ pub fn delete(connection: &Connection, token: &str) -> rusqlite::Result<()> {
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod properties;

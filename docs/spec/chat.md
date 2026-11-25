@@ -10,7 +10,8 @@ Every endpoint here is under `/api/v1` and requires a session
 ([`joining.md`](joining.md) §2). Errors use the body and codes of
 [`joining.md`](joining.md) §3, plus the codes below. Timestamps are Unix
 seconds; ids are positive integers below 2^53, and larger numbers are a
-`bad_request`. Roles a server does not know are a `bad_request` too.
+`bad_request`. Roles and channel kinds a server does not know are a
+`bad_request`.
 
 ## 1. Roles
 

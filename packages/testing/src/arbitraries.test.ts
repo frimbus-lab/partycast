@@ -54,6 +54,28 @@ describe('SchemaCompiler', () => {
     expect(sample({ type: 'object', title: 'Empty' })).toContainEqual({});
   });
 
+  it('respects string patterns and lengths in code points', () => {
+    const values = sample({ type: 'string', pattern: '^[a-c]*$', minLength: 2, maxLength: 3 });
+    expect(values.every((value) => /^[a-c]{2,3}$/u.test(value as string))).toBe(true);
+    expect(new Set(values.map((value) => (value as string).length))).toEqual(new Set([2, 3]));
+    const emoji = sample({ type: 'string', pattern: '^[\\u{1F600}-\\u{1F64F}]+$', maxLength: 1 });
+    expect(emoji.every((value) => [...(value as string)].length === 1)).toBe(true);
+    const short = sample({ type: 'string', minLength: 1, maxLength: 2 }) as string[];
+    expect(short.every((value) => [...value].length >= 1 && [...value].length <= 2)).toBe(true);
+    expect(short.some((value) => [...value].length === 2)).toBe(true);
+  });
+
+  it('keeps generated text that matches a pattern, beyond the BMP too', () => {
+    const values = sample({ type: 'string', pattern: '^[^<>]+$' }) as string[];
+    expect(values.every((value) => /^[^<>]+$/u.test(value))).toBe(true);
+    expect(values.some((value) => /[\u{10000}-\u{10FFFF}]/u.test(value))).toBe(true);
+  });
+
+  it('rejects patterns that are not regular expressions', () => {
+    expect(() => compile({ type: 'string', pattern: '[' })).toThrow(/pattern "\["/);
+    expect(() => compile({ type: 'string', minLength: 0.5 })).toThrow(/bound 0.5/);
+  });
+
   it('generates text beyond ASCII', () => {
     const values = sample({ type: 'string' }) as string[];
     expect(values.some((value) => /[^\x20-\x7e]/u.test(value))).toBe(true);
@@ -146,7 +168,7 @@ describe('SchemaCompiler', () => {
   });
 
   it.each<[string, Schema, Record<string, Schema>?]>([
-    ['keyword "pattern"', { type: 'string', pattern: '^a' }],
+    ['keyword "format"', { type: 'string', format: 'email' }],
     ['keyword "format"', { type: 'string', format: 'uri' }],
     ['keyword "additionalProperties"', { type: 'object', additionalProperties: false }],
     ['keyword "minItems"', { type: 'array', items: { type: 'string' }, minItems: 1 }],
