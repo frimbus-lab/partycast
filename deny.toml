@@ -1,0 +1,41 @@
+# cargo-deny policy for the Rust workspace: `mise run lint:deny`.
+# Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+# RustSec vulnerabilities, unmaintained and unsound crates fail the check.
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Permissive licenses compatible with Apache-2.0. Each entry is one the current
+# dependency tree needs; `cargo deny` warns when an entry is no longer used.
+# Adding a license here needs a maintainer's review.
+allow = [
+  "Apache-2.0",
+  "MIT",
+  # curve25519-dalek, ed25519-dalek and subtle (via the identity crate), and
+  # matchit (via axum, "MIT AND BSD-3-Clause").
+  "BSD-3-Clause",
+  # unicode-ident ships Unicode data tables under "(MIT OR Apache-2.0) AND Unicode-3.0".
+  "Unicode-3.0",
+  # foldhash (via hashbrown and rusqlite) is Zlib only.
+  "Zlib",
+]
+confidence-threshold = 0.93
+
+[bans]
+# Transitive crates sometimes lag a major version; duplicates are reviewed, not fatal.
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace crates depend on each other by path.
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no git dependencies or alternative registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

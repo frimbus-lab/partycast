@@ -10,6 +10,10 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
 
 - Run commands through `mise` (`mise tasks` lists them). `mise run check` is
   exactly what CI runs; it must pass before you hand work back.
+- `mise run lint` runs every linter, including `lint:security` (cargo-deny,
+  gitleaks, actionlint, zizmor). Fix findings in code; suppress only a genuine
+  false positive (`deny.toml`, `_typos.toml`, `.gitleaksignore` or an inline
+  `gitleaks:allow`, a Biome ignore comment), with a comment that says why.
 
 ## Sources of truth
 
@@ -32,6 +36,8 @@ release is too new, pin the newest version that has aged, rather than adding an
 exclusion. npm versions live in the pnpm catalog; Rust versions live in the
 workspace `Cargo.toml`. Cargo has no release-age check of its own, so confirm a
 crate version's publish date on crates.io before adding or bumping it.
+Tool versions are pinned in `mise.toml` under the same window. A crate whose
+license `deny.toml` does not allow needs a maintainer's review before it lands.
 
 ## Code review standards
 
@@ -39,6 +45,8 @@ After any implementation, review it for:
 
 - Functions longer than 30 lines; clippy enforces this for Rust
   (`clippy.toml`).
+- Source files longer than 400 lines; `mise run lint:size` enforces this for
+  Rust and TypeScript, generated protocol types excepted.
 - Logic duplicated more than twice; extract it.
 - `any` in TypeScript; use real types.
 - Components with more than 3 props that belong in one object.
@@ -49,6 +57,10 @@ After any implementation, review it for:
 ## Boundaries that keep future clients possible
 
 - UI and client logic reach native features only through the preload bridge,
-  and stay free of Electron imports.
+  and stay free of Electron imports. Biome (`biome.json` overrides) enforces:
+  - `apps/desktop/src/renderer` imports no `electron`, Node.js built-ins, or
+    main-process or preload code;
+  - `apps/desktop/src/shared` imports no `electron` or Node.js built-ins;
+  - `packages/protocol` imports only files from its own `src` directory.
 - Private keys live only in the Electron main process; the renderer receives
   signatures, never seeds.

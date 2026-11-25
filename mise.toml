@@ -4,6 +4,14 @@ node = "26.13.1"
 pnpm = "12.23.0"
 # Media server for `server:dev`. Upstream publishes no macOS binary; use `brew install livekit`.
 "github:livekit/livekit" = { version = "1.13.11", os = ["linux", "windows"] }
+# Lint and supply-chain tools, pinned so local runs match CI exactly.
+"aqua:EmbarkStudios/cargo-deny" = "0.22.0"
+"aqua:gitleaks/gitleaks" = "8.30.1"
+"aqua:zizmorcore/zizmor" = "1.32.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:crate-ci/typos" = "1.52.2"
+"aqua:koalaman/shellcheck" = "0.11.0"
+"aqua:evilmartians/lefthook" = "2.2.2"
 
 [tasks.setup]
 description = "Install JavaScript dependencies and fetch Rust crates"
@@ -58,12 +66,49 @@ description = "Check Rust formatting and run clippy"
 run = ["cargo fmt --all --check", "cargo clippy --locked --workspace --all-targets -- -D warnings"]
 
 [tasks."lint:js"]
-description = "Run Biome and type-check every package"
-run = ["pnpm exec biome check .", "pnpm -r --if-present run typecheck"]
+description = "Run Biome (warnings fail) and type-check every package"
+run = ["pnpm exec biome check --error-on-warnings .", "pnpm -r --if-present run typecheck"]
+
+[tasks."lint:deny"]
+description = "Check Rust dependencies for advisories, licenses, bans and sources (deny.toml)"
+run = "cargo deny --locked check --hide-inclusion-graph"
+
+[tasks."lint:secrets"]
+description = "Scan the git history and the working tree for secrets"
+run = "scripts/scan-secrets.sh"
+
+# zizmor runs its online audits too when GH_TOKEN or ZIZMOR_GITHUB_TOKEN is set.
+[tasks."lint:actions"]
+description = "Lint and security-audit the GitHub Actions workflows"
+run = ["actionlint", "zizmor --persona=pedantic ."]
+
+[tasks."lint:security"]
+description = "Run the supply-chain, secret and workflow security checks"
+depends = ["lint:deny", "lint:secrets", "lint:actions"]
+
+[tasks."lint:typos"]
+description = "Check spelling in code and docs (_typos.toml)"
+run = "typos"
+
+[tasks."lint:size"]
+description = "Fail if a Rust or TypeScript source file exceeds 400 lines"
+run = "scripts/check-file-size.sh"
+
+[tasks."lint:shell"]
+description = "Run shellcheck on the repository scripts"
+run = "shellcheck scripts/*.sh"
 
 [tasks.lint]
 description = "Run every linter"
-depends = ["lint:rust", "lint:js"]
+depends = ["lint:rust", "lint:js", "lint:security", "lint:typos", "lint:size", "lint:shell"]
+
+[tasks."hooks:install"]
+description = "Opt in to the pre-commit hooks in lefthook.yml"
+run = "lefthook install"
+
+[tasks."hooks:uninstall"]
+description = "Remove the pre-commit hooks"
+run = "lefthook uninstall"
 
 [tasks."test:rust"]
 description = "Run the Rust test suites"

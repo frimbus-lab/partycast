@@ -1,0 +1,16 @@
+# Optional pre-commit hooks: fast checks on staged files only. CI still runs the
+# full `mise run check`. Opt in with `mise run hooks:install`; opt out with
+# `mise run hooks:uninstall`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all --check
+    - name: biome
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
+      run: pnpm exec biome check --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+    - name: typos
+      run: typos --force-exclude {staged_files}
+    - name: gitleaks
+      run: gitleaks git --staged --no-banner --redact --verbose .

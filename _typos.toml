@@ -1,0 +1,9 @@
+# typos configuration: `mise run lint:typos`. Add entries only for real false positives.
+
+[files]
+# Generated key material, nonces and signatures.
+extend-exclude = ["docs/spec/test-vectors/*.json"]
+
+[default]
+# Quoted base64url of 32 bytes (keys, nonces) or 64 bytes (signatures) in tests.
+extend-ignore-re = ['''["'][A-Za-z0-9_-]{43}["']''', '''["'][A-Za-z0-9_-]{86}["']''']

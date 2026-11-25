@@ -25,7 +25,11 @@ mise run check
 ```
 
 `mise run check` must pass before you request review; it is exactly what CI
-runs.
+runs. `mise run lint` runs the linters alone, and `mise tasks` lists each one.
+
+Optional pre-commit hooks run the fast checks (formatting, Biome, spelling,
+secrets) on staged files: `mise run hooks:install`, and
+`mise run hooks:uninstall` to remove them.
 
 ## Pull requests
 
@@ -44,6 +48,9 @@ runs.
 ## Code standards
 
 - Functions stay under about 30 lines, and Rust code is clippy-pedantic clean.
+- Source files stay under 400 lines (`mise run lint:size`).
+- The desktop renderer and shared code never import Electron or Node.js
+  built-ins, and `packages/protocol` has no dependencies; Biome enforces both.
 - TypeScript has no `any`, and every async operation handles its errors.
 - Secrets and key material never appear in logs, errors or debug output.
 

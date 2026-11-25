@@ -71,15 +71,15 @@ async fn only_authors_edit() {
     let server = Server::new();
     let ana = server.member(Role::Member, 1, "Ana").await;
     let bia = server.member(Role::Member, 2, "Bia").await;
-    let message = send(&server, &ana, "helo").await;
+    let message = send(&server, &ana, "first draft").await;
     let path = format!("/messages/{}", message["id"]);
-    let fix = json!({ "content": "hello" });
+    let fix = json!({ "content": "second draft" });
 
     let denied = server.act(&bia, Method::PATCH, &path, fix.clone()).await;
     assert_eq!(error(denied), expected(StatusCode::FORBIDDEN, "forbidden"));
     let (status, edited) = server.act(&ana, Method::PATCH, &path, fix).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(edited["content"], "hello");
+    assert_eq!(edited["content"], "second draft");
     assert!(edited["editedAt"].is_u64());
 }
 
