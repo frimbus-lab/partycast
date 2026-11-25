@@ -97,6 +97,10 @@ treated as untrusted:
   `degradationPreference = "maintain-framerate"`, presets of 8, 12 and 20 Mbps
   changeable while live. Viewers subscribe explicitly, up to four streams.
 - **Cameras:** simulcast with three layers and quality chosen by tile size.
+- **Subscriptions:** the client connects with `autoSubscribe: false` and
+  `adaptiveStream: true`. Viewers subscribe to screen shares explicitly; camera
+  quality follows tile size. Because screen shares have a single layer,
+  adaptive stream can only pause one that is hidden, never lower its quality.
 - **Voice:** Opus with DTX, noise suppression and push-to-talk.
 - **Per-application audio:** captured by a sidecar process and published as
   screen-share audio. If process capture fails, the client says so and falls
