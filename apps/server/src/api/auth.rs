@@ -12,7 +12,7 @@ use partycast_identity::{
     encode_signature, sign_server_proof, verify_member_auth,
 };
 use partycast_protocol::{
-    Challenge, ChallengeRequest, JoinRequest, Member, Session, SessionRequest,
+    Challenge, ChallengeRequest, JoinRequest, Member, ServerFrame, Session, SessionRequest,
 };
 use rusqlite::{Connection, TransactionBehavior};
 
@@ -100,8 +100,14 @@ async fn sign_in(
     let join = request.join;
     let now = unix_time();
     let session = state
-        .db
-        .call(move |connection| start_session(connection, &key.to_string(), join, now))
+        .write(move |connection, hub| {
+            let (session, joined) = start_session(connection, &key.to_string(), join, now)?;
+            if joined {
+                let member = session.member.clone();
+                hub.broadcast(|seq| ServerFrame::MemberJoined { seq, member });
+            }
+            Ok(session)
+        })
         .await?;
     Ok(Json(session))
 }
@@ -126,23 +132,25 @@ fn verify(state: &AppState, request: &SessionRequest) -> Option<PublicKey> {
 
 /// Signs in an existing member, or joins first with the invitation. One
 /// transaction, so a failed join neither spends the invitation nor leaves a
-/// member without a session.
+/// member without a session. Also returns whether the key just joined.
 fn start_session(
     connection: &mut Connection,
     key: &str,
     join: Option<JoinRequest>,
     now: i64,
-) -> Result<Session, ApiError> {
+) -> Result<(Session, bool), ApiError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let member = members::find_by_key(&transaction, key)?
-        .map_or_else(|| join_with(&transaction, key, join, now), Ok)?;
+    let existing = members::find_by_key(&transaction, key)?;
+    let joined = existing.is_none();
+    let member = existing.map_or_else(|| join_with(&transaction, key, join, now), Ok)?;
     let (token, expires_at) = sessions::create(&transaction, key, now)?;
     transaction.commit()?;
-    Ok(Session {
+    let session = Session {
         token,
         expires_at: expires_at.unsigned_abs(),
         member,
-    })
+    };
+    Ok((session, joined))
 }
 
 fn join_with(

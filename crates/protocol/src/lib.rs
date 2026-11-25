@@ -12,6 +12,7 @@ mod auth;
 mod chat;
 mod community;
 mod discovery;
+mod realtime;
 
 pub use auth::{
     ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,
@@ -23,6 +24,7 @@ pub use chat::{
 };
 pub use community::{CreateInvitation, CreatedInvitation, Invitation, UpdateMember};
 pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
+pub use realtime::{ClientFrame, Cursor, ServerFrame, close};
 
 /// The protocol major versions this build implements.
 pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };

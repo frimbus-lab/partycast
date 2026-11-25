@@ -4,7 +4,11 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{delete, get, patch};
 use axum::{Json, Router};
-use partycast_protocol::{CreateInvitation, CreatedInvitation, Invitation, Member, UpdateMember};
+use partycast_protocol::{
+    CreateInvitation, CreatedInvitation, Invitation, Member, Role, ServerFrame, UpdateMember,
+};
+
+use rusqlite::Connection;
 
 use super::{ApiError, ApiJson, ApiPath, Authenticated, current_role, known};
 use crate::db::unix_time;
@@ -12,6 +16,7 @@ use crate::http::AppState;
 use crate::invitations::{self, NewInvitation};
 use crate::members;
 use crate::permissions::{self, Permission};
+use crate::realtime::Hub;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -41,26 +46,36 @@ async fn update_member(
     ApiPath(id): ApiPath<u64>,
     ApiJson(update): ApiJson<UpdateMember>,
 ) -> Result<Json<Member>, ApiError> {
-    let new_role = known(update.role)?;
+    let role = known(update.role)?;
     let actor_id = session.member.id;
     let member = state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            let actor = current_role(&transaction, actor_id)?;
-            let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
-            if !permissions::can_change_role(actor, member.role, new_role) {
-                return Err(ApiError::forbidden());
-            }
-            members::set_role(&transaction, id, new_role)?;
-            transaction.commit()?;
-            Ok(Member {
-                role: new_role,
-                ..member
-            })
-        })
+        .write(move |connection, hub| change_role(connection, hub, actor_id, id, role))
         .await?;
     Ok(Json(member))
+}
+
+fn change_role(
+    connection: &mut Connection,
+    hub: &Hub,
+    actor_id: u64,
+    id: u64,
+    role: Role,
+) -> Result<Member, ApiError> {
+    let transaction = connection.transaction()?;
+    let actor = current_role(&transaction, actor_id)?;
+    let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
+    if !permissions::can_change_role(actor, member.role, role) {
+        return Err(ApiError::forbidden());
+    }
+    members::set_role(&transaction, id, role)?;
+    transaction.commit()?;
+    let member = Member { role, ..member };
+    let updated = member.clone();
+    hub.broadcast(|seq| ServerFrame::MemberUpdated {
+        seq,
+        member: updated,
+    });
+    Ok(member)
 }
 
 async fn list_invitations(

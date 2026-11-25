@@ -13,13 +13,17 @@ pub mod members;
 pub mod messages;
 pub mod permissions;
 pub mod proxy;
+pub mod realtime;
 pub mod sessions;
 pub mod supervisor;
 pub mod text;
 pub mod token;
 
 use anyhow::Context;
+use std::time::Duration;
+
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 
 pub use config::Config;
 
@@ -35,30 +39,48 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("cannot listen on {}", config.listen))?;
-    let (livekit, supervisor) = match &config.livekit {
-        Some(livekit) => {
-            let (livekit, supervisor) = livekit::start(livekit, &config.data_dir)?;
-            (Some(livekit), supervisor)
-        }
-        None => (None, None),
-    };
-    let state = http::AppState::new(&config, key, db, livekit.map(|l| l.url));
+    let (livekit_url, supervisor) = start_media(&config)?;
+    let state = http::AppState::new(&config, key, db, livekit_url);
     tracing::info!(
         address = %config.listen,
         origin = %config.origin,
         fingerprint = %state.fingerprint(),
         "partycast-server is ready",
     );
-    let served = axum::serve(listener, http::router(state))
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .context("server stopped unexpectedly");
+    let served = run_http(listener, state).await;
     if let Some(supervisor) = supervisor {
         // Dropping the child process kills it.
         supervisor.abort();
         let _ = supervisor.await;
     }
     served
+}
+
+/// Serves HTTP until a shutdown signal, then closes realtime connections.
+async fn run_http(listener: TcpListener, state: http::AppState) -> anyhow::Result<()> {
+    let router = http::router(state.clone());
+    let closer = state.clone();
+    let served = axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            closer.shut_down();
+        })
+        .await
+        .context("server stopped unexpectedly");
+    // axum does not wait for upgraded connections; give realtime clients a
+    // moment to receive their close frame.
+    state.wait_for_disconnects(Duration::from_secs(3)).await;
+    served
+}
+
+/// Starts or connects to LiveKit when media is configured. Returns its URL and,
+/// for a managed LiveKit, the task supervising it.
+fn start_media(config: &Config) -> anyhow::Result<(Option<String>, Option<JoinHandle<()>>)> {
+    let Some(livekit) = &config.livekit else {
+        return Ok((None, None));
+    };
+    let (livekit, supervisor) = livekit::start(livekit, &config.data_dir)?;
+    Ok((Some(livekit.url), supervisor))
 }
 
 /// Creates an invitation from the host's command line and returns its link.

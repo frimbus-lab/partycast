@@ -4,7 +4,9 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{get, patch, put};
 use axum::{Json, Router};
-use partycast_protocol::{Channel, ChannelKind, CreateChannel, MarkRead, ReadState, UpdateChannel};
+use partycast_protocol::{
+    Channel, ChannelKind, CreateChannel, MarkRead, ReadState, ServerFrame, UpdateChannel,
+};
 
 use super::{ApiError, ApiJson, ApiPath, Authenticated};
 use crate::channels;
@@ -44,12 +46,16 @@ async fn create(
     }
     let now = unix_time();
     let channel = state
-        .db
-        .call(move |connection| {
+        .write(move |connection, hub| {
             let transaction = connection.transaction()?;
             let channel = channels::create(&transaction, &name, request.kind, now)?;
             transaction.commit()?;
-            Ok::<_, ApiError>(channel)
+            let created = channel.clone();
+            hub.broadcast(|seq| ServerFrame::ChannelCreated {
+                seq,
+                channel: created,
+            });
+            Ok(channel)
         })
         .await?;
     Ok((StatusCode::CREATED, Json(channel)))
@@ -71,12 +77,19 @@ async fn update(
     if let Some(name) = &request.name {
         request.name = Some(text::normalize_name(name).ok_or_else(ApiError::invalid_channel_name)?);
     }
-    state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(channels::update(connection, id, &request)?))
-        .await?
-        .map(Json)
-        .ok_or_else(|| ApiError::missing("channel"))
+    let channel = state
+        .write(move |connection, hub| {
+            let channel = channels::update(connection, id, &request)?;
+            let channel = channel.ok_or_else(|| ApiError::missing("channel"))?;
+            let updated = channel.clone();
+            hub.broadcast(|seq| ServerFrame::ChannelUpdated {
+                seq,
+                channel: updated,
+            });
+            Ok(channel)
+        })
+        .await?;
+    Ok(Json(channel))
 }
 
 async fn remove(
@@ -85,15 +98,19 @@ async fn remove(
     ApiPath(id): ApiPath<u64>,
 ) -> Result<StatusCode, ApiError> {
     session.require(Permission::ManageChannels)?;
-    let deleted = state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(channels::delete(connection, id)?))
+    state
+        .write(move |connection, hub| {
+            if !channels::delete(connection, id)? {
+                return Err(ApiError::missing("channel"));
+            }
+            hub.broadcast(|seq| ServerFrame::ChannelDeleted {
+                seq,
+                channel_id: id,
+            });
+            Ok(())
+        })
         .await?;
-    if deleted {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(ApiError::missing("channel"))
-    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn mark_read(
@@ -104,11 +121,20 @@ async fn mark_read(
 ) -> Result<StatusCode, ApiError> {
     let member_id = session.member.id;
     state
-        .db
-        .call(move |connection| {
-            channels::get(connection, id)?.ok_or(ApiError::missing("channel"))?;
-            channels::mark_read(connection, member_id, id, request.message_id)?;
-            Ok::<_, ApiError>(())
+        .write(move |connection, hub| {
+            let transaction = connection.transaction()?;
+            channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+            channels::mark_read(&transaction, member_id, id, request.message_id)?;
+            let read_state = channels::read_state(&transaction, member_id, id)?;
+            transaction.commit()?;
+            if let Some(read_state) = read_state {
+                // The member's other devices clear their unread badges.
+                hub.notify(member_id, |seq| ServerFrame::ReadStateUpdated {
+                    seq,
+                    read_state,
+                });
+            }
+            Ok(())
         })
         .await?;
     Ok(StatusCode::NO_CONTENT)

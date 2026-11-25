@@ -9,9 +9,11 @@ export type { Challenge } from './generated/Challenge';
 export type { ChallengeRequest } from './generated/ChallengeRequest';
 export type { Channel } from './generated/Channel';
 export type { ChannelKind } from './generated/ChannelKind';
+export type { ClientFrame } from './generated/ClientFrame';
 export type { CreateChannel } from './generated/CreateChannel';
 export type { CreatedInvitation } from './generated/CreatedInvitation';
 export type { CreateInvitation } from './generated/CreateInvitation';
+export type { Cursor } from './generated/Cursor';
 export type { Discovery } from './generated/Discovery';
 export type { EditMessage } from './generated/EditMessage';
 export type { ErrorCode } from './generated/ErrorCode';
@@ -26,6 +28,7 @@ export type { Reaction } from './generated/Reaction';
 export type { ReadState } from './generated/ReadState';
 export type { Role } from './generated/Role';
 export type { SendMessage } from './generated/SendMessage';
+export type { ServerFrame } from './generated/ServerFrame';
 export type { ServerInfo } from './generated/ServerInfo';
 export type { Session } from './generated/Session';
 export type { SessionRequest } from './generated/SessionRequest';
@@ -37,3 +40,11 @@ export const DISCOVERY_PATH = '/.well-known/partycast';
 
 /** Prefix of every protocol v1 endpoint. Mirrors `API_V1`. */
 export const API_V1 = '/api/v1';
+
+/** WebSocket close codes of `/api/v1/realtime`. Mirrors `close` in the Rust crate. */
+export const CLOSE = {
+  unauthorized: 4001,
+  lagging: 4002,
+  protocol: 4003,
+  tooManyConnections: 4004,
+} as const;

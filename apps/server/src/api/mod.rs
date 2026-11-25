@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
+        .route("/realtime", axum::routing::get(crate::realtime::upgrade))
         .fallback(|| async { ApiError::not_found() })
         .method_not_allowed_fallback(|| async { ApiError::method_not_allowed() })
 }

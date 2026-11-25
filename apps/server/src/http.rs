@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::response::Response;
@@ -6,13 +7,15 @@ use axum::routing::{any, get};
 use axum::{Json, Router};
 use partycast_identity::{PublicKey, SigningKey};
 use partycast_protocol::{API_V1, DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
+use rusqlite::Connection;
 use tower_http::trace::TraceLayer;
 
 use crate::Config;
-use crate::api::{self, ServerIdentity};
+use crate::api::{self, ApiError, ServerIdentity};
 use crate::challenges::Challenges;
 use crate::db::Database;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
+use crate::realtime::Hub;
 
 /// Shared request state.
 #[derive(Debug, Clone)]
@@ -22,6 +25,7 @@ pub struct AppState {
     pub(crate) db: Database,
     pub(crate) identity: Arc<ServerIdentity>,
     pub(crate) challenges: Arc<Challenges>,
+    pub(crate) hub: Arc<Hub>,
 }
 
 impl AppState {
@@ -39,6 +43,34 @@ impl AppState {
             db,
             identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
             challenges: Arc::default(),
+            hub: Arc::default(),
+        }
+    }
+
+    /// Runs a change and publishes its events while still holding the
+    /// database, so events are numbered in the order changes are committed.
+    /// Publish only after committing.
+    pub(crate) async fn write<T, F>(&self, change: F) -> Result<T, ApiError>
+    where
+        F: FnOnce(&mut Connection, &Hub) -> Result<T, ApiError> + Send + 'static,
+        T: Send + 'static,
+    {
+        let hub = Arc::clone(&self.hub);
+        self.db
+            .call(move |connection| change(connection, &hub))
+            .await
+    }
+
+    /// Tells realtime connections to close with "going away".
+    pub fn shut_down(&self) {
+        self.hub.shut_down();
+    }
+
+    /// Waits until every realtime connection has closed, or `limit` passes.
+    pub async fn wait_for_disconnects(&self, limit: Duration) {
+        let deadline = tokio::time::Instant::now() + limit;
+        while self.hub.connections() > 0 && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
 

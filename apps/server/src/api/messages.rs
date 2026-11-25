@@ -4,7 +4,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{get, patch, put};
 use axum::{Json, Router};
-use partycast_protocol::{EditMessage, Message, SendMessage};
+use partycast_protocol::{EditMessage, Message, SendMessage, ServerFrame};
 use rusqlite::Connection;
 use serde::Deserialize;
 
@@ -13,6 +13,7 @@ use crate::db::unix_time;
 use crate::http::AppState;
 use crate::messages::{self, Page};
 use crate::permissions::{self, Permission};
+use crate::realtime::Hub;
 use crate::{channels, text};
 
 pub fn routes() -> Router<AppState> {
@@ -69,21 +70,41 @@ async fn send(
     }
     let (author_id, now) = (session.member.id, unix_time());
     let message = state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
-            check_reply(&transaction, channel_id, request.reply_to)?;
-            let (content, reply_to) = (&request.content, request.reply_to);
-            let message =
-                messages::create(&transaction, channel_id, author_id, content, reply_to, now)?;
-            // Sending implies having read everything up to one's own message.
-            channels::mark_read(&transaction, author_id, channel_id, message.id)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(message)
-        })
+        .write(move |connection, hub| store(connection, hub, channel_id, author_id, &request, now))
         .await?;
     Ok((StatusCode::CREATED, Json(message)))
+}
+
+/// Stores a new message and marks the channel read up to it for its author,
+/// who has evidently read everything before it.
+fn store(
+    connection: &mut Connection,
+    hub: &Hub,
+    channel_id: u64,
+    author_id: u64,
+    request: &SendMessage,
+    now: i64,
+) -> Result<Message, ApiError> {
+    let transaction = connection.transaction()?;
+    channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
+    check_reply(&transaction, channel_id, request.reply_to)?;
+    let (content, reply_to) = (&request.content, request.reply_to);
+    let message = messages::create(&transaction, channel_id, author_id, content, reply_to, now)?;
+    channels::mark_read(&transaction, author_id, channel_id, message.id)?;
+    let read_state = channels::read_state(&transaction, author_id, channel_id)?;
+    transaction.commit()?;
+    let created = message.clone();
+    hub.broadcast(|seq| ServerFrame::MessageCreated {
+        seq,
+        message: created,
+    });
+    if let Some(read_state) = read_state {
+        hub.notify(author_id, |seq| ServerFrame::ReadStateUpdated {
+            seq,
+            read_state,
+        });
+    }
+    Ok(message)
 }
 
 async fn edit(
@@ -97,8 +118,7 @@ async fn edit(
     }
     let (member_id, now) = (session.member.id, unix_time());
     let message = state
-        .db
-        .call(move |connection| {
+        .write(move |connection, hub| {
             let transaction = connection.transaction()?;
             let (_, author_id) = locate(&transaction, id)?;
             if author_id != Some(member_id) {
@@ -106,6 +126,7 @@ async fn edit(
             }
             let message = messages::edit(&transaction, id, &request.content, now)?;
             transaction.commit()?;
+            updated(hub, &message);
             Ok(message)
         })
         .await?;
@@ -119,10 +140,9 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let member_id = session.member.id;
     state
-        .db
-        .call(move |connection| {
+        .write(move |connection, hub| {
             let transaction = connection.transaction()?;
-            let (_, author_id) = locate(&transaction, id)?;
+            let (channel_id, author_id) = locate(&transaction, id)?;
             let role = current_role(&transaction, member_id)?;
             let moderator = permissions::allows(role, Permission::ManageMessages);
             if author_id != Some(member_id) && !moderator {
@@ -130,6 +150,11 @@ async fn remove(
             }
             messages::delete(&transaction, id)?;
             transaction.commit()?;
+            hub.broadcast(|seq| ServerFrame::MessageDeleted {
+                seq,
+                channel_id,
+                message_id: id,
+            });
             Ok(())
         })
         .await?;
@@ -167,8 +192,7 @@ async fn change_reaction(
     }
     let now = unix_time();
     state
-        .db
-        .call(move |connection| {
+        .write(move |connection, hub| {
             let transaction = connection.transaction()?;
             locate(&transaction, id)?;
             if add {
@@ -180,9 +204,16 @@ async fn change_reaction(
             }
             let message = messages::get(&transaction, id)?.ok_or(ApiError::missing("message"))?;
             transaction.commit()?;
+            updated(hub, &message);
             Ok(message)
         })
         .await
+}
+
+/// Tells every client about an edited message or changed reactions.
+fn updated(hub: &Hub, message: &Message) {
+    let message = message.clone();
+    hub.broadcast(|seq| ServerFrame::MessageUpdated { seq, message });
 }
 
 /// A reply must point at a message in the same channel when it is sent.

@@ -101,17 +101,38 @@ pub fn mark_read(
 /// # Errors
 /// Fails on a database error.
 pub fn read_states(connection: &Connection, member_id: u64) -> rusqlite::Result<Vec<ReadState>> {
-    let mut statement = connection.prepare(
+    query_read_states(connection, member_id, None)
+}
+
+/// The member's read state in one channel, if it exists.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn read_state(
+    connection: &Connection,
+    member_id: u64,
+    channel_id: u64,
+) -> rusqlite::Result<Option<ReadState>> {
+    Ok(query_read_states(connection, member_id, Some(channel_id))?.pop())
+}
+
+fn query_read_states(
+    connection: &Connection,
+    member_id: u64,
+    channel_id: Option<u64>,
+) -> rusqlite::Result<Vec<ReadState>> {
+    let mut statement = connection.prepare_cached(
         "SELECT channels.id, read_states.last_read_id, \
              (SELECT count(*) FROM mentions WHERE mentions.member_id = ?1 \
                  AND mentions.channel_id = channels.id \
                  AND mentions.message_id > coalesce(read_states.last_read_id, 0)) \
          FROM channels LEFT JOIN read_states \
              ON read_states.channel_id = channels.id AND read_states.member_id = ?1 \
+         WHERE ?2 IS NULL OR channels.id = ?2 \
          ORDER BY channels.position, channels.id",
     )?;
     statement
-        .query_map([member_id], |row| {
+        .query_map(params![member_id, channel_id], |row| {
             Ok(ReadState {
                 channel_id: row.get(0)?,
                 last_read_id: row.get(1)?,
