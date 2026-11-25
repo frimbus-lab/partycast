@@ -1,0 +1,120 @@
+# Architecture
+
+This document states how PartyCast is built and the rules changes must follow.
+Decisions and their reasons are in [`adr/`](adr); wire formats are in
+[`spec/`](spec).
+
+## Overview
+
+```text
+ ┌──────────────────────── PartyCast app (Electron) ───────────────────────────┐
+ │ main process: device keys · server registry · network allowlist · updater   │
+ │   · capture sidecar supervisor · deep links                                 │
+ │ renderer (React): UI · one connection per server · one voice session        │
+ └───────────────┬───────────────────────────────────────┬─────────────────────┘
+          HTTPS + WSS (443)                        WebRTC media (7881/tcp,
+                 │                                 7882/udp, TURN 3478/udp)
+ ┌───────────────▼──────────── host machine ─────────────▼─────────────────────┐
+ │ partycast-server (Rust, one binary)           livekit-server (upstream)     │
+ │  · REST API and realtime WebSocket            · SFU: forwards media,        │
+ │  · invitation landing pages                     never transcodes            │
+ │  · identity, members, roles, chat             · embedded TURN               │
+ │  · SQLite and attachment files                                              │
+ │  · TLS (ACME) or behind a reverse proxy                                     │
+ │  · proxies LiveKit signaling on its own hostname                            │
+ │  · issues LiveKit tokens, receives webhooks                                 │
+ │  · optionally supervises livekit-server                                     │
+ └─────────────────────────────────────────────────────────────────────────────┘
+```
+
+For a host there is one service, one configuration file, one data directory
+and one hostname.
+
+## Repository
+
+| Path                | Contents                                                              |
+| ------------------- | --------------------------------------------------------------------- |
+| `apps/server`       | `partycast-server`                                                    |
+| `crates/protocol`   | Wire types; source of the generated TypeScript in `packages/protocol` |
+| `crates/identity`   | Rust reference implementation of the identity specification           |
+| `packages/identity` | TypeScript reference implementation, for Node.js and Electron main    |
+| `deploy/`           | Development configuration, later installers and templates             |
+| `docs/`             | This document, the roadmap, ADRs and specifications                   |
+
+Rules:
+
+- Rust types in `crates/protocol` are the single source of the wire format.
+  Generated TypeScript is committed, and CI fails if it drifts.
+- UI and client logic never import Electron. They reach native features only
+  through the typed bridge exposed by the preload script, so a browser or
+  mobile client stays possible.
+- Files stay under about 400 lines and functions under about 30.
+
+## Server
+
+- **Storage:** one data directory holding `partycast.db` (SQLite, WAL mode),
+  `attachments/` (content-addressed) and `keys/` (owner-only permissions).
+  Backups are a `VACUUM INTO` plus the attachments, in one file.
+- **Media:** one LiveKit room per voice channel. The server issues tokens whose
+  grants are limited to that room and to the sources the member's role may
+  publish, and enforces stream caps through grants and webhooks.
+- **Configuration:** one TOML file, overridable by `PARTYCAST_*` environment
+  variables. Unknown keys are errors.
+- **Exposure:** the server binds to loopback by default and is published either
+  with its own TLS listener or behind a reverse proxy.
+
+## Networking
+
+| Port | Protocol | Purpose                                              |
+| ---- | -------- | ---------------------------------------------------- |
+| 443  | TCP      | HTTPS, realtime WebSocket, proxied LiveKit signaling |
+| 7881 | TCP      | ICE over TCP fallback                                |
+| 7882 | UDP      | WebRTC media, one multiplexed port                   |
+| 3478 | UDP      | Embedded TURN for restrictive networks               |
+
+## Desktop security
+
+The renderer displays content from servers the user does not control, so it is
+treated as untrusted:
+
+- The renderer is sandboxed, context-isolated and has no Node.js access. It is
+  served from `app://renderer` with a strict Content Security Policy and no
+  remote code.
+- The main process denies every permission, navigation, pop-up and webview,
+  and blocks every network request outside an allowlist of the app itself and
+  the servers the user has joined.
+- IPC handlers accept calls only from the app's own origin and validate every
+  argument.
+- Device seeds and signing stay in the main process. The renderer receives
+  public keys and signatures, never secrets.
+- Server-provided text is rendered by a parser that emits React elements; no
+  server HTML reaches the page.
+
+## Media policy
+
+- **Screen sharing:** H.264, one layer, dynacast, `contentHint = "motion"`,
+  `degradationPreference = "maintain-framerate"`, presets of 8, 12 and 20 Mbps
+  changeable while live. Viewers subscribe explicitly, up to four streams.
+- **Cameras:** simulcast with three layers and quality chosen by tile size.
+- **Voice:** Opus with DTX, noise suppression and push-to-talk.
+- **Per-application audio:** captured by a sidecar process and published as
+  screen-share audio. If process capture fails, the client says so and falls
+  back to the system mix or video only; it never widens capture silently.
+
+## Distribution and trust
+
+- Windows (NSIS, x64 and arm64), macOS (dmg, notarized) and Linux (AppImage,
+  deb, rpm, pacman) builds come from GitHub Releases, with signed checksums.
+- Updates come only from GitHub Releases, never from community servers.
+- Server releases are static binaries for x86_64 and aarch64 plus a container
+  image, with checksums, attestations and an SBOM.
+- The app sends no telemetry.
+
+## Versions
+
+Dependencies track their latest stable releases, delayed by a three-day
+release-age window (pnpm `minimumReleaseAge`, mirrored by Renovate). Electron
+follows each new stable major within four weeks; the bundled LiveKit server
+moves forward after the media end-to-end tests pass. The server, the app and
+the protocol use semantic versioning; see the
+[discovery specification](spec/discovery.md) for protocol compatibility.

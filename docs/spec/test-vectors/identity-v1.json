@@ -1,0 +1,80 @@
+{
+  "auth": {
+    "clientNonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+    "issuedAt": 1795000000,
+    "memberMessage": "partycast-auth-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000",
+    "memberSignature": "I5Fl7rNrnkmT2lEecujLLojalMEGEkJ_FeTDZSrDJ7npXmEaYHBBJDamXEnxRB44HUBBwB7kN0xOgFoBwf5eBQ",
+    "origin": "https://amigos.example.com",
+    "serverMessage": "partycast-server-proof-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000",
+    "serverNonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+    "serverSignature": "IqMjeKBvYzIKt4s_6flwnyHW4jq69xKJUfVqM_mXxyJO0_GidDnlS7_Vuoh2hJckQuVenbXRANDY9jMQH-DtCQ"
+  },
+  "invalid": {
+    "memberSignatures": [
+      {
+        "reason": "non-canonical: S + L",
+        "value": "I5Fl7rNrnkmT2lEecujLLojalMEGEkJ_FeTDZSrDJ7nWMld3etNTfAxDVOzPPv1MHUBBwB7kN0xOgFoBwf5eFQ"
+      }
+    ],
+    "publicKeys": [
+      {
+        "reason": "small order: the identity point",
+        "value": "ed25519:AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "non-canonical: y = p + 3",
+        "value": "ed25519:8P_______________________________________38"
+      },
+      {
+        "reason": "not on the curve: y = 2",
+        "value": "ed25519:AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    ]
+  },
+  "member": {
+    "derivedSeedHex": "39a3a0d06af27bffd6f103b031c4221e3720461d3d079527d19ea9d97ff879f1",
+    "masterSeedHex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "publicKey": "ed25519:nXoIAVBDJYJGwBMz58IJzGkbuIAFHNbV0SKlGbB1TlE"
+  },
+  "origins": {
+    "invalid": [
+      "https://Amigos.example.com",
+      "https://amigos.example.com/",
+      "https://amigos.example.com:443",
+      "https://amigos.example.com:+8443",
+      "https://amigos.example.com:08443",
+      "https://amigos.example.com:65536",
+      "https://amigos..example.com",
+      "https://-amigos.example.com",
+      "https://amigos-.example.com",
+      "https://amigos.example.com.",
+      "https://127.1",
+      "https://0x7f.0.0.1",
+      "https://127.000.000.001",
+      "https://999.999.999.999",
+      "https://[0:0:0:0:0:0:0:1]",
+      "https://[::ffff:127.0.0.1]",
+      "http://amigos.example.com",
+      "http://203.0.113.7",
+      "wss://amigos.example.com",
+      "https://user@amigos.example.com",
+      "https://amigos.example.com\nx",
+      "https://"
+    ],
+    "valid": [
+      "https://amigos.example.com",
+      "https://amigos.example.com:8443",
+      "https://203.0.113.7",
+      "https://xn--bcher-kva.example",
+      "http://localhost:8480",
+      "http://127.0.0.1:8480",
+      "http://[::1]:8480"
+    ]
+  },
+  "server": {
+    "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "publicKey": "ed25519:A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+    "seedHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  },
+  "version": 1
+}

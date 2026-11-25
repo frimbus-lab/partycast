@@ -1,0 +1,4 @@
+# Mirrors the project rule that a function longer than ~30 lines is doing too much.
+too-many-lines-threshold = 30
+# Product names are not code; `..` keeps clippy's default list.
+doc-valid-idents = ["PartyCast", "LiveKit", "WebRTC", ".."]

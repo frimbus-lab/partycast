@@ -1,0 +1,20 @@
+{
+  "name": "@partycast/identity",
+  "version": "0.1.0",
+  "description": "PartyCast identity specification v1 for Node.js and the Electron main process",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

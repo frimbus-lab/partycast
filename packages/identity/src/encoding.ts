@@ -1,0 +1,40 @@
+const BASE32_LOWER = 'abcdefghijklmnopqrstuvwxyz234567';
+
+/** RFC 4648 base32, lowercase alphabet, no padding. */
+export function base32Lower(bytes: Uint8Array): string {
+  let output = '';
+  let buffer = 0;
+  let bits = 0;
+  for (const byte of bytes) {
+    buffer = (buffer << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      output += BASE32_LOWER[(buffer >>> bits) & 31];
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_LOWER[(buffer << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+export function isBase32Lower(text: string): boolean {
+  return /^[a-z2-7]*$/.test(text);
+}
+
+export function base64url(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString('base64url');
+}
+
+/** Decodes unpadded base64url, returning `undefined` unless it is canonical and `length` bytes. */
+export function decodeBase64url(text: string, length: number): Uint8Array | undefined {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) {
+    return undefined;
+  }
+  const bytes = Buffer.from(text, 'base64url');
+  if (bytes.length !== length || base64url(bytes) !== text) {
+    return undefined;
+  }
+  return new Uint8Array(bytes);
+}

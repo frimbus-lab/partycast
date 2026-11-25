@@ -1,0 +1,27 @@
+# Build output
+/target/
+node_modules/
+dist/
+out/
+
+# Local runtime data (server keys, databases, attachments)
+/.data/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.key
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Tooling state
+.playwright/
+test-results/
+playwright-report/
+coverage/
+*.log

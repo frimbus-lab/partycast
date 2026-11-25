@@ -1,3 +1,55 @@
 # PartyCast
 
 Self-hosted voice, chat and game-quality screen sharing for your group.
+
+PartyCast follows the TeamSpeak model: **anyone can host a server, and anyone
+with an invitation joins it from the PartyCast app.** One server is one
+community. There are no accounts to create: open an invitation link, pick a
+nickname, and you're in. The host runs the server and pays its costs, and the
+project operates no central service.
+
+> **Status:** early development (Phase 0: foundations). Nothing is usable yet.
+> See the [roadmap](docs/roadmap.md).
+
+## What it will do
+
+- Text channels with replies, reactions, mentions and attachments
+- Voice channels, push-to-talk and per-user volume
+- 1080p60 screen sharing with per-application audio, watching up to four
+  streams at once
+- Webcams
+- Windows, macOS and Linux clients
+- A guided server setup: one command on a fresh VPS, with a printed owner
+  invitation
+
+## Repository layout
+
+| Path                                   | What it is                                                                                                           |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/server`                          | `partycast-server`, the Rust community server                                                                        |
+| `crates/protocol`                      | Wire types, the source of the generated TypeScript in `packages/protocol`                                            |
+| `crates/identity`, `packages/identity` | Reference implementations of the [identity specification](docs/spec/identity.md)                                     |
+| `docs/`                                | [Roadmap](docs/roadmap.md), [architecture](docs/architecture.md), [decisions](docs/adr), [specifications](docs/spec) |
+| `deploy/`                              | Development configuration; installers and templates arrive in Phase 4                                                |
+
+The Electron client (`apps/desktop`) lands next.
+
+## Development
+
+Install [mise](https://mise.jdx.dev), then:
+
+```sh
+mise install          # pinned Rust, Node and pnpm
+mise run setup        # JavaScript dependencies and Rust crates
+mise run check        # everything CI runs: lint, tests, generated-code and vector checks
+mise run server:dev   # serve http://127.0.0.1:8480/.well-known/partycast
+```
+
+`mise tasks` lists every task. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before
+opening a pull request.
+
+## License
+
+PartyCast is licensed under [Apache-2.0](LICENSE): use it, modify it,
+self-host it and build compatible software freely. The name and logo follow the
+[trademark policy](TRADEMARKS.md). See [ADR 0007](docs/adr/0007-licensing.md).

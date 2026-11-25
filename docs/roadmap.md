@@ -1,0 +1,154 @@
+# Roadmap
+
+PartyCast is self-hostable, open-source group communication with game-quality
+screen sharing. Like TeamSpeak, anyone runs a **server** and anyone with the
+**app** and an invitation joins it. **One server is one community.** The host
+controls and pays for the server; the project operates no central service.
+
+How the pieces fit is in [`architecture.md`](architecture.md); durable
+decisions are in [`adr/`](adr); wire formats are in [`spec/`](spec).
+
+## Principles
+
+1. **Joining is effortless.** From an invitation link to voice, a person types
+   one thing: their nickname. No account, email or password.
+2. **Hosting is scriptable.** One guided command takes a fresh VPS to a working
+   server and a printed owner invitation in about ten minutes.
+3. **The stage wins.** Shared screens and cameras get the most space and
+   bandwidth.
+4. **Software, not a service.** No central directory, relay, telemetry or
+   default server. Each host operates its own community.
+5. **Degrade honestly.** Network, capture and platform limits are detected and
+   explained in plain language, including what to ask the host.
+6. **The protocol is the standard.** Server and client talk only through a
+   versioned, published protocol, so third parties can implement either side.
+
+## Version 1.0
+
+| Area                | Included                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Identity and access | Key-pair identity, invitations, request to join, server password, roles, linked devices, recovery                       |
+| Text                | Channels, realtime messages, edit and delete, replies, reactions, mentions, unread state, typing, presence, attachments |
+| Voice               | Multiple voice channels, mute, deafen, device selection, speaking state, per-user volume, push-to-talk                  |
+| Screen sharing      | 1080p60 H.264, quality presets, four publishers per room, viewers choosing up to four streams, per-application audio    |
+| Webcam              | Opt-in camera with simulcast and an adaptive grid                                                                       |
+| Platforms           | Windows 10 22H2 and 11 (x64, arm64), macOS 14.2+ (Apple Silicon, Intel), Linux (AppImage, deb, rpm, pacman)             |
+| Hosting             | Install script, setup wizard, `doctor`, backup and restore, update, Docker image, cloud-init and Coolify templates      |
+| Moderation          | Kick, remove, ban, timeout, device revocation, audit log                                                                |
+| Localization        | English and Brazilian Portuguese                                                                                        |
+
+**Not in 1.0:** federation, public server discovery, mobile apps, a browser
+client, direct messages, threads, bots, recording, transcoding, end-to-end
+media encryption and PostgreSQL.
+
+## Phases
+
+Each phase ends when its exit criteria are met, not on a date.
+
+### Phase 0: Foundations
+
+- Monorepo, toolchain, CI on Linux, Windows and macOS, and contributor
+  documentation.
+- Identity and discovery specifications with two reference implementations.
+- Server skeleton and desktop shell with the security baseline.
+- Spikes, each closed with a go or no-go recorded in its pull request:
+  1. Proxying LiveKit signaling on the server's own hostname.
+  2. OS-protected device seeds and per-server keys on all three platforms.
+  3. `partycast-server` supervising `livekit-server` as a child process.
+  4. A 1080p60 H.264 screen share from Electron on Windows hardware.
+  5. Adaptive camera quality alongside manually subscribed screen shares.
+
+**Exit:** CI green on three operating systems; every spike decided.
+
+### Phase 1: Server core
+
+- SQLite storage and migrations; challenge authentication and sessions.
+- Invitations, members, roles and permissions; `invite create`.
+- Text channels: messages, edits, deletions, replies, reactions, mentions and
+  read state.
+- A realtime WebSocket with resumable reconnects, presence and typing.
+- Rate limits and an audit log; the OpenAPI document.
+
+**Exit:** a scripted protocol client completes join, chat and reconnect against
+a release build; idle memory is below 50 MB.
+
+### Phase 2: Client shell and joining
+
+- Server registry, fingerprint pinning, network allowlist and deep links.
+- First-run and join flows; the multi-server rail, channels, chat, members and
+  notifications in both languages.
+- The server's invitation landing page with download buttons per platform.
+- Visual scenarios with screenshot tests.
+
+**Exit:** a tester who did not build it goes from a chat-app link to chatting in
+two minutes or less, typing only a nickname.
+
+### Phase 3: Voice and screen sharing
+
+- Voice channels as LiveKit rooms; token issuance, webhooks, and voice presence
+  that survives reconnects.
+- Voice controls, devices, speaking state, per-user volume and push-to-talk.
+- The share picker, 1080p60 presets, the four-publisher cap, and a viewer with
+  focus, grid, fullscreen, per-stream audio and statistics.
+- A Rust capture sidecar for per-application audio on Windows, with explicit
+  fallbacks.
+
+**Exit:** a five-person session on a reference VPS meets the recorded encoder,
+frame-rate, latency, packet-loss and game-impact targets.
+
+### Phase 4: Self-hosting toolkit, then the 0.1 alpha
+
+- `install.sh`, the `setup` wizard (DNS, CGNAT detection, firewall, TLS,
+  systemd, QR code), `doctor`, `backup`, `restore`, `update` and `rollback`.
+- Docker image, cloud-init and Coolify templates, the hosting guide and sizing
+  table.
+- The client's "Test this server" probe.
+
+**Exit:** from the installer command to the first voice call on a fresh Ubuntu
+VPS in ten minutes or less; a restore rehearsal succeeds; an alpha community
+uses 0.1 for two weeks.
+
+### Phase 5: Devices and recovery
+
+- Device linking by QR code and short code, the device list and revocation.
+- Recovery phrase and admin recovery links.
+- Request-to-join and server-password access modes.
+
+**Exit:** linking a device restores every server in one action; all recovery
+paths are covered by end-to-end tests.
+
+### Phase 6: Webcam
+
+- Opt-in camera with simulcast, adaptive tiles that share the stage with screen
+  shares, device settings and background blur.
+
+**Exit:** ten cameras plus one 1080p60 share in one room without viewer frame
+drops on reference hardware, with server egress recorded in the sizing guide.
+
+### Phase 7: macOS and Linux, then the 0.5 public beta
+
+- macOS: ScreenCaptureKit, Core Audio process taps, notarization.
+- Linux: PipeWire portals, per-application audio, all four package formats.
+- Signed Windows builds; public website and documentation.
+
+**Exit:** screen sharing with application audio works on all three platforms;
+every installer is signed or has verified checksums.
+
+### Phase 8: Hardening, then 1.0
+
+- Moderation views, attachments with previews, link previews with SSRF
+  protection.
+- Accessibility audit (keyboard, screen readers, WCAG AA).
+- External security review of identity, sessions, the allowlist and the
+  sidecar; parser fuzzing; load tests at 100 members with 25 in voice.
+- Protocol v1 frozen under `docs/spec`.
+
+**Exit:** no open high-severity findings; the compatibility suite and the 0.x to
+1.0 upgrade path pass.
+
+## After 1.0
+
+Unordered candidates: a native capture and encode pipeline (only if
+measurements show Chromium is the bottleneck), a browser guest client, mobile
+apps, an OIDC sign-in plugin, PostgreSQL, a bots and webhooks API, per-channel
+permissions, threads, direct messages, search, and TURN over TLS on port 443.

@@ -1,0 +1,98 @@
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// `GET /.well-known/partycast`: everything a client needs before signing in.
+///
+/// Clients fetch this first, check `server.fingerprint` against the value pinned
+/// from the invitation link, and pick the highest protocol version both support.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Discovery {
+    pub protocol: ProtocolRange,
+    pub server: ServerInfo,
+    /// Absent until the server has a media (LiveKit) endpoint configured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub media: Option<MediaInfo>,
+    /// How new members may join. Empty means the server is not accepting anyone.
+    pub access: Vec<AccessMode>,
+}
+
+/// Inclusive range of protocol major versions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProtocolRange {
+    pub min: u16,
+    pub max: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ServerInfo {
+    /// Community name shown to people joining.
+    pub name: String,
+    /// Server identity key, `ed25519:<base64url>`.
+    pub key: String,
+    /// `pc1-…` fingerprint of `key`; invitation links carry this for pinning.
+    pub fingerprint: String,
+    /// Server software version, for diagnostics only. Never gate features on it.
+    pub software_version: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MediaInfo {
+    /// WebSocket URL of the LiveKit signaling endpoint.
+    pub livekit_url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AccessMode {
+    /// An invitation link or code is required.
+    Invite,
+    /// Anyone with the address may ask; an administrator approves.
+    Request,
+    /// A shared server password is required.
+    Password,
+    /// Anyone with the address may join.
+    Open,
+    /// A mode added by a newer server. Clients ignore it; servers never send it.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_is_omitted_when_absent_and_names_are_camel_case() {
+        let discovery = Discovery {
+            protocol: crate::PROTOCOL,
+            server: ServerInfo {
+                name: "Os Amigos".into(),
+                key: "ed25519:key".into(),
+                fingerprint: "pc1-fp".into(),
+                software_version: "0.1.0".into(),
+            },
+            media: None,
+            access: vec![AccessMode::Invite],
+        };
+        let json = serde_json::to_value(&discovery).unwrap();
+        assert!(json.get("media").is_none());
+        assert_eq!(json["server"]["softwareVersion"], "0.1.0");
+        assert_eq!(json["access"][0], "invite");
+    }
+
+    #[test]
+    fn unknown_access_modes_do_not_fail_parsing() {
+        let modes: Vec<AccessMode> = serde_json::from_str(r#"["invite", "passkey"]"#).unwrap();
+        assert_eq!(modes, [AccessMode::Invite, AccessMode::Unknown]);
+    }
+}

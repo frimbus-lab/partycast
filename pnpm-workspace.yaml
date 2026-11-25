@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain guard: never install an npm version published less than three
+# days ago. Renovate uses the same window. Do not add exclusions to get a
+# release sooner; wait for it to age.
+minimumReleaseAge: 4320
+
+# Single source of truth for shared npm versions. Packages reference these with
+# `"name": "catalog:"`; Renovate updates them here.
+catalog:
+  "@biomejs/biome": 2.6.8
+  "@types/node": 26.6.6
+  typescript: 7.0.2
+  vitest: 5.1.1

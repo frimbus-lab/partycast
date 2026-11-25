@@ -1,0 +1,17 @@
+{
+  "name": "@partycast/protocol",
+  "version": "0.1.0",
+  "description": "PartyCast wire types, generated from the partycast-protocol Rust crate",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

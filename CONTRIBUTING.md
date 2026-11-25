@@ -1,0 +1,50 @@
+# Contributing to PartyCast
+
+Thank you for helping. PartyCast is early, so the most valuable contributions
+right now are discussions, reviews and focused pull requests that follow the
+[roadmap](docs/roadmap.md).
+
+## Before you start
+
+- For anything larger than a small fix, open an issue first so we can agree on
+  the approach.
+- Read the relevant [ADRs](docs/adr). A change that contradicts one must add a
+  superseding ADR.
+- Protocol and identity changes follow [`docs/spec`](docs/spec). They update
+  the specification, both reference implementations and the test vectors
+  together.
+
+## Setup
+
+```sh
+mise install
+mise run setup
+mise run check
+```
+
+`mise run check` must pass before you request review; it is exactly what CI
+runs.
+
+## Pull requests
+
+- Keep each pull request to one change, with tests.
+- Use [Conventional Commits](https://www.conventionalcommits.org) for titles,
+  e.g. `feat(server): issue invitation codes`.
+- Contributions are licensed under [Apache-2.0](LICENSE), the same license
+  as the project.
+- Sign off every commit to certify the
+  [Developer Certificate of Origin](https://developercertificate.org):
+
+  ```sh
+  git commit -s
+  ```
+
+## Code standards
+
+- Functions stay under about 30 lines, and Rust code is clippy-pedantic clean.
+- TypeScript has no `any`, and every async operation handles its errors.
+- Secrets and key material never appear in logs, errors or debug output.
+
+## Security issues
+
+Do not open public issues for vulnerabilities. Follow [`SECURITY.md`](SECURITY.md).

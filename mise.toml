@@ -1,0 +1,77 @@
+[tools]
+rust = { version = "1.100.0", components = "clippy,rustfmt" }
+node = "26.13.1"
+pnpm = "12.23.0"
+
+[tasks.setup]
+description = "Install JavaScript dependencies and fetch Rust crates"
+run = ["pnpm install --frozen-lockfile", "cargo fetch --locked"]
+
+# Generated files are committed exactly as ts-rs emits them (Biome skips them),
+# so any `cargo test` run leaves an up-to-date tree unchanged.
+[tasks."protocol:generate"]
+description = "Regenerate TypeScript protocol types from the Rust crate"
+run = "cargo test --locked -p partycast-protocol --quiet export_bindings"
+
+[tasks."protocol:check"]
+description = "Fail if generated protocol types are stale or untracked"
+depends = ["protocol:generate"]
+run = '''
+dir=packages/protocol/src/generated
+untracked="$(git ls-files --others --exclude-standard -- "$dir")"
+if ! git diff --quiet -- "$dir" || [ -n "$untracked" ]; then
+  echo "Generated protocol types are out of date; run 'mise run protocol:generate' and commit:"
+  git diff --stat -- "$dir"
+  echo "$untracked"
+  exit 1
+fi
+'''
+
+[tasks."vectors:generate"]
+description = "Rewrite the identity test vectors from the reference implementation"
+run = '''
+out="$(mktemp)"
+cargo run --locked -q -p partycast-identity --example identity_vectors > "$out"
+mv "$out" docs/spec/test-vectors/identity-v1.json
+'''
+
+[tasks."vectors:check"]
+description = "Fail if the committed identity test vectors differ from the reference implementation"
+run = "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -"
+
+[tasks."lint:rust"]
+description = "Check Rust formatting and run clippy"
+run = ["cargo fmt --all --check", "cargo clippy --locked --workspace --all-targets -- -D warnings"]
+
+[tasks."lint:js"]
+description = "Run Biome and type-check every package"
+run = ["pnpm exec biome check .", "pnpm -r --if-present run typecheck"]
+
+[tasks.lint]
+description = "Run every linter"
+depends = ["lint:rust", "lint:js"]
+
+[tasks."test:rust"]
+description = "Run the Rust test suites"
+run = "cargo test --locked --workspace"
+
+[tasks."test:js"]
+description = "Run the TypeScript test suites"
+run = "pnpm -r --if-present run test"
+
+[tasks.test]
+description = "Run every test suite"
+depends = ["test:rust", "test:js"]
+
+[tasks.check]
+description = "Everything CI runs, in order: generated-file drift, then lint, then tests"
+run = [
+  "mise run protocol:check",
+  "mise run vectors:check",
+  "mise run lint",
+  "mise run test",
+]
+
+[tasks."server:dev"]
+description = "Run partycast-server with a local development data directory"
+run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/partycast.toml"
