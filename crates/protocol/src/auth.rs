@@ -132,6 +132,14 @@ pub enum ErrorCode {
     InvitationInvalid,
     /// Nicknames are 1–32 characters, without invisible or text-direction ones.
     InvalidNickname,
+    /// The member's role does not allow this.
+    Forbidden,
+    /// Channel names follow the nickname rules.
+    InvalidChannelName,
+    /// Messages are 1–4000 characters, not blank, without control characters.
+    InvalidMessage,
+    /// The message already has the most distinct reactions allowed.
+    ReactionLimit,
     /// The server is overloaded; retry later.
     Busy,
     NotFound,

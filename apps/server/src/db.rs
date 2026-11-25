@@ -14,7 +14,10 @@ use rusqlite::{Connection, TransactionBehavior};
 const FILE_NAME: &str = "partycast.db";
 
 /// Schema migrations, applied in order. Never edit one that has been released.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_members.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_members.sql"),
+    include_str!("migrations/0002_chat.sql"),
+];
 
 #[derive(Debug, Clone)]
 pub struct Database {

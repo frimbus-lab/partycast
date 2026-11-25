@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use partycast_protocol::{self as protocol, ErrorCode};
@@ -69,6 +69,47 @@ impl ApiError {
         )
     }
 
+    pub fn forbidden() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::Forbidden,
+            "your role does not allow this",
+        )
+    }
+
+    pub fn invalid_channel_name() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::InvalidChannelName,
+            "channel names are 1 to 32 visible characters",
+        )
+    }
+
+    pub fn invalid_message() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::InvalidMessage,
+            "messages are 1 to 4000 characters, not blank, without control characters",
+        )
+    }
+
+    pub fn reaction_limit() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::ReactionLimit,
+            "this message already has 20 different reactions",
+        )
+    }
+
+    /// `what` names the missing resource, such as "channel".
+    pub fn missing(what: &'static str) -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            ErrorCode::NotFound,
+            format!("no such {what}"),
+        )
+    }
+
     pub fn busy() -> Self {
         Self::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -118,12 +159,23 @@ impl From<anyhow::Error> for ApiError {
 
 impl From<rusqlite::Error> for ApiError {
     fn from(error: rusqlite::Error) -> Self {
+        // Binding fails only for numbers SQLite cannot store, and every such
+        // number comes from the request: ids are at most 2^53 - 1.
+        if matches!(error, rusqlite::Error::ToSqlConversionFailure(_)) {
+            return Self::bad_request("a number in the request is out of range");
+        }
         anyhow::Error::from(error).into()
     }
 }
 
-impl From<JsonRejection> for ApiError {
-    fn from(rejection: JsonRejection) -> Self {
-        Self::bad_request(rejection.body_text())
-    }
+macro_rules! bad_request_from {
+    ($($rejection:ty),*) => {$(
+        impl From<$rejection> for ApiError {
+            fn from(rejection: $rejection) -> Self {
+                Self::bad_request(rejection.body_text())
+            }
+        }
+    )*};
 }
+
+bad_request_from!(JsonRejection, PathRejection, QueryRejection);

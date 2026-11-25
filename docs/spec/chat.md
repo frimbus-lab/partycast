@@ -1,0 +1,82 @@
+# Members, Channels and Messages
+
+**Status:** Draft, frozen with protocol v1.
+**Types:** [`crates/protocol/src/chat.rs`](../../crates/protocol/src/chat.rs)
+and [`community.rs`](../../crates/protocol/src/community.rs), generated into
+[`packages/protocol`](../../packages/protocol).
+
+Every endpoint here is under `/api/v1` and requires a session
+([`joining.md`](joining.md) §2). Errors use the body and codes of
+[`joining.md`](joining.md) §3, plus the codes below. Timestamps are Unix
+seconds; ids are positive integers below 2^53, and larger numbers are a
+`bad_request`. Roles a server does not know are a `bad_request` too.
+
+## 1. Roles
+
+Roles rank owner > admin > moderator > member. A role may do everything the
+roles below it may.
+
+| Action                                      | Lowest role | Limit                                              |
+| ------------------------------------------- | ----------- | -------------------------------------------------- |
+| Read and send messages, react, mark read    | member      |                                                    |
+| Create invitations                          | member      | For `member`, or for a role below one's own        |
+| Edit a message                              | member      | Only one's own                                     |
+| Delete a message                            | member      | One's own; moderators delete anyone's              |
+| Create, rename, reorder and delete channels | admin       |                                                    |
+| List and revoke invitations                 | admin       |                                                    |
+| Change a member's role                      | admin       | The current and new role must rank below one's own |
+
+An additional owner can only be made from the host's command line
+(`partycast-server invite create --role owner`).
+
+## 2. Endpoints
+
+| Endpoint                                  | Body → response                              |
+| ----------------------------------------- | -------------------------------------------- |
+| `GET /members`                            | → `Member[]`                                 |
+| `PATCH /members/{id}`                     | `UpdateMember` → `Member`                    |
+| `GET /invitations`                        | → usable `Invitation[]`, newest first        |
+| `POST /invitations`                       | `CreateInvitation` → `201 CreatedInvitation` |
+| `DELETE /invitations/{id}`                | → `204`                                      |
+| `GET /channels`                           | → `Channel[]` in display order               |
+| `POST /channels`                          | `CreateChannel` → `201 Channel`, placed last |
+| `PATCH /channels/{id}`                    | `UpdateChannel` → `Channel`                  |
+| `DELETE /channels/{id}`                   | → `204`; its messages are deleted            |
+| `GET /channels/{id}/messages`             | → `Message[]`, oldest first (see §3)         |
+| `POST /channels/{id}/messages`            | `SendMessage` → `201 Message`                |
+| `PATCH /messages/{id}`                    | `EditMessage` → `Message`                    |
+| `DELETE /messages/{id}`                   | → `204`                                      |
+| `PUT /messages/{id}/reactions/{emoji}`    | → `204`; adding one twice changes nothing    |
+| `DELETE /messages/{id}/reactions/{emoji}` | → `204`                                      |
+| `PUT /channels/{id}/read`                 | `MarkRead` → `204`                           |
+| `GET /read-states`                        | → `ReadState[]`, one per channel             |
+
+`{emoji}` is percent-encoded: 1 to 16 characters without whitespace or
+control characters. A message holds at most 20 distinct emoji.
+
+## 3. Messages
+
+- **History:** `?before=<id>` returns the newest messages older than `id`
+  (the newest overall without it); `?after=<id>` returns the oldest messages
+  newer than `id`. `limit` is 1 to 100, default 50. Pages are oldest first.
+- **Ids** increase with every message on the server and are never reused, so
+  they work as cursors.
+- **Content** is plain text, 1 to 4000 characters, not blank, with no control
+  characters except tab and line feed.
+- **Mentions:** `<@id>` mentions a member. The server lists in `mentions` the
+  ids that belong to members when the message is sent or edited; other ids
+  stay plain text.
+- **Replies:** `replyTo` must name a message in the same channel when sent,
+  and keeps its id even after that message is deleted.
+- **Read state** only moves forward, and never past the channel's newest
+  message: marking an older message read changes nothing. Sending a message marks the channel read up to it. `mentions`
+  counts unread messages that mention the member.
+
+## 4. Errors
+
+| Status | `error`                | Meaning                                               |
+| ------ | ---------------------- | ----------------------------------------------------- |
+| 400    | `invalid_channel_name` | Channel names follow the nickname rules of joining §2 |
+| 400    | `invalid_message`      | The content breaks the rules in §3                    |
+| 403    | `forbidden`            | The member's role does not allow the action           |
+| 404    | `not_found`            | The member, channel, message or invitation is missing |

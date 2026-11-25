@@ -3,10 +3,16 @@
 
 use data_encoding::BASE32_NOPAD;
 use partycast_identity::{Fingerprint, Origin};
-use partycast_protocol::Role;
-use rusqlite::{Connection, OptionalExtension, params};
+use partycast_protocol::{Invitation, Role};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::token;
+
+const COLUMNS: &str = "id, role, uses, max_uses, expires_at, created_by, created_at";
+
+/// Not revoked, expired or used up, with `?1` the current time.
+const USABLE: &str = "revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?1) \
+     AND (max_uses IS NULL OR uses < max_uses)";
 
 /// 80 random bits: far beyond online guessing, short enough for a chat message.
 const CODE_BYTES: usize = 10;
@@ -21,21 +27,23 @@ pub struct NewInvitation {
     pub expires_at: Option<i64>,
 }
 
-/// Stores an invitation and returns its code. `created_by` is `None` when the
-/// host creates it from the command line.
+/// Stores an invitation and returns it with its code. `created_by` is `None`
+/// when the host creates it from the command line.
 ///
 /// # Errors
 /// Fails on a database error or when no randomness is available.
 pub fn create(
     connection: &Connection,
     invitation: &NewInvitation,
-    created_by: Option<i64>,
+    created_by: Option<u64>,
     now: i64,
-) -> anyhow::Result<String> {
+) -> anyhow::Result<(Invitation, String)> {
     let code = generate_code()?;
-    connection.execute(
-        "INSERT INTO invitations (code_hash, role, max_uses, expires_at, created_by, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    let invitation = connection.query_row(
+        &format!(
+            "INSERT INTO invitations (code_hash, role, max_uses, expires_at, created_by, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {COLUMNS}"
+        ),
         params![
             token::hash(&code),
             invitation.role.as_str(),
@@ -44,8 +52,32 @@ pub fn create(
             created_by,
             now,
         ],
+        from_row,
     )?;
-    Ok(code)
+    Ok((invitation, code))
+}
+
+/// Invitations that can still be used, newest first.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn list_usable(connection: &Connection, now: i64) -> rusqlite::Result<Vec<Invitation>> {
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS} FROM invitations WHERE {USABLE} ORDER BY id DESC"
+    ))?;
+    statement.query_map([now], from_row)?.collect()
+}
+
+/// Revokes an invitation. Returns whether it existed and was not yet revoked.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn revoke(connection: &Connection, id: u64, now: i64) -> rusqlite::Result<bool> {
+    let changed = connection.execute(
+        "UPDATE invitations SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+        params![id, now],
+    )?;
+    Ok(changed > 0)
 }
 
 /// Uses `code` (in any letter case) once and returns the role it grants, or `None` if it is
@@ -57,12 +89,11 @@ pub fn create(
 pub fn redeem(connection: &Connection, code: &str, now: i64) -> rusqlite::Result<Option<Role>> {
     let role: Option<String> = connection
         .query_row(
-            "UPDATE invitations SET uses = uses + 1 \
-             WHERE code_hash = ?1 AND revoked_at IS NULL \
-               AND (expires_at IS NULL OR expires_at > ?2) \
-               AND (max_uses IS NULL OR uses < max_uses) \
-             RETURNING role",
-            params![token::hash(&code.to_ascii_lowercase()), now],
+            &format!(
+                "UPDATE invitations SET uses = uses + 1 \
+             WHERE code_hash = ?2 AND {USABLE} RETURNING role"
+            ),
+            params![now, token::hash(&code.to_ascii_lowercase())],
             |row| row.get(0),
         )
         .optional()?;
@@ -72,6 +103,19 @@ pub fn redeem(connection: &Connection, code: &str, now: i64) -> rusqlite::Result
 /// The web form of an invitation link: `<origin>/i/<code>#<fingerprint>`.
 pub fn link(origin: &Origin, code: &str, server: &Fingerprint) -> String {
     format!("{origin}/i/{code}#{server}")
+}
+
+fn from_row(row: &Row<'_>) -> rusqlite::Result<Invitation> {
+    let role: String = row.get(1)?;
+    Ok(Invitation {
+        id: row.get(0)?,
+        role: Role::from_name(&role).unwrap_or(Role::Member),
+        uses: row.get(2)?,
+        max_uses: row.get(3)?,
+        expires_at: row.get(4)?,
+        created_by: row.get(5)?,
+        created_at: row.get(6)?,
+    })
 }
 
 fn generate_code() -> anyhow::Result<String> {

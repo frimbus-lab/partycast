@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod challenges;
+pub mod channels;
 pub mod config;
 pub mod db;
 pub mod http;
@@ -9,9 +10,12 @@ pub mod invitations;
 pub mod keys;
 pub mod livekit;
 pub mod members;
+pub mod messages;
+pub mod permissions;
 pub mod proxy;
 pub mod sessions;
 pub mod supervisor;
+pub mod text;
 pub mod token;
 
 use anyhow::Context;
@@ -75,7 +79,7 @@ pub async fn invite(
     })?;
     let db = db::Database::open_existing(&config.data_dir)?;
     let now = db::unix_time();
-    let code = db
+    let (_, code) = db
         .call(move |connection| invitations::create(connection, &invitation, None, now))
         .await?;
     let fingerprint = partycast_identity::PublicKey::of(&key).fingerprint();

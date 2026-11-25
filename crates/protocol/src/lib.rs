@@ -9,12 +9,19 @@
 //! changing the meaning of a field requires a new major version.
 
 mod auth;
+mod chat;
+mod community;
 mod discovery;
 
 pub use auth::{
     ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,
     SessionRequest,
 };
+pub use chat::{
+    Channel, ChannelKind, CreateChannel, EditMessage, MarkRead, Message, Reaction, ReadState,
+    SendMessage, UpdateChannel,
+};
+pub use community::{CreateInvitation, CreatedInvitation, Invitation, UpdateMember};
 pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
 
 /// The protocol major versions this build implements.

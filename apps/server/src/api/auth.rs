@@ -20,7 +20,8 @@ use super::{ApiError, ApiJson};
 use crate::challenges::Pending;
 use crate::db::unix_time;
 use crate::http::AppState;
-use crate::{invitations, members, sessions, token};
+use crate::permissions::{self, Permission};
+use crate::{invitations, members, sessions, text, token};
 
 /// What the server signs with, and the origin and fingerprint it signs for.
 #[derive(Debug)]
@@ -41,6 +42,11 @@ impl ServerIdentity {
 
     pub const fn fingerprint(&self) -> &Fingerprint {
         &self.fingerprint
+    }
+
+    /// The invitation link for `code`.
+    pub fn invitation_link(&self, code: &str) -> String {
+        invitations::link(&self.origin, code, &self.fingerprint)
     }
 
     fn context(
@@ -146,8 +152,7 @@ fn join_with(
     now: i64,
 ) -> Result<Member, ApiError> {
     let join = join.ok_or_else(ApiError::not_a_member)?;
-    let nickname =
-        members::normalize_nickname(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
+    let nickname = text::normalize_name(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
     let role = invitations::redeem(connection, &join.invitation, now)?
         .ok_or_else(ApiError::invitation_invalid)?;
     Ok(members::create(connection, &nickname, role, key, now)?)
@@ -198,5 +203,17 @@ impl FromRequestParts<AppState> for Authenticated {
             .await?
             .ok_or_else(ApiError::unauthorized)?;
         Ok(Self { member, token })
+    }
+}
+
+impl Authenticated {
+    /// Checks the member's role.
+    ///
+    /// # Errors
+    /// Returns `forbidden` unless the role allows `permission`.
+    pub fn require(&self, permission: Permission) -> Result<(), ApiError> {
+        permissions::allows(self.member.role, permission)
+            .then_some(())
+            .ok_or_else(ApiError::forbidden)
     }
 }
