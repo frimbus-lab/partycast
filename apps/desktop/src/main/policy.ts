@@ -55,13 +55,25 @@ export function rendererFile(
   requestUrl: string,
 ): { file: string; contentType: string } | undefined {
   const { pathname } = new URL(requestUrl);
-  const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname);
+  const relative = pathname === '/' ? 'index.html' : decodePath(pathname);
+  if (relative === undefined) {
+    return undefined;
+  }
   const file = resolve(root, `.${sep}${relative}`);
   const contentType = CONTENT_TYPES[extname(file)];
   if (originOf(requestUrl) !== APP_ORIGIN || !file.startsWith(root + sep) || !contentType) {
     return undefined;
   }
   return { file, contentType };
+}
+
+/** `pathname` percent-decoded, or `undefined` if its encoding is malformed. */
+function decodePath(pathname: string): string | undefined {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether a page at `url` may use `permission`: only `APP_PERMISSIONS`, only for `appOrigin`. */

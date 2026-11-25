@@ -14,7 +14,18 @@ import {
 const ROOT = resolve('/opt/partycast/renderer');
 const httpUrl = fc.webUrl({ withQueryParameters: true, withFragments: true });
 const pathSegment = fc.oneof(
-  fc.constantFrom('..', '.', '%2e%2e', '%2E%2E%2F', '..%2f', '..%5c', 'index.html', 'a.js'),
+  fc.constantFrom(
+    '..',
+    '.',
+    '%2e%2e',
+    '%2E%2E%2F',
+    '..%2f',
+    '..%5c',
+    'index.html',
+    'a.js',
+    '%',
+    '%E0%A4%A',
+  ),
   fc.webSegment(),
 );
 
@@ -99,6 +110,8 @@ describe('rendererFile (ADR 0008: local origin)', () => {
     `${APP_ORIGIN}/assets/`,
     `${APP_ORIGIN}/main.mjs`,
     `${APP_ORIGIN}/index.html.map`,
+    `${APP_ORIGIN}/%`,
+    `${APP_ORIGIN}/assets/%E0%A4%A.js`,
   ])('refuses %s', (url) => {
     expect(rendererFile(ROOT, url)).toBeUndefined();
   });
