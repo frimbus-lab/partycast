@@ -1,0 +1,110 @@
+// Which screen the app shows, and the servers it knows. On start it loads the joined
+// servers and takes any invitation the operating system opened the app with; later
+// invitations arrive through `onInvitation`. An invitation always wins the screen.
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import type { ServerSession, ServerSummary } from '../../shared/servers';
+import { useServices } from './services';
+
+export type View =
+  | { readonly kind: 'starting' }
+  | { readonly kind: 'loadFailed' }
+  | { readonly kind: 'add' }
+  | { readonly kind: 'join'; readonly link: string }
+  | { readonly kind: 'server'; readonly origin: string };
+
+export interface AppActions {
+  openServer(origin: string): void;
+  addServer(): void;
+  openLink(link: string): void;
+  joined(session: ServerSession): void;
+  /** Leaves the add or join screen for the first server, or the add screen. */
+  leave(): void;
+  /** Reloads the server list after one was forgotten. */
+  refresh(): Promise<void>;
+}
+
+export interface AppModel {
+  readonly view: View;
+  readonly servers: readonly ServerSummary[];
+  readonly actions: AppActions;
+}
+
+const home = (servers: readonly ServerSummary[]): View =>
+  servers[0] ? { kind: 'server', origin: servers[0].origin } : { kind: 'add' };
+
+export function useAppModel(): AppModel {
+  const [view, setView] = useState<View>({ kind: 'starting' });
+  const { servers, load } = useServerList();
+  useStartup(load, setView);
+  const actions = useActions({ servers, load, setView });
+  return { view, servers, actions };
+}
+
+/** The joined servers, with one connection each. */
+function useServerList() {
+  const { bridge, connections } = useServices();
+  const [servers, setServers] = useState<readonly ServerSummary[]>([]);
+  const load = useCallback(async () => {
+    const list = await bridge.servers.list();
+    connections.sync(list);
+    setServers(list);
+    return list;
+  }, [bridge, connections]);
+  return { servers, load };
+}
+
+interface ActionContext {
+  readonly servers: readonly ServerSummary[];
+  readonly load: () => Promise<readonly ServerSummary[]>;
+  readonly setView: (view: View) => void;
+}
+
+function useActions({ servers, load, setView }: ActionContext): AppActions {
+  const { connections } = useServices();
+  return useMemo<AppActions>(
+    () => ({
+      openServer: (origin) => setView({ kind: 'server', origin }),
+      addServer: () => setView({ kind: 'add' }),
+      openLink: (link) => setView({ kind: 'join', link }),
+      joined: (session) => {
+        connections.add(session);
+        setView({ kind: 'server', origin: session.server.origin });
+        load().catch(reportLoadFailure);
+      },
+      leave: () => setView(home(servers)),
+      refresh: () => load().then(() => undefined, reportLoadFailure),
+    }),
+    [connections, load, servers, setView],
+  );
+}
+
+/** Loads the servers and the waiting invitation, then listens for more invitations. */
+function useStartup(
+  load: () => Promise<readonly ServerSummary[]>,
+  setView: (change: (view: View) => View) => void,
+) {
+  const { bridge } = useServices();
+  useEffect(() => {
+    const openLink = (link: string) => setView(() => ({ kind: 'join', link }));
+    const unsubscribe = bridge.servers.onInvitation(openLink);
+    load().then(
+      (list) => setView((view) => (view.kind === 'starting' ? home(list) : view)),
+      (error: unknown) => {
+        reportLoadFailure(error);
+        setView(() => ({ kind: 'loadFailed' }));
+      },
+    );
+    // Under StrictMode this runs twice; the second take finds nothing, which is harmless.
+    bridge.servers.takeInvitation().then(
+      (link) => link !== null && openLink(link),
+      (error: unknown) => console.error('Could not take the invitation', error),
+    );
+    return unsubscribe;
+  }, [bridge, load, setView]);
+}
+
+function reportLoadFailure(error: unknown): void {
+  console.error('Could not load the joined servers', error);
+}

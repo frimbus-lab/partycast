@@ -4,3 +4,10 @@ Copyright 2026 The PartyCast contributors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 "PartyCast" and the PartyCast logo are subject to the trademark policy in
 TRADEMARKS.md; the license does not grant permission to use them.
+
+The desktop app bundles these fonts, each under the SIL Open Font License 1.1,
+whose text ships with the app in resources/licenses:
+
+- Big Shoulders, Copyright 2019 The Big Shoulders Project Authors
+- Atkinson Hyperlegible Next, Copyright 2020-2024 The Atkinson Hyperlegible Next
+  Project Authors

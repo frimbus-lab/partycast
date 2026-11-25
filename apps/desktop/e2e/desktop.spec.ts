@@ -51,7 +51,7 @@ test('rejects malformed fingerprints', async () => {
 
 test('isolates the renderer from Node.js and the network', async () => {
   await withApp(async (page) => {
-    await expect(page.getByRole('heading', { name: 'PartyCast' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
     expect(await page.evaluate(() => typeof (globalThis as { process?: unknown }).process)).toBe(
       'undefined',
     );

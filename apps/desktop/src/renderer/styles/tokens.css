@@ -1,0 +1,86 @@
+/*
+ * Design tokens. The direction is "after hours": an aubergine room lit by one warm
+ * marquee amber, with the invitation drawn as an admission ticket. Big Shoulders (a
+ * condensed signage face) is used sparingly for names; Atkinson Hyperlegible Next, made
+ * for low-vision readers, carries everything else. Both are bundled (SIL OFL 1.1).
+ * Text pairs meet WCAG AA; styles/contrast.test.ts checks them.
+ */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-night: #120f19;
+  --color-surface: #1b1725;
+  --color-stage: #211c2d;
+  --color-raised: #2b2540;
+  --color-line: #3d3554;
+  --color-ink: #f2edfa;
+  --color-ink-muted: #b6adcc;
+  --color-accent: #f5b841;
+  --color-on-accent: #1d1404;
+  --color-accent-ink: #f7c766;
+  --color-live: #6ad8a8;
+  --color-danger: #ff9486;
+  --color-danger-surface: #3a1f28;
+  --color-focus: #8fd3ff;
+  /* Boundaries of fields and the marks of state (WCAG 1.4.11, 3:1 against surfaces). */
+  --color-field-border: #8a80a8;
+  --color-indicator: #f5b841;
+  --color-on-indicator: #1d1404;
+  --glow: rgb(245 184 65 / 12%);
+  --shadow-panel: 0 24px 60px -30px rgb(0 0 0 / 55%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-night: #e3ddef;
+  --color-surface: #f4f1f9;
+  --color-stage: #fcfbfe;
+  --color-raised: #ffffff;
+  --color-line: #b9aecf;
+  --color-ink: #1c1727;
+  --color-ink-muted: #574f6b;
+  --color-accent: #f2b13a;
+  --color-on-accent: #1d1404;
+  --color-accent-ink: #855300;
+  --color-live: #176445;
+  --color-danger: #ad2a1f;
+  --color-danger-surface: #fbe7e4;
+  --color-focus: #0b5cad;
+  --color-field-border: #6f6585;
+  --color-indicator: #855300;
+  --color-on-indicator: #ffffff;
+  /* Light keeps crisp edges instead of a glow. */
+  --glow: transparent;
+  --shadow-panel: 0 1px 0 var(--color-line), 0 18px 36px -24px rgb(40 24 70 / 45%);
+}
+
+:root {
+  --font-display: "Big Shoulders Variable", "Arial Narrow", sans-serif;
+  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 2rem;
+  --text-display: clamp(2.5rem, 4.5vw, 3.75rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 18px;
+
+  --rail-width: 76px;
+  --sidebar-width: 256px;
+  --members-width: 236px;
+  --focus-ring: 0 0 0 3px var(--color-focus);
+  --duration: 140ms;
+}

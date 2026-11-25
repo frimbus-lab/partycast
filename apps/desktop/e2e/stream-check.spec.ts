@@ -13,6 +13,10 @@ test('encodes a screen capture as H.264 and reports live statistics', async () =
   const app = await electron.launch({ args: [main, `--user-data-dir=${userData}`] });
   try {
     const page = await app.firstWindow();
+    // The Phase 0 check lives on a developer-only route, outside the app's own screens.
+    await page.evaluate(() => {
+      window.location.hash = '#/dev/stream-check';
+    });
     await page.getByRole('button', { name: 'Start' }).click();
     const stats = page.locator('.stats');
     await expect(stats).toContainText('H264', { timeout: 15_000 });

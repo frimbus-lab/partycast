@@ -93,8 +93,10 @@ test('joins an invitation the operating system opened, without a prompt', async 
     device,
     async (page, app) => {
       await answerDialogs(app, CANCEL);
-      const link = await page.evaluate(() => window.partycast.servers.takeInvitation());
-      expect(link).toBe(invitation);
+      // The app took the link at start and shows its join screen; it is taken only once.
+      await expect(page.getByRole('heading', { name: 'Desktop end-to-end test' })).toBeVisible();
+      expect(await page.evaluate(() => window.partycast.servers.takeInvitation())).toBeNull();
+      const link = invitation;
       const preview = await page.evaluate(
         (link) => window.partycast.servers.inspect(link),
         appLink,

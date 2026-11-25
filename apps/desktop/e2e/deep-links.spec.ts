@@ -2,10 +2,10 @@ import { spawn } from 'node:child_process';
 
 import { expect, test } from '@playwright/test';
 
+import { COMMUNITY, startCommunityServer } from './community-server';
 import { MAIN, removeProfile, temporaryProfile, withApp } from './support';
 
 const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
-const FIRST = `partycast://amigos.example.com/i/first#${FINGERPRINT}`;
 const SECOND = `partycast://localhost:8480/i/second#${FINGERPRINT}`;
 
 let userData: string;
@@ -35,17 +35,23 @@ function launchSecondInstance(
   });
 }
 
-test('keeps a link from the command line until the renderer takes it', async () => {
-  const taken = await withApp(
-    userData,
-    (page) =>
-      page.evaluate(async () => [
-        await window.partycast.servers.takeInvitation(),
-        await window.partycast.servers.takeInvitation(),
-      ]),
-    [FIRST],
-  );
-  expect(taken).toEqual([`https://amigos.example.com/i/first#${FINGERPRINT}`, null]);
+test('opens the join screen for a link from the command line, taking it once', async () => {
+  const community = await startCommunityServer();
+  try {
+    const link = community.link('first').replace(/^http:/, 'partycast:');
+    await withApp(
+      userData,
+      async (page) => {
+        await expect(page.getByRole('heading', { name: COMMUNITY.name })).toBeVisible();
+        await expect(page.getByText(community.origin)).toBeVisible();
+        await expect(page.getByLabel('Your nickname')).toBeFocused();
+        expect(await page.evaluate(() => window.partycast.servers.takeInvitation())).toBeNull();
+      },
+      [link],
+    );
+  } finally {
+    await community.close();
+  }
 });
 
 test('hands a link opened by a second launch to the running app', async () => {
@@ -65,6 +71,8 @@ test('hands a link opened by a second launch to the running app', async () => {
         page.evaluate(() => (window as unknown as { receivedLinks: string[] }).receivedLinks),
       )
       .toEqual([`http://localhost:8480/i/second#${FINGERPRINT}`]);
+    // The app's own listener got it too: nothing answers on that port.
+    await expect(page.getByRole('heading', { name: 'This invitation didn’t work' })).toBeVisible();
     expect(await page.evaluate(() => window.partycast.servers.takeInvitation())).toBeNull();
   });
 });

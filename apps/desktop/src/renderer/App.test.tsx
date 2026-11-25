@@ -1,55 +1,173 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { build } from '@partycast/testing';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { DesktopApi, IdentityStatus } from '../shared/api';
-import { App } from './App';
+import { App, STREAM_CHECK_ROUTE } from './App';
+import type { Locale } from './i18n/translate';
+import { LINK, ORIGIN, preview, testServices } from './test-support/render';
 
-const unused = () => Promise.reject(new Error('not used'));
+const SERVER = {
+  origin: ORIGIN,
+  fingerprint: preview().fingerprint,
+  name: 'Os Amigos',
+  addedAt: 0,
+};
 
-/** A test double of the preload bridge, the renderer's only way to the main process. */
-function stubBridge(status: () => Promise<IdentityStatus>): void {
-  const api: DesktopApi = {
-    app: { setLocale: () => Promise.resolve() },
-    identity: { status, memberPublicKey: unused },
-    servers: {
-      list: unused,
-      inspect: unused,
-      join: unused,
-      signIn: unused,
-      forget: unused,
-      takeInvitation: unused,
-      onInvitation: () => () => undefined,
-    },
-  };
-  vi.stubGlobal('partycast', api);
+function start(locale: Locale = 'en') {
+  const services = testServices(locale);
+  const result = render(<App services={services} />);
+  return { ...result, services, bridge: services.bridge };
 }
 
-describe('App identity notice', () => {
-  it('says nothing while the identity loads', () => {
-    stubBridge(() => new Promise(() => {}));
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'PartyCast' })).toBeDefined();
-    expect(screen.queryByText(/identity/)).toBeNull();
+afterEach(() => {
+  window.location.hash = '';
+});
+
+describe('App', () => {
+  it('welcomes a first-time user with the add-server screen', async () => {
+    start();
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Servers' })).toBeNull();
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
+  it('opens the invitation the app was started with', async () => {
+    const services = testServices();
+    services.bridge.servers.takeInvitation.mockResolvedValue(LINK);
+    services.bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
+    render(<App services={services} />);
+    expect(await screen.findByRole('heading', { name: 'Os Amigos' })).toBeDefined();
+    expect(services.bridge.servers.inspect).toHaveBeenCalledWith(LINK);
+  });
+
+  it('shows the first joined server, and switches to invitations opened later', async () => {
+    const services = testServices();
+    const { bridge } = services;
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview({ name: 'Outra' }) });
+    render(<App services={services} />);
+    expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+    expect(screen.getByRole('navigation', { name: 'Servers' })).toBeDefined();
+    act(() => bridge.deliver(LINK));
+    expect(await screen.findByRole('heading', { name: 'Outra' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+  });
+
+  it('joins from the add-server screen and lands in the server view', async () => {
+    const { bridge } = start();
+    bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
+    const session = { server: SERVER, token: 't', expiresAt: 2 ** 40, member: build('Member') };
+    bridge.servers.join.mockResolvedValue({ ok: true, value: session });
+    fireEvent.change(await screen.findByLabelText('Invitation link'), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    fireEvent.change(await screen.findByLabelText('Your nickname'), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join server' }));
+    expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe('Connecting…');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Os Amigos' }).getAttribute('aria-current')).toBe(
+        'page',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add a server' }));
+    expect(await screen.findByRole('heading', { name: 'Add a server' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+  });
+
+  it('says when the saved servers cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const services = testServices('pt-BR');
+    services.bridge.servers.list.mockRejectedValue(new Error('corrupt'));
+    render(<App services={services} />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /^O PartyCast não conseguiu ler/,
+    );
+  });
+
+  it('follows the system language, and the language and theme the user picks', async () => {
+    start('pt-BR');
+    expect(await screen.findByRole('heading', { name: 'Recebeu um convite?' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Preferências' }));
+    fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } });
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'light' } });
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(
+      screen.getByRole('option', { name: 'Same as system (Português (Brasil))' }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Preferences' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
+  it('keeps the stream check on a developer route', async () => {
+    window.location.hash = STREAM_CHECK_ROUTE;
+    start();
+    expect(await screen.findByRole('heading', { name: 'Stream check', level: 2 })).toBeDefined();
+    act(() => {
+      window.location.hash = '';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+  });
+});
+
+describe('focus', () => {
+  it('offers a skip link to the main content', async () => {
+    start();
+    await screen.findByRole('heading', { name: 'Got an invitation?' });
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skip.getAttribute('href')).toBe('#content');
+    expect(document.getElementById('content')?.tagName).toBe('MAIN');
+  });
+
+  it('moves focus to the new screen when the view changes', async () => {
+    const services = testServices();
+    const { bridge } = services;
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    bridge.servers.inspect.mockResolvedValue({ ok: false, reason: 'unreachable' });
+    render(<App services={services} />);
+    const server = await screen.findByRole('heading', { name: 'Os Amigos', level: 1 });
+    await waitFor(() => expect(document.activeElement).toBe(server));
+    act(() => bridge.deliver(LINK));
+    const failed = await screen.findByRole('heading', { name: 'This invitation didn’t work' });
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    const back = await screen.findByRole('heading', { name: 'Os Amigos', level: 1 });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    expect(failed.isConnected).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a server' }));
+    // A screen whose job is one field focuses that field.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('Invitation link')),
+    );
+  });
+});
+
+describe('identity notice', () => {
   it('warns when no system keyring protects the seed', async () => {
-    stubBridge(() => Promise.resolve({ protection: 'none' }));
-    render(<App />);
+    const services = testServices();
+    services.bridge.identity.status.mockResolvedValue({ protection: 'none' });
+    render(<App services={services} />);
     expect((await screen.findByRole('alert')).textContent).toMatch(/stored unencrypted/);
   });
 
-  it('confirms keyring protection without an alert', async () => {
-    stubBridge(() => Promise.resolve({ protection: 'os' }));
-    render(<App />);
-    expect(await screen.findByText(/protected by the system keyring/)).toBeDefined();
+  it('says nothing when the keyring protects it', async () => {
+    start();
+    await screen.findByRole('heading', { name: 'Got an invitation?' });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('reports an identity that could not be loaded', async () => {
-    stubBridge(() => Promise.reject(new Error('keyring locked')));
-    render(<App />);
+    const services = testServices();
+    services.bridge.identity.status.mockRejectedValue(new Error('keyring locked'));
+    render(<App services={services} />);
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Your device identity could not be loaded.',
+      'Your device identity could not be loaded. Restart PartyCast to try again.',
     );
   });
 });

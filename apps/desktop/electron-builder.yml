@@ -24,3 +24,9 @@ linux:
 protocols:
   - name: PartyCast invitation
     schemes: [partycast]
+# The bundled fonts' licenses (SIL OFL 1.1) travel with them; see NOTICE.
+extraResources:
+  - from: node_modules/@fontsource-variable/big-shoulders/LICENSE
+    to: licenses/big-shoulders-OFL.txt
+  - from: node_modules/@fontsource-variable/atkinson-hyperlegible-next/LICENSE
+    to: licenses/atkinson-hyperlegible-next-OFL.txt

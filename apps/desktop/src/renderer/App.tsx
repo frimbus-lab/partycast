@@ -1,43 +1,58 @@
-import { useEffect, useState } from 'react';
+// The renderer's root: provides the services and the translator, applies the theme and
+// language, and routes to the developer-only stream check.
 
-import type { IdentityStatus } from '../shared/api';
-import { StreamCheck } from './StreamCheck';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-type Load<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed' };
+import { Root } from './app/Root';
+import { type Services, ServicesContext } from './app/services';
+import { StreamCheck } from './dev/StreamCheck';
+import { I18nContext } from './i18n/context';
+import { resolveLocale } from './i18n/locale';
+import { createTranslator } from './i18n/translate';
+import { usePreferences } from './store/hooks';
 
-export function App() {
-  const [identity, setIdentity] = useState<Load<IdentityStatus>>({ state: 'loading' });
+/** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
+export const STREAM_CHECK_ROUTE = '#/dev/stream-check';
+
+export function App({ services }: { services: Services }) {
+  const preferences = usePreferences(services.preferences);
+  const locale = resolveLocale(preferences.locale, services.systemLanguages);
+  const translator = useMemo(() => createTranslator(locale), [locale]);
+  const route = useSyncExternalStore(subscribeToHash, () => window.location.hash);
 
   useEffect(() => {
-    window.partycast.identity.status().then(
-      (value) => setIdentity({ state: 'ready', value }),
-      () => setIdentity({ state: 'failed' }),
-    );
-  }, []);
+    document.documentElement.lang = locale;
+    document.documentElement.dataset.theme = preferences.theme;
+    document.title = translator.t('app.name');
+  }, [locale, preferences.theme, translator]);
+
+  useEffect(() => {
+    services.bridge.app.setLocale(locale).catch((error: unknown) => {
+      console.error('Could not tell the main process the language', error);
+    });
+  }, [services, locale]);
+
+  useEffect(() => () => services.connections.stopAll(), [services]);
 
   return (
-    <main className="shell">
-      <h1>PartyCast</h1>
-      <p className="muted">Development preview</p>
-      <IdentityNotice identity={identity} />
+    <ServicesContext value={services}>
+      <I18nContext value={translator}>
+        {route === STREAM_CHECK_ROUTE ? <StreamCheckPage /> : <Root />}
+      </I18nContext>
+    </ServicesContext>
+  );
+}
+
+function StreamCheckPage() {
+  return (
+    <main className="dev-page">
+      <h1>Developer tools</h1>
       <StreamCheck />
     </main>
   );
 }
 
-function IdentityNotice({ identity }: { identity: Load<IdentityStatus> }) {
-  if (identity.state === 'loading') {
-    return null;
-  }
-  if (identity.state === 'failed') {
-    return <p role="alert">Your device identity could not be loaded.</p>;
-  }
-  if (identity.value.protection === 'none') {
-    return (
-      <p role="alert">
-        No system keyring was found, so your identity is stored unencrypted on this device.
-      </p>
-    );
-  }
-  return <p className="muted">Your identity is protected by the system keyring.</p>;
+function subscribeToHash(listener: () => void): () => void {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
 }
