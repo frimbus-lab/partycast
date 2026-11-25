@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.web-tests.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "test:e2e": "playwright test --project app",
+    "test:e2e": "playwright test --project app --project visual",
+    "test:e2e:visual": "playwright test --project visual",
     "test:e2e:server": "playwright test --project server"
   },
   "devDependencies": {

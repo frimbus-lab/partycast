@@ -196,6 +196,11 @@ run = [
   "pnpm --filter @partycast/desktop test:e2e",
 ]
 
+# Extra arguments go to Playwright: `-- --update-snapshots` rewrites the baselines.
+[tasks."test:desktop-visual"]
+description = "Build the desktop app and compare its visual scenarios with the committed screenshots (Linux, needs a display)"
+run = "pnpm --filter @partycast/desktop build && pnpm --filter @partycast/desktop test:e2e:visual"
+
 [tasks."test:desktop-server"]
 description = "Join a release partycast-server from the desktop app's production build (Linux needs a display, e.g. xvfb-run)"
 run = "scripts/desktop-server-e2e.sh"
