@@ -8,11 +8,23 @@ export interface JoinRequestDetails {
   readonly name: string;
   readonly origin: string;
   readonly fingerprint: string;
+  /**
+   * This device forgot another fingerprint for the origin since the app started: the
+   * user is about to trust a new key for an address they knew, so they are always asked.
+   */
+  readonly repin: boolean;
+}
+
+/** What the user is asked before forgetting a server and its pinned fingerprint. */
+export interface ForgetRequestDetails {
+  readonly server: ServerSummary;
+  /** The different fingerprint the server presented in an invitation, if one did. */
+  readonly presented: string | null;
 }
 
 export interface Confirmations {
   /** Whether the user wants to join this community. */
   join(details: JoinRequestDetails): Promise<boolean>;
   /** Whether the user wants to forget this server and its pinned fingerprint. */
-  forget(server: ServerSummary): Promise<boolean>;
+  forget(details: ForgetRequestDetails): Promise<boolean>;
 }

@@ -26,6 +26,9 @@ ipcRenderer.on(IpcChannel.invitationAvailable, () => {
 });
 
 const api: DesktopApi = {
+  app: {
+    setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
+  },
   identity: {
     status: () => invoke<IdentityStatus>(IpcChannel.identityStatus),
     memberPublicKey: (fingerprint) => invoke<string>(IpcChannel.memberPublicKey, fingerprint),

@@ -1,27 +1,23 @@
 import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
 
+import type { Locale } from '../shared/locale';
+import { type DialogText, forgetText, joinText } from './servers/confirmation-text';
 import type { Confirmations } from './servers/confirmations';
 
-/** Native confirmations: drawn by the operating system, out of the renderer's reach. */
-export const nativeConfirmations: Confirmations = {
-  join: ({ name, origin, fingerprint }) =>
-    confirm({
-      message: `Join ${name}?`,
-      detail: `Server: ${origin}\nFingerprint: ${fingerprint}\n\nJoin only communities you trust. PartyCast will remember this server's fingerprint and refuse a server that does not match it.`,
-      buttons: ['Join', 'Cancel'],
-    }),
-  forget: ({ name, origin, fingerprint }) =>
-    confirm({
-      message: `Forget ${name}?`,
-      detail: `Server: ${origin}\nFingerprint: ${fingerprint}\n\nPartyCast will stop trusting this fingerprint. To return, you will need a new invitation. Your membership on the server is not removed.`,
-      buttons: ['Forget', 'Cancel'],
-    }),
-};
+/** Native confirmations in the app's language: drawn by the OS, out of the renderer's reach. */
+export function nativeConfirmations(locale: () => Locale): Confirmations {
+  return {
+    join: (details) => confirm(joinText(locale(), details)),
+    forget: (details) => confirm(forgetText(locale(), details)),
+  };
+}
 
-/** Asks with `options`; the first button confirms, and Cancel is the default. */
-async function confirm(options: Pick<MessageBoxOptions, 'message' | 'detail' | 'buttons'>) {
+/** Asks with `text`; the first button confirms, and Cancel is the default. */
+async function confirm(text: DialogText) {
   const box: MessageBoxOptions = {
-    ...options,
+    message: text.message,
+    detail: text.detail,
+    buttons: [...text.buttons],
     type: 'question',
     defaultId: 1,
     cancelId: 1,

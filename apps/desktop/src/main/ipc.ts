@@ -1,14 +1,21 @@
 import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
+import { isLocale, type Locale } from '../shared/locale';
 import type { DeviceIdentity } from './identity';
 import { originOf } from './policy';
 import type { ServerHandlers } from './servers/handlers';
 
+export interface IpcServices {
+  readonly identity: DeviceIdentity;
+  readonly servers: ServerHandlers;
+  /** Called with each language the renderer switches to. */
+  readonly setLocale: (locale: Locale) => void;
+}
+
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
 export function registerIpc(
-  identity: DeviceIdentity,
-  servers: ServerHandlers,
+  { identity, servers, setLocale }: IpcServices,
   trustedOrigin: string,
 ): void {
   const handle = (channel: string, handler: (...args: unknown[]) => unknown) => {
@@ -18,6 +25,12 @@ export function registerIpc(
     });
   };
 
+  handle(IpcChannel.appSetLocale, (locale) => {
+    if (!isLocale(locale)) {
+      throw new TypeError('Unknown locale');
+    }
+    setLocale(locale);
+  });
   handle(IpcChannel.identityStatus, (): IdentityStatus => ({ protection: identity.protection }));
   handle(IpcChannel.memberPublicKey, (fingerprint) => {
     if (typeof fingerprint !== 'string') {

@@ -95,7 +95,7 @@ describe('ServerService.join', () => {
       addedAt: NOW,
     };
     expect(confirm.asked).toEqual([
-      { name: server.name, origin: ORIGIN, fingerprint: server.fingerprint },
+      { name: server.name, origin: ORIGIN, fingerprint: server.fingerprint, repin: false },
     ]);
     expect(result).toMatchObject({
       ok: true,
@@ -218,11 +218,42 @@ describe('ServerService.forget', () => {
     const { server, storage, allowlist, confirm, service, link } = await setUp();
     await service.join(link, 'Ana');
     expect(await service.forget(ORIGIN)).toEqual({ ok: true, value: null });
-    expect(confirm.asked.at(-1)).toMatchObject({ origin: ORIGIN, fingerprint: server.fingerprint });
+    expect(confirm.asked.at(-1)).toEqual({
+      server: expect.objectContaining({ origin: ORIGIN, fingerprint: server.fingerprint }),
+      presented: null,
+    });
     expect(service.list()).toEqual([]);
     expect(allowlist.allows(`${ORIGIN}/api/v1/me`)).toBe(false);
     const takeover = await serviceFor(new FakeServer(ORIGIN), storage);
     expect(await takeover.service.join(takeover.link, 'Ana')).toMatchObject({ ok: true });
+  });
+
+  it('names the new fingerprint a reinstalled server presented, then always asks to re-pin', async () => {
+    const { confirm, opened, service, link, reinstall } = await setUp();
+    await service.join(link, 'Ana');
+    const reinstalled = new FakeServer(ORIGIN);
+    reinstall(reinstalled);
+    const newLink = formatInvitation({
+      origin: ORIGIN,
+      code: 'again',
+      fingerprint: reinstalled.fingerprint,
+    });
+    expect(await service.inspect(newLink)).toMatchObject({ ok: true, value: { joined: false } });
+    expect(await service.forget(ORIGIN)).toEqual({ ok: true, value: null });
+    expect(confirm.asked.at(-1)).toMatchObject({ presented: reinstalled.fingerprint });
+    // Even a link the operating system delivered needs a yes for the new key.
+    opened.add(newLink);
+    reinstalled.invitations.add('again');
+    confirm.answer = false;
+    expect(await service.join(newLink, 'Ana')).toEqual({ ok: false, reason: 'cancelled' });
+    expect(confirm.asked.at(-1)).toMatchObject({
+      fingerprint: reinstalled.fingerprint,
+      repin: true,
+    });
+    confirm.answer = true;
+    expect(await service.join(newLink, 'Ana')).toMatchObject({ ok: true });
+    expect(await service.forget(ORIGIN)).toMatchObject({ ok: true });
+    expect(confirm.asked.at(-1)).toMatchObject({ presented: null });
   });
 
   it('keeps the server when the user declines', async () => {

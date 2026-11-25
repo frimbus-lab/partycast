@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, session } from 'electron';
 
 import { IpcChannel } from '../shared/api';
+import { type Locale, systemLocale } from '../shared/locale';
 import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
 import { nativeConfirmations } from './dialogs';
@@ -46,6 +47,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start(): Promise<void> {
+  // Native dialogs follow the system until the renderer reports its language.
+  let locale: Locale = systemLocale(app.getPreferredSystemLanguages());
   serveRenderer(join(import.meta.dirname, '../renderer'));
   hardenSession(session.defaultSession, rendererOrigin, allowlist);
   allowScreenCapture(session.defaultSession, rendererOrigin);
@@ -56,10 +59,13 @@ async function start(): Promise<void> {
     profile,
     sign,
     allowlist,
-    confirm: nativeConfirmations,
+    confirm: nativeConfirmations(() => locale),
     openedByUser: (link) => inbox.wasOpened(link),
   });
-  registerIpc(identity, serverHandlers(servers, inbox), rendererOrigin);
+  const setLocale = (value: Locale) => {
+    locale = value;
+  };
+  registerIpc({ identity, servers: serverHandlers(servers, inbox), setLocale }, rendererOrigin);
   createMainWindow();
 }
 

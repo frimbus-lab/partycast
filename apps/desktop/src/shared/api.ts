@@ -1,5 +1,6 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
+import type { Locale } from './locale';
 import type { InvitationPreview, Result, ServerSession, ServerSummary } from './servers';
 
 export type * from './servers';
@@ -13,6 +14,10 @@ export interface IdentityStatus {
 }
 
 export interface DesktopApi {
+  readonly app: {
+    /** The language the renderer shows, so native dialogs speak it too. */
+    setLocale(locale: Locale): Promise<void>;
+  };
   readonly identity: {
     status(): Promise<IdentityStatus>;
     /** The `ed25519:` public key this device presents to the server with `fingerprint`. */
@@ -47,6 +52,7 @@ export interface DesktopApi {
 }
 
 export const IpcChannel = {
+  appSetLocale: 'app:set-locale',
   identityStatus: 'identity:status',
   memberPublicKey: 'identity:member-public-key',
   serversList: 'servers:list',

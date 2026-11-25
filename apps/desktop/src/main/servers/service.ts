@@ -41,6 +41,11 @@ export interface ServerServiceOptions {
 }
 
 export class ServerService {
+  /** Origins forgotten since the app started; joining one again always asks the user. */
+  private readonly forgotten = new Set<string>();
+  /** A different fingerprint an inspected invitation showed for a pinned origin. */
+  private readonly presented = new Map<string, string>();
+
   constructor(private readonly options: ServerServiceOptions) {}
 
   list(): ServerSummary[] {
@@ -63,6 +68,9 @@ export class ServerService {
     const { origin, fingerprint } = invitation;
     const pinnedFingerprint = this.options.registry.get(origin)?.fingerprint ?? null;
     const joined = pinnedFingerprint === fingerprint;
+    if (pinnedFingerprint !== null && !joined) {
+      this.presented.set(origin, fingerprint);
+    }
     return {
       ok: true,
       value: { origin, fingerprint, name: server.value.name, joined, pinnedFingerprint },
@@ -111,7 +119,8 @@ export class ServerService {
     if (!entry) {
       return failure('not_joined');
     }
-    if (!(await this.options.confirm.forget(summary(entry)))) {
+    const presented = this.presented.get(origin) ?? null;
+    if (!(await this.options.confirm.forget({ server: summary(entry), presented }))) {
       return failure('cancelled');
     }
     try {
@@ -121,16 +130,22 @@ export class ServerService {
       return failure('unexpected');
     }
     this.options.allowlist.removeServer(origin);
+    this.presented.delete(origin);
+    this.forgotten.add(origin);
     return { ok: true, value: null };
   }
 
-  /** A link the operating system delivered is the user's act; any other needs a yes. */
+  /**
+   * A link the operating system delivered is the user's act; any other needs a yes. So
+   * does pinning a new key for an origin the user just forgot, however the link came.
+   */
   private approved(invitation: Invitation, server: DiscoveredServer): Promise<boolean> {
-    if (this.options.openedByUser(formatInvitation(invitation))) {
+    const { origin, fingerprint } = invitation;
+    const repin = this.forgotten.has(origin);
+    if (!repin && this.options.openedByUser(formatInvitation(invitation))) {
       return Promise.resolve(true);
     }
-    const { origin, fingerprint } = invitation;
-    return this.options.confirm.join({ name: server.name, origin, fingerprint });
+    return this.options.confirm.join({ name: server.name, origin, fingerprint, repin });
   }
 
   /** Saves the server, then opens the allowlist to it, before the renderer gets a token. */
@@ -154,6 +169,7 @@ export class ServerService {
       return failure('unexpected');
     }
     this.options.allowlist.addServer(entry.origin);
+    this.forgotten.delete(entry.origin);
     return { ok: true, value: session(entry, signedIn) };
   }
 }

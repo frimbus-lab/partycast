@@ -9,6 +9,7 @@ const unused = () => Promise.reject(new Error('not used'));
 /** A test double of the preload bridge, the renderer's only way to the main process. */
 function stubBridge(status: () => Promise<IdentityStatus>): void {
   const api: DesktopApi = {
+    app: { setLocale: () => Promise.resolve() },
     identity: { status, memberPublicKey: unused },
     servers: {
       list: unused,
