@@ -79,6 +79,12 @@ is case-insensitive.
 | `GET /api/v1/me`              | The signed-in `member`             |
 | `DELETE /api/v1/auth/session` | Ends the session; `204 No Content` |
 
+Servers allow cross-origin requests (CORS) from any origin, with the
+`Authorization` and `Content-Type` request headers and `Retry-After` exposed.
+Clients such as the desktop app call the API from their own origin; because
+sessions are bearer tokens and never cookies, a page on another origin gains
+nothing without a token.
+
 ## 3. Errors
 
 Every error response has the body `{ "error", "message" }`. Clients act on

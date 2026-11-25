@@ -2,13 +2,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Request, State};
-use axum::http::HeaderName;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
+use axum::http::{HeaderName, Method};
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use partycast_identity::{PublicKey, SigningKey};
 use partycast_protocol::{API_V1, DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
 use rusqlite::Connection;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -104,7 +106,29 @@ pub fn router(state: AppState) -> Router {
             .route(SIGNALING_PATH, any(signaling))
             .route(&format!("{SIGNALING_PATH}/{{*rest}}"), any(signaling));
     }
-    router.layer(TraceLayer::new_for_http()).with_state(state)
+    router
+        .layer(cors())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+/// Lets clients on other origins, such as the desktop app's `app://renderer`,
+/// call the API. Requests authenticate with a bearer token, never cookies, so
+/// a page on another origin gains nothing it could not get with `curl`.
+fn cors() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::any())
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
+        .expose_headers([RETRY_AFTER])
+        // Chromium caches a preflight for at most two hours.
+        .max_age(Duration::from_hours(2))
 }
 
 pub(crate) fn discovery_routes() -> OpenApiRouter<AppState> {

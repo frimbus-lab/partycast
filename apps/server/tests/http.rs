@@ -92,3 +92,49 @@ fn server_key_is_private_to_its_owner() {
     assert_eq!(mode(path.parent().unwrap()), 0o700);
     assert!(!path.with_extension("tmp").exists());
 }
+
+#[tokio::test]
+async fn api_answers_cross_origin_preflights() {
+    let dir = tempfile::tempdir().unwrap();
+    let request = Request::options("/api/v1/me")
+        .header("origin", "app://renderer")
+        .header("access-control-request-method", "GET")
+        .header("access-control-request-headers", "authorization")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = http::router(common::state(dir.path(), None))
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let headers = response.headers();
+    assert_eq!(headers["access-control-allow-origin"], "*");
+    let allowed = headers["access-control-allow-headers"].to_str().unwrap();
+    assert!(allowed.contains("authorization"), "{allowed}");
+    let methods = headers["access-control-allow-methods"].to_str().unwrap();
+    assert!(
+        methods.contains("GET") && methods.contains("DELETE"),
+        "{methods}"
+    );
+}
+
+#[tokio::test]
+async fn cross_origin_responses_expose_retry_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let request = Request::get("/api/v1/me")
+        .header("origin", "app://renderer")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = http::router(common::state(dir.path(), None))
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let headers = response.headers();
+    assert_eq!(headers["access-control-allow-origin"], "*");
+    assert_eq!(headers["access-control-expose-headers"], "retry-after");
+}
