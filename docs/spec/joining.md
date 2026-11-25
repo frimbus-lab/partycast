@@ -101,6 +101,9 @@ ignored; any other key becomes a new member with the role the invitation
 grants. Nicknames are trimmed and MUST be 1 to 32 characters, at least one
 of them visible, with no control, format or other invisible characters
 (zero-width joiners and variation selectors inside emoji are allowed).
+[`test-vectors/names-v1.json`](test-vectors/names-v1.json) lists the exact
+white space, invisible and joiner characters, with example names; the server
+and the desktop client test against it.
 
 A body that is not valid JSON of this shape is rejected with `bad_request`
 before the challenge is looked up, so it does not use the challenge.
