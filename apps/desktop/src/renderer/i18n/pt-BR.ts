@@ -1,5 +1,6 @@
 // Brazilian Portuguese messages. Typed `Dictionary`, so every English key must be here.
 
+import { ptBRAdmin } from './pt-BR-admin';
 import type { Dictionary } from './types';
 
 export const ptBR: Dictionary = {
@@ -250,6 +251,7 @@ export const ptBR: Dictionary = {
     moderator: 'Moderador',
     member: 'Membro',
   },
+  admin: ptBRAdmin,
   failure: {
     unreachable:
       'Não foi possível alcançar o servidor. Verifique sua conexão com a internet; se ela estiver funcionando, o servidor pode estar fora do ar, então fale com quem hospeda.',

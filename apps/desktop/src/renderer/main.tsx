@@ -8,6 +8,7 @@ import './styles/chat.css';
 import './styles/message.css';
 import './styles/actions.css';
 import './styles/overlays.css';
+import './styles/admin.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

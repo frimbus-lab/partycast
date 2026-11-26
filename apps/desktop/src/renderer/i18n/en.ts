@@ -1,6 +1,8 @@
 // English messages: the source of every key (see types.ts). Failures follow roadmap
 // principle 5: say what happened, then what to do, including what to ask the host.
 
+import { enAdmin } from './en-admin';
+
 export const en = {
   app: {
     name: 'PartyCast',
@@ -247,6 +249,7 @@ export const en = {
     moderator: 'Moderator',
     member: 'Member',
   },
+  admin: enAdmin,
   failure: {
     unreachable:
       'Could not reach the server. Check your internet connection; if it works, the server may be offline, so ask the host.',

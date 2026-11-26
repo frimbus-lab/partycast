@@ -4,7 +4,7 @@
 import { isOrigin } from '@partycast/identity';
 
 import type { InvitationPreview, Result, ServerSession, ServerSummary } from '../../shared/servers';
-import { MAX_LINK_LENGTH } from './invitation';
+import { isPinnedInvitationLink, MAX_LINK_LENGTH } from './invitation';
 import type { InvitationInbox } from './invitation-inbox';
 import { failure } from './result';
 import type { ServerService } from './service';
@@ -19,9 +19,20 @@ export interface ServerHandlers {
   signIn(origin: unknown): Promise<Result<ServerSession>>;
   forget(origin: unknown): Promise<Result<null>>;
   takeInvitation(): string | null;
+  /** Copies `link`, but only if it is an invitation link of the joined server `origin`. */
+  copyInvitationLink(origin: unknown, link: unknown): Result<null>;
 }
 
-export function serverHandlers(service: ServerService, inbox: InvitationInbox): ServerHandlers {
+/** Where copied text goes: the system clipboard, in production Electron's. */
+export interface Clipboard {
+  writeText(text: string): void;
+}
+
+export function serverHandlers(
+  service: ServerService,
+  inbox: InvitationInbox,
+  clipboard: Clipboard,
+): ServerHandlers {
   return {
     list: () => service.list(),
     inspect: (link) =>
@@ -33,6 +44,14 @@ export function serverHandlers(service: ServerService, inbox: InvitationInbox): 
     signIn: (origin) => (isOriginText(origin) ? settle(service.signIn(origin)) : invalidRequest()),
     forget: (origin) => (isOriginText(origin) ? settle(service.forget(origin)) : invalidRequest()),
     takeInvitation: () => inbox.take(),
+    copyInvitationLink: (origin, link) => {
+      const server = service.list().find((joined) => joined.origin === origin);
+      if (!server || !isText(link, MAX_LINK_LENGTH) || !isPinnedInvitationLink(server, link)) {
+        return failure('invalid_request');
+      }
+      clipboard.writeText(link);
+      return { ok: true, value: null };
+    },
   };
 }
 

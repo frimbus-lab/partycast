@@ -49,6 +49,23 @@ export function formatInvitation({ origin, code, fingerprint }: Invitation): str
 }
 
 /**
+ * Whether `link` is exactly the web invitation link `<origin>/i/<code>#<fingerprint>` of
+ * `server`, as this device pinned it, with a code of 1 to 64 ASCII letters and digits.
+ */
+export function isPinnedInvitationLink(
+  server: { readonly origin: string; readonly fingerprint: string },
+  link: string,
+): boolean {
+  const invitation = parseInvitation(link);
+  return (
+    invitation !== undefined &&
+    invitation.origin === server.origin &&
+    invitation.fingerprint === server.fingerprint &&
+    formatInvitation(invitation) === link
+  );
+}
+
+/**
  * The last app link in `args` (a process's command line) that parses. Only app links
  * count: the operating system hands the app those, and nothing else is a link to open.
  */

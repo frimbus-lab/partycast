@@ -110,6 +110,14 @@ export class ServerConnection {
     this.realtime.retry();
   }
 
+  /**
+   * Refetches the channels and read states, after a change of several requests that may
+   * have stopped halfway, such as moving a channel.
+   */
+  refreshChannels(): void {
+    this.refreshCounts();
+  }
+
   typing(channelId: number): boolean {
     return this.realtime.typing(channelId);
   }

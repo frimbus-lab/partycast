@@ -7,7 +7,13 @@ import {
   invitationCode,
   serverOrigin,
 } from '../test-support/arbitraries';
-import { findAppLink, formatInvitation, isLoopbackHost, parseInvitation } from './invitation';
+import {
+  findAppLink,
+  formatInvitation,
+  isLoopbackHost,
+  isPinnedInvitationLink,
+  parseInvitation,
+} from './invitation';
 
 const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
 const invitation = fc.record({
@@ -176,4 +182,33 @@ describe('isLoopbackHost', () => {
       expect(isLoopbackHost(host)).toBe(false);
     },
   );
+});
+
+describe('isPinnedInvitationLink', () => {
+  test.prop([invitation])('accepts exactly the web link of the pinned server', (value) => {
+    expect(isPinnedInvitationLink(value, formatInvitation(value))).toBe(true);
+  });
+
+  test.prop([invitation, serverOrigin, fingerprintText])(
+    'refuses a link to another origin or fingerprint',
+    (value, origin, fingerprint) => {
+      fc.pre(origin !== value.origin && fingerprint !== value.fingerprint);
+      const link = formatInvitation(value);
+      expect(isPinnedInvitationLink({ ...value, origin }, link)).toBe(false);
+      expect(isPinnedInvitationLink({ ...value, fingerprint }, link)).toBe(false);
+    },
+  );
+
+  const server = { origin: 'https://amigos.example.com', fingerprint: FINGERPRINT };
+  it.each([
+    ['an app link', `partycast://amigos.example.com/i/abc#${FINGERPRINT}`],
+    ['a code with symbols', `https://amigos.example.com/i/a-b#${FINGERPRINT}`],
+    ['a code too long', `https://amigos.example.com/i/${'a'.repeat(65)}#${FINGERPRINT}`],
+    ['no code', `https://amigos.example.com/i/#${FINGERPRINT}`],
+    ['a trailing slash', `https://amigos.example.com/i/abc/#${FINGERPRINT}`],
+    ['an upper-case host', `https://AMIGOS.example.com/i/abc#${FINGERPRINT}`],
+    ['other text', 'copy me'],
+  ])('refuses %s', (_, link) => {
+    expect(isPinnedInvitationLink(server, link)).toBe(false);
+  });
 });

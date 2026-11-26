@@ -83,6 +83,12 @@ export interface DesktopApi {
     takeInvitation(): Promise<string | null>;
     /** Calls `listener` with each invitation link opened while the app runs. */
     onInvitation(listener: (link: string) => void): () => void;
+    /**
+     * Copies a new invitation's link to the system clipboard. The main process copies only
+     * `<origin>/i/<code>#<fingerprint>` with the fingerprint pinned for the joined server
+     * `origin`, and refuses anything else: the renderer has no clipboard permission.
+     */
+    copyInvitationLink(origin: string, link: string): Promise<Result<null>>;
   };
 }
 
@@ -106,6 +112,7 @@ export const IpcChannel = {
   serversSignIn: 'servers:sign-in',
   serversForget: 'servers:forget',
   invitationTake: 'invitation:take',
+  serversCopyInvitation: 'servers:copy-invitation',
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;

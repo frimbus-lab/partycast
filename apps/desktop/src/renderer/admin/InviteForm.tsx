@@ -1,0 +1,185 @@
+// Creating an invitation (docs/spec/chat.md §1): for `member` by default, or for a role
+// below one's own, with unlimited uses for 7 days unless the member changes them.
+
+import type { CreateInvitation, Member, Role } from '@partycast/protocol';
+import { type ChangeEvent, type FormEvent, useEffect, useId, useState } from 'react';
+
+import { useI18n } from '../i18n/context';
+import { failureMessage } from '../i18n/failures';
+import type { Translate } from '../i18n/types';
+import { roleLabel } from '../shell/MemberList';
+import type { ServerConnection } from '../store/server-connection';
+import { createInvitation } from './api';
+import { FailureNote } from './Feedback';
+import { invitableRoles } from './roles';
+import { useRequest } from './useRequest';
+
+const HOUR = 3600;
+
+/** How long a link lasts, in seconds; absent never expires. */
+const EXPIRY = {
+  hour: HOUR,
+  halfDay: 12 * HOUR,
+  day: 24 * HOUR,
+  week: 7 * 24 * HOUR,
+  month: 30 * 24 * HOUR,
+  never: undefined,
+} as const;
+
+type Expiry = keyof typeof EXPIRY;
+
+/** How many people may join with a link; `0` is no limit. */
+const USES = [0, 1, 5, 10, 25, 100] as const;
+
+interface Choices {
+  readonly role: Role;
+  readonly uses: number;
+  readonly expiry: Expiry;
+}
+
+export const DEFAULT_CHOICES: Choices = { role: 'member', uses: 0, expiry: 'week' };
+
+/** The request for `choices`, leaving out the limits that are not set. */
+export function invitationRequest({ role, uses, expiry }: Choices): CreateInvitation {
+  const expiresIn = EXPIRY[expiry];
+  return {
+    role,
+    ...(uses > 0 ? { maxUses: uses } : {}),
+    ...(expiresIn === undefined ? {} : { expiresIn }),
+  };
+}
+
+export interface InviteFormProps {
+  readonly connection: ServerConnection;
+  readonly me: Member | undefined;
+  readonly on: {
+    /** The new invitation's link; `undefined` when the server's link could not be verified. */
+    created(link: string | undefined): void;
+    /** Offers a Cancel button that calls this. */
+    cancel?(): void;
+    /** Called with whether a request is in flight, which the dialog may not close during. */
+    busy?(pending: boolean): void;
+  };
+}
+
+export function InviteForm(props: InviteFormProps) {
+  const { t } = useI18n();
+  const form = useInviteForm(props);
+  const { cancel } = props.on;
+  return (
+    <form className="admin-form invite-form" onSubmit={form.submit}>
+      <div className="invite-form__choices">
+        <ChoiceField
+          field={roleField(t, form.roles, form.role)}
+          change={(role) => form.change({ role })}
+        />
+        <ChoiceField
+          field={usesField(t, form.choices.uses)}
+          change={(uses) => form.change({ uses })}
+        />
+        <ChoiceField
+          field={expiryField(t, form.choices.expiry)}
+          change={(expiry) => form.change({ expiry })}
+        />
+      </div>
+      <FailureNote text={form.refused} />
+      <FormButtons pending={form.pending} {...(cancel ? { cancel } : {})} />
+    </form>
+  );
+}
+
+/**
+ * The choices and sending them. A role the member may no longer give, after a demotion
+ * while the form is open, falls back to `member`, which the select then shows too.
+ */
+function useInviteForm({ connection, me, on }: InviteFormProps) {
+  const { t } = useI18n();
+  const [choices, setChoices] = useState(DEFAULT_CHOICES);
+  const request = useRequest();
+  const roles = invitableRoles(me);
+  const role = roles.includes(choices.role) ? choices.role : 'member';
+  const { busy } = on;
+  useEffect(() => busy?.(request.pending), [busy, request.pending]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const body = invitationRequest({ ...choices, role });
+    request.run(() => createInvitation(connection.rest, connection.server, body), on.created);
+  };
+  const refused =
+    request.failure && t('admin.invite.failed', { reason: failureMessage(t, request.failure) });
+  const change = (update: Partial<Choices>) => setChoices({ ...choices, ...update });
+  return { choices, roles, role, change, submit, refused, pending: request.pending };
+}
+
+/** Cancel, when the form offers it, and Create link, disabled while it is sent. */
+function FormButtons({ pending, cancel }: { pending: boolean; cancel?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="button-row dialog__buttons">
+      {cancel ? (
+        <button type="button" className="button button--quiet" disabled={pending} onClick={cancel}>
+          {t('admin.cancel')}
+        </button>
+      ) : null}
+      <button type="submit" className="button button--primary" disabled={pending}>
+        {t(pending ? 'admin.invite.creating' : 'admin.invite.create')}
+      </button>
+    </div>
+  );
+}
+
+interface Field<T> {
+  readonly label: string;
+  readonly value: T;
+  readonly options: readonly { readonly value: T; readonly label: string }[];
+}
+
+function roleField(t: Translate, roles: readonly Role[], value: Role): Field<Role> {
+  const options = roles.map((role) => ({ value: role, label: roleLabel(t, role) }));
+  return { label: t('admin.invite.role'), value, options };
+}
+
+function usesField(t: Translate, value: number): Field<number> {
+  const options = USES.map((uses) => ({
+    value: uses,
+    label: uses === 0 ? t('admin.invite.unlimited') : t('admin.invite.useCount', { count: uses }),
+  }));
+  return { label: t('admin.invite.uses'), value, options };
+}
+
+function expiryField(t: Translate, value: Expiry): Field<Expiry> {
+  const options = (Object.keys(EXPIRY) as Expiry[]).map((expiry) => ({
+    value: expiry,
+    label: expiry === 'never' ? t('admin.invite.never') : t(`admin.invite.expiryChoice.${expiry}`),
+  }));
+  return { label: t('admin.invite.expiry'), value, options };
+}
+
+/** A labelled select over `field.options`, which passes the chosen value on. */
+function ChoiceField<T extends string | number>(props: {
+  field: Field<T>;
+  change(value: T): void;
+}) {
+  const id = useId();
+  const { field, change } = props;
+  const choose = ({ target }: ChangeEvent<HTMLSelectElement>) => {
+    const option = field.options.find((choice) => String(choice.value) === target.value);
+    if (option) {
+      change(option.value);
+    }
+  };
+  return (
+    <div className="invite-form__field">
+      <label className="field-label" htmlFor={id}>
+        {field.label}
+      </label>
+      <select id={id} className="select" value={String(field.value)} onChange={choose}>
+        {field.options.map((option) => (
+          <option key={String(option.value)} value={String(option.value)}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

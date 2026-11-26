@@ -39,6 +39,15 @@ const row = (page: Page, text: string) =>
     .getByRole('article')
     .filter({ has: page.locator('.message__content', { hasText: text }) });
 
+/**
+ * Waits until the sender's own copy of `text` is confirmed: the server's id has replaced
+ * the pending copy, so the message can be edited. Another member seeing it does not mean
+ * the sender's app has heard back yet.
+ */
+async function confirmed(page: Page, text: string): Promise<void> {
+  await expect(row(page, text)).toHaveAttribute('data-key', /^message-\d+$/);
+}
+
 async function join(page: Page, app: ElectronApplication, nickname: string): Promise<void> {
   await answerDialogs(app, 1);
   await page.getByLabel('Your nickname').fill(nickname);
@@ -162,6 +171,7 @@ async function editAndDelete(ana: Page, bia: Page): Promise<void> {
   await test.step('Bia edits her last message with Up, then deletes it; Ana sees both', async () => {
     await say(bia, 'first draft');
     await expect(row(ana, 'first draft')).toBeVisible();
+    await confirmed(bia, 'first draft');
     await composer(bia).press('ArrowUp');
     const editor = bia.getByRole('textbox', { name: 'Edit message' });
     await expect(editor).toHaveValue('first draft');

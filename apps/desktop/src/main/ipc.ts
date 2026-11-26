@@ -54,6 +54,9 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
   handle(IpcChannel.serversForget, (origin) => servers.forget(origin));
   handle(IpcChannel.invitationTake, () => servers.takeInvitation());
+  handle(IpcChannel.serversCopyInvitation, (origin, link) =>
+    servers.copyInvitationLink(origin, link),
+  );
 }
 
 /** Links from messages, and this device's presence. */

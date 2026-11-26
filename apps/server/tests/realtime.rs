@@ -230,3 +230,58 @@ async fn concurrent_changes_arrive_in_commit_order() {
         assert_eq!(reactors, 2, "the newest event shows both reactions");
     }
 }
+
+/// The next event's `type`, and its value at `pointer` (a JSON pointer).
+async fn event(socket: &mut Socket, pointer: &str) -> (Value, Value) {
+    let frame = next(socket).await;
+    (
+        frame["type"].clone(),
+        frame.pointer(pointer).cloned().unwrap_or_default(),
+    )
+}
+
+/// Channel changes reach every member's app, so clients update without
+/// reloading (realtime.md §1).
+#[tokio::test]
+async fn channel_changes_reach_every_member() {
+    let server = Server::new();
+    let address = listen(&server).await;
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let member = server.new_member().create().await;
+    let (mut watcher, _) = connect(address, &member, Value::Null).await;
+
+    let channel = server.new_channel(&admin).create().await;
+    let created = event(&mut watcher, "/channel/id").await;
+    assert_eq!(created, (json!("channelCreated"), json!(channel.id)));
+
+    let path = format!("/channels/{}", channel.id);
+    let rename = json!({ "name": "renamed", "position": 7 });
+    server.act(&admin, Method::PATCH, &path, rename).await;
+    let updated = next(&mut watcher).await;
+    assert_eq!(updated["type"], "channelUpdated");
+    assert_eq!(updated["channel"]["name"], "renamed");
+    assert_eq!(updated["channel"]["position"], 7);
+
+    server.act(&admin, Method::DELETE, &path, Value::Null).await;
+    let deleted = event(&mut watcher, "/channelId").await;
+    assert_eq!(deleted, (json!("channelDeleted"), json!(channel.id)));
+}
+
+/// A role change reaches the member it changes, whose app then shows the
+/// controls the new role allows.
+#[tokio::test]
+async fn role_changes_reach_the_member_changed() {
+    let server = Server::new();
+    let address = listen(&server).await;
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let member = server.new_member().create().await;
+    let (mut watcher, _) = connect(address, &member, Value::Null).await;
+
+    let path = format!("/members/{}", member.id);
+    let role = json!({ "role": "moderator" });
+    server.act(&admin, Method::PATCH, &path, role).await;
+    let frame = next(&mut watcher).await;
+    assert_eq!(frame["type"], "memberUpdated");
+    assert_eq!(frame["member"]["id"], member.id);
+    assert_eq!(frame["member"]["role"], "moderator");
+}

@@ -25,10 +25,11 @@ const isReaction = (value: unknown) =>
 /** The Unix seconds a JavaScript date can hold; beyond them, formatting a time throws. */
 const MAX_UNIX_SECONDS = 8_640_000_000_000;
 
-const isTime = (value: unknown): value is number =>
+export const isTime = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_UNIX_SECONDS;
 
-const isOptionalTime = (value: unknown) => value === undefined || value === null || isTime(value);
+export const isOptionalTime = (value: unknown) =>
+  value === undefined || value === null || isTime(value);
 
 export const isMessage = (value: unknown): value is Message =>
   isRecord(value) &&

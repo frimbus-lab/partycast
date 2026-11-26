@@ -6,6 +6,7 @@
 import type { ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 
+import { adminRoutes } from './community-admin';
 import { historyPage } from './community-messages';
 import { type Route, reply, replyEmpty, startTestServer, type TestServer } from './test-server';
 import { acceptWebSocket, type TestSocket } from './websocket';
@@ -71,11 +72,12 @@ export async function startCommunityServer(
   let readStates: { channelId: number; lastReadId?: number; mentions: number }[] = [
     ...COMMUNITY.readStates,
   ];
-  const server = await startTestServer({
+  const server: TestServer = await startTestServer({
     name: COMMUNITY.name,
     member: COMMUNITY.me,
     ...options,
     routes: {
+      ...adminRoutes(() => server.link('watchparty')),
       '/api/v1/me': json(COMMUNITY.me),
       '/api/v1/members': json(COMMUNITY.members),
       '/api/v1/channels': json(COMMUNITY.channels),

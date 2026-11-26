@@ -95,6 +95,7 @@ function ChannelButton({ channel, mark, on }: ChannelButtonProps) {
       className={classes.filter(Boolean).join(' ')}
       aria-current={mark.current ? 'page' : undefined}
       aria-label={channelLabel(t, channel.name, mark)}
+      data-channel={channel.id}
       onClick={() => on.select(channel.id)}
       {...menuHandlers(channel, on)}
     >

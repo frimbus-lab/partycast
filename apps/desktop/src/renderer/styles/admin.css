@@ -1,0 +1,59 @@
+/* Administering a server: the "+" beside the channels, and the channel and invitation
+   dialogs. */
+
+.channels-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--space-1);
+}
+
+.channels-heading__add {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+}
+
+.sidebar__notice {
+  margin: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.admin-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Invitations */
+
+.invite {
+  width: min(32rem, 100%);
+}
+
+.invite-form__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--space-3);
+}
+
+.invite-form__field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.created-link {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.created-link__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.created-link__input {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}

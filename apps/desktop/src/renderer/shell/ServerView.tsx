@@ -1,8 +1,12 @@
 // One server: its channels beside the main area, and its members.
 
 import type { Channel } from '@partycast/protocol';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
+import { AdminDialogs, useAdministration } from '../admin/AdminDialogs';
+import type { Administration } from '../admin/menu-entries';
+import { canManageChannels } from '../admin/roles';
+import type { AdminServer } from '../admin/server';
 import { useServices } from '../app/services';
 import { ChannelView } from '../chat/ChannelView';
 import { ChatBoundary } from '../chat/ChatBoundary';
@@ -11,6 +15,7 @@ import { PreferencesMenu } from '../preferences/PreferencesMenu';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
+import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
@@ -33,54 +38,116 @@ export function ServerView({ connection }: { connection: ServerConnection }) {
 }
 
 interface SidebarProps {
-  readonly server: { readonly connection: ServerConnection; readonly state: ServerState };
+  readonly server: AdminServer;
   readonly selected: number | undefined;
   readonly select: (channelId: number) => void;
 }
 
-/** The server's name and menu, its connection, its channels, and the member's card. */
-function Sidebar({ server: { connection, state }, selected, select }: SidebarProps) {
-  const { t } = useI18n();
-  const channelMenu = useChannelMenu(connection);
+/**
+ * The server's name and menu, its connection, its channels, the member's card, and the
+ * administration dialogs their role allows.
+ */
+function Sidebar({ server, selected, select }: SidebarProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const administration = useAdministration(server, root);
+  return (
+    <div className="sidebar" ref={root}>
+      <SidebarHeader server={server} admin={administration.admin} />
+      <SidebarChannels
+        server={server}
+        administration={administration}
+        current={{ selected, select }}
+      />
+      <Me state={server.state} />
+      <AdminDialogs
+        server={server}
+        dialog={administration.dialog}
+        on={{ close: administration.close, select }}
+      />
+    </div>
+  );
+}
+
+interface SidebarChannelsProps {
+  readonly server: AdminServer;
+  readonly administration: ReturnType<typeof useAdministration>;
+  readonly current: Pick<SidebarProps, 'selected' | 'select'>;
+}
+
+/** The channels with their menu, and why moving one failed. */
+function SidebarChannels({ server, administration, current }: SidebarChannelsProps) {
+  const { connection, state } = server;
+  const { admin, moves } = administration;
+  const channelMenu = useChannelMenu(connection, admin);
   const events = {
-    select,
+    select: current.select,
     menu: (channel: Channel, at: MenuPlacement, opener: HTMLElement) =>
       channelMenu.open({ channel, at, opener }),
   };
   return (
-    <div className="sidebar">
-      <SidebarHeader connection={connection} state={state} />
-      <nav className="sidebar__nav" aria-labelledby="channels-title">
-        <h2 id="channels-title" className="section-title">
-          {t('shell.channels')}
-        </h2>
-        <ChannelList
-          server={{ origin: connection.server.origin, state }}
-          selected={selected}
-          on={events}
-        />
-        {channelMenu.element}
-      </nav>
-      <Me state={state} />
+    <nav className="sidebar__nav" aria-labelledby="channels-title">
+      <ChannelsHeading admin={admin} />
+      <ChannelList
+        server={{ origin: connection.server.origin, state }}
+        selected={current.selected}
+        on={events}
+      />
+      <Notice text={moves.notice} dismiss={moves.dismiss} />
+      {channelMenu.element}
+    </nav>
+  );
+}
+
+/** A change the server refused, until dismissed. */
+function Notice({ text, dismiss }: { text: string | undefined; dismiss(): void }) {
+  const { t } = useI18n();
+  if (!text) {
+    return null;
+  }
+  return (
+    <p className="note note--error sidebar__notice" role="alert">
+      {text}{' '}
+      <button type="button" className="text-button" onClick={dismiss}>
+        {t('admin.dismiss')}
+      </button>
+    </p>
+  );
+}
+
+/** "Text channels", with a button that creates one for those who may. */
+function ChannelsHeading({ admin }: { admin: Administration }) {
+  const { t } = useI18n();
+  const label = t('admin.channels.create');
+  return (
+    <div className="channels-heading">
+      <h2 id="channels-title" className="section-title" tabIndex={-1}>
+        {t('shell.channels')}
+      </h2>
+      {canManageChannels(admin.me) ? (
+        <button
+          type="button"
+          className="icon-button channels-heading__add"
+          aria-label={label}
+          title={label}
+          onClick={() => admin.open({ kind: 'createChannel' })}
+        >
+          <PlusIcon />
+        </button>
+      ) : null}
     </div>
   );
 }
 
 /** The server's name with its menu, and its connection. */
-function SidebarHeader({
-  connection,
-  state,
-}: {
-  connection: ServerConnection;
-  state: ServerState;
-}) {
+function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administration }) {
+  const { connection, state } = server;
   return (
     <header className="sidebar__header">
       <div className="sidebar__heading">
         <h1 className="sidebar__title" tabIndex={-1}>
           {connection.server.name}
         </h1>
-        <ServerMenuButton connection={connection} />
+        <ServerMenuButton connection={connection} admin={admin} />
       </div>
       <StatusBadge state={state} retry={() => connection.retry()} />
     </header>

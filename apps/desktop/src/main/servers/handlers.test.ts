@@ -12,7 +12,13 @@ const INVALID = { ok: false, reason: 'invalid_request' };
 async function setUp() {
   const harness = await serviceFor(new FakeServer(ORIGIN));
   const inbox = new InvitationInbox(() => undefined);
-  return { ...harness, inbox, handlers: serverHandlers(harness.service, inbox) };
+  const clipboard = { writeText: vi.fn<(text: string) => void>() };
+  return {
+    ...harness,
+    inbox,
+    clipboard,
+    handlers: serverHandlers(harness.service, inbox, clipboard),
+  };
 }
 
 /** Anything the renderer could send that is not a string. */
@@ -68,5 +74,38 @@ describe('serverHandlers: calls', () => {
     vi.spyOn(service, 'join').mockRejectedValue(new Error('bug'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await handlers.join(link, 'Ana')).toEqual({ ok: false, reason: 'unexpected' });
+  });
+});
+
+describe('serverHandlers: copying invitation links', () => {
+  it('copies the pinned link of a joined server', async () => {
+    const { handlers, clipboard, link } = await setUp();
+    await handlers.join(link, 'Ana');
+    const { fingerprint } = handlers.list()[0] ?? { fingerprint: '' };
+    const created = `${ORIGIN}/i/AbC123#${fingerprint}`;
+    expect(handlers.copyInvitationLink(ORIGIN, created)).toEqual({ ok: true, value: null });
+    expect(clipboard.writeText).toHaveBeenCalledWith(created);
+  });
+
+  test.prop([fc.anything(), fc.anything()], { numRuns: 30 })(
+    'copies nothing else, whatever the renderer sends',
+    async (origin, text) => {
+      const { handlers, clipboard, link } = await setUp();
+      await handlers.join(link, 'Ana');
+      fc.pre(!(typeof text === 'string' && text.startsWith(`${ORIGIN}/i/`)));
+      expect(handlers.copyInvitationLink(origin, text)).toEqual(INVALID);
+      expect(handlers.copyInvitationLink(ORIGIN, text)).toEqual(INVALID);
+      expect(clipboard.writeText).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a server this device has not joined, and another fingerprint', async () => {
+    const { handlers, clipboard, link } = await setUp();
+    const fingerprint = link.split('#')[1] ?? '';
+    expect(handlers.copyInvitationLink(ORIGIN, `${ORIGIN}/i/abc#${fingerprint}`)).toEqual(INVALID);
+    await handlers.join(link, 'Ana');
+    const other = 'pc1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    expect(handlers.copyInvitationLink(ORIGIN, `${ORIGIN}/i/abc#${other}`)).toEqual(INVALID);
+    expect(clipboard.writeText).not.toHaveBeenCalled();
   });
 });

@@ -85,6 +85,13 @@ describe('isPermissionGranted (ADR 0008: narrow capture permission)', () => {
     expect(isPermissionGranted('display-capture', url, APP_ORIGIN)).toBe(false);
   });
 
+  it.each(['clipboard-read', 'clipboard-sanitized-write'])(
+    'denies %s even to the app: the main process copies invitation links itself',
+    (permission) => {
+      expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+    },
+  );
+
   it('denies a request without a requesting URL', () => {
     expect(isPermissionGranted('display-capture', undefined, APP_ORIGIN)).toBe(false);
   });

@@ -64,3 +64,23 @@ test('isolates the renderer from Node.js and the network', async () => {
     expect(outbound).toBe('blocked');
   });
 });
+
+test('denies the renderer the clipboard, which only the main process writes', async () => {
+  await withApp(async (page) => {
+    await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
+    await page.bringToFront();
+    const outcome = (action: 'write' | 'read') =>
+      page.evaluate((action) => {
+        const attempt =
+          action === 'write'
+            ? navigator.clipboard.writeText('overwritten')
+            : navigator.clipboard.readText();
+        return attempt.then(
+          () => 'allowed',
+          (error: unknown) => (error instanceof DOMException ? error.name : 'rejected'),
+        );
+      }, action);
+    expect(await outcome('write')).toBe('NotAllowedError');
+    expect(await outcome('read')).toBe('NotAllowedError');
+  });
+});

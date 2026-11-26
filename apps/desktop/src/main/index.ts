@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 
-import { app, BrowserWindow, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, session, shell } from 'electron';
 
 import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
@@ -68,7 +68,7 @@ async function start(): Promise<void> {
     openedByUser: (link) => inbox.wasOpened(link),
   });
   const idle = startIdleMonitor();
-  const handlers = serverHandlers(servers, inbox);
+  const handlers = serverHandlers(servers, inbox, clipboard);
   const notifications = await startNotifications(profile, {
     locale: () => locale,
     serverName: (origin) => handlers.list().find((server) => server.origin === origin)?.name,

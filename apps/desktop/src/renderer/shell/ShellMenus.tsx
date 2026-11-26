@@ -1,16 +1,22 @@
-// The channel and server menus: notification levels and mutes for this device, and, for
-// a channel, marking it read. A channel's menu opens with a right click, the Menu key or
-// Shift+F10 on it; the server's from a button beside its name.
+// The channel and server menus: notification levels and mutes for this device, for a
+// channel, marking it read, and the administration its member's role allows. A channel's
+// menu opens with a right click, the Menu key or Shift+F10 on it; the server's from a
+// button beside its name.
 
 import type { Channel } from '@partycast/protocol';
 import { useState, useSyncExternalStore } from 'react';
 
+import {
+  type Administration,
+  channelAdminEntries,
+  serverAdminEntries,
+} from '../admin/menu-entries';
 import { useServices } from '../app/services';
 import { markRead } from '../chat/api';
 import { useI18n } from '../i18n/context';
 import { type EntryContext, notificationEntries } from '../notifications/menu-entries';
 import type { ServerConnection } from '../store/server-connection';
-import { BellIcon } from '../ui/icons';
+import { ChevronDownIcon } from '../ui/icons';
 import { Menu, type MenuEntry, type MenuPlacement, placementBelow } from '../ui/Menu';
 
 /** The settings the menus show and change, with the time now. */
@@ -43,7 +49,7 @@ interface OpenChannelMenu {
 }
 
 /** A channel's menu: open it at a place, and render it while open. */
-export function useChannelMenu(connection: ServerConnection) {
+export function useChannelMenu(connection: ServerConnection, admin: Administration) {
   const { t } = useI18n();
   const context = useEntryContext();
   const [open, setOpen] = useState<OpenChannelMenu>();
@@ -57,7 +63,10 @@ export function useChannelMenu(connection: ServerConnection) {
     <Menu
       options={{
         label: t('notifications.channelMenu', { name: open.channel.name }),
-        entries: channelEntries(context, connection, open.channel),
+        entries: [
+          ...channelEntries(context, connection, open.channel),
+          ...channelAdminEntries(t, admin, open.channel),
+        ],
         at: open.at,
         close,
       }}
@@ -92,10 +101,15 @@ function channelEntries(
   return [...read, ...notificationEntries(context, scope)];
 }
 
-/** The server's menu, from a bell beside its name. */
-export function ServerMenuButton({ connection }: { connection: ServerConnection }) {
+export interface ServerMenuProps {
+  readonly connection: ServerConnection;
+  readonly admin: Administration;
+}
+
+/** The server's menu, from a button beside its name. */
+export function ServerMenuButton({ connection, admin }: ServerMenuProps) {
   const { t } = useI18n();
-  const menu = useServerMenu(connection);
+  const menu = useServerMenu(connection, admin);
   const label = t('notifications.serverMenu');
   return (
     <>
@@ -108,14 +122,14 @@ export function ServerMenuButton({ connection }: { connection: ServerConnection 
         aria-expanded={menu.element !== null}
         onClick={(event) => menu.toggle(event.currentTarget)}
       >
-        <BellIcon />
+        <ChevronDownIcon />
       </button>
       {menu.element}
     </>
   );
 }
 
-function useServerMenu(connection: ServerConnection) {
+function useServerMenu(connection: ServerConnection, admin: Administration) {
   const { t } = useI18n();
   const context = useEntryContext();
   const [open, setOpen] = useState<{ at: MenuPlacement; opener: HTMLElement }>();
@@ -127,7 +141,10 @@ function useServerMenu(connection: ServerConnection) {
   };
   const options = open && {
     label: t('notifications.serverMenu'),
-    entries: notificationEntries(context, { origin: connection.server.origin }),
+    entries: [
+      ...serverAdminEntries(t, admin),
+      ...notificationEntries(context, { origin: connection.server.origin }),
+    ],
     at: open.at,
     close,
   };

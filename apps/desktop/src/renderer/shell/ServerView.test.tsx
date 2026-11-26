@@ -69,7 +69,9 @@ describe('ServerView', () => {
     expect(screen.getByRole('status').textContent).toBe('Connected');
     const channels = screen.getByRole('navigation', { name: 'Text channels' });
     expect(
-      [...channels.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+      [...channels.querySelectorAll('li button')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
     ).toEqual(['general', 'game-night, unread, 2 mentions']);
     expect(screen.getByRole('heading', { name: 'general', level: 2 })).toBeDefined();
     const members = screen.getByRole('complementary', { name: /Members/ });
