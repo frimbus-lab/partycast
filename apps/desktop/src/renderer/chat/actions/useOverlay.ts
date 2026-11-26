@@ -81,7 +81,7 @@ function useObserved(
       connection.onFrame((frame) => {
         const event = liveEvent(frame, channelId);
         if (event) {
-          setOverlay((now) => observed(now, event));
+          setOverlay((now) => observed(now, event, connection.getState().me?.id));
         }
       }),
     [connection, channelId, setOverlay],

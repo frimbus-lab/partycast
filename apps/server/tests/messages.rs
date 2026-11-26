@@ -185,12 +185,19 @@ async fn reactions_are_per_member_and_idempotent() {
     let expected_reactions = json!([{ "emoji": "🎉", "memberIds": [bia.id] }]);
     assert_eq!(history[0]["reactions"], expected_reactions);
 
-    let spaced = format!("/messages/{}/reactions/a%20b", message["id"]);
-    let invalid = server.act(&ana, Method::PUT, &spaced, Value::Null).await;
-    assert_eq!(
-        error(invalid),
-        expected(StatusCode::BAD_REQUEST, "bad_request")
-    );
+    // Whitespace, plain text, and a text-default symbol without U+FE0F are not emoji.
+    for emoji in ["a%20b", "lol", "%C2%A9"] {
+        let path = format!("/messages/{}/reactions/{emoji}", message["id"]);
+        let invalid = server.act(&ana, Method::PUT, &path, Value::Null).await;
+        assert_eq!(
+            error(invalid),
+            expected(StatusCode::BAD_REQUEST, "bad_request"),
+            "{emoji}"
+        );
+    }
+    let copyright = format!("/messages/{}/reactions/%C2%A9%EF%B8%8F", message["id"]);
+    let (status, _) = server.act(&ana, Method::PUT, &copyright, Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]
@@ -272,7 +279,14 @@ async fn a_message_holds_at_most_twenty_kinds_of_reaction() {
     let server = Server::new();
     let ana = server.member(Role::Member, 1, "Ana").await;
     let message = send(&server, &ana, "vote").await;
-    let react = |n: u32| format!("/messages/{}/reactions/r{n}", message["id"]);
+    // Twenty different faces, from U+1F600, percent-encoded.
+    let react = |n: u8| {
+        format!(
+            "/messages/{}/reactions/%F0%9F%98%{:02X}",
+            message["id"],
+            0x80 + n
+        )
+    };
     for n in 0..20 {
         let (status, _) = server.act(&ana, Method::PUT, &react(n), Value::Null).await;
         assert_eq!(status, StatusCode::NO_CONTENT);

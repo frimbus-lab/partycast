@@ -80,3 +80,11 @@ export function CloseIcon() {
     </Icon>
   );
 }
+
+export function ReactIcon() {
+  return (
+    <Icon>
+      <path d="M13.5 7.5A5.5 5.5 0 1 1 8.5 2.53M5.75 9.75a2.75 2.75 0 0 0 4.5 0M6 6.5h.01M9.5 6.5h.01M12.5 1.5v4M10.5 3.5h4" />
+    </Icon>
+  );
+}

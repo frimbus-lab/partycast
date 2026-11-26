@@ -88,9 +88,20 @@ proptest! {
         }
     }
 
+    /// The pattern states the length and the characters left out; that a reaction must
+    /// show as an emoji needs Unicode properties, which JSON Schema patterns cannot name
+    /// portably, so the server checks that part alone (`is_valid_emoji`).
     #[test]
-    fn the_emoji_pattern_matches_the_reaction_rules(text in text()) {
-        prop_assert_eq!(emoji_rule().allows(&text), is_valid_emoji(&text), "{:?}", text);
+    fn the_emoji_pattern_allows_every_reaction(text in text()) {
+        if is_valid_emoji(&text) {
+            prop_assert!(emoji_rule().allows(&text), "{:?}", text);
+        }
+    }
+
+    #[test]
+    fn the_emoji_pattern_and_an_emoji_make_a_reaction(emoji in arbitrary::emoji()) {
+        prop_assert!(emoji_rule().allows(&emoji), "{:?}", emoji);
+        prop_assert!(is_valid_emoji(&emoji), "{:?}", emoji);
     }
 
     #[test]

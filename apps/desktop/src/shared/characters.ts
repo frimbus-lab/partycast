@@ -19,6 +19,12 @@ export function isWhitespace(character: string | undefined): boolean {
   return character !== undefined && WHITE_SPACE.has(character.codePointAt(0) ?? -1);
 }
 
+/** Category Cc, Rust's `char::is_control`: U+0000–U+001F and U+007F–U+009F. */
+export function isControl(character: string): boolean {
+  const point = character.codePointAt(0) ?? 0;
+  return point <= 0x1f || (point >= 0x7f && point <= 0x9f);
+}
+
 export function isAlphanumeric(character: string | undefined): boolean {
   return character !== undefined && ALPHANUMERIC.test(character);
 }

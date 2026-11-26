@@ -57,7 +57,15 @@ An additional owner can only be made from the host's command line
 | `GET /audit-log`                          | → `AuditEntry[]`, newest first; `before`, `limit` |
 
 `{emoji}` is percent-encoded: 1 to 16 characters without whitespace or
-control characters. A message holds at most 20 distinct emoji.
+control characters that show as an emoji: one of them has the Unicode
+`Emoji_Presentation` property, or U+FE0F follows one with the `Emoji`
+property. So `©` alone is text, and `©` followed by U+FE0F is an emoji;
+clients add U+FE0F to a lone text-default emoji. A message holds at most 20
+distinct emoji; adding a
+21st is `409 reaction_limit`.
+[`test-vectors/reactions-v1.json`](test-vectors/reactions-v1.json) lists
+reactions with whether they are valid; the server and the desktop client
+test against it.
 
 ## 3. Messages
 
@@ -121,6 +129,7 @@ for `messageDeleted`.
 | 400    | `invalid_message`      | The content breaks the rules in §3                                                       |
 | 403    | `forbidden`            | The member's role does not allow the action                                              |
 | 404    | `not_found`            | The member, channel, message or invitation is missing, or `around` is not in the channel |
+| 409    | `reaction_limit`       | Adding the reaction would give the message more than 20 distinct emoji                   |
 | 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                      |
 
 ## 6. Message formatting

@@ -12,6 +12,8 @@
 #   cannot list.
 # - `before`, `after` and `around` cannot be combined, and `around` must name
 #   a message of the channel.
+# - A reaction must show as an emoji, a Unicode property a portable pattern
+#   cannot name.
 #
 # Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
 # once, then 1 message and 2 reactions a second; requests are paced to match.
@@ -47,6 +49,7 @@ include-operation-id-regex = "^(add|remove)Reaction$"
 parameters = { "path.id" = { dictionary = "seeded-message", probability = 0.8 } }
 rate-limit = "1/s"
 generation.max-examples = 30
+checks.positive_data_acceptance.enabled = false
 
 [[operations]]
 include-operation-id = "deleteMessage"

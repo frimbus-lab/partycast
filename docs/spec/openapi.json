@@ -1080,7 +1080,7 @@
           {
             "name": "emoji",
             "in": "path",
-            "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters.",
+            "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters, that show as an emoji (chat.md §2): one has the\n`Emoji_Presentation` property, or U+FE0F follows one with the `Emoji`\nproperty. The pattern states only the first part.",
             "required": true,
             "schema": {
               "type": "string",
@@ -1147,7 +1147,7 @@
           {
             "name": "emoji",
             "in": "path",
-            "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters.",
+            "description": "Percent-encoded; 1 to 16 characters without whitespace or control\ncharacters, that show as an emoji (chat.md §2): one has the\n`Emoji_Presentation` property, or U+FE0F follows one with the `Emoji`\nproperty. The pattern states only the first part.",
             "required": true,
             "schema": {
               "type": "string",

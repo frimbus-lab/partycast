@@ -70,7 +70,9 @@ struct ReactionPath {
     /// The message's id.
     id: u64,
     /// Percent-encoded; 1 to 16 characters without whitespace or control
-    /// characters.
+    /// characters, that show as an emoji (chat.md §2): one has the
+    /// `Emoji_Presentation` property, or U+FE0F follows one with the `Emoji`
+    /// property. The pattern states only the first part.
     #[param(
         min_length = 1,
         max_length = 16,

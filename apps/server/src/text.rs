@@ -32,11 +32,43 @@ pub fn is_valid_message(content: &str) -> bool {
 /// joined with zero-width joiners and modifiers.
 pub const MAX_EMOJI: usize = 16;
 
-/// Whether `emoji` can be a reaction: 1 to [`MAX_EMOJI`] characters with no
-/// whitespace or control characters. Which emoji exist is the client's concern.
+/// Whether `emoji` can be a reaction (chat spec §2): 1 to [`MAX_EMOJI`] characters
+/// with no whitespace or control characters, that show as an emoji: one of them has
+/// the `Emoji_Presentation` property, or U+FE0F follows one with the `Emoji` property.
+/// So `©` alone is text, and `©\u{FE0F}` is an emoji. Which sequences exist beyond
+/// that is the client's concern.
 pub fn is_valid_emoji(emoji: &str) -> bool {
     let length = emoji.chars().count();
-    (1..=MAX_EMOJI).contains(&length) && !emoji.chars().any(|c| c.is_whitespace() || c.is_control())
+    (1..=MAX_EMOJI).contains(&length)
+        && !emoji.chars().any(|c| c.is_whitespace() || c.is_control())
+        && shows_as_emoji(emoji)
+}
+
+/// Whether some character of `text` has the default emoji presentation, or asks for it.
+fn shows_as_emoji(text: &str) -> bool {
+    let characters: Vec<char> = text.chars().collect();
+    characters
+        .iter()
+        .any(|&c| has(emoji_tables::EMOJI_PRESENTATION, c))
+        || characters
+            .windows(2)
+            .any(|pair| pair[1] == '\u{FE0F}' && has(emoji_tables::EMOJI, pair[0]))
+}
+
+/// Whether `c` is in the sorted, inclusive `ranges`.
+fn has(ranges: &[(u32, u32)], c: char) -> bool {
+    let point = u32::from(c);
+    ranges
+        .binary_search_by(|&(first, last)| {
+            if last < point {
+                std::cmp::Ordering::Less
+            } else if first > point {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_ok()
 }
 
 /// Member ids mentioned in `content`, deduplicated, in order: the `<@id>`
@@ -137,6 +169,8 @@ mod tests {
         assert_eq!(mentions("`<@5>` \\<@6>\n```\n<@7>\n```"), [] as [u64; 0]);
     }
 }
+
+mod emoji_tables;
 
 #[cfg(test)]
 mod properties;

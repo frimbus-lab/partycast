@@ -167,21 +167,19 @@ describe('the message list', () => {
     expect(texts()).toEqual(['message 9']);
   });
 
-  it('shows reactions read-only, with counts and the reader’s own', async () => {
+  it('shows reactions with counts, pressed where the reader reacted', async () => {
     const reactions = [
       { emoji: '🎉', memberIds: [1, 2] },
       { emoji: '👀', memberIds: [2] },
       { emoji: '💤', memberIds: [] },
     ];
     await connectChat({ messages: [chatMessage(1, { reactions })] });
-    const items = within(list())
-      .getAllByRole('listitem')
-      .filter((item) => item.classList.contains('reaction'));
+    const items = [...list().querySelectorAll('.reaction[aria-pressed]')];
     expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
       '🎉: 2 reactions, including yours',
       '👀: 1 reaction',
     ]);
-    expect(items[0]?.classList.contains('reaction--mine')).toBe(true);
+    expect(items.map((item) => item.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
   });
 
   it('marks silent messages and messages that mention the reader', async () => {

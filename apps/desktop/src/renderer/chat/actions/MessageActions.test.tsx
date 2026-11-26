@@ -306,11 +306,16 @@ describe('the feed and its menus', () => {
     fireEvent.keyDown(article, { key: 'F10', shiftKey: true });
     const menu = screen.getByRole('menu', { name: 'Message options' });
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Reply', 'Edit', 'Delete']);
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Add reaction',
+      'Reply',
+      'Edit',
+      'Delete',
+    ]);
     expect(document.activeElement).toBe(items[0]);
     fireEvent.keyDown(items[0] as HTMLElement, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(items[2]);
-    fireEvent.keyDown(items[2] as HTMLElement, { key: 'Escape' });
+    expect(document.activeElement).toBe(items[3]);
+    fireEvent.keyDown(items[3] as HTMLElement, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(article);
     fireEvent.contextMenu(article, { clientX: 10, clientY: 20 });
@@ -359,7 +364,7 @@ describe('the feed and its menus', () => {
     const names = within(toolbar)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['Responder', 'Apagar', 'Mais ações']);
+    expect(names).toEqual(['Adicionar reação', 'Responder', 'Apagar', 'Mais ações']);
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Apagar' }));
     expect(screen.getByRole('alertdialog', { name: 'Apagar a mensagem de Bruno?' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));

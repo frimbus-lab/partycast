@@ -71,7 +71,13 @@
 
 :root {
   --font-display: "Big Shoulders Variable", "Arial Narrow", sans-serif;
-  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  /*
+   * Emoji come from the system's colour emoji font. Bundling one was weighed: Noto Color
+   * Emoji is OFL, but its web package is about 25 MB, more than the rest of the renderer;
+   * every supported system ships a colour emoji font, and people expect their own.
+   */
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla";
+  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif, var(--font-emoji);
   /* The system's own monospace face; nothing is downloaded (ADR 0008). */
   --font-mono:
     ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;

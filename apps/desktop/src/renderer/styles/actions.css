@@ -159,3 +159,80 @@
 .action-notice .text-button {
   color: inherit;
 }
+
+/* Reactions: toggle buttons under the message, and the picker. */
+
+/* Each item holds only its button, so the row keeps the height of the button. */
+.reactions > li {
+  display: flex;
+}
+
+.reaction {
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.reaction:hover {
+  border-color: var(--color-ink-muted);
+}
+
+.reaction__emoji,
+.picker__emoji {
+  font-family: var(--font-emoji), var(--font-body);
+}
+
+.reaction--add {
+  color: var(--color-ink-muted);
+  visibility: hidden;
+}
+
+.message:hover .reaction--add,
+.message:focus-within .reaction--add {
+  visibility: visible;
+}
+
+.picker {
+  width: min(24rem, 100%);
+}
+
+.picker__grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.picker__emoji {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+
+.picker__emoji:hover,
+.picker__emoji:focus-visible {
+  background: var(--color-surface);
+}
+
+.picker__emoji[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.picker__other {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.picker__other > .field-label,
+.picker__other > .field-error {
+  grid-column: 1 / -1;
+}

@@ -3,7 +3,7 @@
 // through the overlay and is undone, with a notice, if the server refuses it.
 
 import type { Message } from '@partycast/protocol';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { Clock } from '../../connection/ports';
 import type { ServerConnection } from '../../store/server-connection';
@@ -12,6 +12,7 @@ import type { PendingMessage } from '../outbox';
 import { deleteMessage, editMessage } from './message-api';
 import type { Overlay } from './optimistic';
 import { type Failure, type OverlayModel, useOverlay } from './useOverlay';
+import { type Reacting, useReacting } from './useReacting';
 
 /** Where an edit started, so focus goes back there when it ends. */
 export type EditOrigin = 'composer' | 'message';
@@ -21,7 +22,7 @@ export interface Editing {
   readonly from: EditOrigin;
 }
 
-export type ActionKind = 'edit' | 'delete';
+export type ActionKind = 'edit' | 'delete' | 'react';
 
 /** A change the server refused, shown until dismissed or replaced. */
 export interface ActionNotice {
@@ -47,7 +48,7 @@ export interface FocusPort {
   message(id: number, neighbour?: boolean): void;
 }
 
-export interface MessageActions {
+export interface MessageActions extends Reacting {
   readonly overlay: Overlay;
   readonly editing: Editing | undefined;
   readonly confirming: Message | undefined;
@@ -78,10 +79,16 @@ export function useMessageActions(source: ActionSource): MessageActions {
   const [menu, setMenu] = useState<OpenMenu>();
   const editing = useEditing(source, overlay, setNotice);
   const deleting = useDeleting(source, overlay, setNotice);
+  const reactionFailed = useCallback(
+    (failure: Failure) => setNotice({ action: 'react', failure }),
+    [],
+  );
+  const reacting = useReacting(source, overlay, reactionFailed);
   return useMemo(
     () => ({
       ...editing,
       ...deleting,
+      ...reacting,
       overlay: overlay.overlay,
       notice,
       menu,
@@ -89,7 +96,7 @@ export function useMessageActions(source: ActionSource): MessageActions {
       openMenu: setMenu,
       closeMenu: () => setMenu(undefined),
     }),
-    [editing, deleting, overlay.overlay, notice, menu],
+    [editing, deleting, reacting, overlay.overlay, notice, menu],
   );
 }
 

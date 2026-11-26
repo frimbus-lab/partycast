@@ -127,6 +127,7 @@ function Preview({ message }: { message: Message }) {
 const NOTICE_KEYS = {
   edit: 'chat.editFailed',
   delete: 'chat.deleteFailed',
+  react: 'chat.reactFailed',
 } as const;
 
 /** Why the server refused the member's last change; it was undone. */

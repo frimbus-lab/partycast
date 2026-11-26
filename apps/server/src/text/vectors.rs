@@ -1,6 +1,7 @@
-//! The shared name and message vectors, `docs/spec/test-vectors/names-v1.json`
-//! and `messages-v1.json`, which the desktop client checks too, so the two
-//! implementations of joining §2 and chat §3 cannot drift apart.
+//! The shared name, message and reaction vectors,
+//! `docs/spec/test-vectors/names-v1.json`, `messages-v1.json` and
+//! `reactions-v1.json`, which the desktop client checks too, so the two
+//! implementations of joining §2 and chat §2 and §3 cannot drift apart.
 
 use serde::Deserialize;
 
@@ -100,6 +101,44 @@ fn messages_follow_the_shared_vectors() {
         let content = input.repeat(repeat.unwrap_or(1));
         assert_eq!(
             super::is_valid_message(&content),
+            *valid,
+            "{input:?} × {repeat:?}"
+        );
+    }
+}
+
+const REACTION_VECTORS: &str = include_str!("../../../../docs/spec/test-vectors/reactions-v1.json");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReactionVectors {
+    max_length: usize,
+    max_distinct: u32,
+    cases: Vec<MessageCase>,
+    emoji_presentation: Vec<(u32, u32)>,
+    emoji: Vec<(u32, u32)>,
+}
+
+#[test]
+fn reactions_follow_the_shared_vectors() {
+    let vectors: ReactionVectors =
+        serde_json::from_str(REACTION_VECTORS).expect("reactions-v1.json is valid");
+    assert_eq!(vectors.max_length, super::MAX_EMOJI);
+    assert_eq!(vectors.max_distinct, crate::messages::MAX_REACTIONS);
+    assert_eq!(
+        vectors.emoji_presentation,
+        super::emoji_tables::EMOJI_PRESENTATION
+    );
+    assert_eq!(vectors.emoji, super::emoji_tables::EMOJI);
+    for MessageCase {
+        input,
+        repeat,
+        valid,
+    } in &vectors.cases
+    {
+        let emoji = input.repeat(repeat.unwrap_or(1));
+        assert_eq!(
+            super::is_valid_emoji(&emoji),
             *valid,
             "{input:?} × {repeat:?}"
         );

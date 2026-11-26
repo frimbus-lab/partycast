@@ -19,9 +19,10 @@ import { useElementEvent } from '../ui/useKeyDown';
 import { MessageEditor } from './actions/MessageEditor';
 import { MessageToolbar } from './actions/MessageToolbar';
 import type { MenuTarget } from './actions/useMessageActions';
-import { MessageFlags, MessageTime, Reactions, ReplyPreview } from './MessageParts';
+import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
 import { authorName } from './names';
 import type { PendingMessage } from './outbox';
+import { Reactions } from './reactions/Reactions';
 import type { Row } from './rows';
 import { dayLabel } from './time';
 import { useChatModel } from './useChat';
@@ -181,7 +182,7 @@ function MessageItem({
         {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
         {editing ? null : <MessageFlags message={message} />}
       </div>
-      <Reactions message={message} />
+      <Reactions message={message} active={place.tabbable} />
       {editing ? null : <MessageToolbar message={message} active={place.tabbable} />}
     </Article>
   );

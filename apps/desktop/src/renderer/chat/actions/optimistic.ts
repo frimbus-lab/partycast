@@ -16,7 +16,9 @@ import type { LiveEvent } from '../live';
 
 export type Change =
   | { readonly kind: 'edit'; readonly content: string }
-  | { readonly kind: 'delete' };
+  | { readonly kind: 'delete' }
+  /** Adds or removes the member's own reaction. */
+  | { readonly kind: 'react'; readonly emoji: string; readonly add: boolean };
 
 export interface PendingChange {
   /** Local only: tells two changes to one message apart. */
@@ -55,25 +57,32 @@ export function dropped(overlay: Overlay, key: number): Overlay {
 }
 
 /** A realtime event: accepted changes it shows applied are no longer needed. */
-export function observed(overlay: Overlay, event: LiveEvent): Overlay {
+export function observed(overlay: Overlay, event: LiveEvent, me: number | undefined): Overlay {
   const next = overlay.filter((pending) => {
     if (event.kind === 'deleted') {
       return pending.messageId !== event.id;
     }
     const settled = pending.confirmed && pending.messageId === event.message.id;
-    return !(settled && shows(event.message, pending.change));
+    return !(settled && shows(event.message, pending.change, me));
   });
   return next.length === overlay.length ? overlay : next;
 }
 
 /** Whether `message`, as the server sent it, already has `change` applied. */
-export function shows(message: Message, change: Change): boolean {
+export function shows(message: Message, change: Change, me: number | undefined): boolean {
   switch (change.kind) {
     case 'edit':
       return message.content === change.content;
+    case 'react':
+      return me !== undefined && reacted(message, change.emoji, me) === change.add;
     default:
       return false;
   }
+}
+
+/** Whether `me` has reacted to `message` with `emoji`. */
+export function reacted(message: Pick<Message, 'reactions'>, emoji: string, me: number): boolean {
+  return message.reactions.some((r) => r.emoji === emoji && r.memberIds.includes(me));
 }
 
 /** `messages` with every pending change applied, in the order they were made. */
@@ -108,7 +117,32 @@ function applyChange(
   switch (change.kind) {
     case 'edit':
       return { ...message, content: change.content, editedAt: context.now };
+    case 'react':
+      return context.me === undefined ? message : withReaction(message, change, context.me);
     default:
       return undefined;
   }
+}
+
+/**
+ * `message` with the member's reaction added or removed: a new emoji goes last, and an
+ * emoji nobody reacted with any more disappears.
+ */
+function withReaction(
+  message: Message,
+  { emoji, add }: { emoji: string; add: boolean },
+  me: number,
+): Message {
+  if (reacted(message, emoji, me) === add) {
+    return message;
+  }
+  const others = message.reactions.find((reaction) => reaction.emoji === emoji)?.memberIds ?? [];
+  const memberIds = add ? [...others, me] : others.filter((id) => id !== me);
+  const rest = message.reactions.filter((reaction) => reaction.emoji !== emoji);
+  const index = message.reactions.findIndex((reaction) => reaction.emoji === emoji);
+  const reactions =
+    memberIds.length === 0
+      ? rest
+      : rest.toSpliced(index === -1 ? rest.length : index, 0, { emoji, memberIds });
+  return { ...message, reactions };
 }

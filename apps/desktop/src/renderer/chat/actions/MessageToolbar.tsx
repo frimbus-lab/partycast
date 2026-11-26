@@ -7,7 +7,7 @@ import { type ReactNode, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/context';
 import type { Translate } from '../../i18n/types';
-import { DeleteIcon, EditIcon, MoreIcon, ReplyIcon } from '../../ui/icons';
+import { DeleteIcon, EditIcon, MoreIcon, ReactIcon, ReplyIcon } from '../../ui/icons';
 import { type Choice, type MenuEntry, placementBelow } from '../../ui/Menu';
 import { moveFocus } from '../../ui/roving';
 import { useKeyDown } from '../../ui/useKeyDown';
@@ -27,6 +27,12 @@ export function messageActions(t: Translate, chat: ChatModel, message: Message):
   const me = chat.state.me;
   const { actions, reply } = chat;
   const list: (Action | false)[] = [
+    {
+      key: 'react',
+      label: t('chat.react'),
+      icon: <ReactIcon />,
+      run: () => actions.openPicker(message),
+    },
     { key: 'reply', label: t('chat.reply'), icon: <ReplyIcon />, run: () => reply.start(message) },
     canEdit(me, message) && {
       key: 'edit',

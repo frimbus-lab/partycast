@@ -14,6 +14,7 @@ import { useElementEvent, useKeyDown } from '../ui/useKeyDown';
 import { ActionNoticeBar, DeleteDialog, MessageMenu } from './actions/ActionLayers';
 import { articleKey, articleRows } from './focus';
 import { type FeedPlace, RowItem } from './MessageRow';
+import { ReactionPicker } from './reactions/ReactionPicker';
 import type { Row } from './rows';
 import { sinceLabel } from './time';
 import { showsUnreadPill } from './unread';
@@ -42,6 +43,7 @@ export function MessageList() {
       <JumpToPresent status={scroll.status} />
       <MessageMenu />
       <DeleteDialog />
+      <ReactionPicker />
       <ActionNoticeBar />
     </div>
   );

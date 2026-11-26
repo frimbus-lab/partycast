@@ -1,4 +1,4 @@
-// The pieces around a message's text: its header, reply preview, flags and reactions.
+// The pieces around a message's text: its time, reply preview and flags.
 
 import type { Message } from '@partycast/protocol';
 
@@ -99,37 +99,5 @@ function SilentMark({ label }: { label: string }) {
         />
       </svg>
     </span>
-  );
-}
-
-/** Reactions, read-only: each emoji with its count, marked when the reader reacted. */
-export function Reactions({ message }: { message: Message }) {
-  const { t } = useI18n();
-  const { state } = useChatModel();
-  const me = state.me?.id;
-  const reactions = message.reactions.filter((reaction) => reaction.memberIds.length > 0);
-  if (reactions.length === 0) {
-    return null;
-  }
-  return (
-    <ul className="reactions">
-      {reactions.map(({ emoji, memberIds }) => {
-        const mine = me !== undefined && memberIds.includes(me);
-        const count = memberIds.length;
-        const label = t(mine ? 'chat.reactionMine' : 'chat.reaction', { count, emoji });
-        return (
-          <li
-            key={emoji}
-            className={mine ? 'reaction reaction--mine' : 'reaction'}
-            aria-label={label}
-          >
-            <span aria-hidden="true">{emoji}</span>
-            <span className="reaction__count" aria-hidden="true">
-              {count}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

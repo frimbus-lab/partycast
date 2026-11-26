@@ -13,6 +13,7 @@ import {
   emptyOverlay,
   type Overlay,
   observed,
+  reacted,
   started,
 } from './optimistic';
 
@@ -24,6 +25,11 @@ const message = (id: number, content = `message ${id}`) =>
 const step = fc.oneof(
   fc.record({ kind: fc.constant('edit' as const), pick: fc.nat() }),
   fc.record({ kind: fc.constant('delete' as const), pick: fc.nat() }),
+  fc.record({
+    kind: fc.constant('react' as const),
+    pick: fc.nat(),
+    emoji: fc.constantFrom('👍', '🎉'),
+  }),
   fc.record({ kind: fc.constant('answer' as const), pick: fc.nat(), ok: fc.boolean() }),
   fc.record({ kind: fc.constant('deliver' as const) }),
 );
@@ -52,6 +58,19 @@ class Simulation {
     this.timeline = [...messages];
   }
 
+  /** Toggles the member's `emoji` on a message, as its reaction button does. */
+  react(emoji: string, pick: number): void {
+    const shown = this.shown();
+    const target = shown[pick % Math.max(1, shown.length)];
+    if (target) {
+      const add = !reacted(target, emoji, context.me);
+      this.start(
+        { kind: 'react', emoji, add },
+        this.timeline.findIndex((m) => m.id === target.id),
+      );
+    }
+  }
+
   start(change: Change, pick: number): void {
     const target = this.timeline[pick % Math.max(1, this.timeline.length)];
     if (target) {
@@ -76,7 +95,7 @@ class Simulation {
       this.server.splice(index, 1);
       this.events.push({ kind: 'deleted', id: request.messageId });
     } else {
-      const updated = { ...(this.server[index] as Message), content: request.change.content };
+      const updated = serverApplies(this.server[index] as Message, request.change);
       this.server[index] = updated;
       this.events.push({ kind: 'updated', message: updated });
     }
@@ -91,7 +110,7 @@ class Simulation {
       event.kind === 'deleted'
         ? this.timeline.filter((m) => m.id !== event.id)
         : this.timeline.map((m) => (m.id === event.message.id ? event.message : m));
-    this.overlay = observed(this.overlay, event);
+    this.overlay = observed(this.overlay, event, context.me);
   }
 
   settleAll(): void {
@@ -110,7 +129,24 @@ class Simulation {
 
 const contentsOf = (messages: readonly Message[]) => messages.map((m) => [m.id, m.content]);
 
-describe('optimistic edits and deletions', () => {
+/** How the server applies an edit or the member's reaction (member 1). */
+function serverApplies(message: Message, change: Exclude<Change, { kind: 'delete' }>): Message {
+  if (change.kind === 'edit') {
+    return { ...message, content: change.content };
+  }
+  const existing = message.reactions.find((reaction) => reaction.emoji === change.emoji);
+  const others = (existing?.memberIds ?? []).filter((id) => id !== context.me);
+  const memberIds = change.add ? [...others, context.me] : others;
+  const reactions = existing
+    ? message.reactions.map((r) => (r === existing ? { ...r, memberIds } : r))
+    : [...message.reactions, { emoji: change.emoji, memberIds }];
+  return { ...message, reactions: reactions.filter((reaction) => reaction.memberIds.length > 0) };
+}
+
+const reactionsOf = (messages: readonly Message[]) =>
+  messages.map((m) => [m.id, m.reactions.filter((r) => r.memberIds.length > 0)]);
+
+describe('optimistic edits, deletions and reactions', () => {
   test.prop([messageSequence({ maxLength: 12 }), fc.array(step, { maxLength: 40 })])(
     'show what the server will hold once every answer and event has arrived',
     (messages, steps) => {
@@ -122,6 +158,8 @@ describe('optimistic edits and deletions', () => {
           simulation.start({ kind: 'edit', content: `edit ${edits}` }, action.pick);
         } else if (action.kind === 'delete') {
           simulation.start({ kind: 'delete' }, action.pick);
+        } else if (action.kind === 'react') {
+          simulation.react(action.emoji, action.pick);
         } else if (action.kind === 'answer') {
           simulation.answer(action.pick, action.ok);
         } else {
@@ -134,6 +172,7 @@ describe('optimistic edits and deletions', () => {
       simulation.settleAll();
       expect(simulation.overlay).toEqual([]);
       expect(contentsOf(simulation.shown())).toEqual(contentsOf(simulation.server));
+      expect(reactionsOf(simulation.shown())).toEqual(reactionsOf(simulation.server));
     },
   );
 
@@ -169,20 +208,54 @@ describe('optimistic edits and deletions', () => {
   it('keeps an accepted edit until an event shows it, then lets the event speak', () => {
     let overlay = confirmed(started(emptyOverlay, 1, 2, { kind: 'edit', content: 'new' }), 1);
     const stale: LiveEvent = { kind: 'updated', message: message(2, 'old') };
-    expect(observed(overlay, stale)).toBe(overlay);
-    overlay = observed(overlay, { kind: 'updated', message: message(2, 'new') });
+    expect(observed(overlay, stale, 1)).toBe(overlay);
+    overlay = observed(overlay, { kind: 'updated', message: message(2, 'new') }, 1);
     expect(overlay).toEqual([]);
   });
 
   it('keeps an unanswered edit even when an event already shows its content', () => {
     const overlay = started(emptyOverlay, 1, 2, { kind: 'edit', content: 'new' });
-    expect(observed(overlay, { kind: 'updated', message: message(2, 'new') })).toBe(overlay);
+    expect(observed(overlay, { kind: 'updated', message: message(2, 'new') }, 1)).toBe(overlay);
+  });
+
+  it('adds and removes the member’s reaction at once, keeping the order of the others', () => {
+    const base = {
+      ...message(1),
+      reactions: [
+        { emoji: '👍', memberIds: [2] },
+        { emoji: '🎉', memberIds: [1] },
+      ],
+    };
+    let overlay = started(emptyOverlay, 1, 1, { kind: 'react', emoji: '👍', add: true });
+    overlay = started(overlay, 2, 1, { kind: 'react', emoji: '🎉', add: false });
+    overlay = started(overlay, 3, 1, { kind: 'react', emoji: '👀', add: true });
+    overlay = started(overlay, 4, 1, { kind: 'react', emoji: '👀', add: true });
+    const [shown] = applyOverlay([base], overlay, context);
+    expect(shown?.reactions).toEqual([
+      { emoji: '👍', memberIds: [2, 1] },
+      { emoji: '👀', memberIds: [1] },
+    ]);
+    const anonymous = applyOverlay([base], overlay, { ...context, me: undefined });
+    expect(anonymous[0]).toBe(base);
+  });
+
+  it('lets an accepted reaction go once an event shows it', () => {
+    let overlay = confirmed(
+      started(emptyOverlay, 1, 1, { kind: 'react', emoji: '👍', add: true }),
+      1,
+    );
+    const without = { ...message(1), reactions: [] };
+    expect(observed(overlay, { kind: 'updated', message: without }, 1)).toBe(overlay);
+    expect(observed(overlay, { kind: 'updated', message: without }, undefined)).toBe(overlay);
+    const withMine = { ...without, reactions: [{ emoji: '👍', memberIds: [1] }] };
+    overlay = observed(overlay, { kind: 'updated', message: withMine }, 1);
+    expect(overlay).toEqual([]);
   });
 
   it('forgets every change to a message once it is deleted', () => {
     let overlay = started(emptyOverlay, 1, 2, { kind: 'edit', content: 'new' });
     overlay = started(overlay, 2, 3, { kind: 'edit', content: 'other' });
-    overlay = observed(overlay, { kind: 'deleted', id: 2 });
+    overlay = observed(overlay, { kind: 'deleted', id: 2 }, 1);
     expect(overlay.map((pending) => pending.messageId)).toEqual([3]);
     expect(dropped(overlay, 99)).toBe(overlay);
   });

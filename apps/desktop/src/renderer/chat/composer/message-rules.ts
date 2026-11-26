@@ -4,7 +4,7 @@
 // characters other than tab and line feed. The shared vectors in
 // docs/spec/test-vectors/messages-v1.json keep the two implementations equal.
 
-import { isWhitespace } from '../../../shared/characters';
+import { isControl, isWhitespace } from '../../../shared/characters';
 
 export const MAX_MESSAGE_LENGTH = 4000;
 /** The counter appears this close to the limit. */
@@ -16,20 +16,14 @@ export type MessageCheck =
   | { readonly ok: true; readonly length: number }
   | { readonly ok: false; readonly problem: MessageProblem; readonly length: number };
 
-/** Category Cc, Rust's `char::is_control`: U+0000–U+001F and U+007F–U+009F. */
-function isControl(point: number): boolean {
-  return point <= 0x1f || (point >= 0x7f && point <= 0x9f);
-}
-
 export function checkMessage(content: string): MessageCheck {
   let length = 0;
   let blank = true;
   let control = false;
   for (const character of content) {
-    const point = character.codePointAt(0) ?? 0;
     length += 1;
     blank &&= isWhitespace(character);
-    control ||= isControl(point) && character !== '\n' && character !== '\t';
+    control ||= isControl(character) && character !== '\n' && character !== '\t';
   }
   const problem: MessageProblem | undefined = blank
     ? 'blank'

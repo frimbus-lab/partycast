@@ -32,9 +32,9 @@ pub fn content() -> impl Strategy<Value = String> {
 }
 
 /// Chat §2: a reaction is 1 to 16 characters without whitespace or control
-/// characters.
+/// characters, one of which shows as an emoji by default.
 pub fn emoji() -> impl Strategy<Value = String> {
-    regex(r"[^\s\p{Cc}]{1,16}")
+    regex(r"[^\s\p{Cc}]{0,7}\p{Emoji_Presentation}[^\s\p{Cc}]{0,7}")
 }
 
 fn regex(pattern: &str) -> impl Strategy<Value = String> + use<> {
