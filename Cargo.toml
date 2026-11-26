@@ -5,7 +5,7 @@ members = ["apps/server", "crates/identity", "crates/protocol"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
-repository = "https://github.com/ph-cardoso/partycast"
+repository = "https://github.com/frimbus-lab/partycast"
 license = "Apache-2.0"
 publish = false
 

@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report vulnerabilities privately through
-[GitHub private vulnerability reporting](https://github.com/ph-cardoso/partycast/security/advisories/new).
+[GitHub private vulnerability reporting](https://github.com/frimbus-lab/partycast/security/advisories/new).
 Do not open a public issue.
 
 Include the affected component (server, client, protocol or identity), the

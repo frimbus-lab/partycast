@@ -17,7 +17,7 @@ mod common;
 
 use common::Server;
 
-const RELEASES: &str = "https://github.com/ph-cardoso/partycast/releases/latest";
+const RELEASES: &str = "https://github.com/frimbus-lab/partycast/releases/latest";
 
 #[derive(Debug)]
 struct Page {

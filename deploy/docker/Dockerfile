@@ -25,7 +25,7 @@ RUN --mount=type=cache,id=partycast-cargo-registry,target=/usr/local/cargo/regis
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:532c7a94f9e96ba9db75eb9388f4227751131c7cb0a411d1a8521af4096135de
 LABEL org.opencontainers.image.title="partycast-server" \
       org.opencontainers.image.description="Self-hostable PartyCast community server" \
-      org.opencontainers.image.source="https://github.com/ph-cardoso/partycast" \
+      org.opencontainers.image.source="https://github.com/frimbus-lab/partycast" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=build /out/bin/partycast-server /usr/local/bin/partycast-server
 # Copying the parent keeps the directory's owner and mode.

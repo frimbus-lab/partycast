@@ -269,7 +269,7 @@ mod tests {
                 "https://a b",
                 "https:///no-host",
                 "/releases",
-                "github.com/ph-cardoso/partycast",
+                "github.com/frimbus-lab/partycast",
             ] {
                 jail.set_env("PARTYCAST_DOWNLOAD_URL", bad);
                 assert!(load().is_err(), "{bad}");

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 const MIN_AGE_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const USER_AGENT = 'partycast-ci (https://github.com/ph-cardoso/partycast)';
+const USER_AGENT = 'partycast-ci (https://github.com/frimbus-lab/partycast)';
 
 /** `name@version` of every crates.io package in a Cargo.lock. */
 function registryPackages(lock) {

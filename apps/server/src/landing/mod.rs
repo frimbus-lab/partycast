@@ -31,7 +31,7 @@ use crate::limits::{Client, Limit};
 use crate::openapi::RateLimited;
 
 /// Where the download buttons lead unless `download_url` is configured.
-pub const DEFAULT_DOWNLOAD_URL: &str = "https://github.com/ph-cardoso/partycast/releases/latest";
+pub const DEFAULT_DOWNLOAD_URL: &str = "https://github.com/frimbus-lab/partycast/releases/latest";
 
 /// The rendered pages and the headers they are served with.
 #[derive(Debug)]
