@@ -54,8 +54,10 @@ Rules:
 ## Server
 
 - **Storage:** one data directory holding `partycast.db` (SQLite, WAL mode),
-  `attachments/` (content-addressed) and `keys/` (owner-only permissions).
-  Backups are a `VACUUM INTO` plus the attachments, in one file.
+  `blobs/` (content-addressed) and `keys/` (owner-only permissions), as
+  [`docs/spec/data.md`](spec/data.md) specifies. Backups, export and import
+  share one encrypted archive: an online-backup snapshot of the database,
+  the keys and the blobs ([ADR 0010](adr/0010-data-storage-and-portability.md)).
 - **Media:** one LiveKit room per voice channel. The server issues tokens whose
   grants are limited to that room and to the sources the member's role may
   publish, and enforces stream caps through grants and webhooks.

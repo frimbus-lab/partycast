@@ -53,6 +53,10 @@ pub fn start(
                 // An environment variable rather than a file or argument keeps the
                 // API secret off disk and out of process listings.
                 command.env("LIVEKIT_CONFIG", &body);
+                // The child needs no backup passphrase.
+                command
+                    .env_remove(crate::archive::PASSPHRASE_ENV)
+                    .env_remove(crate::archive::PASSPHRASE_FILE_ENV);
                 command
             };
             let task = supervise("livekit-server", command, Backoff::default());

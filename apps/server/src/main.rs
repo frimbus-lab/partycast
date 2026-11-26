@@ -1,10 +1,14 @@
-use std::path::PathBuf;
+use std::io::{self, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 
+use anyhow::ensure;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use partycast_identity::PublicKey;
 use partycast_protocol::Role;
+use partycast_server::archive::{self, Manifest, Passphrase};
+use partycast_server::config::Storage;
 use partycast_server::invitations::NewInvitation;
-use partycast_server::{Config, db, health, keys};
+use partycast_server::{Config, backup, db, health, keys};
 use tracing_subscriber::EnvFilter;
 
 /// Self-hostable PartyCast community server.
@@ -30,6 +34,25 @@ enum Command {
     /// Manage invitations from the host's shell.
     #[command(subcommand)]
     Invite(InviteCommand),
+    /// Write an encrypted archive of the whole server to FILE, or to standard
+    /// output for `-`. Safe while the server runs. The passphrase comes from `PARTYCAST_BACKUP_PASSPHRASE`,
+    /// `PARTYCAST_BACKUP_PASSPHRASE_FILE` or a prompt.
+    Export {
+        /// The archive to create, such as `partycast.tar.zst.age`; it must not
+        /// exist.
+        file: PathBuf,
+    },
+    /// Restore an archive into the data directory. Stop the server first.
+    Import {
+        /// The archive to restore, or `-` for standard input.
+        file: PathBuf,
+        /// Overwrite the server data already in the data directory.
+        #[arg(long)]
+        replace: bool,
+    },
+    /// Write a backup into `backup.dir` now and delete the oldest beyond
+    /// `backup.keep`. Safe while the server runs.
+    Backup,
 }
 
 #[derive(Debug, Subcommand)]
@@ -72,21 +95,87 @@ async fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
-    let config = Config::load(cli.config.as_deref())?;
+    let path = cli.config.as_deref();
     match cli.command {
-        Command::Serve => partycast_server::serve(config).await,
+        Command::Serve => partycast_server::serve(Config::load(path)?).await,
         Command::Fingerprint => {
-            let key = keys::load(&config.data_dir)?;
+            let key = keys::load(&Config::load(path)?.data_dir)?;
             println!("{}", PublicKey::of(&key).fingerprint());
             Ok(())
         }
-        Command::Healthcheck => health::check(health::probe_address(config.listen)),
+        Command::Healthcheck => health::check(health::probe_address(Config::load(path)?.listen)),
         Command::Invite(InviteCommand::Create(args)) => {
-            let link = partycast_server::invite(&config, args.invitation()).await?;
+            let link = partycast_server::invite(&Config::load(path)?, args.invitation()).await?;
             println!("{link}");
             Ok(())
         }
+        Command::Export { file } => export(&Storage::load(path)?, &file),
+        Command::Import { file, replace } => import(&Storage::load(path)?, &file, replace),
+        Command::Backup => run_backup(&Storage::load(path)?),
     }
+}
+
+/// `-` for standard input or output, as `docker exec` and `docker run` need.
+fn is_stdio(file: &Path) -> bool {
+    file == Path::new("-")
+}
+
+fn export(storage: &Storage, file: &Path) -> anyhow::Result<()> {
+    let passphrase = Passphrase::for_command(true)?;
+    if !is_stdio(file) {
+        let manifest = archive::export(&storage.data_dir, file, &passphrase)?;
+        println!(
+            "Exported {} to {}",
+            storage.data_dir.display(),
+            file.display()
+        );
+        return describe(&mut io::stdout(), &manifest);
+    }
+    let stdout = io::stdout();
+    ensure!(
+        !stdout.is_terminal(),
+        "standard output is a terminal; redirect it to a file: export - > partycast.tar.zst.age"
+    );
+    let manifest = archive::export_to(&storage.data_dir, stdout.lock(), &passphrase)?;
+    eprintln!("Exported {} to standard output", storage.data_dir.display());
+    describe(&mut io::stderr(), &manifest)
+}
+
+fn import(storage: &Storage, file: &Path, replace: bool) -> anyhow::Result<()> {
+    let passphrase = Passphrase::for_command(false)?;
+    let manifest = if is_stdio(file) {
+        archive::import_from(&storage.data_dir, io::stdin().lock(), &passphrase, replace)?
+    } else {
+        archive::import(&storage.data_dir, file, &passphrase, replace)?
+    };
+    let source = if is_stdio(file) {
+        "standard input".into()
+    } else {
+        file.display().to_string()
+    };
+    println!("Imported {source} into {}", storage.data_dir.display());
+    describe(&mut io::stdout(), &manifest)
+}
+
+fn run_backup(storage: &Storage) -> anyhow::Result<()> {
+    let passphrase = Passphrase::for_command(true)?;
+    let file = backup::run_once(&storage.data_dir, &storage.backup, &passphrase)?;
+    println!("Wrote {}", file.display());
+    Ok(())
+}
+
+/// What an archive holds, for the operator.
+fn describe(out: &mut dyn Write, manifest: &Manifest) -> anyhow::Result<()> {
+    let records: u64 = manifest.records.values().sum();
+    writeln!(out, "  fingerprint     {}", manifest.fingerprint)?;
+    writeln!(out, "  schema version  {}", manifest.schema_version)?;
+    writeln!(
+        out,
+        "  records         {records} in {} tables",
+        manifest.records.len()
+    )?;
+    writeln!(out, "  files           {}", manifest.files.len())?;
+    Ok(())
 }
 
 impl InviteArgs {

@@ -92,19 +92,25 @@ pub(crate) fn create_private_dir(path: &Path) -> std::io::Result<()> {
     builder.create(path)
 }
 
-/// Writes a new file readable only by its owner, atomically and never overwriting:
-/// the bytes go to a temporary file that is then hard-linked into place.
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let temporary = path.with_extension("tmp");
-    let _ = fs::remove_file(&temporary);
+/// Options for writing a file that, if they create it, is readable only by
+/// its owner. Callers choose how it is created.
+pub(crate) fn private_file_options() -> OpenOptions {
     let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
+    options.write(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options.open(&temporary)?;
+    options
+}
+
+/// Writes a new file readable only by its owner, atomically and never overwriting:
+/// the bytes go to a temporary file that is then hard-linked into place.
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let temporary = path.with_extension("tmp");
+    let _ = fs::remove_file(&temporary);
+    let mut file = private_file_options().create_new(true).open(&temporary)?;
     file.write_all(bytes)?;
     file.sync_all()?;
     let linked = fs::hard_link(&temporary, path);

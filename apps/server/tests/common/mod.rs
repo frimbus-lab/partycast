@@ -3,6 +3,7 @@
 
 #![allow(dead_code, reason = "each test binary uses a different part")]
 
+pub mod archive;
 mod factories;
 pub mod realtime;
 
@@ -18,6 +19,7 @@ use partycast_identity::{
     encode_signature, sign_member_auth, verify_server_proof,
 };
 use partycast_protocol::{AccessMode, Role};
+use partycast_server::config::BackupConfig;
 use partycast_server::db::Database;
 use partycast_server::http::AppState;
 use partycast_server::invitations::NewInvitation;
@@ -33,6 +35,7 @@ pub fn config(data_dir: &Path) -> Config {
         listen: "127.0.0.1:0".parse().unwrap(),
         origin: ORIGIN.parse().unwrap(),
         data_dir: data_dir.to_path_buf(),
+        backup: BackupConfig::default(),
         server_name: "Os Amigos".into(),
         livekit: None,
         access: vec![AccessMode::Invite],

@@ -81,6 +81,11 @@ impl Database {
     }
 }
 
+/// The schema version this server writes: how many migrations it has.
+pub fn schema_version() -> u32 {
+    u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
+}
+
 /// Current Unix time in seconds, the unit of every stored timestamp.
 pub fn unix_time() -> i64 {
     let elapsed = SystemTime::now()
@@ -94,13 +99,11 @@ pub fn unix_time() -> i64 {
 /// files the database file's mode, so they follow.
 #[cfg(unix)]
 fn make_private(path: &Path) -> std::io::Result<()> {
-    use std::fs::{OpenOptions, Permissions, set_permissions};
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    OpenOptions::new()
-        .write(true)
+    use std::fs::{Permissions, set_permissions};
+    use std::os::unix::fs::PermissionsExt;
+    crate::keys::private_file_options()
         .create(true)
         .truncate(false)
-        .mode(0o600)
         .open(path)?;
     set_permissions(path, Permissions::from_mode(0o600))
 }

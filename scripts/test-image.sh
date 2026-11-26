@@ -5,8 +5,10 @@
 # against it; then the script checks the image's HEALTHCHECK, the user, the
 # data directory's owner and modes, a clean stop with a realtime connection
 # open, an upgrade (a new container on the same volume) that keeps the server
-# key, and the image size. Every container, volume and image it creates is
-# named partycast-oss-test-image-<pid> and removed on exit. Linux, with Docker.
+# key, backups, export and import (into a fresh volume, keeping the
+# fingerprint), and the image size. Every container, volume and image it
+# creates is named partycast-oss-test-image-<pid>[-restored] and removed on
+# exit. Linux, with Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/release-server.sh
@@ -15,13 +17,15 @@ source scripts/lib/release-server.sh
 name="partycast-oss-test-image-$$"
 uid=65532
 max_image_mib=64
+# Obviously not a real secret; it encrypts the test's throwaway archives.
+passphrase="throwaway-image-test-passphrase"
 # Docker's grace period before SIGKILL; the server needs at most 3 seconds.
 stop_seconds=10
 work="$(mktemp -d)"
 
 cleanup() {
   docker rm -f "${name}" >/dev/null 2>&1 || true
-  docker volume rm "${name}" >/dev/null 2>&1 || true
+  docker volume rm "${name}" "${name}-restored" >/dev/null 2>&1 || true
   docker image rm "${name}" >/dev/null 2>&1 || true
   rm -rf "${work}"
 }
@@ -31,6 +35,17 @@ fail() {
   echo "test-image: $*" >&2
   docker logs "${name}" >&2 2>&1 || true
   exit 1
+}
+
+# Runs a one-off command in a new hardened container, as an operator runs
+# import: `$1` is the volume for /data, the rest the command and arguments.
+run_once() {
+  local volume="$1"
+  shift
+  docker run --rm -i -v "${volume}:/data" \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    -e PARTYCAST_ORIGIN="${origin}" -e PARTYCAST_SERVER_NAME="Image test" \
+    -e PARTYCAST_BACKUP_PASSPHRASE="${passphrase}" "${name}" "$@"
 }
 
 # Starts a container of the image on the volume, as an operator would.
@@ -132,6 +147,29 @@ run_container
 wait_until_healthy
 [ "$(docker exec "${name}" partycast-server fingerprint)" = "${fingerprint}" ] ||
   fail "the server fingerprint changed when the container was replaced"
+
+# A backup and an export from the running server, then an import of the
+# export into a fresh volume, which must have the same fingerprint. An import
+# into the running server's volume is refused.
+check_backup_and_move() {
+  docker exec -e PARTYCAST_BACKUP_PASSPHRASE="${passphrase}" "${name}" partycast-server backup
+  check_data_dir >"${work}/listing"
+  grep -Eq 'data/backups/partycast-[0-9]{8}T[0-9]{6}Z\.tar\.zst\.age$' "${work}/listing" ||
+    fail "the backup is missing from /data/backups"
+  (umask 077 && docker exec -e PARTYCAST_BACKUP_PASSPHRASE="${passphrase}" "${name}" \
+    partycast-server export - >"${work}/move.tar.zst.age") || fail "the export failed"
+  if run_once "${name}" import - --replace <"${work}/move.tar.zst.age" 2>"${work}/refused"; then
+    fail "an import into the running server's volume was not refused"
+  fi
+  grep -q "stop the server" "${work}/refused" || fail "the refused import did not say why"
+  docker volume create "${name}-restored" >/dev/null
+  run_once "${name}-restored" import - <"${work}/move.tar.zst.age" || fail "the import failed"
+  [ "$(run_once "${name}-restored" fingerprint)" = "${fingerprint}" ] ||
+    fail "the imported server has a different fingerprint"
+  echo "export and import into a fresh volume kept fingerprint ${fingerprint}"
+}
+
+check_backup_and_move
 
 size_mib=$(($(docker image inspect -f '{{.Size}}' "${name}") / 1024 / 1024))
 echo "image size: ${size_mib} MiB (limit ${max_image_mib} MiB)"

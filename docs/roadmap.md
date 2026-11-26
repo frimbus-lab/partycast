@@ -125,7 +125,8 @@ frame-rate, latency, packet-loss and game-impact targets.
 ### Phase 4: Self-hosting toolkit, then the 0.1 alpha
 
 - `install.sh`, the `setup` wizard (DNS, CGNAT detection, firewall, TLS,
-  systemd, QR code), `doctor`, `backup`, `restore`, `update` and `rollback`.
+  systemd, QR code), `doctor`, `update` and `rollback`. `backup` (scheduled,
+  with retention), `export` and `import` landed early (ADR 0010).
 - Docker image, cloud-init and Coolify templates, the hosting guide and sizing
   table. The image's Dockerfile landed early, in `deploy/docker`; publishing
   it with releases remains.

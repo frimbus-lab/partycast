@@ -1,7 +1,9 @@
 //! PartyCast server library. The `partycast-server` binary is a thin CLI over it.
 
 pub mod api;
+pub mod archive;
 pub mod audit;
+pub mod backup;
 pub mod challenges;
 pub mod channels;
 pub mod config;
@@ -37,15 +39,19 @@ pub use config::Config;
 ///
 /// # Errors
 /// Fails if the server key, LiveKit secret or database cannot be loaded or
-/// created, or the address cannot be bound.
+/// created, an import is running on the data directory, the address cannot
+/// be bound, or the backup passphrase is configured but unreadable.
 pub async fn serve(config: Config) -> anyhow::Result<()> {
     let key = keys::load_or_create(&config.data_dir)?;
+    let _lock = archive::lock_for_server(&config.data_dir)?;
     let db = db::Database::open(&config.data_dir)?;
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("cannot listen on {}", config.listen))?;
+    let passphrase = archive::Passphrase::from_env(|name| std::env::var(name).ok())?;
     let (livekit_url, supervisor) = start_media(&config)?;
     let state = http::AppState::new(&config, key, db, livekit_url);
+    let backups = backup::start(&config.data_dir, &config.backup, passphrase);
     tracing::info!(
         address = %config.listen,
         origin = %config.origin,
@@ -53,6 +59,9 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         "partycast-server is ready",
     );
     let served = run_http(listener, state).await;
+    if let Some(backups) = backups {
+        backups.abort();
+    }
     if let Some(supervisor) = supervisor {
         // Dropping the child process kills it.
         supervisor.abort();

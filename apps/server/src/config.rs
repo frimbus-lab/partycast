@@ -10,6 +10,8 @@ use partycast_identity::Origin;
 use partycast_protocol::AccessMode;
 use serde::{Deserialize, Deserializer};
 
+pub use crate::backup::BackupConfig;
+
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
 /// environment variables (`PARTYCAST_SERVER_NAME` sets `server_name`; `__`
 /// separates nested keys).
@@ -25,8 +27,12 @@ pub struct Config {
     /// bound to it, so changing it invalidates every invitation.
     #[serde(deserialize_with = "deserialize_origin")]
     pub origin: Origin,
-    /// Holds the server key and, later, the database and attachments.
+    /// Holds the server key, the database and, later, files
+    /// (`docs/spec/data.md`).
     pub data_dir: PathBuf,
+    /// Scheduled backups.
+    #[serde(default)]
+    pub backup: BackupConfig,
     /// Community name shown to people joining.
     pub server_name: String,
     /// Voice, video and screen sharing. Absent means the server offers chat only.
@@ -159,6 +165,43 @@ fn default_access() -> Vec<AccessMode> {
     vec![AccessMode::Invite]
 }
 
+/// The part of the configuration the data commands (`export`, `import`,
+/// `backup`) need. Other keys are ignored, so `import` runs in a fresh
+/// container without the server's `origin` or `server_name`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Storage {
+    pub data_dir: PathBuf,
+    #[serde(default)]
+    pub backup: BackupConfig,
+}
+
+impl Storage {
+    /// Reads `path` (if given), then applies environment overrides.
+    ///
+    /// # Errors
+    /// Fails when the file is unreadable, or `data_dir` or `backup` is
+    /// absent or invalid.
+    pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
+        sources(path).extract().context("invalid configuration")
+    }
+}
+
+/// The file at `path`, if given, overridden by `PARTYCAST_*` variables.
+fn sources(path: Option<&Path>) -> Figment {
+    let mut figment = Figment::new();
+    if let Some(path) = path {
+        figment = figment.merge(Toml::file_exact(path));
+    }
+    // `PARTYCAST_CONFIG` names the file itself and is read by the CLI; the
+    // backup passphrase is a secret read only where it is needed.
+    let env = Env::prefixed("PARTYCAST_").split("__").ignore(&[
+        "config",
+        "backup_passphrase",
+        "backup_passphrase_file",
+    ]);
+    figment.merge(env)
+}
+
 impl Config {
     /// Reads `path` (if given), then applies environment overrides.
     ///
@@ -166,16 +209,7 @@ impl Config {
     /// Fails when the file is missing or unreadable, a key is unknown, or a
     /// required value (`origin`, `data_dir`, `server_name`) is absent or invalid.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
-        let mut figment = Figment::new();
-        if let Some(path) = path {
-            figment = figment.merge(Toml::file_exact(path));
-        }
-        // `PARTYCAST_CONFIG` names the file itself and is read by the CLI.
-        let env = Env::prefixed("PARTYCAST_").split("__").ignore(&["config"]);
-        let config: Self = figment
-            .merge(env)
-            .extract()
-            .context("invalid configuration")?;
+        let config: Self = sources(path).extract().context("invalid configuration")?;
         if let Some(name) = &config.client_ip_header {
             HeaderName::from_bytes(name.as_bytes())
                 .with_context(|| format!("client_ip_header `{name}` is not a header name"))?;
@@ -202,9 +236,12 @@ impl Config {
     reason = "figment::Jail fixes the closure's error type"
 )]
 mod tests {
+    use std::path::Path;
+    use std::time::Duration;
+
     use figment::Jail;
 
-    use super::Config;
+    use super::{Config, Storage};
 
     #[test]
     fn environment_overrides_file_and_ignores_the_config_path() {
@@ -274,6 +311,39 @@ mod tests {
                 jail.set_env("PARTYCAST_DOWNLOAD_URL", bad);
                 assert!(load().is_err(), "{bad}");
             }
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn backup_settings_come_from_nested_variables_and_the_passphrase_is_not_a_key() {
+        Jail::expect_with(|jail| {
+            jail.set_env("PARTYCAST_ORIGIN", "https://a.example");
+            jail.set_env("PARTYCAST_DATA_DIR", "/data");
+            jail.set_env("PARTYCAST_SERVER_NAME", "n");
+            jail.set_env("PARTYCAST_BACKUP__INTERVAL", "12h");
+            jail.set_env("PARTYCAST_BACKUP__KEEP", "3");
+            jail.set_env("PARTYCAST_BACKUP__DIR", "/backups");
+            jail.set_env("PARTYCAST_BACKUP_PASSPHRASE", "throwaway");
+            jail.set_env("PARTYCAST_BACKUP_PASSPHRASE_FILE", "/run/secrets/x");
+            let config = Config::load(None).map_err(|e| format!("{e:#}"))?;
+            assert_eq!(config.backup.interval.0, Some(Duration::from_hours(12)));
+            assert_eq!(config.backup.keep.get(), 3);
+            assert_eq!(config.backup.dir.as_deref(), Some(Path::new("/backups")));
+            jail.set_env("PARTYCAST_BACKUP__KEEP", "0");
+            assert!(Config::load(None).is_err(), "keep must be at least 1");
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn storage_needs_only_the_data_directory() {
+        Jail::expect_with(|jail| {
+            jail.set_env("PARTYCAST_DATA_DIR", "/data");
+            jail.set_env("PARTYCAST_LISTEN", "not an address");
+            let storage = Storage::load(None).map_err(|e| format!("{e:#}"))?;
+            assert_eq!(storage.data_dir, Path::new("/data"));
+            assert_eq!(storage.backup.interval, crate::backup::Interval::default());
             Ok(())
         });
     }

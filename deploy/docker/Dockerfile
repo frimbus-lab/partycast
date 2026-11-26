@@ -13,12 +13,14 @@ WORKDIR /src
 COPY . .
 # The cache mounts keep crates and build output between builds on one host,
 # so the binary is copied out of the target directory in the same step. The
-# data directory is created empty, owner-only, for the runtime user.
+# data directory, and /backups for an optional backup volume, are created
+# empty and owner-only for the runtime user; a new named volume mounted
+# there inherits that.
 RUN --mount=type=cache,id=partycast-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=partycast-target,target=/src/target,sharing=locked \
     cargo build --locked --release -p partycast-server --bin partycast-server \
     && install -D -m 0755 target/release/partycast-server /out/bin/partycast-server \
-    && install -d -m 0700 -o 65532 -g 65532 /out/root/data
+    && install -d -m 0700 -o 65532 -g 65532 /out/root/data /out/root/backups
 
 # gcr.io/distroless/cc-debian13:nonroot: glibc, libgcc and CA certificates,
 # with no shell or package manager. User 65532 is `nonroot`.

@@ -1,6 +1,7 @@
 # 5. SQLite is the only database for 1.0
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded in part by
+  [ADR 0010](0010-data-storage-and-portability.md) (backups).
 - **Date:** 2026-11-24
 
 ## Context
