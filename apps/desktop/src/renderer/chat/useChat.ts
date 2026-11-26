@@ -18,6 +18,8 @@ import {
 import { useServices } from '../app/services';
 import type { ServerConnection } from '../store/server-connection';
 import type { ServerState } from '../store/server-state';
+import { applyOverlay, type Overlay } from './actions/optimistic';
+import { type ChatActions, useChatActions } from './actions/useChatActions';
 import type { PendingMessage } from './outbox';
 import { buildRows, calendarDay, type Row } from './rows';
 import { nextMode, openingMode, type ScrollEvent, type ScrollMode } from './scroll-mode';
@@ -37,7 +39,7 @@ export interface ScrollRequest {
   readonly serial: number;
 }
 
-export interface ChatModel {
+export interface ChatModel extends ChatActions {
   readonly connection: ServerConnection;
   readonly channel: Channel;
   readonly state: ServerState;
@@ -79,15 +81,47 @@ export interface ChatSource {
 
 export function useChat({ connection, channel, state }: ChatSource): ChatModel {
   const channelId = channel.id;
-  // Where the channel opened: the divider stays there while reading, and moves only to
-  // the read position the channel reopens with after a resync.
+  const scroll = useScrollState(state, channel);
+  const history = useChannelHistory({ connection, channelId }, scroll);
+  const outbox = useChatOutbox(connection, channelId, history.add);
+  const reference = useReferences(connection, channelId, history.timeline);
+  // Changes to messages, and the reply being written.
+  const changes = useChatActions(connection, channelId);
+  const { unreadAfter, mode, dispatch, place } = scroll;
+  const view = useRows(
+    useShownTimeline(history.timeline, changes.actions.overlay, state.me?.id),
+    outbox.pending,
+    unreadAfter,
+    state.me?.id,
+  );
+  const jumps = useJumps({ history, dispatch }, unreadAfter, view.dividerLoaded);
+  const base = { connection, channel, state, history, outbox, unreadAfter, reference, place };
+  return { ...base, ...changes, ...view, ...jumps, mode, dispatch };
+}
+
+/**
+ * Where the channel opened, how the list scrolls, and the reader's place. The unread
+ * divider stays where the channel opened while reading, and moves only to the read
+ * position the channel reopens with after a resync.
+ */
+function useScrollState(state: ServerState, channel: Channel) {
   const [opening] = useState(() => openingOf(state, channel));
   const [unreadAfter, setUnreadAfter] = useState(opening.after);
   const [mode, dispatch] = useReducer(nextMode, opening.unread, openingMode);
   const following = useRef(mode === 'following');
   following.current = mode === 'following';
   const place = useRef<number | undefined>(undefined);
-  const history = useTimeline(
+  return { unreadAfter, setUnreadAfter, mode, dispatch, following, place };
+}
+
+type ScrollState = ReturnType<typeof useScrollState>;
+
+/** The channel's history, reopened where the scroll state says. */
+function useChannelHistory(
+  { connection, channelId }: { connection: ServerConnection; channelId: number },
+  { following, place, setUnreadAfter, dispatch }: ScrollState,
+) {
+  return useTimeline(
     useMemo(
       () => ({
         connection,
@@ -98,15 +132,9 @@ export function useChat({ connection, channel, state }: ChatSource): ChatModel {
         resynced: () => setUnreadAfter(readPosition(connection.getState(), channelId)),
         dispatch,
       }),
-      [connection, channelId],
+      [connection, channelId, following, place, setUnreadAfter, dispatch],
     ),
   );
-  const outbox = useChatOutbox(connection, channelId, history.add);
-  const reference = useReferences(connection, channelId, history.timeline);
-  const view = useRows(history.timeline, outbox.pending, unreadAfter, state.me?.id);
-  const jumps = useJumps({ history, dispatch }, unreadAfter, view.dividerLoaded);
-  const base = { connection, channel, state, history, outbox, unreadAfter, reference, place };
-  return { ...base, ...view, ...jumps, mode, dispatch };
 }
 
 function readPosition(state: ServerState, channelId: number): number {
@@ -136,6 +164,16 @@ function useChatOutbox(
   sent: (message: Message) => void,
 ) {
   return useOutbox(useMemo(() => ({ connection, channelId, sent }), [connection, channelId, sent]));
+}
+
+/** The timeline with the member's pending changes applied. */
+function useShownTimeline(timeline: Timeline, overlay: Overlay, me: number | undefined): Timeline {
+  const { clock } = useServices();
+  return useMemo(() => {
+    const context = { me, now: Math.floor(clock.now() / 1000) };
+    const messages = applyOverlay(timeline.messages, overlay, context);
+    return messages === timeline.messages ? timeline : { ...timeline, messages };
+  }, [timeline, overlay, me, clock]);
 }
 
 /** The rows to show, and what the reader has not seen. */

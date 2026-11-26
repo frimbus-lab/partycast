@@ -2,7 +2,14 @@ import { build } from '@partycast/testing';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { chatMessage, connectChat, settle } from '../test-support/chat';
+import {
+  type Answer,
+  chatMessage,
+  connectChat,
+  fakeScrollGeometry,
+  scrollList,
+  settle,
+} from '../test-support/chat';
 import { PAGE_SIZE } from './api';
 import { HIGHLIGHT_MS } from './useChat';
 
@@ -15,6 +22,32 @@ const texts = () =>
   );
 
 describe('the message list', () => {
+  it('is a busy feed while any page loads, the older ones included', async () => {
+    const restore = fakeScrollGeometry();
+    try {
+      const messages = Array.from({ length: PAGE_SIZE + 10 }, (_, n) => chatMessage(n + 1));
+      let release: (answer: Answer) => void = () => undefined;
+      const { api } = await connectChat({ messages, channels: [general(PAGE_SIZE + 10)] });
+      const feed = screen.getByRole('feed', { name: 'Messages in #general' });
+      expect(feed.getAttribute('aria-busy')).toBe('false');
+      api.answer((request) =>
+        request.query.has('before')
+          ? new Promise<Answer>((resolve) => {
+              release = resolve;
+            })
+          : undefined,
+      );
+      scrollList(0);
+      await settle();
+      expect(feed.getAttribute('aria-busy')).toBe('true');
+      await act(async () => release({ status: 200, body: messages.slice(0, 10) }));
+      await settle();
+      expect(feed.getAttribute('aria-busy')).toBe('false');
+    } finally {
+      restore();
+    }
+  });
+
   it('loads the newest page and groups it, with day and unread dividers', async () => {
     const messages = [
       chatMessage(1, { authorId: 2, minute: 0 }),

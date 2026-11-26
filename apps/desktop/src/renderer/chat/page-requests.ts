@@ -63,8 +63,9 @@ export class PageRequests {
     apply: (page: Message[], events: readonly LiveEvent[]) => boolean,
   ): Promise<Message[] | null | undefined> {
     const tag = this.generation;
-    const { log, source, setLoad } = this.context;
+    const { log, source, setLoad, setLoading } = this.context;
     const start = log.begin();
+    setLoading((count) => count + 1);
     try {
       const result = await fetchPage(source.connection.rest, source.channelId, page);
       if (tag !== this.generation) {
@@ -80,6 +81,7 @@ export class PageRequests {
       return result.value;
     } finally {
       log.end();
+      setLoading((count) => count - 1);
     }
   }
 

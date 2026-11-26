@@ -51,6 +51,8 @@ export interface TimelineActions {
 export interface TimelineModel extends TimelineActions {
   readonly timeline: Timeline;
   readonly load: LoadState;
+  /** A page is loading: the first, older or newer ones, or a jump's. */
+  readonly busy: boolean;
   /** Messages from others that arrived while the reader was not at the live end. */
   readonly missed: number;
 }
@@ -76,17 +78,22 @@ export function useTimeline(source: TimelineSource): TimelineModel {
   const [timeline, setTimeline] = useState<Timeline>(emptyTimeline);
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
   const [missed, setMissed] = useState(0);
+  const [loading, setLoading] = useState(0);
   const latest = useRef(timeline);
   latest.current = timeline;
   const log = useMemo(() => new LiveLog(), []);
   const actions = useMemo(
-    () => timelineActions({ source, latest, setTimeline, setLoad, setMissed, log }),
+    () => timelineActions({ source, latest, setTimeline, setLoad, setMissed, setLoading, log }),
     [source, log],
   );
   useLiveEvents(source, log, { setTimeline, setMissed });
   useEffect(() => source.connection.onResync(actions.resync), [source.connection, actions]);
   useEffect(() => actions.reload(), [actions]);
-  return useMemo(() => ({ timeline, load, missed, ...actions }), [timeline, load, missed, actions]);
+  const busy = loading > 0;
+  return useMemo(
+    () => ({ timeline, load, missed, busy, ...actions }),
+    [timeline, load, missed, busy, actions],
+  );
 }
 
 export interface ActionContext {
@@ -95,6 +102,8 @@ export interface ActionContext {
   readonly setTimeline: (change: Change) => void;
   readonly setLoad: (load: LoadState) => void;
   readonly setMissed: (missed: number) => void;
+  /** Counts the page requests out. */
+  readonly setLoading: (change: (count: number) => number) => void;
   readonly log: LiveLog;
 }
 

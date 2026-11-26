@@ -7,11 +7,12 @@ import { useId } from 'react';
 import { useI18n } from '../../i18n/context';
 import { useChatModel } from '../useChat';
 import { MAX_MESSAGE_LENGTH } from './message-rules';
+import { ReplyBar } from './ReplyBar';
 import { useComposer } from './useComposer';
 
 export function Composer() {
   const { t } = useI18n();
-  const { channel } = useChatModel();
+  const { channel, composer: input } = useChatModel();
   const ids = { counter: useId(), error: useId(), input: useId() };
   const composer = useComposer();
   const described = [composer.counter ? ids.counter : '', composer.error ? ids.error : '']
@@ -20,10 +21,12 @@ export function Composer() {
   const label = t('chat.composer', { name: channel.name });
   return (
     <form className="composer" onSubmit={composer.submit}>
+      <ReplyBar />
       <label htmlFor={ids.input} className="visually-hidden">
         {label}
       </label>
       <textarea
+        ref={input}
         id={ids.input}
         className="composer__input"
         rows={1}

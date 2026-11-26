@@ -16,6 +16,8 @@ import { ORIGIN, renderWith, testServices } from './render';
 export const ME = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
 
 export interface ChatFixture {
+  /** The signed-in member, `ME` unless a test needs another role. */
+  readonly me?: Member;
   readonly members?: Member[];
   readonly channels?: Channel[];
   readonly readStates?: ReadState[];
@@ -39,7 +41,7 @@ export type Answer = { status: number; body?: unknown };
 /** Answers a request first, unless it returns nothing; a promise holds the answer back. */
 export type Override = (request: Request) => Answer | Promise<Answer> | undefined;
 
-type Fixture = Required<Omit<ChatFixture, 'locale' | 'online' | 'answer'>>;
+type Fixture = Required<Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me'>>;
 
 /** Answers requests from `fixture`; `override` answers first when it returns something. */
 export function fakeApi(fixture: Fixture, initial?: Override) {
@@ -131,7 +133,7 @@ export async function connectChat(fixture: ChatFixture = {}) {
   const socket = services.sockets.last;
   const ready: ServerFrame = {
     type: 'ready',
-    member: ME,
+    member: fixture.me ?? ME,
     online: fixture.online ?? [1],
     cursor: { epoch: 'e', seq: 0 },
     resumed: false,

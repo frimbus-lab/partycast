@@ -1,0 +1,78 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { Dialog } from './Dialog';
+
+function Harness({ close, empty = false }: { close: () => void; empty?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const shut = () => {
+    close();
+    setOpen(false);
+  };
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {open ? (
+        <Dialog options={{ label: 'Question', close: shut }}>
+          {empty ? <p>Nothing to press</p> : null}
+          {empty ? null : (
+            <>
+              <button type="button">First</button>
+              <button type="button" data-autofocus>
+                Second
+              </button>
+              <button type="button">Last</button>
+            </>
+          )}
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+describe('the dialog', () => {
+  it('takes focus, keeps Tab inside, and gives focus back when it closes', () => {
+    const close = vi.fn();
+    render(<Harness close={close} />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Question' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement?.textContent).toBe('Second');
+    screen.getByRole('button', { name: 'Last' }).focus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(document.activeElement?.textContent).toBe('First');
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement?.textContent).toBe('Last');
+    screen.getByRole('button', { name: 'Second' }).focus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(document.activeElement?.textContent).toBe('Second');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(close).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes on a click outside it, not inside', () => {
+    const close = vi.fn();
+    render(<Harness close={close} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'First' }));
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.mouseDown(document.body);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('holds Tab when nothing inside can take focus', () => {
+    render(<Harness close={vi.fn()} empty />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const dialog = screen.getByRole('dialog');
+    const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    dialog.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

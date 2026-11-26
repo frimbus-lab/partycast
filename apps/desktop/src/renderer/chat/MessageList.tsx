@@ -3,13 +3,18 @@
 // messages are ever loaded, and `content-visibility` lets the browser skip laying out
 // the ones off screen (see styles/chat.css).
 
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { useTimeContext } from '../markdown/formatting';
-import { RowItem } from './MessageRow';
+import { moveFocus } from '../ui/roving';
+import { useElementEvent, useKeyDown } from '../ui/useKeyDown';
+import { ActionNoticeBar, DeleteDialog, MessageMenu } from './actions/ActionLayers';
+import { articleKey, articleRows } from './focus';
+import { type FeedPlace, RowItem } from './MessageRow';
+import type { Row } from './rows';
 import { sinceLabel } from './time';
 import { showsUnreadPill } from './unread';
 import { useChatModel } from './useChat';
@@ -22,26 +27,92 @@ export function MessageList() {
   const scroller = useRef<HTMLElement>(null);
   const scroll = useListScroll(scroller);
   useLiveEnd(scroll.status);
+  const label = t('chat.messages', { name: chat.channel.name });
   return (
     <div className="chat__body">
       <section
         ref={scroller}
         className="chat__scroller"
-        aria-label={t('chat.messages', { name: chat.channel.name })}
+        aria-label={label}
         onScroll={scroll.onScroll}
       >
-        <ol className="chat__rows">
-          <HistoryEdge edge="start" />
-          {chat.rows.map((row) => (
-            <RowItem key={row.key} row={row} />
-          ))}
-          <HistoryEdge edge="end" />
-        </ol>
+        <Feed label={label} />
       </section>
       <UnreadPill status={scroll.status} />
       <JumpToPresent status={scroll.status} />
+      <MessageMenu />
+      <DeleteDialog />
+      <ActionNoticeBar />
     </div>
   );
+}
+
+/** The rows as a feed of articles between the history's two edges. */
+function Feed({ label }: { label: string }) {
+  const chat = useChatModel();
+  const feed = useRef<HTMLOListElement>(null);
+  const placeOf = useFeed(feed, chat.rows);
+  return (
+    <ol
+      ref={feed}
+      className="chat__rows"
+      role="feed"
+      aria-label={label}
+      aria-busy={chat.history.busy}
+    >
+      <HistoryEdge edge="start" />
+      {chat.rows.map((row) => (
+        <RowItem key={row.key} row={row} place={placeOf(row.key)} />
+      ))}
+      <HistoryEdge edge="end" />
+    </ol>
+  );
+}
+
+/** Feed keys that move between articles, as the arrow key that does the same. */
+const FEED_KEYS: Readonly<Record<string, string>> = {
+  ArrowUp: 'ArrowUp',
+  ArrowDown: 'ArrowDown',
+  PageUp: 'ArrowUp',
+  PageDown: 'ArrowDown',
+  Home: 'Home',
+  End: 'End',
+};
+
+/**
+ * The feed's roving focus: the article last focused (the newest at first) is the one in
+ * the tab order, and the arrows, Page Up and Page Down, Home and End move between them.
+ */
+function useFeed(feed: RefObject<HTMLOListElement | null>, rows: readonly Row[]) {
+  const { history } = useChatModel();
+  const [active, setActive] = useState<string>();
+  useElementEvent(feed, 'focusin', (event) => {
+    const key = event.target instanceof HTMLElement ? articleKey(event.target) : undefined;
+    if (key) {
+      setActive(key);
+    }
+  });
+  useKeyDown(feed, (event) => {
+    const key = FEED_KEYS[event.key];
+    const onArticle = event.target instanceof HTMLElement && articleKey(event.target) !== undefined;
+    const items = feed.current ? articleRows(feed.current) : [];
+    if (key && onArticle && !event.altKey && moveFocus(key, items, { orientation: 'vertical' })) {
+      event.preventDefault();
+    }
+  });
+  return useMemo(() => {
+    const articles = rows.filter((row) => row.kind === 'message' || row.kind === 'pending');
+    const keys = articles.map((row) => row.key);
+    const tabbable = active !== undefined && keys.includes(active) ? active : keys.at(-1);
+    const { hasOlder, hasNewer } = history.timeline;
+    const size = hasOlder || hasNewer ? -1 : keys.length;
+    const positions = new Map(keys.map((key, index) => [key, index + 1]));
+    return (key: string): FeedPlace => ({
+      tabbable: key === tabbable,
+      position: positions.get(key) ?? 0,
+      size,
+    });
+  }, [rows, active, history.timeline]);
 }
 
 /** The scroll keeper, in the chat's scroll mode, loading more history near either end. */
@@ -85,7 +156,10 @@ function useLiveEnd(status: ScrollStatus) {
   }, [following, missed, clearMissed]);
 }
 
-/** The top or bottom of the loaded history: more to load, the channel's start, or a failure. */
+/**
+ * The top or bottom of the loaded history: more to load, the channel's start, or a
+ * failure. A feed holds articles only, so these items are presentational.
+ */
 function HistoryEdge({ edge }: { edge: 'start' | 'end' }) {
   const { t } = useI18n();
   const { history, channel } = useChatModel();
@@ -93,23 +167,25 @@ function HistoryEdge({ edge }: { edge: 'start' | 'end' }) {
   const more = edge === 'start' ? timeline.hasOlder : timeline.hasNewer;
   if (load.kind === 'failed' && edge === 'start') {
     return (
-      <li className="chat__notice" role="alert">
-        {t('chat.loadFailed', { reason: failureMessage(t, load.failure) })}{' '}
-        <button type="button" className="text-button" onClick={history.reload}>
-          {t('chat.retry')}
-        </button>
+      <li className="chat__notice" role="none">
+        <p role="alert">
+          {t('chat.loadFailed', { reason: failureMessage(t, load.failure) })}{' '}
+          <button type="button" className="text-button" onClick={history.reload}>
+            {t('chat.retry')}
+          </button>
+        </p>
       </li>
     );
   }
   if (more) {
     return (
-      <li className="chat__notice">
+      <li className="chat__notice" role="none">
         {edge === 'start' ? t('chat.loadingOlder') : t('chat.loading')}
       </li>
     );
   }
   return edge === 'start' && timeline.messages.length > 0 ? (
-    <li className="chat__notice chat__notice--start">
+    <li className="chat__notice chat__notice--start" role="none">
       {t('chat.beginning', { name: channel.name })}
     </li>
   ) : null;

@@ -1,0 +1,161 @@
+/*
+ * Message actions: the toolbar a message shows on hover or focus, editing in place, the
+ * reply bar above the composer, and the notice when the server refused a change.
+ */
+
+.message {
+  position: relative;
+}
+
+/* While shown with its toolbar or editor, a row paints outside its box. */
+.message:hover,
+.message:focus-within,
+.message--editing {
+  z-index: 1;
+  content-visibility: visible;
+}
+
+.message:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-focus);
+}
+
+.message__toolbar {
+  position: absolute;
+  top: -0.875rem;
+  right: var(--space-6);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-panel);
+  visibility: hidden;
+}
+
+.message:hover > .message__toolbar,
+.message:focus-within > .message__toolbar {
+  visibility: visible;
+}
+
+.tool {
+  display: inline-grid;
+  width: 1.875rem;
+  height: 1.875rem;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.tool--danger:hover {
+  color: var(--color-danger);
+}
+
+/* Editing in place */
+
+.editor {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0;
+}
+
+.editor__input {
+  width: 100%;
+  min-height: 2.5rem;
+  max-height: 40vh;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  field-sizing: content;
+  line-height: 1.5;
+  resize: none;
+}
+
+.editor__hint {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+/* The reply being written, across the top of the composer. */
+
+.reply-bar {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+  align-items: center;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-2)
+    calc(-1 * var(--space-4));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.reply-bar__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-bar__name {
+  color: var(--color-ink);
+}
+
+.reply-bar__ping {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink-muted);
+  font-weight: 700;
+  text-decoration: line-through;
+  cursor: pointer;
+}
+
+.reply-bar__ping[aria-pressed="true"] {
+  color: var(--color-accent-ink);
+  text-decoration: none;
+}
+
+.icon-button--small {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+}
+
+/* A change the server refused, over the bottom of the list. */
+
+.action-notice {
+  position: absolute;
+  right: calc(var(--space-6) + 3.25rem);
+  bottom: var(--space-3);
+  left: var(--space-6);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-surface);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-panel);
+}
+
+.action-notice .text-button {
+  color: inherit;
+}

@@ -1,8 +1,12 @@
 // One row of the message list: a day or unread divider, a message, or a message being sent.
+// Messages are the articles of a feed (WAI-ARIA feed pattern; MessageList.tsx says why):
+// each is focusable, one at a time is in the tab order, and its actions open from a
+// toolbar on hover or focus, or a context menu (right click, the Menu key or Shift+F10).
 // The first message of a group shows the author's avatar, name and time; the rest show
 // their time in the gutter on hover or focus, and name the author for screen readers.
 
 import type { Message } from '@partycast/protocol';
+import { type ReactNode, type RefObject, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -10,6 +14,11 @@ import { useTimeContext } from '../markdown/formatting';
 import { MessageText } from '../markdown/MessageText';
 import { Avatar } from '../shell/Avatar';
 import { presenceOf } from '../store/server-state';
+import { placementBelow } from '../ui/Menu';
+import { useElementEvent } from '../ui/useKeyDown';
+import { MessageEditor } from './actions/MessageEditor';
+import { MessageToolbar } from './actions/MessageToolbar';
+import type { MenuTarget } from './actions/useMessageActions';
 import { MessageFlags, MessageTime, Reactions, ReplyPreview } from './MessageParts';
 import { authorName } from './names';
 import type { PendingMessage } from './outbox';
@@ -17,23 +26,32 @@ import type { Row } from './rows';
 import { dayLabel } from './time';
 import { useChatModel } from './useChat';
 
-export function RowItem({ row }: { row: Row }) {
+/** Where a row stands in the feed: whether it takes Tab, and its position. */
+export interface FeedPlace {
+  readonly tabbable: boolean;
+  /** 1-based, among the feed's articles. */
+  readonly position: number;
+  /** How many articles the feed has, or -1 while more history may load. */
+  readonly size: number;
+}
+
+export function RowItem({ row, place }: { row: Row; place: FeedPlace }) {
   switch (row.kind) {
     case 'day':
       return <DayDivider row={row} />;
     case 'unread':
       return <UnreadDivider />;
     case 'message':
-      return <MessageItem message={row.message} head={row.head} />;
+      return <MessageItem message={row.message} head={row.head} place={place} />;
     default:
-      return <PendingItem pending={row.pending} head={row.head} />;
+      return <PendingItem pending={row.pending} head={row.head} place={place} />;
   }
 }
 
 function DayDivider({ row }: { row: Extract<Row, { kind: 'day' }> }) {
   const timeContext = useTimeContext();
   return (
-    <li className="divider" data-key={row.key}>
+    <li className="divider" data-key={row.key} role="none">
       <span className="divider__label">{dayLabel(row.unix, timeContext)}</span>
     </li>
   );
@@ -42,7 +60,7 @@ function DayDivider({ row }: { row: Extract<Row, { kind: 'day' }> }) {
 function UnreadDivider() {
   const { t } = useI18n();
   return (
-    <li className="divider divider--unread" data-key="unread">
+    <li className="divider divider--unread" data-key="unread" role="none">
       <span className="divider__label">{t('chat.newDivider')}</span>
     </li>
   );
@@ -53,16 +71,21 @@ interface AuthorProps {
   readonly authorId: number | undefined;
   readonly createdAt: number;
   readonly head: boolean;
+  /** Prefix of the ids the article is labelled by. */
+  readonly ids: string;
 }
 
 /** The avatar and name of a group's first message, or the gutter time of the others. */
 function Author({ author }: { author: AuthorProps }) {
   const { state } = useChatModel();
+  const { ids } = author;
   if (!author.head) {
     return (
       <>
-        <MessageTime unix={author.createdAt} className="message__gutter-time" />
-        <span className="visually-hidden">{author.name}</span>
+        <MessageTime unix={author.createdAt} className="message__gutter-time" id={`${ids}-time`} />
+        <span className="visually-hidden" id={`${ids}-author`}>
+          {author.name}
+        </span>
       </>
     );
   }
@@ -71,39 +94,109 @@ function Author({ author }: { author: AuthorProps }) {
     <>
       <Avatar name={author.name} presence={presence} />
       <p className="message__header">
-        <span className="message__author">{author.name}</span>
-        <MessageTime unix={author.createdAt} className="message__time" />
+        <span className="message__author" id={`${ids}-author`}>
+          {author.name}
+        </span>
+        <MessageTime unix={author.createdAt} className="message__time" id={`${ids}-time`} />
       </p>
     </>
   );
 }
 
-function MessageItem({ message, head }: { message: Message; head: boolean }) {
+interface ArticleProps {
+  readonly rowKey: string;
+  readonly classes: readonly string[];
+  readonly place: FeedPlace;
+  readonly target: MenuTarget;
+}
+
+/** A focusable article of the feed, whose context menu opens by mouse or keyboard. */
+function Article({ article, children }: { article: ArticleProps; children: ReactNode }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useArticleMenu(ref, article.target);
+  const { rowKey, place } = article;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the feed (an <ol>) owns its articles directly, so each article is a list item.
+    <li
+      ref={ref}
+      data-key={rowKey}
+      role="article"
+      className={article.classes.filter(Boolean).join(' ')}
+      tabIndex={place.tabbable ? 0 : -1}
+      aria-labelledby={`${rowKey}-author ${rowKey}-time`}
+      aria-describedby={`${rowKey}-content`}
+      aria-posinset={place.position}
+      aria-setsize={place.size}
+    >
+      {children}
+    </li>
+  );
+}
+
+function useArticleMenu(ref: RefObject<HTMLElement | null>, target: MenuTarget) {
+  const { actions } = useChatModel();
+  useElementEvent(ref, 'contextmenu', (event) => {
+    event.preventDefault();
+    actions.openMenu({ target, at: { x: event.clientX, y: event.clientY }, opener: ref.current });
+  });
+  useElementEvent(ref, 'keydown', (event) => {
+    const menuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+    const article = ref.current;
+    if (menuKey && article && event.target === article) {
+      event.preventDefault();
+      actions.openMenu({ target, at: placementBelow(article), opener: article });
+    }
+  });
+}
+
+function MessageItem({
+  message,
+  head,
+  place,
+}: {
+  message: Message;
+  head: boolean;
+  place: FeedPlace;
+}) {
   const { t } = useI18n();
-  const { state, highlighted } = useChatModel();
+  const { state, highlighted, actions } = useChatModel();
   const me = state.me?.id;
-  const name = authorName(t, state, message.authorId);
+  const key = `message-${message.id}`;
+  const editing = actions.editing?.id === message.id;
   const classes = [
     'message',
     head ? 'message--head' : '',
     me !== undefined && message.mentions.includes(me) ? 'message--mention' : '',
     highlighted === message.id ? 'message--highlight' : '',
+    editing ? 'message--editing' : '',
   ];
+  const name = authorName(t, state, message.authorId);
+  const author = { name, authorId: message.authorId, createdAt: message.createdAt, head, ids: key };
+  const target = { kind: 'message', message } as const;
   return (
-    <li className={classes.filter(Boolean).join(' ')} data-key={`message-${message.id}`}>
+    <Article article={{ rowKey: key, classes, place, target }}>
       {message.replyTo === undefined ? null : <ReplyPreview id={message.replyTo} />}
-      <Author author={{ name, authorId: message.authorId, createdAt: message.createdAt, head }} />
-      <div className="message__content">
-        <MessageText message={message} />
-        <MessageFlags message={message} />
+      <Author author={author} />
+      <div className="message__content" id={`${key}-content`}>
+        {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
+        {editing ? null : <MessageFlags message={message} />}
       </div>
       <Reactions message={message} />
-    </li>
+      {editing ? null : <MessageToolbar message={message} active={place.tabbable} />}
+    </Article>
   );
 }
 
 /** A message on its way, shown as sent; a failed one says why and offers to retry. */
-function PendingItem({ pending, head }: { pending: PendingMessage; head: boolean }) {
+function PendingItem({
+  pending,
+  head,
+  place,
+}: {
+  pending: PendingMessage;
+  head: boolean;
+  place: FeedPlace;
+}) {
   const { t } = useI18n();
   const { state } = useChatModel();
   const name = authorName(t, state, state.me?.id);
@@ -113,14 +206,22 @@ function PendingItem({ pending, head }: { pending: PendingMessage; head: boolean
     head ? 'message--head' : '',
     failed ? 'message--failed' : '',
   ];
+  const author = {
+    name,
+    authorId: state.me?.id,
+    createdAt: pending.createdAt,
+    head,
+    ids: pending.localId,
+  };
+  const target = { kind: 'pending', pending } as const;
   return (
-    <li className={classes.filter(Boolean).join(' ')} data-key={pending.localId}>
-      <Author author={{ name, authorId: state.me?.id, createdAt: pending.createdAt, head }} />
-      <div className="message__content">
+    <Article article={{ rowKey: pending.localId, classes, place, target }}>
+      <Author author={author} />
+      <div className="message__content" id={`${pending.localId}-content`}>
         <MessageText message={{ content: pending.content, mentions: [] }} />
       </div>
       <SendStatus pending={pending} />
-    </li>
+    </Article>
   );
 }
 

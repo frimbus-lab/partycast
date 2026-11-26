@@ -11,10 +11,19 @@ import { messageTime } from './time';
 import { useChatModel } from './useChat';
 
 /** The time a message was sent, with the full date on hover. */
-export function MessageTime({ unix, className }: { unix: number; className: string }) {
+export function MessageTime({
+  unix,
+  className,
+  id,
+}: {
+  unix: number;
+  className: string;
+  id?: string;
+}) {
   const context = useTimeContext();
   return (
     <time
+      id={id}
       className={className}
       dateTime={new Date(unix * 1000).toISOString()}
       title={formatFullTime(unix, context)}

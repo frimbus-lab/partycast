@@ -1,0 +1,108 @@
+// A modal dialog over the app (WAI-ARIA dialog pattern): focus moves into it, Tab and
+// Shift+Tab stay inside it, Escape or a click outside closes it, and focus returns to
+// where it was. Rendered as an open <dialog> (jsdom, which runs the component tests,
+// has no showModal), positioned above a backdrop by styles/overlays.css.
+
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+
+import { onPointerOutside } from './outside';
+
+export interface DialogOptions {
+  /** The dialog's accessible name. */
+  readonly label: string;
+  /** An alert dialog asks to confirm something that cannot be undone. */
+  readonly alert?: boolean;
+  readonly className?: string;
+  /** Called on Escape and on a click outside; the owner unmounts the dialog. */
+  close(): void;
+}
+
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
+
+export function Dialog({ options, children }: { options: DialogOptions; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const close = useRef(options.close);
+  close.current = options.close;
+  useInitialFocus(ref);
+  useDialogKeys(ref, close);
+  const className = ['dialog', options.className ?? ''].join(' ').trim();
+  return (
+    <div className="overlay">
+      <dialog
+        ref={ref}
+        open
+        aria-modal="true"
+        role={options.alert ? 'alertdialog' : undefined}
+        aria-label={options.label}
+        className={className}
+      >
+        {children}
+      </dialog>
+    </div>
+  );
+}
+
+/** Focuses `[data-autofocus]` or the first focusable element, and restores focus on close. */
+function useInitialFocus(ref: RefObject<HTMLDialogElement | null>) {
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = ref.current;
+    const first =
+      node?.querySelector<HTMLElement>('[data-autofocus]') ??
+      node?.querySelector<HTMLElement>(FOCUSABLE);
+    first?.focus();
+    return () => {
+      if (previous?.isConnected) {
+        previous.focus();
+      }
+    };
+  }, [ref]);
+}
+
+/**
+ * Escape, the focus trap, and a click outside. Keys are caught on the document, before
+ * anything else sees them, so Escape closes the dialog wherever focus is, even if
+ * nothing inside could take it.
+ */
+function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObject<() => void>) {
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) {
+      return;
+    }
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        close.current();
+      } else if (event.key === 'Tab') {
+        trapTab(event, node);
+      }
+    };
+    document.addEventListener('keydown', keyDown, true);
+    const stopOutside = onPointerOutside(node, () => close.current());
+    return () => {
+      document.removeEventListener('keydown', keyDown, true);
+      stopOutside();
+    };
+  }, [ref, close]);
+}
+
+/** Keeps Tab inside `node`: from the last focusable element to the first, and back. */
+export function trapTab(event: KeyboardEvent, node: HTMLElement): void {
+  const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const first = items[0];
+  const last = items.at(-1);
+  if (!first || !last) {
+    event.preventDefault();
+    return;
+  }
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}

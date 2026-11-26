@@ -6,6 +6,8 @@ import './styles/join.css';
 import './styles/shell.css';
 import './styles/chat.css';
 import './styles/message.css';
+import './styles/actions.css';
+import './styles/overlays.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
