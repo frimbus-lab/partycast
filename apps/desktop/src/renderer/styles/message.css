@@ -1,0 +1,301 @@
+/*
+ * Messages. Each row skips layout and painting while off screen (`content-visibility`),
+ * with a typical height reserved so the scrollbar stays steady; with at most four pages
+ * loaded, the DOM stays small without windowing.
+ */
+
+.message {
+  display: grid;
+  grid-template-areas:
+    ". reply"
+    "gutter header"
+    "gutter content"
+    "gutter reactions"
+    "gutter status";
+  grid-template-columns: var(--message-gutter) minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: 0.125rem var(--space-6) 0.125rem var(--space-5);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.75rem;
+}
+
+.message--head {
+  margin-top: var(--space-3);
+  contain-intrinsic-size: auto 3.25rem;
+}
+
+.message:hover,
+.message:focus-within {
+  background: var(--color-surface);
+}
+
+.message--mention {
+  background: var(--color-mention-message);
+  box-shadow: inset 3px 0 0 var(--color-indicator);
+}
+
+.message--highlight {
+  background: var(--color-highlight-surface);
+  box-shadow: inset 3px 0 0 var(--color-focus);
+}
+
+.message > .avatar {
+  grid-area: gutter;
+  align-self: start;
+  justify-self: center;
+  margin-top: 0.125rem;
+}
+
+.message > .avatar .chip {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  font-size: var(--text-lg);
+}
+
+.message__header {
+  display: flex;
+  grid-area: header;
+  gap: var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.message__author {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message__time {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.message__gutter-time {
+  grid-area: gutter;
+  align-self: start;
+  justify-self: end;
+  padding-top: 0.2rem;
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+
+.message:hover .message__gutter-time,
+.message:focus-within .message__gutter-time {
+  opacity: 1;
+}
+
+.message__content {
+  grid-area: content;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "(edited)" and the silent mark follow the last line of text. */
+.message__content > .md,
+.md > .md-paragraph:last-child {
+  display: inline;
+}
+
+.message__edited {
+  margin-left: var(--space-1);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.message__silent {
+  display: inline-grid;
+  margin-left: var(--space-1);
+  color: var(--color-ink-muted);
+  vertical-align: -0.125rem;
+}
+
+.message--pending .message__content {
+  color: var(--color-ink-muted);
+}
+
+.message--failed .message__content {
+  color: var(--color-danger);
+}
+
+.message__status {
+  grid-area: status;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+/* Reply previews and reactions */
+
+.reply {
+  display: flex;
+  grid-area: reply;
+  gap: var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--space-2);
+  padding: 0 0 0 var(--space-3);
+  border: 0;
+  border-left: 2px solid var(--color-line);
+  background: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.reply--missing {
+  font-style: italic;
+  cursor: default;
+}
+
+.reply__author {
+  flex: none;
+  font-weight: 700;
+}
+
+.reply__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply:hover .reply__text {
+  color: var(--color-ink);
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: reactions;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+
+.reaction {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 1.625rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.reaction--mine {
+  border-color: var(--color-indicator);
+  background: var(--color-mention-message);
+}
+
+.reaction__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Message text: the chat.md §6 formatting */
+
+.md-paragraph {
+  white-space: pre-wrap;
+}
+
+.md-quote {
+  margin: var(--space-1) 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-field-border);
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+
+.md-code,
+.md-pre {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.md-code {
+  padding: 0.0625rem 0.3rem;
+  border-radius: 4px;
+  background: var(--color-code-surface);
+}
+
+.md-pre {
+  position: relative;
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-code-surface);
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.md-pre[data-language]::before {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  content: attr(data-language);
+}
+
+.link {
+  color: var(--color-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.mention {
+  padding: 0 0.2rem;
+  border-radius: 4px;
+  background: var(--color-raised);
+  font-weight: 700;
+}
+
+.mention--me {
+  background: var(--color-mention-surface);
+  color: var(--color-accent-ink);
+}
+
+.time-token {
+  padding: 0 0.2rem;
+  border-radius: 4px;
+  background: var(--color-code-surface);
+}
+
+/* A hidden spoiler is a solid bar until activated; revealed, it keeps a faint tint. */
+
+.spoiler {
+  display: inline;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-field-border);
+  color: transparent;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.spoiler--hidden * {
+  color: transparent;
+  background: transparent;
+}
+
+.spoiler--revealed {
+  background: var(--color-raised);
+  color: inherit;
+  cursor: auto;
+}
+
+.spoiler--revealed:focus:not(:focus-visible) {
+  box-shadow: none;
+}

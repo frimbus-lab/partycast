@@ -103,6 +103,10 @@ export const ptBR: Dictionary = {
     you: '{name} (você)',
     memberSince: 'Membro desde {date}',
   },
+  chat: {
+    unknownMember: 'ex-membro',
+    spoiler: 'Spoiler, oculto. Ative para revelar.',
+  },
   roles: {
     owner: 'Dono',
     admin: 'Admin',

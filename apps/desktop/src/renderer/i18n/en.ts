@@ -100,6 +100,10 @@ export const en = {
     you: '{name} (you)',
     memberSince: 'Member since {date}',
   },
+  chat: {
+    unknownMember: 'former member',
+    spoiler: 'Spoiler, hidden. Activate to reveal it.',
+  },
   roles: {
     owner: 'Owner',
     admin: 'Admin',

@@ -43,6 +43,16 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-accent', 'accent'],
   ['on-indicator', 'indicator'],
   ['ink', 'danger-surface'],
+  ...['code-surface', 'highlight-surface', 'mention-message'].flatMap(
+    (background): [string, string][] => [
+      ['ink', background],
+      ['ink-muted', background],
+    ],
+  ),
+  ['accent-ink', 'mention-surface'],
+  ['on-pill', 'pill'],
+  ['accent-ink', 'mention-message'],
+  ['live', 'stage'],
 ];
 
 /**
@@ -55,7 +65,9 @@ const NON_TEXT_PAIRS: [string, string][] = [
     'field-border',
     background,
   ]),
-  ...['night', 'surface'].map((background): [string, string] => ['indicator', background]),
+  ...['night', 'surface', 'stage'].map((background): [string, string] => ['indicator', background]),
+  // A hidden spoiler is a bar of the field-border colour.
+  ['field-border', 'mention-message'],
   ...['live', 'danger', 'ink-muted'].map((state): [string, string] => [state, 'surface']),
 ];
 

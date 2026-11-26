@@ -6,7 +6,12 @@ extend-exclude = ["docs/spec/test-vectors/*.json"]
 
 [default]
 # Quoted base64url of 32 bytes (keys, nonces) or 64 bytes (signatures) in tests.
-extend-ignore-re = ['''["'][A-Za-z0-9_-]{43}["']''', '''["'][A-Za-z0-9_-]{86}["']''']
+# Punycode host labels (`xn--…`) in the external-link tests.
+extend-ignore-re = [
+  '''["'][A-Za-z0-9_-]{43}["']''',
+  '''["'][A-Za-z0-9_-]{86}["']''',
+  '''xn--[a-z0-9-]+''',
+]
 
 [default.extend-words]
 # Brazilian Portuguese: the invitation landing page (apps/server/src/landing/locale.rs),
@@ -22,3 +27,4 @@ Nomes = "Nomes"
 Tema = "Tema"
 ser = "ser"
 vai = "vai"
+Ative = "Ative"

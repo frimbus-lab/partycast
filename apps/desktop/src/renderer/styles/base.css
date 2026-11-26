@@ -39,9 +39,20 @@ ul {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {
@@ -211,6 +222,17 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* A button that reads as a link inside text. */
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* Fields */
