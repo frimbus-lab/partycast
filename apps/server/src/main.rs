@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use partycast_identity::PublicKey;
 use partycast_protocol::Role;
 use partycast_server::invitations::NewInvitation;
-use partycast_server::{Config, db, keys};
+use partycast_server::{Config, db, health, keys};
 use tracing_subscriber::EnvFilter;
 
 /// Self-hostable PartyCast community server.
@@ -24,6 +24,9 @@ enum Command {
     Serve,
     /// Print this server's fingerprint. Never creates a key.
     Fingerprint,
+    /// Exit 0 if the server on the configured `listen` address answers
+    /// `/healthz` within 2 seconds, otherwise 1. For container health checks.
+    Healthcheck,
     /// Manage invitations from the host's shell.
     #[command(subcommand)]
     Invite(InviteCommand),
@@ -77,6 +80,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", PublicKey::of(&key).fingerprint());
             Ok(())
         }
+        Command::Healthcheck => health::check(health::probe_address(config.listen)),
         Command::Invite(InviteCommand::Create(args)) => {
             let link = partycast_server::invite(&config, args.invitation()).await?;
             println!("{link}");

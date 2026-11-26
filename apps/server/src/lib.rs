@@ -6,6 +6,7 @@ pub mod challenges;
 pub mod channels;
 pub mod config;
 pub mod db;
+pub mod health;
 pub mod http;
 pub mod invitations;
 pub mod keys;
