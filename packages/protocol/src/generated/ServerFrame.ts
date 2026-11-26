@@ -2,16 +2,31 @@
 import type { Channel } from "./Channel";
 import type { Cursor } from "./Cursor";
 import type { Member } from "./Member";
+import type { MemberPresence } from "./MemberPresence";
 import type { Message } from "./Message";
+import type { PresenceStatus } from "./PresenceStatus";
 import type { ReadState } from "./ReadState";
 
 /**
  * A frame the server sends. Every frame except `ready` carries `seq`, which
  * increases across the server; gaps are normal.
  */
-export type ServerFrame = { "type": "ready", member: Member, online: number[], 
+export type ServerFrame = { "type": "ready", member: Member, 
+/**
+ * Members whose status is not `offline`.
+ */
+online: number[], 
+/**
+ * The status of every member in `online`. Absent from servers that
+ * predate idle presence.
+ */
+presences?: Array<MemberPresence>, 
 /**
  * The newest event before this connection. Events that follow
  * continue its `seq`.
  */
-cursor: Cursor, resumed: boolean, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "presence", seq: number, memberId: number, online: boolean, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, };
+cursor: Cursor, resumed: boolean, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "presence", seq: number, memberId: number, online: boolean, 
+/**
+ * Absent from servers that predate idle presence.
+ */
+status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, };

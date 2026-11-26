@@ -28,6 +28,9 @@ pub enum ClientFrame {
         #[ts(type = "number")]
         channel_id: u64,
     },
+    /// This connection's status: `online`, or `idle` when the member is away.
+    /// A connection starts `online`.
+    Status { status: ClientStatus },
     /// A frame type added by a newer client. Servers ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -46,6 +49,50 @@ pub struct Cursor {
     pub seq: u64,
 }
 
+/// Whether a member is around. A member's status is the most active of
+/// their connections' statuses: `online` beats `idle`, and a member with no
+/// connection is `offline`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PresenceStatus {
+    Online,
+    /// Connected, but away from the keyboard.
+    Idle,
+    Offline,
+    /// A status added by a newer server. Clients show it as `online`.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
+}
+
+/// The status a client reports for one connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ClientStatus {
+    Online,
+    /// The person is away from the keyboard.
+    Idle,
+    /// A status added by a newer client. Servers ignore it.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
+}
+
+/// One member's status, as listed in `ready`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MemberPresence {
+    #[ts(type = "number")]
+    pub member_id: u64,
+    pub status: PresenceStatus,
+}
+
 /// A frame the server sends. Every frame except `ready` carries `seq`, which
 /// increases across the server; gaps are normal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -61,8 +108,14 @@ pub enum ServerFrame {
     /// missed events and refetches what it shows over HTTP.
     Ready {
         member: Member,
+        /// Members whose status is not `offline`.
         #[ts(type = "number[]")]
         online: Vec<u64>,
+        /// The status of every member in `online`. Absent from servers that
+        /// predate idle presence.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        presences: Option<Vec<MemberPresence>>,
         /// The newest event before this connection. Events that follow
         /// continue its `seq`.
         cursor: Cursor,
@@ -113,12 +166,17 @@ pub enum ServerFrame {
         seq: u64,
         member: Member,
     },
+    /// A member's status changed. `online` is false only for `offline`.
     Presence {
         #[ts(type = "number")]
         seq: u64,
         #[ts(type = "number")]
         member_id: u64,
         online: bool,
+        /// Absent from servers that predate idle presence.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        status: Option<PresenceStatus>,
     },
     /// Shown for a few seconds unless repeated. Not replayed on resume.
     Typing {
@@ -178,6 +236,25 @@ mod tests {
                 resume: None
             }
         );
+    }
+
+    #[test]
+    fn presence_statuses_are_an_open_enum() {
+        let frame: ClientFrame =
+            serde_json::from_str(r#"{ "type": "status", "status": "busy" }"#).unwrap();
+        assert_eq!(
+            frame,
+            ClientFrame::Status {
+                status: ClientStatus::Unknown
+            }
+        );
+        let idle = serde_json::to_value(PresenceStatus::Idle).unwrap();
+        assert_eq!(idle, serde_json::json!("idle"));
+        let old: ServerFrame = serde_json::from_str(
+            r#"{ "type": "presence", "seq": 1, "memberId": 2, "online": true }"#,
+        )
+        .unwrap();
+        assert!(matches!(old, ServerFrame::Presence { status: None, .. }));
     }
 
     #[test]

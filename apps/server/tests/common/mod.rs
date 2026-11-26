@@ -4,6 +4,7 @@
 #![allow(dead_code, reason = "each test binary uses a different part")]
 
 mod factories;
+pub mod realtime;
 
 use std::path::Path;
 use std::sync::Mutex;

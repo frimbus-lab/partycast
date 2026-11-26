@@ -2,6 +2,7 @@
 //! every connected client, plus presence and typing.
 
 mod hub;
+mod presence;
 mod socket;
 
 pub use hub::Hub;

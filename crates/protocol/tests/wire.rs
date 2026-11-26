@@ -6,10 +6,10 @@ use std::fmt::Debug;
 
 use partycast_protocol::{
     AccessMode, ApiError, AuditAction, AuditEntry, Challenge, ChallengeRequest, Channel,
-    ChannelKind, ClientFrame, CreateChannel, CreateInvitation, CreatedInvitation, Cursor,
-    Discovery, EditMessage, ErrorCode, Invitation, JoinRequest, MarkRead, MediaInfo, Member,
-    Message, ProtocolRange, Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo,
-    Session, SessionRequest, UpdateChannel, UpdateMember,
+    ChannelKind, ClientFrame, ClientStatus, CreateChannel, CreateInvitation, CreatedInvitation,
+    Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest, MarkRead, MediaInfo,
+    Member, MemberPresence, Message, PresenceStatus, ProtocolRange, Reaction, ReadState, Role,
+    SendMessage, ServerFrame, ServerInfo, Session, SessionRequest, UpdateChannel, UpdateMember,
 };
 use proptest::prelude::*;
 use serde::Serialize;
@@ -74,6 +74,7 @@ wire_types! {
     channel: Channel,
     channel_kind: ChannelKind,
     client_frame: ClientFrame,
+    client_status: ClientStatus,
     create_channel: CreateChannel,
     create_invitation: CreateInvitation,
     created_invitation: CreatedInvitation,
@@ -86,7 +87,9 @@ wire_types! {
     mark_read: MarkRead,
     media_info: MediaInfo,
     member: Member,
+    member_presence: MemberPresence,
     message: Message,
+    presence_status: PresenceStatus,
     protocol_range: ProtocolRange,
     reaction: Reaction,
     read_state: ReadState,
@@ -136,7 +139,9 @@ open_enums! {
     unknown_access_modes_parse: AccessMode,
     unknown_audit_actions_parse: AuditAction,
     unknown_channel_kinds_parse: ChannelKind,
+    unknown_client_statuses_parse: ClientStatus,
     unknown_error_codes_parse: ErrorCode,
+    unknown_presence_statuses_parse: PresenceStatus,
     unknown_roles_parse: Role,
 }
 

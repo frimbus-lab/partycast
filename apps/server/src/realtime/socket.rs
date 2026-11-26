@@ -6,14 +6,15 @@ use std::time::Duration;
 use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
 use axum::response::{IntoResponse, Response};
-use partycast_protocol::{ClientFrame, Cursor, Member, ServerFrame, close};
+use partycast_protocol::{ClientFrame, ClientStatus, Cursor, Member, ServerFrame, close};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::watch;
-use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
+use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until, timeout};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::hub::{Event, Hub, Subscription};
+use super::presence::StatusThrottle;
 use crate::api::ClientIp;
 use crate::db::unix_time;
 use crate::http::AppState;
@@ -81,6 +82,7 @@ async fn run(state: AppState, mut socket: WebSocket) {
     let online = Online {
         hub: Arc::clone(&state.hub),
         member_id: member.id,
+        connection: subscription.connection,
     };
     let served = serve(&state, &mut socket, member, &token, subscription).await;
     finish(socket, served.err().flatten()).await;
@@ -93,11 +95,12 @@ async fn run(state: AppState, mut socket: WebSocket) {
 struct Online {
     hub: Arc<Hub>,
     member_id: u64,
+    connection: u64,
 }
 
 impl Drop for Online {
     fn drop(&mut self) {
-        self.hub.disconnect(self.member_id);
+        self.hub.disconnect(self.member_id, self.connection);
     }
 }
 
@@ -126,7 +129,7 @@ async fn serve(
     token: &str,
     subscription: Subscription,
 ) -> Result<(), End> {
-    let member_id = member.id;
+    let (member_id, connection) = (member.id, subscription.connection);
     let mut receiver = greet(socket, member, subscription).await?;
     let mut heartbeat = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
     heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -134,9 +137,11 @@ async fn serve(
     let mut client = Peer {
         state,
         member_id,
+        connection,
         token,
         heard_at: Instant::now(),
         typed_at: None,
+        status: StatusThrottle::default(),
     };
     loop {
         tokio::select! {
@@ -145,8 +150,17 @@ async fn serve(
             }
             event = receiver.recv() => forward(socket, member_id, event).await?,
             frame = socket.recv() => client.receive(frame).await?,
+            () = until(client.status.due()) => client.report_due(),
             _ = heartbeat.tick() => client.beat(socket).await?,
         }
+    }
+}
+
+/// Resolves at `due`, or never without one.
+async fn until(due: Option<Instant>) {
+    match due {
+        Some(due) => sleep_until(due).await,
+        None => std::future::pending().await,
     }
 }
 
@@ -161,11 +175,16 @@ async fn greet(
         replay,
         resumed,
         cursor,
-        online,
+        presences,
+        ..
     } = subscription;
     let ready = ServerFrame::Ready {
         member,
-        online,
+        online: presences
+            .iter()
+            .map(|presence| presence.member_id)
+            .collect(),
+        presences: Some(presences),
         cursor,
         resumed,
     };
@@ -200,9 +219,11 @@ async fn forward(
 struct Peer<'a> {
     state: &'a AppState,
     member_id: u64,
+    connection: u64,
     token: &'a str,
     heard_at: Instant,
     typed_at: Option<Instant>,
+    status: StatusThrottle,
 }
 
 impl Peer<'_> {
@@ -215,6 +236,10 @@ impl Peer<'_> {
             WsMessage::Text(text) => match serde_json::from_str(&text) {
                 Ok(ClientFrame::Typing { channel_id }) => {
                     self.typing(channel_id).await;
+                    Ok(())
+                }
+                Ok(ClientFrame::Status { status }) => {
+                    self.report(status);
                     Ok(())
                 }
                 Ok(ClientFrame::Unknown) => Ok(()),
@@ -251,6 +276,28 @@ impl Peer<'_> {
                 Ok(())
             })
             .await;
+    }
+
+    /// Applies a status report now, or once the throttle allows. Statuses
+    /// this server does not know are ignored before they reach the throttle.
+    fn report(&mut self, status: ClientStatus) {
+        if status == ClientStatus::Unknown {
+            return;
+        }
+        if let Some(status) = self.status.report(status, Instant::now()) {
+            self.state
+                .hub
+                .report(self.member_id, self.connection, status);
+        }
+    }
+
+    /// Applies the status report that was waiting for the throttle.
+    fn report_due(&mut self) {
+        if let Some(status) = self.status.take_due(Instant::now()) {
+            self.state
+                .hub
+                .report(self.member_id, self.connection, status);
+        }
     }
 
     /// Drops silent clients, closes revoked or expired sessions, and pings.

@@ -28,7 +28,9 @@ pub use community::{
     AuditAction, AuditEntry, CreateInvitation, CreatedInvitation, Invitation, UpdateMember,
 };
 pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
-pub use realtime::{ClientFrame, Cursor, ServerFrame, close};
+pub use realtime::{
+    ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
+};
 
 /// The protocol major versions this build implements.
 pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };

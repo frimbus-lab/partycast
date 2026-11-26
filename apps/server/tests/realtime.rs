@@ -1,68 +1,18 @@
 //! The realtime WebSocket over a real TCP connection.
 
-use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use partycast_protocol::Role;
 use serde_json::{Value, json};
-use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 mod common;
 
+use common::realtime::{Socket, close_code, connect, listen, next, open};
 use common::{Client, Server};
-
-type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
-async fn listen(server: &Server) -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let router = partycast_server::http::router(server.state.clone());
-    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    address
-}
-
-async fn open(address: SocketAddr) -> Socket {
-    let url = format!("ws://{address}/api/v1/realtime");
-    tokio_tungstenite::connect_async(url).await.unwrap().0
-}
-
-/// Connects, says hello, and returns the socket with its `ready` frame.
-async fn connect(address: SocketAddr, client: &Client, resume: Value) -> (Socket, Value) {
-    let mut socket = open(address).await;
-    let mut hello = json!({ "type": "hello", "token": client.token });
-    if !resume.is_null() {
-        hello["resume"] = resume;
-    }
-    socket.send(Message::text(hello.to_string())).await.unwrap();
-    let ready = next(&mut socket).await;
-    assert_eq!(ready["type"], "ready", "{ready}");
-    (socket, ready)
-}
-
-/// The next JSON frame, skipping pings.
-async fn next(socket: &mut Socket) -> Value {
-    loop {
-        let frame = tokio::time::timeout(Duration::from_secs(2), socket.next()).await;
-        match frame.expect("a frame within 2 seconds").unwrap().unwrap() {
-            Message::Text(text) => return serde_json::from_str(&text).unwrap(),
-            Message::Ping(_) | Message::Pong(_) => {}
-            other => panic!("unexpected {other:?}"),
-        }
-    }
-}
-
-/// The close code the server ends the connection with.
-async fn close_code(socket: &mut Socket) -> Option<CloseCode> {
-    match socket.next().await {
-        Some(Ok(Message::Close(frame))) => frame.map(|frame| frame.code),
-        _ => None,
-    }
-}
 
 async fn say(server: &Server, client: &Client, content: &str) -> Value {
     let body = json!({ "content": content });

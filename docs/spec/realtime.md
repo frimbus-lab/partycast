@@ -22,23 +22,24 @@ MUST be `hello`.
 | -------- | ------------------ | ---------------------------------------------------------------------------------- |
 | `hello`  | `token`, `resume`? | MUST be the first frame, within 10 seconds of connecting                           |
 | `typing` | `channelId`        | The member is typing; the server relays at most one every 3 seconds per connection |
+| `status` | `status`           | This connection's status, `online` or `idle` (§4)                                  |
 
 **Server to client:** `ready` first, then events. Every event carries `seq`.
 
-| `type`                             | Fields                                  |
-| ---------------------------------- | --------------------------------------- |
-| `ready`                            | `member`, `online`, `cursor`, `resumed` |
-| `messageCreated`, `messageUpdated` | `message`                               |
-| `messageDeleted`                   | `channelId`, `messageId`                |
-| `channelCreated`, `channelUpdated` | `channel`                               |
-| `channelDeleted`                   | `channelId`                             |
-| `memberJoined`, `memberUpdated`    | `member`                                |
-| `presence`                         | `memberId`, `online`                    |
-| `typing`                           | `channelId`, `memberId`                 |
-| `readStateUpdated`                 | `readState`, sent only to its member    |
+| `type`                             | Fields                                               |
+| ---------------------------------- | ---------------------------------------------------- |
+| `ready`                            | `member`, `online`, `presences`, `cursor`, `resumed` |
+| `messageCreated`, `messageUpdated` | `message`                                            |
+| `messageDeleted`                   | `channelId`, `messageId`                             |
+| `channelCreated`, `channelUpdated` | `channel`                                            |
+| `channelDeleted`                   | `channelId`                                          |
+| `memberJoined`, `memberUpdated`    | `member`                                             |
+| `presence`                         | `memberId`, `online`, `status`                       |
+| `typing`                           | `channelId`, `memberId`                              |
+| `readStateUpdated`                 | `readState`, sent only to its member                 |
 
 `messageUpdated` carries the whole message after an edit or a reaction
-change. `online` in `ready` lists members with at least one connection.
+change.
 
 ## 2. Resuming
 
@@ -75,3 +76,26 @@ so signing out or revocation closes connections within 30 seconds. It drops
 a client it has not heard from, not even a pong, for 75 seconds (noticed at
 the next ping, so within 105), or that stops reading for 10. When the server shuts down it closes connections with 1001. Any other
 closure is a network failure: clients reconnect with backoff and resume.
+
+## 4. Presence
+
+A member's status is `online`, `idle` or `offline`, an open enum: clients
+show a status they do not know as `online`, and servers ignore one they do
+not know.
+
+- Each connection has a status. It starts `online`; a `status` frame
+  changes it to `online` or `idle` (clients send `idle` when the person is
+  away). Servers ignore other values.
+- A member's status is the most active of their connections': `online`
+  beats `idle`, and a member without connections is `offline`.
+- When a member's status changes, the server sends `presence` with the new
+  `status`. `online` is false only for `offline`, so clients that read only
+  `online` keep showing idle members as online.
+- `ready.online` lists the members with at least one connection, and
+  `ready.presences` gives the status of each, as `{ memberId, status }`.
+- A connection's status changes apply at most once every 2 seconds. A
+  `status` frame that comes sooner waits for the rest of that interval and
+  replaces any frame already waiting, so the latest always applies.
+
+`status` and `presences` are absent from servers that predate them; clients
+then treat every member in `online` as `online`.

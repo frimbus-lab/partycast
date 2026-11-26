@@ -1,12 +1,13 @@
 //! Fans events out to every connected client, numbers them, and keeps the
 //! recent ones so a client that reconnects can resume without refetching.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use partycast_protocol::{Cursor, ServerFrame};
+use partycast_protocol::{ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame};
 use tokio::sync::{broadcast, watch};
 
+use super::presence::Presences;
 use crate::token;
 
 /// Events kept for resuming. At a busy community's pace this covers minutes
@@ -14,8 +15,6 @@ use crate::token;
 const REPLAY: usize = 4096;
 /// Events a slow client may fall behind before it is disconnected.
 const BACKLOG: usize = 1024;
-/// Connections one member may hold: a few devices, each with a few windows.
-pub const MAX_CONNECTIONS: usize = 8;
 
 /// One numbered event and who may see it.
 #[derive(Debug)]
@@ -42,8 +41,11 @@ pub struct Subscription {
     pub resumed: bool,
     /// The newest event before this connection.
     pub cursor: Cursor,
-    /// Members with at least one connection, this one included.
-    pub online: Vec<u64>,
+    /// Members with at least one connection, this one included, with their
+    /// statuses.
+    pub presences: Vec<MemberPresence>,
+    /// Identifies this connection to [`Hub::report`] and [`Hub::disconnect`].
+    pub connection: u64,
 }
 
 #[derive(Debug)]
@@ -59,7 +61,7 @@ pub struct Hub {
 struct State {
     seq: u64,
     recent: VecDeque<Arc<Event>>,
-    connections: HashMap<u64, usize>,
+    presences: Presences,
 }
 
 impl Default for Hub {
@@ -127,23 +129,16 @@ impl Hub {
 
     /// Registers a connection of `member_id`, resuming after `cursor` if the
     /// events since then are still kept, and announces the member online.
-    /// Returns `None` when the member already has [`MAX_CONNECTIONS`].
+    /// Returns `None` when the member already has
+    /// [`MAX_CONNECTIONS`](super::presence::MAX_CONNECTIONS).
     pub fn connect(&self, member_id: u64, cursor: Option<&Cursor>) -> Option<Subscription> {
         let mut state = self.lock();
-        let count = state.connections.entry(member_id).or_default();
-        if *count >= MAX_CONNECTIONS {
-            return None;
-        }
-        *count += 1;
-        if *count == 1 {
-            self.publish_locked(&mut state, None, true, |seq| presence(seq, member_id, true));
-        }
+        let (connection, changed) = state.presences.connect(member_id)?;
+        self.announce(&mut state, member_id, changed);
         // Subscribing and copying the replay under the lock means no event
         // is both replayed and received, and none falls in between.
         let receiver = self.sender.subscribe();
         let (replay, resumed) = state.replay_after(&self.epoch, cursor, member_id);
-        let mut online: Vec<u64> = state.connections.keys().copied().collect();
-        online.sort_unstable();
         let cursor = Cursor {
             epoch: self.epoch.clone(),
             seq: state.seq,
@@ -153,28 +148,37 @@ impl Hub {
             replay,
             resumed,
             cursor,
-            online,
+            presences: state.presences.snapshot(),
+            connection,
         })
     }
 
-    /// Unregisters a connection; the member's last one announces it offline.
-    pub fn disconnect(&self, member_id: u64) {
+    /// Records the status a connection reports, announcing the member's new
+    /// status if it changed.
+    pub fn report(&self, member_id: u64, connection: u64, status: ClientStatus) {
         let mut state = self.lock();
-        let Some(count) = state.connections.get_mut(&member_id) else {
-            return;
-        };
-        *count -= 1;
-        if *count == 0 {
-            state.connections.remove(&member_id);
-            self.publish_locked(&mut state, None, true, |seq| {
-                presence(seq, member_id, false)
-            });
+        let changed = state.presences.report(member_id, connection, status);
+        self.announce(&mut state, member_id, changed);
+    }
+
+    /// Unregisters a connection; the member's status may change with it, to
+    /// `offline` after the last one.
+    pub fn disconnect(&self, member_id: u64, connection: u64) {
+        let mut state = self.lock();
+        let changed = state.presences.disconnect(member_id, connection);
+        self.announce(&mut state, member_id, changed);
+    }
+
+    /// Publishes a member's new status, if it `changed`.
+    fn announce(&self, state: &mut State, member_id: u64, changed: Option<PresenceStatus>) {
+        if let Some(status) = changed {
+            self.publish_locked(state, None, true, |seq| presence(seq, member_id, status));
         }
     }
 
     /// Open connections, across all members.
     pub fn connections(&self) -> usize {
-        self.lock().connections.values().sum()
+        self.lock().presences.connections()
     }
 
     /// Tells every connection to close, so the server can stop.
@@ -199,11 +203,14 @@ fn startup_time() -> String {
     format!("t{}", now.unwrap_or_default().as_nanos())
 }
 
-const fn presence(seq: u64, member_id: u64, online: bool) -> ServerFrame {
+/// A presence event. `online` keeps clients that predate `status` correct:
+/// to them an idle member is online.
+fn presence(seq: u64, member_id: u64, status: PresenceStatus) -> ServerFrame {
     ServerFrame::Presence {
         seq,
         member_id,
-        online,
+        online: status != PresenceStatus::Offline,
+        status: Some(status),
     }
 }
 
@@ -236,78 +243,4 @@ impl State {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn deleted(seq: u64) -> ServerFrame {
-        ServerFrame::ChannelDeleted { seq, channel_id: 1 }
-    }
-
-    fn at(hub: &Hub, seq: u64) -> Cursor {
-        Cursor {
-            epoch: hub.epoch.clone(),
-            seq,
-        }
-    }
-
-    #[test]
-    fn a_resuming_client_gets_exactly_what_it_missed() {
-        let hub = Hub::default();
-        hub.broadcast(deleted);
-        hub.notify(9, deleted);
-        hub.flash(deleted);
-        hub.broadcast(deleted);
-        let subscription = hub.connect(1, Some(&at(&hub, 1))).unwrap();
-        assert!(subscription.resumed);
-        let seqs: Vec<u64> = subscription.replay.iter().map(|e| e.seq).collect();
-        assert_eq!(seqs, [4, 5], "skips others' and unreplayable events");
-        assert_eq!(subscription.cursor.seq, 5);
-    }
-
-    #[test]
-    fn resuming_from_too_long_ago_another_run_or_the_future_fails() {
-        let hub = Hub::default();
-        for _ in 0..REPLAY {
-            hub.broadcast(deleted);
-        }
-        // Each first connection publishes a presence event, moving the buffer on.
-        let kept = hub.connect(1, Some(&at(&hub, 1))).unwrap();
-        assert!(kept.resumed, "events 2 onwards are kept");
-        let dropped = hub.connect(2, Some(&at(&hub, 1))).unwrap();
-        assert!(!dropped.resumed, "event 2 was dropped");
-        let previous_run = Cursor {
-            epoch: "previous run".into(),
-            seq: 4000,
-        };
-        assert!(!hub.connect(3, Some(&previous_run)).unwrap().resumed);
-        assert!(!hub.connect(4, Some(&at(&hub, 1_000_000))).unwrap().resumed);
-        assert!(!hub.connect(5, None).unwrap().resumed);
-    }
-
-    #[test]
-    fn presence_follows_the_first_and_last_connection() {
-        let hub = Hub::default();
-        let mut watcher = hub.connect(1, None).unwrap().receiver;
-        let mut next = || watcher.try_recv().ok().map(|event| event.frame.clone());
-        assert_eq!(next(), None, "subscribed after its own presence");
-        hub.connect(2, None);
-        assert_eq!(next(), Some(presence(2, 2, true)));
-        hub.connect(2, None);
-        hub.disconnect(2);
-        assert_eq!(next(), None, "member 2 is still connected once");
-        hub.disconnect(2);
-        assert_eq!(next(), Some(presence(3, 2, false)));
-        assert_eq!(hub.connections(), 1);
-    }
-
-    #[test]
-    fn connections_per_member_are_capped() {
-        let hub = Hub::default();
-        for _ in 0..MAX_CONNECTIONS {
-            assert!(hub.connect(1, None).is_some());
-        }
-        assert!(hub.connect(1, None).is_none());
-        hub.disconnect(1);
-        assert!(hub.connect(1, None).is_some());
-    }
-}
+mod tests;
