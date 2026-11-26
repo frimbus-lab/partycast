@@ -6,8 +6,9 @@
 import type { ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 
-import { reply, startTestServer, type TestServer } from './test-server';
-import { acceptWebSocket } from './websocket';
+import { historyPage } from './community-messages';
+import { type Route, reply, replyEmpty, startTestServer, type TestServer } from './test-server';
+import { acceptWebSocket, type TestSocket } from './websocket';
 
 /** 2026-01-15, so member dates are stable. */
 const JOINED_AT = 1_768_478_400;
@@ -23,19 +24,37 @@ export const COMMUNITY = {
     { id: 5, nickname: 'Elis', role: 'member', joinedAt: JOINED_AT },
   ],
   online: [1, 2, 4],
+  presences: [
+    { memberId: 1, status: 'online' },
+    { memberId: 2, status: 'online' },
+    { memberId: 4, status: 'idle' },
+  ],
   channels: [
     { id: 1, name: 'general', kind: 'text', position: 0, lastMessageId: 40 },
-    { id: 2, name: 'game-night', kind: 'text', position: 1, lastMessageId: 52 },
+    { id: 2, name: 'game-night', kind: 'text', position: 1, lastMessageId: 82 },
     { id: 3, name: 'clips', kind: 'text', position: 2, lastMessageId: 12 },
     { id: 4, name: 'off-topic', kind: 'text', position: 3 },
   ],
   readStates: [
-    { channelId: 1, lastReadId: 40, mentions: 0 },
-    { channelId: 2, lastReadId: 47, mentions: 2 },
+    { channelId: 1, lastReadId: 36, mentions: 0 },
+    { channelId: 2, lastReadId: 52, mentions: 2 },
     { channelId: 3, lastReadId: 12, mentions: 0 },
     { channelId: 4, mentions: 0 },
   ],
 } as const;
+
+/** The community, with a way to push realtime frames to every connected app. */
+export interface CommunityServer extends TestServer {
+  /** Sends `frame` to every connected app, numbering it after the last one. */
+  push(frame: Record<string, unknown>): void;
+  /** Moves the member's read position, as reading on another device would. */
+  markRead(channelId: number, lastReadId: number): void;
+  /**
+   * Drops every realtime connection, as a network failure would. The server never
+   * resumes, so each app reconnects into a fresh stream and resyncs.
+   */
+  dropConnections(): void;
+}
 
 export interface CommunityOptions {
   readonly port?: number;
@@ -44,9 +63,14 @@ export interface CommunityOptions {
 }
 
 /** Starts the community; the same port with another seed models a reinstalled server. */
-export async function startCommunityServer(options: CommunityOptions = {}): Promise<TestServer> {
+export async function startCommunityServer(
+  options: CommunityOptions = {},
+): Promise<CommunityServer> {
   const json = (value: unknown) => (_url: URL, _request: unknown, response: ServerResponse) =>
     reply(response, 200, value);
+  let readStates: { channelId: number; lastReadId?: number; mentions: number }[] = [
+    ...COMMUNITY.readStates,
+  ];
   const server = await startTestServer({
     name: COMMUNITY.name,
     member: COMMUNITY.me,
@@ -55,12 +79,24 @@ export async function startCommunityServer(options: CommunityOptions = {}): Prom
       '/api/v1/me': json(COMMUNITY.me),
       '/api/v1/members': json(COMMUNITY.members),
       '/api/v1/channels': json(COMMUNITY.channels),
-      '/api/v1/read-states': json(COMMUNITY.readStates),
+      '/api/v1/read-states': (_url, _request, response) => reply(response, 200, readStates),
     },
+    match: matchChannelRoute,
   });
-  const upgraded = acceptRealtime(server);
+  const { upgraded, peers } = acceptRealtime(server);
   return {
     ...server,
+    push: pushTo(peers),
+    markRead: (channelId, lastReadId) => {
+      readStates = readStates.map((read) =>
+        read.channelId === channelId ? { ...read, lastReadId, mentions: 0 } : read,
+      );
+    },
+    dropConnections: () => {
+      for (const socket of upgraded) {
+        socket.destroy();
+      }
+    },
     close: () => {
       // Upgraded sockets are no longer the HTTP server's to close.
       for (const socket of upgraded) {
@@ -71,19 +107,55 @@ export async function startCommunityServer(options: CommunityOptions = {}): Prom
   };
 }
 
-/** Answers each realtime `hello` with `ready`; returns the open sockets. */
-function acceptRealtime(server: TestServer): Set<Duplex> {
+/** Sends frames to every connected app, numbering each after the last. */
+function pushTo(peers: ReadonlySet<TestSocket>): CommunityServer['push'] {
+  let seq = 0;
+  return (frame) => {
+    seq += 1;
+    for (const peer of peers) {
+      peer.send(JSON.stringify({ ...frame, seq }));
+    }
+  };
+}
+
+/** History pages and read marks: `/api/v1/channels/{id}/messages` and `.../read`. */
+function matchChannelRoute(url: URL, method: string): Route | undefined {
+  const [, id, action] = url.pathname.match(/^\/api\/v1\/channels\/(\d+)\/(messages|read)$/) ?? [];
+  if (action === 'read' && method === 'PUT') {
+    return (_url, _request, response) => replyEmpty(response);
+  }
+  if (action !== 'messages' || method !== 'GET') {
+    return undefined;
+  }
+  return (_url, _request, response) => {
+    const page = historyPage(Number(id), url.searchParams);
+    if (page) {
+      reply(response, 200, page);
+    } else {
+      reply(response, 404, { error: 'not_found', message: '' });
+    }
+  };
+}
+
+/** Answers each realtime `hello` with `ready`; returns the open sockets and their peers. */
+function acceptRealtime(server: TestServer) {
   const upgraded = new Set<Duplex>();
+  const peers = new Set<TestSocket>();
   server.http.on('upgrade', (request, socket) => {
     upgraded.add(socket);
-    socket.on('close', () => upgraded.delete(socket));
-    acceptWebSocket(request, socket, (text, client) => {
+    const peer = acceptWebSocket(request, socket, (text, client) => {
       if ((JSON.parse(text) as { type?: string }).type === 'hello') {
         const cursor = { epoch: 'fixture', seq: 0 };
-        const { me: member, online } = COMMUNITY;
-        client.send(JSON.stringify({ type: 'ready', member, online, cursor, resumed: false }));
+        const { me: member, online, presences } = COMMUNITY;
+        const ready = { type: 'ready', member, online, presences, cursor, resumed: false };
+        client.send(JSON.stringify(ready));
+        peers.add(client);
       }
     });
+    socket.on('close', () => {
+      upgraded.delete(socket);
+      peers.delete(peer);
+    });
   });
-  return upgraded;
+  return { upgraded, peers };
 }

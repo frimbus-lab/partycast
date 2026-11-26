@@ -7,10 +7,11 @@ import { ServerConnection } from './server-connection';
 import { ServerConnections } from './server-connections';
 import { TYPING_TTL_MS } from './server-state';
 
+// Ids are positive (chat.md), but the schema allows 0, so every id here is fixed.
 const snapshot = {
   members: buildList('Member', 2).map((member, index) => ({ ...member, id: index + 1 })),
-  channels: [build('Channel', { id: 1, position: 0 })],
-  readStates: [build('ReadState', { channelId: 1 })],
+  channels: [build('Channel', { id: 1, position: 0, lastMessageId: 5 })],
+  readStates: [build('ReadState', { channelId: 1, lastReadId: 3 })],
 };
 
 async function answerSnapshot(answer: ReturnType<typeof setup>['answer']) {

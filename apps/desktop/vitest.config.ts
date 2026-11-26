@@ -41,7 +41,7 @@ export default defineConfig({
         '**/*.d.ts',
       ],
       reporter: ['text', 'html'],
-      thresholds: { lines: 94, branches: 93, functions: 94, statements: 94 },
+      thresholds: { lines: 95, branches: 93, functions: 95, statements: 95 },
     },
   },
 });

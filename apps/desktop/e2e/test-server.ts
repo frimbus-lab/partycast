@@ -32,6 +32,8 @@ export interface TestServerOptions {
   };
   /** Extra routes by path; discovery and sign-in are built in. */
   readonly routes?: Readonly<Record<string, Route>>;
+  /** Routes for paths with parameters, tried when no exact path matches. */
+  readonly match?: (url: URL, method: string) => Route | undefined;
   /** Listens on this port, e.g. to come back on the same origin with a new key. */
   readonly port?: number;
   /** The server key's 32-byte seed; random by default. A fixed one fixes the fingerprint. */
@@ -61,7 +63,11 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
   const routes = { ...signInRoutes(identity, options), ...options.routes };
   const http = createServer((request, response) => {
     const url = new URL(request.url ?? '/', identity.origin);
-    const route = request.method === 'OPTIONS' ? preflight : (routes[url.pathname] ?? notFound);
+    const method = request.method ?? 'GET';
+    const route =
+      method === 'OPTIONS'
+        ? preflight
+        : (routes[url.pathname] ?? options.match?.(url, method) ?? notFound);
     Promise.resolve(route(url, request, response)).catch(() => reply(response, 500, {}));
   });
   await new Promise<void>((resolve) => http.listen(options.port ?? 0, '127.0.0.1', resolve));
@@ -146,6 +152,11 @@ export function body(request: IncomingMessage): Promise<string> {
     request.on('end', () => resolve(text));
     request.on('error', reject);
   });
+}
+
+export function replyEmpty(response: ServerResponse): void {
+  response.writeHead(204, { 'access-control-allow-origin': '*' });
+  response.end();
 }
 
 export function reply(response: ServerResponse, status: number, value: unknown): void {
