@@ -28,7 +28,7 @@ pub struct Database {
 
 impl Database {
     /// Opens or creates `<data_dir>/partycast.db` and applies pending migrations.
-    /// A new data directory is created readable only by its owner.
+    /// A new data directory and the database are readable only by their owner.
     ///
     /// # Errors
     /// Fails if the file cannot be opened, a migration fails, or the database
@@ -37,6 +37,7 @@ impl Database {
         crate::keys::create_private_dir(data_dir)
             .with_context(|| format!("cannot create {}", data_dir.display()))?;
         let path = data_dir.join(FILE_NAME);
+        make_private(&path).with_context(|| format!("cannot create {}", path.display()))?;
         let mut connection =
             Connection::open(&path).with_context(|| format!("cannot open {}", path.display()))?;
         configure(&connection)?;
@@ -86,6 +87,27 @@ pub fn unix_time() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+}
+
+/// Creates the database file owner-only before SQLite opens it, and makes an
+/// existing one owner-only. SQLite gives the write-ahead log and shared-memory
+/// files the database file's mode, so they follow.
+#[cfg(unix)]
+fn make_private(path: &Path) -> std::io::Result<()> {
+    use std::fs::{OpenOptions, Permissions, set_permissions};
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(path)?;
+    set_permissions(path, Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+fn make_private(_path: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 fn configure(connection: &Connection) -> anyhow::Result<()> {
@@ -151,6 +173,42 @@ mod tests {
             .query_row("SELECT count(*) FROM members", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 1);
+    }
+
+    #[cfg(unix)]
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_database_and_its_log_are_private_to_their_owner() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(dir.path()).unwrap();
+        for name in ["partycast.db", "partycast.db-wal", "partycast.db-shm"] {
+            assert_eq!(mode(&dir.path().join(name)), 0o600, "{name}");
+        }
+        drop(db);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_existing_database_becomes_private_and_keeps_its_data() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        drop(Database::open(dir.path()).unwrap());
+        let path = dir.path().join(FILE_NAME);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let db = Database::open(dir.path()).unwrap();
+        assert_eq!(mode(&path), 0o600);
+        let version: u32 = db
+            .connection
+            .lock()
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(usize::try_from(version).unwrap(), MIGRATIONS.len());
     }
 
     #[test]
