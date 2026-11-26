@@ -98,10 +98,12 @@ TypeScript:
 - End-to-end tests (`mise run test:desktop`) launch the production build with
   Playwright, each with its own temporary `--user-data-dir`, so they never
   touch a real profile.
-- Visual scenarios (`apps/desktop/e2e/visual.spec.ts`, also part of
-  `mise run test:desktop`) screenshot first run, joining, failures and the
-  shell in both themes and both languages, against a test community with
-  fixed data and key; its origin is masked, since its port varies. Baselines live
+- Visual scenarios (`apps/desktop/e2e/*visual.spec.ts`, also part of
+  `mise run test:desktop`) screenshot first run, joining, failures, the
+  shell, chat and its message actions in both themes and both languages, against a test community with
+  fixed data and key; its origin is masked, since its port varies. Emoji come
+  from the system's colour emoji font, Noto Color Emoji on Linux
+  (`fonts-noto-color-emoji`), which the suites check for first. Baselines live
   in `apps/desktop/e2e/__screenshots__` and are rendered on Linux, as in CI;
   other platforms skip them. After an intended visual change, run
   `xvfb-run -a mise run test:desktop-visual -- --update-snapshots`, review

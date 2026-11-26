@@ -1,0 +1,134 @@
+// Visual scenarios of the message actions and keyboard features, in both themes and both
+// languages, against the test community: a message's toolbar, the reply bar, the
+// reaction picker, mention suggestions, the quick switcher, a channel's notification
+// settings and the shortcut sheet. Rendering is fixed as in visual.spec.ts.
+
+import { expect, type Page, test } from '@playwright/test';
+
+import { type CommunityServer, startCommunityServer } from './community-server';
+import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
+import {
+  applyScenario,
+  RENDERING,
+  requireEmojiFont,
+  SEED,
+  scenarios,
+  screenshotter,
+} from './visual-support';
+
+test.skip(process.platform !== 'linux', 'baselines are rendered on Linux');
+
+process.env.TZ = 'UTC';
+
+/** The first button of the native join question. */
+const JOIN = 0;
+
+let server: CommunityServer;
+let profile: string;
+
+test.beforeAll(requireEmojiFont);
+
+test.beforeEach(async () => {
+  server = await startCommunityServer({ seed: SEED });
+  profile = await temporaryProfile();
+});
+
+test.afterEach(async () => {
+  await server.close();
+  await removeProfile(profile);
+});
+
+const labels = {
+  en: {
+    continue: 'Continue',
+    link: 'Invitation link',
+    nickname: 'Your nickname',
+    join: 'Join server',
+    reply: 'Reply',
+    react: 'Add reaction',
+    composer: 'Message #general',
+    switcher: 'Channel or server',
+  },
+  'pt-BR': {
+    continue: 'Continuar',
+    link: 'Link de convite',
+    nickname: 'Seu apelido',
+    join: 'Entrar no servidor',
+    reply: 'Responder',
+    react: 'Adicionar reação',
+    composer: 'Mensagem em #general',
+    switcher: 'Canal ou servidor',
+  },
+} as const;
+
+type Labels = (typeof labels)[keyof typeof labels];
+type Shot = ReturnType<typeof screenshotter>;
+
+for (const scenario of scenarios) {
+  test(`message actions and keyboard features (${scenario.theme}, ${scenario.locale})`, async () => {
+    await withApp(
+      profile,
+      async (page, app) => {
+        const ui = labels[scenario.locale];
+        await applyScenario(page, scenario);
+        // Pasted, not opened with the app: the reload above could drop an opened link.
+        await page.getByRole('button', { name: ui.continue }).click();
+        await page.getByLabel(ui.link).fill(server.link());
+        await page.getByRole('button', { name: ui.continue }).click();
+        await answerDialogs(app, JOIN);
+        await page.getByLabel(ui.nickname).fill('Ana');
+        await page.getByRole('button', { name: ui.join }).click();
+        await expect(page.locator('.message')).toHaveCount(11);
+        const shot = screenshotter(page, scenario);
+        await messageActions(page, ui, shot);
+        await composing(page, ui, shot);
+        await keyboard(page, ui, shot);
+      },
+      RENDERING,
+    );
+  });
+}
+
+/** A message's toolbar on hover, and the reaction picker. */
+async function messageActions(page: Page, ui: Labels, shot: Shot): Promise<void> {
+  const message = page.locator('[data-key="message-36"]');
+  await message.hover();
+  await expect(message.getByRole('toolbar')).toBeVisible();
+  await shot('message-actions', { hover: true });
+  await message.getByRole('toolbar').getByRole('button', { name: ui.react }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await shot('reaction-picker');
+  await page.keyboard.press('Escape');
+}
+
+/** The reply bar, and mention suggestions. */
+async function composing(page: Page, ui: Labels, shot: Shot): Promise<void> {
+  const message = page.locator('[data-key="message-37"]');
+  await message.hover();
+  await message.getByRole('toolbar').getByRole('button', { name: ui.reply }).click();
+  const composer = page.getByRole('textbox', { name: ui.composer });
+  await composer.fill('Same map works for me');
+  await shot('reply-bar');
+  await composer.press('Escape');
+  await composer.fill('see you there @');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await shot('mention-autocomplete');
+  await composer.press('Escape');
+  await composer.fill('');
+}
+
+/** The quick switcher, a channel's notification settings and the shortcut sheet. */
+async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
+  await page.keyboard.press('Control+K');
+  await page.getByRole('combobox', { name: ui.switcher }).fill('g');
+  await shot('quick-switcher');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^game-night/ }).click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await shot('notification-settings');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await shot('shortcut-sheet');
+  await page.keyboard.press('Escape');
+}

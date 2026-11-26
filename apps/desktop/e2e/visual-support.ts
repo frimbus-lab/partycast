@@ -1,0 +1,65 @@
+// Shared by the visual suites: the fixed rendering, the four scenarios (two themes, two
+// languages), and screenshots named for them. CONTRIBUTING.md says how baselines are made.
+
+import { execFileSync } from 'node:child_process';
+
+import { expect, type Page } from '@playwright/test';
+
+export const SEED = new Uint8Array(32).fill(7);
+
+/**
+ * Fixed rendering: one device pixel per CSS pixel and no LCD subpixel text. No keyring,
+ * as on CI, so the unencrypted-identity banner shows on every machine.
+ */
+export const RENDERING = [
+  '--force-device-scale-factor=1',
+  '--disable-lcd-text',
+  '--password-store=basic',
+];
+
+export const scenarios = [
+  { theme: 'dark', locale: 'en' },
+  { theme: 'light', locale: 'en' },
+  { theme: 'dark', locale: 'pt-BR' },
+  { theme: 'light', locale: 'pt-BR' },
+] as const;
+
+export type VisualScenario = (typeof scenarios)[number];
+
+/**
+ * The baselines show emoji from the system's colour emoji font, as the app does (see
+ * `--font-emoji` in tokens.css): on Linux, Noto Color Emoji. Without it, Chromium would
+ * draw other glyphs and every chat baseline would differ, so the suite says so first.
+ */
+export function requireEmojiFont(): void {
+  const family = execFileSync('fc-match', ['-f', '%{family}', 'emoji'], { encoding: 'utf8' });
+  expect(
+    family,
+    'install Noto Color Emoji (fonts-noto-color-emoji) to compare baselines',
+  ).toContain('Noto Color Emoji');
+}
+
+/** Applies the scenario's theme and language, saved as the app saves them. */
+export async function applyScenario(page: Page, { theme, locale }: VisualScenario): Promise<void> {
+  await page.evaluate(
+    (value) => localStorage.setItem('partycast.preferences', JSON.stringify(value)),
+    { theme, locale },
+  );
+  await page.reload();
+}
+
+/**
+ * A screenshot named for the scenario, with the origin (whose port varies) masked. The
+ * pointer rests in a corner first, unless the scenario shows a hover.
+ */
+export function screenshotter(page: Page, { theme, locale }: VisualScenario) {
+  return async (name: string, options: { hover?: boolean } = {}) => {
+    if (!options.hover) {
+      await page.mouse.move(0, 0);
+    }
+    await expect(page).toHaveScreenshot(`${name}-${theme}-${locale}.png`, {
+      mask: [page.locator('.origin')],
+      maskColor: '#8a80a8',
+    });
+  };
+}

@@ -11,31 +11,27 @@ import { type ElectronApplication, expect, type Page, test } from '@playwright/t
 
 import { type CommunityServer, startCommunityServer } from './community-server';
 import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
+import {
+  applyScenario,
+  RENDERING,
+  requireEmojiFont,
+  SEED,
+  scenarios,
+  screenshotter,
+} from './visual-support';
 
 test.skip(process.platform !== 'linux', 'baselines are rendered on Linux');
 
 // The app inherits the time zone, so message times and day dividers are the same anywhere.
 process.env.TZ = 'UTC';
 
-const SEED = new Uint8Array(32).fill(7);
 const REINSTALLED_SEED = new Uint8Array(32).fill(9);
 const JOIN = 0;
 const CANCEL = 1;
-/**
- * Fixed rendering: one device pixel per CSS pixel and no LCD subpixel text. No keyring,
- * as on CI, so the unencrypted-identity banner shows on every machine.
- */
-const RENDERING = ['--force-device-scale-factor=1', '--disable-lcd-text', '--password-store=basic'];
-
-const scenarios = [
-  { theme: 'dark', locale: 'en' },
-  { theme: 'light', locale: 'en' },
-  { theme: 'dark', locale: 'pt-BR' },
-  { theme: 'light', locale: 'pt-BR' },
-] as const;
-
 let server: CommunityServer;
 let profile: string;
+
+test.beforeAll(requireEmojiFont);
 
 test.beforeEach(async () => {
   server = await startCommunityServer({ seed: SEED });
@@ -62,20 +58,13 @@ for (const { theme, locale } of scenarios) {
     await withApp(
       profile,
       async (page, app) => {
-        await page.evaluate(
-          (value) => localStorage.setItem('partycast.preferences', JSON.stringify(value)),
-          { theme, locale },
-        );
-        await page.reload();
-        const shot = async (name: string) => {
-          // No hover state: the pointer rests in a corner of the window.
-          await page.mouse.move(0, 0);
-          await expect(page).toHaveScreenshot(`${name}-${theme}-${locale}.png`, {
-            mask: [page.locator('.origin')],
-            maskColor: '#8a80a8',
-          });
+        await applyScenario(page, { theme, locale });
+        const scenario = {
+          page,
+          app,
+          ui: labels[locale],
+          shot: screenshotter(page, { theme, locale }),
         };
-        const scenario = { page, app, ui: labels[locale], shot };
         await firstRun(scenario);
         await join(scenario);
         await chat(scenario);
