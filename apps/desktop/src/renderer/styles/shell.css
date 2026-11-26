@@ -43,9 +43,8 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-raised);
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  font-weight: 800;
+  font-size: 1.125rem;
+  font-weight: 700;
   cursor: pointer;
   transition:
     border-color var(--duration),
@@ -79,7 +78,7 @@
   border-style: dashed;
   background: transparent;
   color: var(--color-accent-ink);
-  font-family: var(--font-body);
+  font-size: 1.375rem;
   font-weight: 400;
 }
 
@@ -107,10 +106,9 @@
 }
 
 .sidebar__title {
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 

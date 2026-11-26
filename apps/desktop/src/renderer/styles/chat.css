@@ -50,10 +50,9 @@
 .chat__notice--start {
   margin-bottom: var(--space-2);
   color: var(--color-ink);
-  font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .chat__placeholder {
@@ -67,10 +66,10 @@
 
 .chat__empty-title {
   color: var(--color-ink);
-  font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 /* Day and unread dividers: a rule with a label on it. */
@@ -227,6 +226,13 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
   cursor: pointer;
+}
+
+/* Nothing to send yet: the button recedes until there is. */
+.composer__send:disabled {
+  background: var(--color-raised);
+  color: var(--color-ink-muted);
+  cursor: default;
 }
 
 .composer__counter,

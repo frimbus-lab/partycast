@@ -1,11 +1,13 @@
 import { build } from '@partycast/testing';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { I18nContext } from '../i18n/context';
 import { createTranslator, type Locale } from '../i18n/translate';
+import { inProcessHighlighting } from '../test-support/highlighting';
 import { type Formatting, FormattingContext } from './formatting';
 import { MessageText } from './MessageText';
+import { HighlightingContext } from './useHighlight';
 
 const NOW = Date.UTC(2026, 10, 26, 12, 0, 0);
 
@@ -21,7 +23,9 @@ function show(content: string, options: { mentions?: number[]; locale?: Locale }
   const view = render(
     <I18nContext value={createTranslator(options.locale ?? 'en')}>
       <FormattingContext value={formatting}>
-        <MessageText message={message} />
+        <HighlightingContext value={inProcessHighlighting()}>
+          <MessageText message={message} />
+        </HighlightingContext>
       </FormattingContext>
     </I18nContext>,
   );
@@ -49,6 +53,43 @@ describe('MessageText', () => {
     const block = container.querySelector('pre.md-pre');
     expect(block?.getAttribute('data-language')).toBe('ts');
     expect(block?.textContent).toBe('const a = 1;');
+  });
+
+  it('colours a code block in a language it knows, with token spans only', async () => {
+    const { container } = show('```Ruby\ndef hi # greet\n  "hi".upcase\nend\n```');
+    const block = container.querySelector('pre.md-pre');
+    expect(block?.getAttribute('data-language')).toBe('Ruby');
+    await waitFor(() => expect(block?.getAttribute('data-highlight')).toBe('done'));
+    expect(block?.textContent).toBe('def hi # greet\n  "hi".upcase\nend');
+    const tokens = [...(block?.querySelectorAll('span') ?? [])];
+    expect(tokens.map((span) => [span.className, span.textContent])).toEqual(
+      expect.arrayContaining([
+        ['hljs-keyword', 'def'],
+        ['hljs-comment', '# greet'],
+        ['hljs-string', '"hi"'],
+      ]),
+    );
+    expect(tokens.every((span) => /^hljs-[\w-]+( hljs-[\w-]+)*$/.test(span.className))).toBe(true);
+  });
+
+  it('shows code in a language it does not know plain, with its label', async () => {
+    const { container } = show('```brainfuck\n+[>+<-]\n```\n```\nno language\n```');
+    const [unknown, bare] = container.querySelectorAll('pre.md-pre');
+    await waitFor(() => expect(unknown?.getAttribute('data-highlight')).toBe('plain'));
+    expect(unknown?.getAttribute('data-language')).toBe('brainfuck');
+    expect(unknown?.querySelector('span')).toBeNull();
+    expect(unknown?.textContent).toBe('+[>+<-]');
+    expect(bare?.hasAttribute('data-highlight')).toBe(false);
+    expect(bare?.textContent).toBe('no language');
+  });
+
+  it('never interprets highlighted HTML code', async () => {
+    const code = '<img src=x onerror=alert(1)><script>alert(2)</script>';
+    const { container } = show(`\`\`\`html\n${code}\n\`\`\``);
+    const block = container.querySelector('pre');
+    await waitFor(() => expect(block?.getAttribute('data-highlight')).toBe('done'));
+    expect(container.querySelector('img, script')).toBeNull();
+    expect(block?.textContent).toBe(code);
   });
 
   it('shows mentions by current nickname, the reader’s own highlighted, with a fallback', () => {

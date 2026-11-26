@@ -80,11 +80,10 @@ textarea {
 }
 
 .display-title {
-  font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 /* Headings take focus when their screen appears; that move is not drawn as a ring. */
@@ -312,9 +311,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   height: 2rem;
   border-radius: var(--radius-sm);
   background: var(--color-raised);
-  font-family: var(--font-display);
   font-size: var(--text-md);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* The developer-only stream check (#/dev/stream-check). */

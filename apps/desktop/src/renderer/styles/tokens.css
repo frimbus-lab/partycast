@@ -1,8 +1,8 @@
 /*
  * Design tokens. The direction is "after hours": an aubergine room lit by one warm
- * marquee amber, with the invitation drawn as an admission ticket. Big Shoulders (a
- * condensed signage face) is used sparingly for names; Atkinson Hyperlegible Next, made
- * for low-vision readers, carries everything else. Both are bundled (SIL OFL 1.1).
+ * marquee amber, with the invitation drawn as an admission ticket. One family carries
+ * all text, as in Discord: Figtree, a friendly geometric sans close to Discord's gg sans,
+ * bundled under the SIL OFL 1.1. Weight, not a second face, sets names and headings apart.
  * Text pairs meet WCAG AA; styles/contrast.test.ts checks them.
  */
 
@@ -32,6 +32,17 @@
   --color-mention-surface: #41321a;
   --color-mention-message: #2a2330;
   --color-highlight-surface: #2a3140;
+  /* Syntax colours in code blocks, each AA on the code surface. */
+  --color-code-keyword: #e79cf7;
+  --color-code-string: #9ad98f;
+  --color-code-number: #f5b866;
+  --color-code-comment: #9d94b5;
+  --color-code-title: #86c7ff;
+  --color-code-type: #6fd6d0;
+  --color-code-attribute: #ffa58f;
+  --color-code-meta: #c3b2ff;
+  --color-code-addition: #7fdc9a;
+  --color-code-deletion: #ff9486;
   /* The "new messages" pill: the marquee amber at night, a quiet tint by day. */
   --color-pill: #f5b841;
   --color-on-pill: #1d1404;
@@ -62,6 +73,16 @@
   --color-mention-surface: #fbeacb;
   --color-mention-message: #fdf5e6;
   --color-highlight-surface: #e3eefa;
+  --color-code-keyword: #8b2aa8;
+  --color-code-string: #2c6a1c;
+  --color-code-number: #8f4a00;
+  --color-code-comment: #615875;
+  --color-code-title: #0b57a4;
+  --color-code-type: #0d6660;
+  --color-code-attribute: #a3311d;
+  --color-code-meta: #5a47a3;
+  --color-code-addition: #1c6a32;
+  --color-code-deletion: #ad2a1f;
   --color-pill: #fbeacb;
   --color-on-pill: #6b4300;
   /* Light keeps crisp edges instead of a glow. */
@@ -70,14 +91,13 @@
 }
 
 :root {
-  --font-display: "Big Shoulders Variable", "Arial Narrow", sans-serif;
   /*
    * Emoji come from the system's colour emoji font. Bundling one was weighed: Noto Color
    * Emoji is OFL, but its web package is about 25 MB, more than the rest of the renderer;
    * every supported system ships a colour emoji font, and people expect their own.
    */
   --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla";
-  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif, var(--font-emoji);
+  --font-body: "Figtree Variable", system-ui, sans-serif, var(--font-emoji);
   /* The system's own monospace face; nothing is downloaded (ADR 0008). */
   --font-mono:
     ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -87,7 +107,7 @@
   --text-md: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 2rem;
-  --text-display: clamp(2.5rem, 4.5vw, 3.75rem);
+  --text-display: clamp(2.25rem, 3.5vw, 3rem);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

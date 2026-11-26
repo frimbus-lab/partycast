@@ -7,6 +7,7 @@ import type { DesktopApi } from '../../shared/api';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
 import type { Clock } from '../connection/ports';
+import type { Highlighting } from '../markdown/useHighlight';
 import type { Navigation } from '../navigation/navigation';
 import type { NotificationSettingsClient } from '../notifications/settings-client';
 import type { PreferencesStore } from '../preferences/preferences';
@@ -26,6 +27,8 @@ export interface Services {
   readonly navigation: Navigation;
   /** This device's notification levels and mutes, stored by the main process. */
   readonly notificationSettings: NotificationSettingsClient;
+  /** Syntax colours for code blocks, worked out off the main thread. */
+  readonly highlighting: Highlighting;
   /** The operating system's preferred languages, e.g. `navigator.languages`. */
   readonly systemLanguages: readonly string[];
 }

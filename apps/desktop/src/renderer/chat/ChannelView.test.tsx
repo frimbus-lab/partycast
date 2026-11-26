@@ -101,12 +101,39 @@ describe('sending', () => {
     expect(screen.queryByText('rejected')).toBeNull();
   });
 
+  it('ignores sending an empty or blank message, with Send disabled', async () => {
+    const { api } = await connectChat({ messages: [chatMessage(1)] });
+    const send = () => screen.getByRole('button', { name: 'Send' });
+    expect(send()).toHaveProperty('disabled', true);
+    enter();
+    type(' \n\t ');
+    expect(send()).toHaveProperty('disabled', true);
+    enter();
+    fireEvent.submit(composer());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(composer()).toHaveProperty('value', ' \n\t ');
+    expect(composer().getAttribute('aria-invalid')).toBe('false');
+    type(' hi');
+    expect(send()).toHaveProperty('disabled', false);
+    expect(sends(api.requests)).toHaveLength(0);
+  });
+
+  it('returns focus to the composer after sending with the Send button', async () => {
+    const { api } = await connectChat({ messages: [chatMessage(1)] });
+    const send = screen.getByRole('button', { name: 'Send' });
+    type('hi');
+    send.focus();
+    fireEvent.click(send);
+    expect(composer()).toHaveProperty('value', '');
+    expect(send).toHaveProperty('disabled', true);
+    expect(document.activeElement).toBe(composer());
+    await settle();
+    expect(sends(api.requests)).toHaveLength(1);
+  });
+
   it('explains what the server would refuse, and counts down near the limit', async () => {
     const { api } = await connectChat({ messages: [chatMessage(1)], locale: 'pt-BR' });
     const box = () => screen.getByRole('textbox', { name: 'Mensagem em #general' });
-    fireEvent.change(box(), { target: { value: '   ' } });
-    fireEvent.keyDown(box(), { key: 'Enter' });
-    expect(screen.getByRole('alert').textContent).toBe('Escreva uma mensagem primeiro.');
     fireEvent.change(box(), { target: { value: 'a'.repeat(MAX_MESSAGE_LENGTH - 1) } });
     expect(screen.getByText('Resta 1 caractere')).toBeDefined();
     fireEvent.change(box(), { target: { value: 'a'.repeat(MAX_MESSAGE_LENGTH + 2) } });

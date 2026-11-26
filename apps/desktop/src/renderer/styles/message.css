@@ -63,7 +63,7 @@
 
 .message__author {
   overflow: hidden;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -155,7 +155,7 @@
 
 .reply__author {
   flex: none;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .reply__text {
@@ -244,6 +244,80 @@
   font-family: var(--font-body);
   font-size: var(--text-xs);
   content: attr(data-language);
+}
+
+/* Syntax colours from highlight.js token classes (markdown/highlight.ts). */
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag {
+  color: var(--color-code-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-char,
+.hljs-template-tag {
+  color: var(--color-code-string);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link {
+  color: var(--color-code-number);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--color-code-comment);
+  font-style: italic;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-name {
+  color: var(--color-code-title);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-class {
+  color: var(--color-code-type);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--color-code-attribute);
+}
+
+.hljs-meta {
+  color: var(--color-code-meta);
+}
+
+.hljs-addition {
+  color: var(--color-code-addition);
+}
+
+.hljs-deletion {
+  color: var(--color-code-deletion);
+}
+
+.hljs-section,
+.hljs-strong {
+  font-weight: 700;
+}
+
+.hljs-emphasis {
+  font-style: italic;
 }
 
 .link {

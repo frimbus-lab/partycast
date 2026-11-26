@@ -16,5 +16,7 @@ export default defineConfig({
   renderer: {
     plugins: [react()],
     build: { minify: true },
+    // The highlighting worker (markdown/highlight-worker.ts) is an ES module.
+    worker: { format: 'es' },
   },
 });

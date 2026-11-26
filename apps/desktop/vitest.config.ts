@@ -38,6 +38,7 @@ export default defineConfig({
         'src/renderer/test-support/**',
         'src/preload/**',
         'src/renderer/main.tsx',
+        'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         'src/renderer/test-setup.ts',
         '**/*.d.ts',
       ],

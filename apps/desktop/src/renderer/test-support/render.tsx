@@ -17,6 +17,7 @@ import { PreferencesStore } from '../preferences/preferences';
 import { ServerConnections } from '../store/server-connections';
 import { type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
+import { inProcessHighlighting } from './highlighting';
 import { FakeSockets } from './sockets';
 
 export const ORIGIN = 'https://amigos.example.com';
@@ -60,6 +61,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     drafts: new DraftStore(),
     navigation: new Navigation(),
     notificationSettings: new NotificationSettingsClient(bridge.notifications),
+    highlighting: inProcessHighlighting(),
     systemLanguages: [locale],
   };
 }

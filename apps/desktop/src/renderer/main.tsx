@@ -1,5 +1,5 @@
-import '@fontsource-variable/atkinson-hyperlegible-next';
-import '@fontsource-variable/big-shoulders';
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/figtree/wght-italic.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/join.css';
@@ -17,6 +17,7 @@ import type { Services } from './app/services';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
 import { browserClock, browserPorts } from './connection/browser';
+import { browserHighlighting } from './markdown/browser-highlighting';
 import { Navigation } from './navigation/navigation';
 import { NotificationSettingsClient } from './notifications/settings-client';
 import { PreferencesStore } from './preferences/preferences';
@@ -36,6 +37,7 @@ const services: Services = {
   drafts: new DraftStore(),
   navigation: new Navigation(),
   notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
+  highlighting: browserHighlighting(browserClock),
   systemLanguages: navigator.languages,
 };
 

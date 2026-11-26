@@ -40,7 +40,7 @@ const general: FixtureMessage[] = [
     id: 33,
     authorId: 4,
     content:
-      'Server config for tonight:\n```toml\n[server]\nmax_players = 8\nmap = "de_dust2"\n```',
+      'Server config for tonight:\n```toml\n[server]\n# friday only\nmax_players = 8\nmap = "de_dust2"\n```',
     createdAt: at(DAY_ONE, 21, 15),
   },
   {

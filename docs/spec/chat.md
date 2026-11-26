@@ -170,7 +170,10 @@ these rules that applies at a line wins:
    language name (1 to 32 ASCII letters, digits or `+#._-`, with spaces or
    tabs around it), up to the next line that is three backticks followed
    only by spaces or tabs. The lines between are `code`, verbatim, joined
-   with line feeds. Without a closing line, the opening line is text.
+   with line feeds. Without a closing line, the opening line is text. The
+   language name is a hint for presentation: a client MAY colour the code
+   by it, and MUST show the code unchanged, plain where it does not know
+   the language or does not colour it.
 2. **Quote:** consecutive lines that begin with `> `, or are just `>`,
    without that prefix. Quotes do not nest, and contain no code blocks.
 3. **Paragraph:** consecutive other lines, blank ones included.

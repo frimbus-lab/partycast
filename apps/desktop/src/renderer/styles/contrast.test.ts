@@ -53,6 +53,19 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-pill', 'pill'],
   ['accent-ink', 'mention-message'],
   ['live', 'stage'],
+  // Syntax colours in code blocks (message.css).
+  ...[
+    'keyword',
+    'string',
+    'number',
+    'comment',
+    'title',
+    'type',
+    'attribute',
+    'meta',
+    'addition',
+    'deletion',
+  ].map((token): [string, string] => [`code-${token}`, 'code-surface']),
 ];
 
 /**

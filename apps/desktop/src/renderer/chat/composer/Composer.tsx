@@ -39,7 +39,7 @@ export function Composer() {
         {...mentionField(composer.mentions)}
         onKeyDown={composer.keyDown}
       />
-      <SendButton label={t('chat.send')} />
+      <SendButton label={t('chat.send')} disabled={composer.blank} />
       <ComposerNotes ids={ids} composer={composer} />
     </form>
   );
@@ -73,9 +73,15 @@ function ComposerNotes({
   );
 }
 
-function SendButton({ label }: { label: string }) {
+function SendButton({ label, disabled }: { label: string; disabled: boolean }) {
   return (
-    <button type="submit" className="composer__send" aria-label={label} title={label}>
+    <button
+      type="submit"
+      className="composer__send"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+    >
       <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
         <path
           d="M2 8h11M9 4l4 4-4 4"

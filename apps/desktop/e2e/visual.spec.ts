@@ -108,9 +108,9 @@ async function join({ page, app, ui, shot }: Scenario): Promise<void> {
 }
 
 /**
- * The conversation in #general with two people typing and a spoiler revealed, the busy
- * #game-night opened at its unread divider and then read down to the "new messages"
- * pill, and an empty channel.
+ * The conversation in #general with two people typing and a spoiler revealed, then
+ * scrolled up to its highlighted code block, the busy #game-night opened at its unread
+ * divider and then read down to the "new messages" pill, and an empty channel.
  */
 async function chat({ page, ui, shot }: Scenario): Promise<void> {
   // Typing indicators last 6 seconds; keep them coming while the screenshot settles.
@@ -126,6 +126,10 @@ async function chat({ page, ui, shot }: Scenario): Promise<void> {
     await page.getByRole('button', { name: ui.spoiler }).last().click();
     await expect(page.locator('.spoiler--revealed')).toHaveText('the host wins again');
     await shot('chat-typing-spoiler');
+    const code = page.locator('[data-key="message-33"] pre[data-language="toml"]');
+    await code.scrollIntoViewIfNeeded();
+    await expect(code.locator('.hljs-section')).toHaveText('[server]');
+    await shot('chat-code');
   } finally {
     clearInterval(repeat);
   }

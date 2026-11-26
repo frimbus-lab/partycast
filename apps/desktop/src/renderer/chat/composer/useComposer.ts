@@ -1,5 +1,5 @@
 // The composer's text and what happens to it: checking, sending, typing frames and the
-// countdown near the limit.
+// countdown near the limit. An empty or blank composer sends nothing, silently.
 
 import type { SendMessage } from '@partycast/protocol';
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
@@ -23,10 +23,7 @@ export function useComposer() {
   const check = checkMessage(content);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    setError(check.ok ? undefined : problemText(t, check));
-    if (check.ok) {
-      send(chat, content);
-    }
+    setError(submitted(chat, content, check, t));
   };
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) =>
     composerKey(event, { chat, mentions, submit });
@@ -35,6 +32,7 @@ export function useComposer() {
     error: error ?? refusedText(t, current),
     length: check.length,
     counter: counterText(t, check.length),
+    blank: isBlank(check),
     submit,
     keyDown,
     mentions,
@@ -52,6 +50,26 @@ function composerKey(
   } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
     on.submit(event);
   }
+}
+
+/**
+ * Sends valid content, or says why it cannot be sent. Sending nothing is not a mistake
+ * to explain: like Discord, a blank composer does nothing.
+ */
+function submitted(
+  chat: ChatModel,
+  content: string,
+  check: MessageCheck,
+  t: Translate,
+): string | undefined {
+  if (check.ok) {
+    send(chat, content);
+  }
+  return check.ok || isBlank(check) ? undefined : problemText(t, check);
+}
+
+function isBlank(check: MessageCheck): boolean {
+  return !check.ok && check.problem === 'blank';
 }
 
 /** Why the server refused the draft when it was last sent, if it did. */
@@ -105,7 +123,8 @@ function lastOwnMessage(chat: ChatModel): number | undefined {
 /**
  * Sends `content`, as a reply if one is being written to a message that still exists,
  * and empties the draft, returning to the present so the new message comes into view. A
- * message the server refuses as invalid comes back to the draft with the reason.
+ * message the server refuses as invalid comes back to the draft with the reason. Focus
+ * returns to the composer, as the Send button it may have been on is now disabled.
  */
 function send(chat: ChatModel, content: string): void {
   const sent = chat.draft.current;
@@ -118,6 +137,7 @@ function send(chat: ChatModel, content: string): void {
     }
   }
   chat.draft.update(() => emptyDraft);
+  chat.composer.current?.focus();
   chat.jumpToPresent();
   chat.outbox.send(body, (failure) => chat.draft.restore({ ...sent, failure }));
 }

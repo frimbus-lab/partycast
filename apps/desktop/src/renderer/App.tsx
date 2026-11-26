@@ -10,6 +10,7 @@ import { StreamCheck } from './dev/StreamCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
 import { createTranslator } from './i18n/translate';
+import { HighlightingContext } from './markdown/useHighlight';
 import { useBadge, useNotifications } from './notifications/useNotifications';
 import { usePreferences } from './store/hooks';
 
@@ -42,7 +43,9 @@ export function App({ services }: { services: Services }) {
   return (
     <ServicesContext value={services}>
       <I18nContext value={translator}>
-        {route === STREAM_CHECK_ROUTE ? <StreamCheckPage /> : <Root />}
+        <HighlightingContext value={services.highlighting}>
+          {route === STREAM_CHECK_ROUTE ? <StreamCheckPage /> : <Root />}
+        </HighlightingContext>
       </I18nContext>
     </ServicesContext>
   );

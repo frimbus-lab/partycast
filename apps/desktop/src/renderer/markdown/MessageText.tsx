@@ -4,6 +4,7 @@
 import type { MarkdownBlock, Message } from '@partycast/protocol';
 import { useMemo } from 'react';
 
+import { CodeBlock } from './CodeBlock';
 import { InlineNodes, type InlineScope } from './InlineNodes';
 import { parseMessage } from './parse';
 
@@ -38,10 +39,6 @@ function Block({ block, scope }: { block: MarkdownBlock; scope: InlineScope }) {
         </blockquote>
       );
     default:
-      return (
-        <pre className="md-pre" data-language={block.language}>
-          <code>{block.code}</code>
-        </pre>
-      );
+      return <CodeBlock code={block.code} language={block.language} />;
   }
 }
