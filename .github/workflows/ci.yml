@@ -1,9 +1,20 @@
 name: CI
 
+# Policy, for a CI budget of about $20 a month:
+# - Pull requests are the gate. Check (Linux) always runs; the other jobs run
+#   only when their paths change (scripts/ci-changes.sh), so a docs-only pull
+#   request runs Check alone. "All green" is the one required check.
+# - Windows is the main desktop target: Test and Desktop (Windows) gate pull
+#   requests too.
+# - main is not re-tested after merge; pull requests are rebased onto it first.
+#   Pushes to main build the Windows installer (desktop-build.yml); macOS and
+#   the Linux AppImage build nightly when main has changed (nightly.yml);
+#   mutation testing runs weekly (mutation.yml).
+# - Runners come from repository variables, defaulting to GitHub-hosted
+#   images: RUNNER_LINUX_HEAVY for the jobs that compile Rust (falling back to
+#   RUNNER_LINUX), RUNNER_LINUX for the rest, and RUNNER_WINDOWS.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +22,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -20,9 +31,39 @@ env:
   MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 jobs:
+  changes:
+    name: Changed paths
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.filter.outputs.test }}
+      smoke: ${{ steps.filter.outputs.smoke }}
+      api: ${{ steps.filter.outputs.api }}
+      image: ${{ steps.filter.outputs.image }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      desktop_server: ${{ steps.filter.outputs.desktop_server }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge base of the pull request's base and head.
+          fetch-depth: 0
+      # Outside a pull request (workflow_dispatch), every job runs.
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            scripts/ci-changes.sh "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            scripts/ci-changes.sh >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     name: Check (Linux)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +90,10 @@ jobs:
 
   smoke:
     name: Smoke (Linux)
-    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,7 +108,10 @@ jobs:
 
   image:
     name: Container image (Linux)
-    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +128,10 @@ jobs:
 
   api:
     name: API contract (Linux)
-    runs-on: ubuntu-24.04
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,17 +144,55 @@ jobs:
       # Schemathesis fuzzes a release server against docs/spec/openapi.json.
       - run: mise run test:api
 
-  # Windows and macOS run after merge and on demand, keeping pull request
-  # feedback fast; Linux covers every pull request.
-  cross-platform:
-    name: Test (${{ matrix.os }})
-    if: github.event_name != 'pull_request'
-    needs: check
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-15]
-    runs-on: ${{ matrix.os }}
+  desktop:
+    name: Desktop (Linux)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-linux-display.sh
+      - run: mise run test:electron-crypto
+      # No keyring on the runner: the app must report an unprotected seed.
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop
+        env:
+          PARTYCAST_EXPECT_SEED_PROTECTION: none
+
+  desktop-server:
+    name: Desktop with server (Linux)
+    needs: changes
+    if: needs.changes.outputs.desktop_server == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust node pnpm
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-linux-display.sh
+      # The production app joins a release server and uses the session from its renderer.
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-server
+
+  # Waits for Check, so a pull request that fails lint spends no Windows minutes.
+  windows-test:
+    name: Test (Windows)
+    needs: [changes, check]
+    if: needs.changes.outputs.test == 'true'
+    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,53 +206,13 @@ jobs:
       - run: mise run setup
       - run: mise run test
 
-  desktop:
-    name: Desktop (Linux)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
-        with:
-          install_args: node pnpm
-          cache: true
-      - run: pnpm install --frozen-lockfile
-      # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox uses.
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: mise run test:electron-crypto
-      # No keyring on the runner: the app must report an unprotected seed.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop
-        env:
-          PARTYCAST_EXPECT_SEED_PROTECTION: none
-
-  desktop-server:
-    name: Desktop with server (Linux)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
-        with:
-          install_args: rust node pnpm
-          cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: pnpm install --frozen-lockfile
-      # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox uses.
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # The production app joins a release server and uses the session from its renderer.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-server
-
-  desktop-cross-platform:
-    name: Desktop (${{ matrix.os }})
-    if: github.event_name != 'pull_request'
-    needs: desktop
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-15]
-    runs-on: ${{ matrix.os }}
+  # Waits for the Linux desktop suite, for the same reason.
+  windows-desktop:
+    name: Desktop (Windows)
+    needs: [changes, desktop]
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -178,3 +226,21 @@ jobs:
       - run: mise run test:desktop
         env:
           PARTYCAST_EXPECT_SEED_PROTECTION: os
+
+  # The one check branch protection requires. A skipped job passes; a failed
+  # or cancelled one fails. `always()` keeps it from being skipped, which
+  # branch protection would also count as passing.
+  all-green:
+    name: All green
+    if: always()
+    needs:
+      [changes, check, smoke, image, api, desktop, desktop-server, windows-test, windows-desktop]
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "Job results: $RESULTS"
+          test "$FAILED" = false

@@ -1,0 +1,129 @@
+name: Nightly
+
+# Policy: macOS and the Linux AppImage build once a night, and only when the
+# branch has commits the last successful nightly did not see; otherwise the
+# run ends after one short job. Starting it by hand follows the same rule
+# unless `force` is set. Pull requests gate on Linux and Windows (ci.yml), and
+# pushes to main build the Windows installer (desktop-build.yml). Runners come
+# from the RUNNER_LINUX and RUNNER_MACOS repository variables.
+on:
+  schedule:
+    - cron: "7 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run even if the last successful nightly saw this commit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  changes:
+    name: New commits
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      actions: read # to find the head commit of the last successful nightly
+    outputs:
+      run: ${{ steps.compare.outputs.run }}
+    steps:
+      - id: compare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          workflow="$(basename "${GITHUB_WORKFLOW_REF%%@*}")"
+          url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs"
+          last="$(curl -fsS --get "$url" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            --data-urlencode "branch=${GITHUB_REF_NAME}" \
+            --data-urlencode "status=success" \
+            --data-urlencode "per_page=1" |
+            python3 -I -c 'import json, sys; runs = json.load(sys.stdin)["workflow_runs"]; print(runs[0]["head_sha"] if runs else "")')"
+          echo "Last successful nightly: ${last:-none}; ${GITHUB_REF_NAME}: ${GITHUB_SHA}"
+          if [ "$FORCE" = true ] || [ "$last" != "$GITHUB_SHA" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing new since the last successful nightly."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # One job, not three: each job is billed in whole minutes and repeats the
+  # checkout and install, and macOS minutes cost ten times Linux ones.
+  macos:
+    name: macOS (Test, Desktop, Package)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ${{ vars.RUNNER_MACOS || 'macos-15' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Tests and packaging only; the linters run on Linux.
+          install_args: rust node pnpm aqua:nextest-rs/nextest/cargo-nextest
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: mise run setup
+      - name: Test
+        run: mise run test
+      - name: Desktop
+        run: |
+          mise run test:electron-crypto
+          mise run test:desktop
+        env:
+          PARTYCAST_EXPECT_SEED_PROTECTION: os
+      - name: Package
+        run: pnpm --filter @partycast/desktop package
+      # partycast-macos-<version>-<yyyymmdd>-<short sha>
+      - id: artifact
+        run: node scripts/ci-artifact-name.mjs macos --dated
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: apps/desktop/dist/*.dmg
+          if-no-files-found: error
+          # The next nightly with changes supersedes these.
+          retention-days: 7
+
+  linux-package:
+    name: Package (Linux)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @partycast/desktop package
+      # partycast-linux-<version>-<yyyymmdd>-<short sha>
+      - id: artifact
+        run: node scripts/ci-artifact-name.mjs linux --dated
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: apps/desktop/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 7

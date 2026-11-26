@@ -16,14 +16,14 @@ their devices remembered.
 
 ### Who owns what
 
-| The client owns (the user's home)                | The server owns (the broker)                         |
-| ------------------------------------------------ | ---------------------------------------------------- |
-| Device identity and the list of joined servers   | Membership, roles and permissions                    |
-| The default profile: nickname and picture        | The profile each member shows in that community      |
-| Per-server profile overrides                     | Channels, messages, reactions, read state, files     |
-| Appearance: theme, fonts, density, motion        | The community's name and structure                   |
-| Devices: microphone, speakers, camera, input mode | Voice rooms and who is in them                       |
-| Notifications, keybinds, language                | Audit log                                            |
+| The client owns (the user's home)                 | The server owns (the broker)                     |
+| ------------------------------------------------- | ------------------------------------------------ |
+| Device identity and the list of joined servers    | Membership, roles and permissions                |
+| The default profile: nickname and picture         | The profile each member shows in that community  |
+| Per-server profile overrides                      | Channels, messages, reactions, read state, files |
+| Appearance: theme, fonts, density, motion         | The community's name and structure               |
+| Devices: microphone, speakers, camera, input mode | Voice rooms and who is in them                   |
+| Notifications, keybinds, language                 | Audit log                                        |
 
 A server never styles the client and never reads client settings. A client
 sends a server only what that community needs to see: a nickname, a picture

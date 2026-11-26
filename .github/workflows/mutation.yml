@@ -1,7 +1,9 @@
 name: Mutation testing
 
-# Slow, so it runs weekly and on demand rather than on every pull request
-# (ADR 0009). A surviving mutant in core logic is a bug to fix with a test.
+# Policy: slow, so it runs weekly and on demand rather than on every pull
+# request (ADR 0009); see ci.yml for the rest of the CI budget. A surviving
+# mutant in core logic is a bug to fix with a test. Runners come from the
+# RUNNER_LINUX_HEAVY (Rust) and RUNNER_LINUX repository variables.
 on:
   schedule:
     - cron: "17 4 * * 1"
@@ -21,7 +23,7 @@ env:
 jobs:
   mutants-js:
     name: Mutants (TypeScript)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +45,7 @@ jobs:
 
   mutants-rust:
     name: Mutants (Rust)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 180
     env:
       CARGO_TERM_COLOR: always

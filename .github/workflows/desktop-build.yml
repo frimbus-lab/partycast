@@ -1,7 +1,24 @@
 name: Desktop build
 
-# Unsigned installers for testing, started by hand from the Actions tab.
+# Policy: Windows is the main desktop target, so every push to main that
+# changes the desktop app or what it is built from produces an unsigned
+# Windows installer, kept 14 days. It can also be started by hand. macOS and
+# Linux packages build nightly (nightly.yml). The runner comes from the
+# RUNNER_WINDOWS repository variable.
 on:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/**
+      - packages/**
+      - crates/protocol/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - mise.toml
+      - scripts/ci-artifact-name.mjs
+      - .github/workflows/desktop-build.yml
   workflow_dispatch:
 
 permissions:
@@ -17,12 +34,9 @@ env:
 
 jobs:
   package:
-    name: Package (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-15, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+    name: Package (Windows)
+    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,12 +47,12 @@ jobs:
           cache: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @partycast/desktop package
+      # partycast-windows-<version>-<short sha>
+      - id: artifact
+        run: node scripts/ci-artifact-name.mjs windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: partycast-${{ runner.os }}
-          path: |
-            apps/desktop/dist/*.exe
-            apps/desktop/dist/*.dmg
-            apps/desktop/dist/*.AppImage
+          name: ${{ steps.artifact.outputs.name }}
+          path: apps/desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 14

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Chooses the path-filtered CI jobs for a pull request (.github/workflows/ci.yml)
+# and prints one `job=true|false` line per job, for $GITHUB_OUTPUT.
+#
+# Usage: scripts/ci-changes.sh [BASE HEAD]
+# Compares HEAD with its merge base with BASE. Without arguments, or when the
+# diff fails, every job runs. Prose selects nothing: the Check job always runs
+# and lints it. Changing this file, ci.yml or mise.toml selects every job.
+set -euo pipefail
+
+jobs=(test smoke api image desktop desktop_server)
+declare -A selected=()
+
+want() {
+  local job
+  for job in "$@"; do selected[${job}]=true; done
+}
+
+classify() {
+  case "$1" in
+    .github/workflows/ci.yml | scripts/ci-changes.sh | mise.toml) want "${jobs[@]}" ;;
+    # The API contract follows the whole specification; prose feeds no test.
+    docs/spec/*.md) want api ;;
+    *.md) ;;
+    # openapi.json drives the TypeScript factories; the vectors feed the Rust,
+    # TypeScript and Electron suites.
+    docs/spec/*) want test api desktop ;;
+    crates/protocol/*) want test smoke api image desktop desktop_server ;;
+    apps/server/* | crates/* | Cargo.toml | Cargo.lock | .cargo/* | .config/*)
+      want test smoke api image desktop_server ;;
+    apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
+      want test desktop desktop_server ;;
+    deploy/docker/* | .dockerignore | scripts/test-image.sh) want image ;;
+    scripts/smoke.sh) want smoke ;;
+    scripts/api-contract.sh | scripts/schemathesis.toml) want api ;;
+    scripts/desktop-server-e2e.sh) want desktop_server ;;
+    scripts/ci-linux-display.sh) want desktop desktop_server ;;
+    scripts/lib/*) want smoke api image desktop_server ;;
+    # Everything else (docs, lint configuration, other workflows) is Check's.
+    *) ;;
+  esac
+}
+
+if [ "$#" -eq 2 ] && files="$(git diff --name-only --no-renames "$1...$2")"; then
+  echo "Changed files:" >&2
+  while IFS= read -r file; do
+    if [ -n "${file}" ]; then
+      echo "  ${file}" >&2
+      classify "${file}"
+    fi
+  done <<<"${files}"
+else
+  echo "No pull request diff; selecting every job." >&2
+  want "${jobs[@]}"
+fi
+
+for job in "${jobs[@]}"; do
+  echo "${job}=${selected[${job}]:-false}"
+done
