@@ -25,3 +25,10 @@ catalog:
 # installers, which PartyCast does not use.
 allowBuilds:
   electron-winstaller: false
+
+# Security overrides for transitive dependencies with no fixed release upstream.
+# electron-builder 26 pulls minimatch 9 and 10, which are affected by
+# GHSA-g3hv-75wg-m249 (fixed only in 11.0.1). Remove once electron-builder
+# depends on a fixed version.
+overrides:
+  "minimatch@>=7.0.0 <11.0.1": 11.0.9
