@@ -124,6 +124,15 @@ function startIdleMonitor(): IdleMonitor {
   return idle;
 }
 
+/** Linux takes the window icon from the window; Windows and macOS from the executable. */
+function windowIcon(): { icon?: string } {
+  if (process.platform !== 'linux') {
+    return {};
+  }
+  const packaged = join(process.resourcesPath, 'icon.png');
+  return { icon: app.isPackaged ? packaged : join(import.meta.dirname, '../../build/icon.png') };
+}
+
 function createMainWindow(): void {
   const window = new BrowserWindow({
     width: 1280,
@@ -132,6 +141,7 @@ function createMainWindow(): void {
     minHeight: 560,
     show: false,
     title: 'PartyCast',
+    ...windowIcon(),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       sandbox: true,

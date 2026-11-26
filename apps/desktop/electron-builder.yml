@@ -5,6 +5,8 @@ executableName: partycast
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 directories:
   output: dist
+  # icon.png, rendered at 1024 px from icon.svg, is every platform's app icon.
+  buildResources: build
 files:
   - out/**
   - package.json
@@ -20,6 +22,10 @@ linux:
   target: AppImage
   category: Network
   executableName: partycast
+  # Linux takes the window icon from the window, not from the executable.
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
 # Invitation app links (docs/spec/joining.md §1); the app also registers itself at start.
 protocols:
   - name: PartyCast invitation
