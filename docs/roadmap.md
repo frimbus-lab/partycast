@@ -83,6 +83,31 @@ a release build; idle memory is below 50 MB.
 **Exit:** a tester who did not build it goes from a chat-app link to chatting in
 two minutes or less, typing only a nickname.
 
+### Phase 2b: The user's home
+
+The client holds the user's profile, appearance and devices
+([ADR 0011](adr/0011-the-client-is-the-users-home.md)). It ships in this
+order, so each step builds on the last:
+
+1. **Window and settings:** a themed title bar with native window buttons,
+   no menu bar, a settings store owned by the main process, and the User
+   Settings view with sections for profile, appearance, voice and video,
+   notifications, keybinds, language and advanced.
+2. **Themes:** the token schema, built-in Dark, Light, Midnight and High
+   contrast themes, tweaks for accent, fonts, text size and density, theme
+   import and export with contrast warnings, local custom fonts, and
+   `docs/themes.md` for theme authors and AI agents.
+3. **Profiles:** a default nickname that pre-fills joining; then, on the
+   server, the blob store, profile pictures and `PATCH /api/v1/me`; then
+   per-server profile overrides in the client.
+4. **Devices:** microphone, speaker and camera selection with "System
+   default", a microphone test, input sensitivity and push-to-talk. These
+   arrive with Phase 3's voice client, which uses them.
+5. **Portability:** export and import of client settings, without keys.
+
+**Exit:** a tester picks a theme and a picture once. Joining a second server
+then takes one click and shows that picture there.
+
 ### Phase 3: Voice and screen sharing
 
 - Voice channels as LiveKit rooms; token issuance, webhooks, and voice presence
