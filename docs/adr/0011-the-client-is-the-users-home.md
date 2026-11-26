@@ -1,6 +1,6 @@
 # 11. The client is the user's home
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-26
 
 ## Context
@@ -57,9 +57,11 @@ and presence.
   scale, density and radii. A JSON Schema defines it. Values are parsed and
   normalized, so a theme cannot carry `url()`, selectors or script, and it
   can be shared safely.
-- Built-in themes ship as the same JSON files. Users can tweak any theme
-  (accent color, UI and code fonts, text size, density) and import or export
-  their own.
+- Built-in themes ship as the same JSON files: PartyCast Dark and Light,
+  at least four dark and four light themes based on popular terminal color
+  schemes (credited under their licenses), and a high-contrast theme. Users
+  can tweak any theme (accent color, UI and code fonts, text size, density)
+  and import or export their own.
 - Importing or editing a theme checks text contrast against WCAG AA and
   warns, without blocking.
 - Custom fonts are local files only (WOFF2, TTF or OTF, size-limited). The

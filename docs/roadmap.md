@@ -93,8 +93,9 @@ order, so each step builds on the last:
    no menu bar, a settings store owned by the main process, and the User
    Settings view with sections for profile, appearance, voice and video,
    notifications, keybinds, language and advanced.
-2. **Themes:** the token schema, built-in Dark, Light, Midnight and High
-   contrast themes, tweaks for accent, fonts, text size and density, theme
+2. **Themes:** the token schema; built-in PartyCast Dark and Light, at least
+   four dark and four light themes based on popular terminal color schemes,
+   and High contrast; tweaks for accent, fonts, text size and density, theme
    import and export with contrast warnings, local custom fonts, and
    `docs/themes.md` for theme authors and AI agents.
 3. **Profiles:** a default nickname that pre-fills joining; then, on the
