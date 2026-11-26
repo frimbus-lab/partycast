@@ -3,13 +3,15 @@
 import type { Channel } from '@partycast/protocol';
 import { useState } from 'react';
 
+import { ChannelView } from '../chat/ChannelView';
+import { ChatBoundary } from '../chat/ChatBoundary';
 import { useI18n } from '../i18n/context';
 import { PreferencesMenu } from '../preferences/PreferencesMenu';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
-import type { ServerState } from '../store/server-state';
+import { presenceOf, type ServerState } from '../store/server-state';
+import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
-import { initials } from './initials';
 import { MemberList, roleLabel } from './MemberList';
 import { StatusBadge } from './StatusBadge';
 
@@ -35,29 +37,27 @@ export function ServerView({ connection }: { connection: ServerConnection }) {
         </nav>
         <Me state={state} />
       </div>
-      <MainArea channel={channel} />
+      <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
       <MemberList state={state} />
     </div>
   );
 }
 
-/** Where the chat views go; for now, the chosen channel's name. */
-function MainArea({ channel }: { channel: Channel | undefined }) {
+/** The chosen channel's chat, or a prompt to choose one. */
+function MainArea(props: { connection: ServerConnection; state: ServerState; channel?: Channel }) {
   const { t } = useI18n();
-  return (
-    <main id="content" className="main" tabIndex={-1}>
-      {channel ? (
-        <>
-          <h2 className="main__title">
-            <span aria-hidden="true">#</span>
-            {channel.name}
-          </h2>
-          <p className="main__empty">{t('shell.channelPlaceholder', { name: channel.name })}</p>
-        </>
-      ) : (
+  const { connection, state, channel } = props;
+  if (!channel) {
+    return (
+      <main id="content" className="main" tabIndex={-1}>
         <p className="main__empty">{t('shell.noChannelPlaceholder')}</p>
-      )}
-    </main>
+      </main>
+    );
+  }
+  return (
+    <ChatBoundary key={channel.id} name={channel.name}>
+      <ChannelView source={{ connection, state, channel }} />
+    </ChatBoundary>
   );
 }
 
@@ -67,9 +67,7 @@ function Me({ state }: { state: ServerState }) {
     <footer className="me">
       {state.me ? (
         <p className="me__card">
-          <span className="chip chip--me" aria-hidden="true">
-            {initials(state.me.nickname)}
-          </span>
+          <Avatar name={state.me.nickname} presence={presenceOf(state, state.me.id)} />
           <span className="me__name">{state.me.nickname}</span>
           <span className="me__role">{roleLabel(t, state.me.role)}</span>
         </p>

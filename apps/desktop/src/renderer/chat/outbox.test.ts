@@ -1,0 +1,157 @@
+import { fc, test } from '@fast-check/vitest';
+import type { Message } from '@partycast/protocol';
+import { build } from '@partycast/testing';
+import { describe, expect, it } from 'vitest';
+
+import {
+  discarded,
+  ECHO_WINDOW_SECONDS,
+  echoed,
+  emptyOutbox,
+  type Outbox,
+  queued,
+  retrying,
+  settled,
+} from './outbox';
+import { fromLatest, type Timeline, withArrival } from './timeline';
+
+const ME = 1;
+
+/** One send's two deliveries, the HTTP answer and the realtime echo, in either order. */
+interface Send {
+  readonly content: string;
+  readonly ok: boolean;
+  /** Whether the echo arrives before the HTTP answer. */
+  readonly echoFirst: boolean;
+}
+
+const sends = fc.array(
+  fc.record({
+    content: fc.constantFrom('hi', 'hello', 'gg'),
+    ok: fc.boolean(),
+    echoFirst: fc.boolean(),
+  }),
+  { maxLength: 8 },
+);
+
+interface World {
+  outbox: Outbox;
+  timeline: Timeline;
+}
+
+/** Sends everything, then delivers answers in the order given, as `useOutbox` would. */
+function run(list: readonly Send[], order: readonly number[]) {
+  const world: World = { outbox: emptyOutbox, timeline: fromLatest([]) };
+  const created = list.map((send, index) => {
+    world.outbox = queued(world.outbox, send.content, `pending-${index}`, 1_000_000);
+    return build('Message', {
+      id: 100 + index,
+      authorId: ME,
+      content: send.content,
+      createdAt: 1000,
+    });
+  });
+  for (const index of order) {
+    const send = list[index] as Send;
+    const steps = deliveries(world, send, { index, message: created[index] as Message });
+    for (const step of send.echoFirst ? [steps.echo, steps.http] : [steps.http, steps.echo]) {
+      step();
+    }
+  }
+  return { ...world, created };
+}
+
+/** The HTTP answer and the echo of one send, each applied to `world` when called. */
+function deliveries(
+  world: World,
+  send: Send,
+  { index, message }: { index: number; message: Message },
+) {
+  const arrive = () => {
+    world.timeline = withArrival(world.timeline, message, true);
+  };
+  return {
+    http: () => {
+      const outcome = send.ok
+        ? ({ ok: true, value: message } as const)
+        : ({ ok: false, reason: 'unreachable' } as const);
+      world.outbox = settled(world.outbox, `pending-${index}`, outcome);
+      if (send.ok) {
+        arrive();
+      }
+    },
+    echo: () => {
+      if (send.ok) {
+        world.outbox = echoed(world.outbox, message, ME);
+        arrive();
+      }
+    },
+  };
+}
+
+describe('outbox reconciliation', () => {
+  test.prop([
+    sends.chain((list) =>
+      fc.tuple(
+        fc.constant(list),
+        fc.shuffledSubarray([...list.keys()], { minLength: list.length }),
+      ),
+    ),
+  ])('ends with each sent message shown once and only the failures pending', ([list, order]) => {
+    const { outbox, timeline, created } = run(list, order);
+    const sent = created.filter((_, index) => list[index]?.ok);
+    expect(timeline.messages.map((message) => message.id)).toEqual(
+      sent.map((message) => message.id),
+    );
+    expect(outbox.pending.every((pending) => pending.state === 'failed')).toBe(true);
+    expect(outbox.pending).toHaveLength(list.filter((send) => !send.ok).length);
+    expect([outbox.awaitingEcho.size, outbox.awaitingHttp.size]).toEqual([0, 0]);
+  });
+
+  it('marks a failure with its reason, retries and discards', () => {
+    let outbox = queued(emptyOutbox, 'hi', 'a', 61_500);
+    expect(outbox.pending).toEqual([
+      { localId: 'a', content: 'hi', createdAt: 61, state: 'sending' },
+    ]);
+    outbox = settled(outbox, 'a', { ok: false, reason: 'rate_limited' });
+    expect(outbox.pending[0]).toMatchObject({
+      state: 'failed',
+      failure: { reason: 'rate_limited' },
+    });
+    outbox = retrying(outbox, 'a');
+    expect(outbox.pending[0]).toEqual({
+      localId: 'a',
+      content: 'hi',
+      createdAt: 61,
+      state: 'sending',
+    });
+    expect(retrying(outbox, 'b')).toEqual(outbox);
+    expect(discarded(outbox, 'a').pending).toEqual([]);
+  });
+
+  it('lets an echo settle a copy whose HTTP answer was lost, so a retry cannot duplicate it', () => {
+    const failed = settled(queued(emptyOutbox, 'hi', 'a', 1_000_000), 'a', {
+      ok: false,
+      reason: 'unreachable',
+    });
+    const echo = build('Message', { id: 7, authorId: ME, content: 'hi', createdAt: 1010 });
+    expect(echoed(failed, echo, ME).pending).toEqual([]);
+    // Long after the copy was written, the same words are another message.
+    const later = { ...echo, createdAt: 1000 + ECHO_WINDOW_SECONDS + 1 };
+    expect(echoed(failed, later, ME).pending).toEqual(failed.pending);
+  });
+
+  it('leaves identical messages still sending to their HTTP answers', () => {
+    const twice = queued(queued(emptyOutbox, 'hi', 'a', 0), 'hi', 'b', 0);
+    const echo = build('Message', { id: 7, authorId: ME, content: 'hi' });
+    expect(echoed(twice, echo, ME).pending).toBe(twice.pending);
+  });
+
+  it('ignores echoes of other members’ messages, and when no one is signed in', () => {
+    const outbox = queued(emptyOutbox, 'hi', 'a', 0);
+    const theirs = build('Message', { authorId: 2, content: 'hi' });
+    expect(echoed(outbox, theirs, ME)).toBe(outbox);
+    expect(echoed(outbox, { ...theirs, authorId: ME }, undefined)).toBe(outbox);
+    expect(echoed(outbox, { ...theirs, authorId: ME, content: 'other' }, ME)).toBe(outbox);
+  });
+});

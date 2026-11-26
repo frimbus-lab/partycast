@@ -1,6 +1,6 @@
-//! The shared name vectors, `docs/spec/test-vectors/names-v1.json`, which the
-//! desktop client checks too, so the two implementations of joining §2
-//! cannot drift apart.
+//! The shared name and message vectors, `docs/spec/test-vectors/names-v1.json`
+//! and `messages-v1.json`, which the desktop client checks too, so the two
+//! implementations of joining §2 and chat §3 cannot drift apart.
 
 use serde::Deserialize;
 
@@ -66,6 +66,42 @@ fn character_classes_match_the_shared_vectors() {
             is_joiner(c),
             contains(&vectors.joiners, c),
             "joiner {point:04X}"
+        );
+    }
+}
+
+const MESSAGE_VECTORS: &str = include_str!("../../../../docs/spec/test-vectors/messages-v1.json");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MessageVectors {
+    max_length: usize,
+    cases: Vec<MessageCase>,
+}
+
+#[derive(Deserialize)]
+struct MessageCase {
+    input: String,
+    repeat: Option<usize>,
+    valid: bool,
+}
+
+#[test]
+fn messages_follow_the_shared_vectors() {
+    let vectors: MessageVectors =
+        serde_json::from_str(MESSAGE_VECTORS).expect("messages-v1.json is valid");
+    assert_eq!(vectors.max_length, super::MAX_MESSAGE);
+    for MessageCase {
+        input,
+        repeat,
+        valid,
+    } in &vectors.cases
+    {
+        let content = input.repeat(repeat.unwrap_or(1));
+        assert_eq!(
+            super::is_valid_message(&content),
+            *valid,
+            "{input:?} × {repeat:?}"
         );
     }
 }

@@ -1,0 +1,27 @@
+{
+  "description": "Message content rules of docs/spec/chat.md section 3, shared by the server (is_valid_message in apps/server/src/text.rs) and the desktop composer (apps/desktop/src/renderer/chat/composer/message-rules.ts). A case's input is `input` repeated `repeat` times (once when absent). Lengths count Unicode scalar values.",
+  "version": 1,
+  "maxLength": 4000,
+  "cases": [
+    { "input": "hi", "valid": true },
+    { "input": "hi\n\tthere", "valid": true },
+    { "input": "**bold** <@1> https://example.com", "valid": true },
+    { "input": "", "valid": false },
+    { "input": " ", "valid": false },
+    { "input": " \n\t ", "valid": false },
+    { "input": "\u0085 　 ", "valid": false },
+    { "input": "a b", "valid": true },
+    { "input": "﻿", "valid": true },
+    { "input": "​", "valid": true },
+    { "input": "bell\u0007", "valid": false },
+    { "input": "a\r\nb", "valid": false },
+    { "input": "\u0000", "valid": false },
+    { "input": "a\u007f", "valid": false },
+    { "input": "a\u009f", "valid": false },
+    { "input": "a ", "valid": true },
+    { "input": "é", "repeat": 4000, "valid": true },
+    { "input": "🎮", "repeat": 4000, "valid": true },
+    { "input": "a", "repeat": 4001, "valid": false },
+    { "input": "🎮", "repeat": 4001, "valid": false }
+  ]
+}

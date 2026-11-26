@@ -36,7 +36,7 @@ const routes: Record<string, unknown> = {
 
 async function connect(locale: Locale = 'en') {
   const services = testServices(locale);
-  const fetch = vi.fn((url: string) => Promise.resolve(ok(routes[new URL(url).pathname])));
+  const fetch = vi.fn((url: string) => Promise.resolve(ok(routes[new URL(url).pathname] ?? [])));
   const ports = {
     fetch,
     openSocket: services.sockets.open,
@@ -81,7 +81,7 @@ describe('ServerView', () => {
     );
   });
 
-  it('switches channels, the seam for the chat views', async () => {
+  it('switches channels, opening each one’s chat', async () => {
     await connect();
     fireEvent.click(screen.getByRole('button', { name: 'game-night, unread, 2 mentions' }));
     expect(
@@ -89,7 +89,8 @@ describe('ServerView', () => {
         .getByRole('button', { name: 'game-night, unread, 2 mentions' })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.getByText('Messages in #game-night will appear here.')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'game-night', level: 2 })).toBeDefined();
+    expect(screen.getByRole('textbox', { name: 'Message #game-night' })).toBeDefined();
   });
 
   it('follows realtime events', async () => {

@@ -245,11 +245,11 @@
   align-items: center;
 }
 
-.me__card .chip {
+.me__card .avatar {
   grid-row: span 2;
 }
 
-.chip--me {
+.me__card .chip {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
@@ -273,7 +273,7 @@
   margin-bottom: var(--space-2);
 }
 
-/* Main area: chat arrives here in the next change. */
+/* Main area: the chosen channel's chat (chat.css). */
 
 .main {
   display: grid;

@@ -13,15 +13,17 @@ import { isTransient, RealtimeClient, type RealtimeStatus } from '../connection/
 import { RestClient } from '../connection/rest';
 import { SessionKeeper, type Token } from '../connection/session';
 import {
+  applyCounts,
   applyFrame,
   applySnapshot,
+  deletionChangesCounts,
   initialState,
   nextTypingExpiry,
   pruneTyping,
   type ServerState,
   withStatus,
 } from './server-state';
-import { fetchSnapshot } from './snapshot';
+import { fetchCounts, fetchSnapshot } from './snapshot';
 
 type Listener = () => void;
 
@@ -35,6 +37,8 @@ export class ServerConnection {
   /** Events received while a snapshot loads; `undefined` when none is loading. */
   private pending: ServerFrame[] | undefined;
   private syncs = 0;
+  /** A refetch of the counts is due once the current refetch finishes. */
+  private countsStale = false;
   private typingTimer: { readonly at: number; readonly handle: TimerHandle } | undefined;
 
   constructor(
@@ -108,6 +112,44 @@ export class ServerConnection {
     }
   }
 
+  /**
+   * Refetches channels and read states, holding back events meanwhile as `sync` does. One
+   * that would start while another refetch runs waits for it to finish.
+   */
+  private refreshCounts(): void {
+    if (this.pending) {
+      this.countsStale = true;
+      return;
+    }
+    this.countsStale = false;
+    this.refresh().catch((error: unknown) => this.crashed(error));
+  }
+
+  private async refresh(): Promise<void> {
+    const sync = ++this.syncs;
+    this.pending = [];
+    const counts = await fetchCounts(this.rest);
+    if (sync !== this.syncs) {
+      return;
+    }
+    const replay = this.pending;
+    this.pending = undefined;
+    if (counts.ok) {
+      this.update(applyCounts(this.state, counts.value));
+    }
+    this.replay(replay);
+  }
+
+  /** Applies the events held back during a refetch, then any refetch that waited. */
+  private replay(frames: readonly ServerFrame[]): void {
+    for (const frame of frames) {
+      this.apply(frame);
+    }
+    if (this.countsStale) {
+      this.refreshCounts();
+    }
+  }
+
   private async sync(): Promise<void> {
     const sync = ++this.syncs;
     this.pending = [];
@@ -128,18 +170,22 @@ export class ServerConnection {
       return;
     }
     this.update(applySnapshot(this.state, snapshot.value));
-    for (const frame of replay) {
-      this.apply(frame);
-    }
+    this.replay(replay);
     for (const listener of this.resyncListeners) {
       listener();
     }
   }
 
   private apply(frame: ServerFrame): void {
+    const counts =
+      frame.type === 'messageDeleted' &&
+      deletionChangesCounts(this.state, frame.channelId, frame.messageId);
     this.update(applyFrame(this.state, frame, this.ports.clock.now()));
     for (const listener of this.frameListeners) {
       listener(frame);
+    }
+    if (counts) {
+      this.refreshCounts();
     }
   }
 

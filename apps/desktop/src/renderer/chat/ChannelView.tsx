@@ -1,0 +1,76 @@
+// A text channel: its messages, the composer and who is typing. Keyed by channel, so each
+// channel starts fresh: its own history, outbox and unread divider.
+
+import { useMemo } from 'react';
+
+import { useServices } from '../app/services';
+import { useI18n } from '../i18n/context';
+import { type Formatting, FormattingContext } from '../markdown/formatting';
+import type { ServerState } from '../store/server-state';
+import { Composer } from './composer/Composer';
+import { MessageList } from './MessageList';
+import { TypingIndicator } from './TypingIndicator';
+import { ChatContext, type ChatSource, useChat } from './useChat';
+
+export function ChannelView({ source }: { source: ChatSource }) {
+  const chat = useChat(source);
+  const formatting = useMessageFormatting(source.state);
+  const { history } = chat;
+  const empty =
+    history.load.kind !== 'failed' &&
+    history.timeline.messages.length === 0 &&
+    chat.outbox.pending.length === 0;
+  return (
+    <ChatContext value={chat}>
+      <FormattingContext value={formatting}>
+        <main id="content" className="main chat" tabIndex={-1}>
+          <h2 className="main__title">
+            <span aria-hidden="true">#</span>
+            {source.channel.name}
+          </h2>
+          {empty ? (
+            <EmptyChannel loading={history.load.kind === 'loading'} name={source.channel.name} />
+          ) : (
+            <MessageList />
+          )}
+          <footer className="chat__footer">
+            <Composer />
+            <TypingIndicator />
+          </footer>
+        </main>
+      </FormattingContext>
+    </ChatContext>
+  );
+}
+
+/** A channel still loading, or one without messages yet. */
+function EmptyChannel({ loading, name }: { loading: boolean; name: string }) {
+  const { t } = useI18n();
+  if (loading) {
+    return <p className="chat__placeholder">{t('chat.loading')}</p>;
+  }
+  return (
+    <div className="chat__placeholder chat__placeholder--empty">
+      <p className="chat__empty-title">{t('chat.emptyTitle', { name })}</p>
+      <p>{t('chat.emptyBody')}</p>
+    </div>
+  );
+}
+
+/** Names, "me" and links for message text, from the store and the bridge. */
+function useMessageFormatting(state: ServerState): Formatting {
+  const { bridge, clock } = useServices();
+  return useMemo(
+    () => ({
+      nickname: (memberId) => state.members.get(memberId)?.nickname,
+      isMe: (memberId) => memberId === state.me?.id,
+      openLink: (url) => {
+        bridge.app.openExternal(url).catch((error: unknown) => {
+          console.error('Could not open a link', error);
+        });
+      },
+      now: () => clock.now(),
+    }),
+    [state.members, state.me, bridge, clock],
+  );
+}

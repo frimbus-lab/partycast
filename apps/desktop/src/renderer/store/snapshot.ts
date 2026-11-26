@@ -6,15 +6,17 @@
 import type { Channel, Member, ReadState } from '@partycast/protocol';
 
 import type { RestClient, RestResult } from '../connection/rest';
-import type { Snapshot } from './server-state';
+import type { Counts, Snapshot } from './server-state';
 
 type Fields = Readonly<Record<string, unknown>>;
 
-const isId = (value: unknown): value is number =>
+export const isId = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) > 0;
-const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
-const isOptionalId = (value: unknown) => value === undefined || value === null || isId(value);
-const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
+export const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+export const isOptionalId = (value: unknown) =>
+  value === undefined || value === null || isId(value);
+export const isRecord = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null;
 
 export const isMember = (value: unknown): value is Member =>
   isRecord(value) &&
@@ -45,24 +47,29 @@ export function listOf<T>(value: unknown, check: (item: unknown) => item is T): 
 }
 
 export async function fetchSnapshot(rest: RestClient): Promise<RestResult<Snapshot>> {
-  const [members, channels, readStates] = await Promise.all([
+  const [members, counts] = await Promise.all([
     checked(rest.get<unknown>('/members'), isMember),
-    checked(rest.get<unknown>('/channels'), isChannel),
-    checked(rest.get<unknown>('/read-states'), isReadState),
+    fetchCounts(rest),
   ]);
   if (!members.ok) {
     return members;
   }
+  return counts.ok ? { ok: true, value: { members: members.value, ...counts.value } } : counts;
+}
+
+/** Channels and read states: what unread and mention badges are counted from. */
+export async function fetchCounts(rest: RestClient): Promise<RestResult<Counts>> {
+  const [channels, readStates] = await Promise.all([
+    checked(rest.get<unknown>('/channels'), isChannel),
+    checked(rest.get<unknown>('/read-states'), isReadState),
+  ]);
   if (!channels.ok) {
     return channels;
   }
   if (!readStates.ok) {
     return readStates;
   }
-  return {
-    ok: true,
-    value: { members: members.value, channels: channels.value, readStates: readStates.value },
-  };
+  return { ok: true, value: { channels: channels.value, readStates: readStates.value } };
 }
 
 async function checked<T>(

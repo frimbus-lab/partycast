@@ -73,7 +73,12 @@ control characters. A message holds at most 20 distinct emoji.
 - **Ids** increase with every message on the server and are never reused, so
   they work as cursors.
 - **Content** is formatted text (§6), 1 to 4000 characters, not blank, with
-  no control characters except tab and line feed.
+  no control characters except tab and line feed. Characters are Unicode
+  scalar values, _blank_ means only whitespace as §6 defines it, and control
+  characters are those of general category `Cc`.
+  [`test-vectors/messages-v1.json`](test-vectors/messages-v1.json) lists
+  contents with whether they are valid; the server and the desktop client
+  test against it.
 - **Mentions:** `<@id>` mentions a member (§6.2), except in code or after a
   backslash. The server lists in `mentions` the ids that belong to members
   when the message is sent or edited; other ids stay plain text.

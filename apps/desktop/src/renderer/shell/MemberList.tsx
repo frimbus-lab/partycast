@@ -1,11 +1,11 @@
 // Who belongs to the server, online first.
 
-import type { Member } from '@partycast/protocol';
+import type { Member, PresenceStatus } from '@partycast/protocol';
 
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
-import type { ServerState } from '../store/server-state';
-import { initials } from './initials';
+import { presenceOf, type ServerState } from '../store/server-state';
+import { Avatar } from './Avatar';
 
 export function MemberList({ state }: { state: ServerState }) {
   const { t, locale } = useI18n();
@@ -14,7 +14,11 @@ export function MemberList({ state }: { state: ServerState }) {
   );
   const online = members.filter((member) => state.online.has(member.id));
   const offline = members.filter((member) => !state.online.has(member.id));
-  const me = state.me?.id;
+  const shared = { me: state.me?.id, presence: (memberId: number) => presenceOf(state, memberId) };
+  const groups = [
+    { key: 'online', title: t('shell.online', { count: online.length }), members: online },
+    { key: 'offline', title: t('shell.offline', { count: offline.length }), members: offline },
+  ];
   return (
     <aside className="members" aria-labelledby="members-title">
       <h2 id="members-title" className="section-title">
@@ -23,22 +27,9 @@ export function MemberList({ state }: { state: ServerState }) {
           {t('shell.memberCount', { count: members.length })}
         </span>
       </h2>
-      <MemberGroup
-        group={{
-          title: t('shell.online', { count: online.length }),
-          members: online,
-          me,
-          online: true,
-        }}
-      />
-      <MemberGroup
-        group={{
-          title: t('shell.offline', { count: offline.length }),
-          members: offline,
-          me,
-          online: false,
-        }}
-      />
+      {groups.map(({ key, ...group }) => (
+        <MemberGroup key={key} group={{ ...group, ...shared }} />
+      ))}
     </aside>
   );
 }
@@ -47,36 +38,47 @@ interface MemberGroupProps {
   readonly title: string;
   readonly members: readonly Member[];
   readonly me: number | undefined;
-  /** Offline members are dimmed. */
-  readonly online: boolean;
+  readonly presence: (memberId: number) => PresenceStatus;
 }
 
 function MemberGroup({ group }: { group: MemberGroupProps }) {
   if (group.members.length === 0) {
     return null;
   }
+  // Offline members are dimmed.
+  const offline = group.members.every((member) => group.presence(member.id) === 'offline');
   return (
-    <section className={group.online ? 'members__group' : 'members__group members__group--offline'}>
+    <section className={offline ? 'members__group members__group--offline' : 'members__group'}>
       <h3 className="members__heading">{group.title}</h3>
       <ul className="members__list">
         {group.members.map((member) => (
-          <MemberItem key={member.id} member={member} isMe={member.id === group.me} />
+          <MemberItem
+            key={member.id}
+            member={member}
+            mark={{ me: member.id === group.me, presence: group.presence(member.id) }}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-function MemberItem({ member, isMe }: { member: Member; isMe: boolean }) {
+interface MemberMark {
+  readonly me: boolean;
+  readonly presence: PresenceStatus;
+}
+
+function MemberItem({ member, mark }: { member: Member; mark: MemberMark }) {
   const { t, formatDate } = useI18n();
   return (
     <li className="member" title={t('shell.memberSince', { date: formatDate(member.joinedAt) })}>
-      <span className="chip" aria-hidden="true">
-        {initials(member.nickname)}
-      </span>
+      <Avatar name={member.nickname} presence={mark.presence} />
       <span className="member__name">
-        {isMe ? t('shell.you', { name: member.nickname }) : member.nickname}
+        {mark.me ? t('shell.you', { name: member.nickname }) : member.nickname}
       </span>
+      {mark.presence === 'idle' ? (
+        <span className="visually-hidden">, {t('presence.idle')}</span>
+      ) : null}
       {member.role === 'member' ? null : (
         <span className="member__role">{roleLabel(t, member.role)}</span>
       )}

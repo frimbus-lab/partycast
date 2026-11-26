@@ -2,7 +2,14 @@
 // an HTTP snapshot, then realtime frames (docs/spec/realtime.md). Messages themselves
 // belong to the chat views; here they only move each channel's newest message id.
 
-import type { Channel, Member, ReadState, ServerFrame } from '@partycast/protocol';
+import type {
+  Channel,
+  Member,
+  Message,
+  PresenceStatus,
+  ReadState,
+  ServerFrame,
+} from '@partycast/protocol';
 
 import type { ServerEvent } from '../connection/frames';
 import type { RealtimeStatus } from '../connection/realtime';
@@ -19,15 +26,21 @@ export interface ServerState {
   /** In display order. */
   readonly channels: readonly Channel[];
   readonly readStates: ReadonlyMap<number, ReadState>;
+  /** Members whose status is not `offline`, idle ones included. */
   readonly online: ReadonlySet<number>;
+  /** Of `online`, the members who are idle. */
+  readonly idle: ReadonlySet<number>;
   /** Channel id → member id → when the indicator expires (milliseconds). */
   readonly typing: ReadonlyMap<number, ReadonlyMap<number, number>>;
 }
 
-export interface Snapshot {
-  readonly members: readonly Member[];
+export interface Counts {
   readonly channels: readonly Channel[];
   readonly readStates: readonly ReadState[];
+}
+
+export interface Snapshot extends Counts {
+  readonly members: readonly Member[];
 }
 
 export const initialState: ServerState = {
@@ -38,6 +51,7 @@ export const initialState: ServerState = {
   channels: [],
   readStates: new Map(),
   online: new Set(),
+  idle: new Set(),
   typing: new Map(),
 };
 
@@ -51,20 +65,42 @@ export function applySnapshot(state: ServerState, snapshot: Snapshot): ServerSta
   if (state.me && !members.has(state.me.id)) {
     members.set(state.me.id, state.me);
   }
+  return { ...applyCounts(state, snapshot), synced: true, members };
+}
+
+/** Replaces the channels and read states, from which unread and mention badges come. */
+export function applyCounts(state: ServerState, counts: Counts): ServerState {
   return {
     ...state,
-    synced: true,
-    members,
-    channels: sortChannels(snapshot.channels.filter(isTextChannel)),
-    readStates: new Map(snapshot.readStates.map((read) => [read.channelId, read])),
+    channels: sortChannels(counts.channels.filter(isTextChannel)),
+    readStates: new Map(counts.readStates.map((read) => [read.channelId, read])),
   };
+}
+
+/**
+ * Whether deleting message `messageId` of `channelId` may change the badges: it was unread,
+ * so it may have been the newest message or one that mentioned the member. Only the server
+ * knows the new newest (`max(id)`) and the remaining mentions.
+ */
+export function deletionChangesCounts(
+  state: ServerState,
+  channelId: number,
+  messageId: number,
+): boolean {
+  const known = state.channels.some((channel) => channel.id === channelId);
+  return known && messageId > (state.readStates.get(channelId)?.lastReadId ?? 0);
 }
 
 /** Applies one frame; `now` (milliseconds) stamps typing indicators. */
 export function applyFrame(state: ServerState, frame: ServerFrame, now: number): ServerState {
   if (frame.type === 'ready') {
     const members = upsert(state.members, frame.member.id, frame.member);
-    return { ...state, me: frame.member, members, online: new Set(frame.online) };
+    // Servers that predate idle presence send no `presences`: everyone listed is online.
+    const idle = (frame.presences ?? [])
+      .filter((presence) => (presence.status as string) === 'idle')
+      .map((presence) => presence.memberId);
+    const online = new Set(frame.online);
+    return { ...state, me: frame.member, members, online, idle: new Set(idle) };
   }
   return applyEvent(state, frame, now);
 }
@@ -75,7 +111,7 @@ function applyEvent(state: ServerState, event: ServerEvent, now: number): Server
     case 'memberUpdated':
       return withMember(state, event.member);
     case 'presence':
-      return { ...state, online: toggle(state.online, event.memberId, event.online) };
+      return withPresence(state, event.memberId, presenceStatus(event));
     case 'channelCreated':
     case 'channelUpdated':
       return isTextChannel(event.channel)
@@ -94,7 +130,7 @@ function applyEvent(state: ServerState, event: ServerEvent, now: number): Server
     case 'typing':
       return withTyping(state, event.channelId, event.memberId, now + TYPING_TTL_MS);
     case 'messageCreated':
-      return withMessage(state, event.message.channelId, event.message.id, event.message.authorId);
+      return withMessage(state, event.message);
     default:
       return state;
   }
@@ -130,27 +166,69 @@ function withTyping(
   return { ...state, typing: upsert(state.typing, channelId, typists) };
 }
 
-/** A new message moves its channel's newest id and ends its author's typing indicator. */
-function withMessage(
-  state: ServerState,
-  channelId: number,
-  messageId: number,
-  authorId: number | undefined,
-): ServerState {
-  const channels = state.channels.map((channel) =>
-    channel.id === channelId && (channel.lastMessageId ?? 0) < messageId
-      ? { ...channel, lastMessageId: messageId }
-      : channel,
+/** The status a `presence` event gives; unknown statuses read as `online` (§4). */
+function presenceStatus(event: { online: boolean; status?: PresenceStatus }): PresenceStatus {
+  if (!event.online) {
+    return 'offline';
+  }
+  return (event.status as string) === 'idle' ? 'idle' : 'online';
+}
+
+function withPresence(state: ServerState, memberId: number, status: PresenceStatus): ServerState {
+  return {
+    ...state,
+    online: toggle(state.online, memberId, status !== 'offline'),
+    idle: toggle(state.idle, memberId, status === 'idle'),
+  };
+}
+
+/** A member's status: `offline` unless they have a connection. */
+export function presenceOf(state: ServerState, memberId: number): PresenceStatus {
+  if (!state.online.has(memberId)) {
+    return 'offline';
+  }
+  return state.idle.has(memberId) ? 'idle' : 'online';
+}
+
+/**
+ * A new message moves its channel's newest id, ends its author's typing indicator and,
+ * when it mentions the member unread, counts in their read state: the server tells a
+ * member only about their own read position, not about mentions as they arrive. Only a
+ * message newer than the channel's newest counts, so a replayed event counts once, and
+ * one the snapshot already counted does not count again.
+ */
+function withMessage(state: ServerState, message: Message): ServerState {
+  const { channelId, id, authorId } = message;
+  const channel = state.channels.find((candidate) => candidate.id === channelId);
+  const isNew = channel !== undefined && (channel.lastMessageId ?? 0) < id;
+  const channels = state.channels.map((candidate) =>
+    isNew && candidate === channel ? { ...candidate, lastMessageId: id } : candidate,
   );
   const typists = state.typing.get(channelId);
   const typing =
     typists && authorId !== undefined && typists.has(authorId)
       ? upsert(state.typing, channelId, remove(typists, authorId))
       : state.typing;
-  return { ...state, channels, typing };
+  const readStates = isNew ? withMention(state, message) : state.readStates;
+  return { ...state, channels, typing, readStates };
 }
 
-/** Members typing in `channelId` at `now`, by id. */
+function withMention(state: ServerState, message: Message): ReadonlyMap<number, ReadState> {
+  const me = state.me?.id;
+  const read = state.readStates.get(message.channelId) ?? {
+    channelId: message.channelId,
+    mentions: 0,
+  };
+  const counts =
+    me !== undefined &&
+    message.authorId !== me &&
+    message.mentions.includes(me) &&
+    message.id > (read.lastReadId ?? 0);
+  return counts
+    ? upsert(state.readStates, message.channelId, { ...read, mentions: read.mentions + 1 })
+    : state.readStates;
+}
+
 /**
  * Whether this client can show `channel`. A newer server may add kinds (voice comes in
  * Phase 3); until the client knows one, it is hidden, and a channel changed to an
@@ -178,6 +256,7 @@ export function nextTypingExpiry(state: ServerState): number | undefined {
   return times.length === 0 ? undefined : Math.min(...times);
 }
 
+/** Members typing in `channelId` at `now`, by id. */
 export function typingIn(state: ServerState, channelId: number, now: number): number[] {
   const typists = state.typing.get(channelId) ?? new Map<number, number>();
   return [...typists].filter(([, until]) => until > now).map(([memberId]) => memberId);

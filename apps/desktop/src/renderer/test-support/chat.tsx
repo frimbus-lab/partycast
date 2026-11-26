@@ -1,0 +1,240 @@
+// A connected server for chat component tests: a fake HTTP API with members, channels,
+// read states and each channel's messages (answering `before`, `after` and `around` like
+// the server), the fake socket, and ServerView rendered around them.
+
+import type { Channel, Member, Message, ReadState, ServerFrame } from '@partycast/protocol';
+import { build } from '@partycast/testing';
+import { act } from '@testing-library/react';
+import { vi } from 'vitest';
+
+import type { HttpRequest, HttpResponse } from '../connection/ports';
+import type { Locale } from '../i18n/translate';
+import { ServerView } from '../shell/ServerView';
+import { ServerConnection } from '../store/server-connection';
+import { ORIGIN, renderWith, testServices } from './render';
+
+export const ME = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
+
+export interface ChatFixture {
+  readonly members?: Member[];
+  readonly channels?: Channel[];
+  readonly readStates?: ReadState[];
+  /** Every message on the server, in any channel. */
+  readonly messages?: Message[];
+  readonly online?: number[];
+  readonly locale?: Locale;
+  /** Answers requests before the fixture does, from the first one on. */
+  readonly answer?: Override;
+}
+
+export interface Request {
+  readonly method: string;
+  readonly path: string;
+  readonly query: URLSearchParams;
+  readonly body: unknown;
+}
+
+export type Answer = { status: number; body?: unknown };
+
+/** Answers a request first, unless it returns nothing; a promise holds the answer back. */
+export type Override = (request: Request) => Answer | Promise<Answer> | undefined;
+
+type Fixture = Required<Omit<ChatFixture, 'locale' | 'online' | 'answer'>>;
+
+/** Answers requests from `fixture`; `override` answers first when it returns something. */
+export function fakeApi(fixture: Fixture, initial?: Override) {
+  const requests: Request[] = [];
+  let override = initial;
+  const fetch = vi.fn((url: string, init: HttpRequest): Promise<HttpResponse> => {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace('/api/v1', '');
+    const request = {
+      method: init.method,
+      path,
+      query: parsed.searchParams,
+      body: init.body === undefined ? undefined : JSON.parse(init.body),
+    };
+    requests.push(request);
+    const answer = override?.(request) ?? route(fixture, request);
+    return Promise.resolve(answer).then(respond);
+  });
+  return {
+    fetch,
+    requests,
+    answer: (next: Override) => {
+      override = next;
+    },
+  };
+}
+
+function respond({ status, body }: Answer): HttpResponse {
+  return {
+    status,
+    headers: { get: () => null },
+    text: () => Promise.resolve(body === undefined ? '' : JSON.stringify(body)),
+  };
+}
+
+function route(fixture: Fixture, request: Request): Answer {
+  const fixed: Record<string, unknown> = {
+    '/members': fixture.members,
+    '/channels': fixture.channels,
+    '/read-states': fixture.readStates,
+  };
+  if (fixed[request.path] !== undefined) {
+    return { status: 200, body: fixed[request.path] };
+  }
+  const match = request.path.match(/^\/channels\/(\d+)\/(messages|read)$/);
+  if (match?.[2] === 'read') {
+    return { status: 204 };
+  }
+  if (match && request.method === 'GET') {
+    const channel = fixture.messages.filter((message) => message.channelId === Number(match[1]));
+    return page(channel, request.query);
+  }
+  return { status: 404, body: { error: 'not_found', message: '' } };
+}
+
+function page(all: readonly Message[], query: URLSearchParams): Answer {
+  const limit = Number(query.get('limit') ?? 50);
+  const after = query.get('after');
+  const around = query.get('around');
+  if (after !== null) {
+    return { status: 200, body: all.filter((m) => m.id > Number(after)).slice(0, limit) };
+  }
+  if (around !== null) {
+    const index = all.findIndex((message) => message.id === Number(around));
+    const start = Math.max(0, index - Math.ceil((limit - 1) / 2));
+    return index === -1
+      ? { status: 404, body: { error: 'not_found', message: '' } }
+      : { status: 200, body: all.slice(start, start + limit) };
+  }
+  const before = Number(query.get('before') ?? Number.POSITIVE_INFINITY);
+  return { status: 200, body: all.filter((message) => message.id < before).slice(-limit) };
+}
+
+/** Renders ServerView connected to a fake server holding `fixture`. */
+export async function connectChat(fixture: ChatFixture = {}) {
+  const services = testServices(fixture.locale ?? 'en');
+  const api = fakeApi(withDefaults(fixture), fixture.answer);
+  const ports = {
+    fetch: api.fetch,
+    openSocket: services.sockets.open,
+    clock: services.clock,
+    random: () => 0.5,
+    signIn: services.bridge.servers.signIn,
+  };
+  const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
+  const connection = new ServerConnection(server, ports, { token: 't', expiresAt: 2 ** 40 });
+  const view = renderWith(<ServerView connection={connection} />, fixture.locale, services);
+  await act(async () => connection.start());
+  const socket = services.sockets.last;
+  const ready: ServerFrame = {
+    type: 'ready',
+    member: ME,
+    online: fixture.online ?? [1],
+    cursor: { epoch: 'e', seq: 0 },
+    resumed: false,
+  };
+  await act(async () => {
+    socket.open();
+    socket.receive(ready);
+  });
+  await settle();
+  return { ...view, services, connection, socket, api, push: pusher(socket) };
+}
+
+/** Unless the fixture says otherwise, every channel is read up to its newest message. */
+function withDefaults(fixture: ChatFixture): Fixture {
+  const channels = fixture.channels ?? [
+    build('Channel', { id: 1, name: 'general', kind: 'text', position: 0, lastMessageId: 99 }),
+  ];
+  const read = (channel: Channel): ReadState =>
+    channel.lastMessageId === undefined
+      ? { channelId: channel.id, mentions: 0 }
+      : { channelId: channel.id, lastReadId: channel.lastMessageId, mentions: 0 };
+  return {
+    members: fixture.members ?? [ME, build('Member', { id: 2, nickname: 'Bruno', role: 'member' })],
+    channels,
+    readStates: fixture.readStates ?? channels.map(read),
+    messages: fixture.messages ?? [],
+  };
+}
+
+/** Sends frames as the server would, numbering each after the last. */
+function pusher(socket: { receive(frame: Record<string, unknown>): void }) {
+  let seq = 0;
+  return async (frame: Record<string, unknown>) => {
+    seq += 1;
+    await act(async () => socket.receive({ ...frame, seq }));
+  };
+}
+
+/** Lets pending fetches and the renders they cause finish. */
+export async function settle(): Promise<void> {
+  for (let round = 0; round < 5; round += 1) {
+    await act(async () => undefined);
+  }
+}
+
+/** A message in channel 1 at a fixed day, `minute` minutes past noon UTC. */
+export function chatMessage(id: number, overrides: Partial<Message> & { minute?: number } = {}) {
+  const { minute = id, ...rest } = overrides;
+  return {
+    ...build('Message', {
+      id,
+      channelId: 1,
+      authorId: 2,
+      mentions: [],
+      reactions: [],
+      replyTo: undefined,
+      editedAt: undefined,
+      silent: undefined,
+    }),
+    content: `message ${id}`,
+    createdAt: 1_768_478_400 + minute * 60,
+    ...rest,
+  } as Message;
+}
+
+/**
+ * Gives every element a tall scrolled content, so tests can scroll the list (jsdom lays
+ * nothing out: every element is otherwise 0 pixels high and never scrolls).
+ */
+export function fakeScrollGeometry(
+  height = 10_000,
+  size: { viewport: number } = { viewport: 500 },
+): () => void {
+  const viewport = () => size.viewport;
+  const positions = new WeakMap<Element, number>();
+  const descriptors = {
+    scrollHeight: { configurable: true, get: () => height },
+    clientHeight: { configurable: true, get: viewport },
+    scrollTop: {
+      configurable: true,
+      get(this: Element) {
+        return positions.get(this) ?? 0;
+      },
+      set(this: Element, value: number) {
+        positions.set(this, Math.max(0, Math.min(value, height - viewport())));
+      },
+    },
+  };
+  Object.defineProperties(HTMLElement.prototype, descriptors);
+  return () => {
+    for (const name of Object.keys(descriptors)) {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+    }
+  };
+}
+
+/** Scrolls the message list to `scrollTop`, as the reader would. */
+export function scrollList(scrollTop: number): void {
+  const list = document.querySelector<HTMLElement>('.chat__scroller');
+  if (list) {
+    list.scrollTop = scrollTop;
+    act(() => {
+      list.dispatchEvent(new Event('scroll'));
+    });
+  }
+}

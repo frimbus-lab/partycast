@@ -4,6 +4,8 @@
 import { createContext, useContext } from 'react';
 
 import type { DesktopApi } from '../../shared/api';
+import type { OutboxRegistry } from '../chat/outboxes';
+import type { Clock } from '../connection/ports';
 import type { PreferencesStore } from '../preferences/preferences';
 import type { ServerConnections } from '../store/server-connections';
 
@@ -11,6 +13,10 @@ export interface Services {
   readonly bridge: DesktopApi;
   readonly connections: ServerConnections;
   readonly preferences: PreferencesStore;
+  /** Time for the views: highlights, typing expiry, throttled read marks. */
+  readonly clock: Clock;
+  /** Messages being sent, and failed ones, by server and channel. */
+  readonly outboxes: OutboxRegistry;
   /** The operating system's preferred languages, e.g. `navigator.languages`. */
   readonly systemLanguages: readonly string[];
 }

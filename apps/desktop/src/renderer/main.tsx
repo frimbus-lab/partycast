@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/join.css';
 import './styles/shell.css';
+import './styles/chat.css';
 import './styles/message.css';
 
 import { StrictMode } from 'react';
@@ -11,7 +12,8 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import type { Services } from './app/services';
-import { browserPorts } from './connection/browser';
+import { OutboxRegistry } from './chat/outboxes';
+import { browserClock, browserPorts } from './connection/browser';
 import { PreferencesStore } from './preferences/preferences';
 import { ServerConnections } from './store/server-connections';
 
@@ -24,6 +26,8 @@ const services: Services = {
   bridge: window.partycast,
   connections: new ServerConnections(browserPorts(window.partycast)),
   preferences: new PreferencesStore(localStorageIfAvailable()),
+  clock: browserClock,
+  outboxes: new OutboxRegistry(browserClock),
   systemLanguages: navigator.languages,
 };
 

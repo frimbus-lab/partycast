@@ -1,76 +1,11 @@
-import type { ServerFrame } from '@partycast/protocol';
 import { build, buildList } from '@partycast/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Result, ServerSession } from '../../shared/servers';
-import type { ConnectionPorts, HttpResponse } from '../connection/ports';
-import { FakeClock } from '../test-support/clock';
-import { FakeSockets } from '../test-support/sockets';
+import type { HttpResponse } from '../connection/ports';
+import { hello, ok, SERVER, setup, tick } from '../test-support/connection';
 import { ServerConnection } from './server-connection';
 import { ServerConnections } from './server-connections';
 import { TYPING_TTL_MS } from './server-state';
-
-const SERVER = {
-  origin: 'https://amigos.example.com',
-  fingerprint: 'pc1-x',
-  name: 'Os Amigos',
-  addedAt: 0,
-};
-
-interface Deferred {
-  resolve(response: HttpResponse): void;
-}
-
-const ok = (body: unknown): HttpResponse => ({
-  status: 200,
-  headers: { get: () => null },
-  text: () => Promise.resolve(JSON.stringify(body)),
-});
-
-function setup() {
-  const clock = new FakeClock();
-  const sockets = new FakeSockets();
-  const pending = new Map<string, Deferred[]>();
-  const fetch = vi.fn((url: string) => {
-    const path = new URL(url).pathname.replace('/api/v1', '');
-    return new Promise<HttpResponse>((resolve) => {
-      pending.set(path, [...(pending.get(path) ?? []), { resolve }]);
-    });
-  });
-  const signIn = vi.fn(
-    (): Promise<Result<ServerSession>> =>
-      Promise.resolve({
-        ok: true,
-        value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member: build('Member') },
-      }),
-  );
-  const ports: ConnectionPorts = {
-    fetch,
-    openSocket: sockets.open,
-    clock,
-    random: () => 0.5,
-    signIn,
-  };
-  /** Answers the oldest request for `path`. */
-  const answer = (path: string, response: HttpResponse) => {
-    const [first, ...rest] = pending.get(path) ?? [];
-    pending.set(path, rest);
-    first?.resolve(response);
-  };
-  return { ports, sockets, clock, fetch, signIn, answer };
-}
-
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-function hello(resumed = false, seq = 0): ServerFrame {
-  return {
-    type: 'ready',
-    member: build('Member', { id: 1 }),
-    online: [1],
-    cursor: { epoch: 'e', seq },
-    resumed,
-  };
-}
 
 const snapshot = {
   members: buildList('Member', 2).map((member, index) => ({ ...member, id: index + 1 })),

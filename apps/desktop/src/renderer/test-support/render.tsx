@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import type { InvitationPreview } from '../../shared/servers';
 import { type Services, ServicesContext } from '../app/services';
+import { OutboxRegistry } from '../chat/outboxes';
 import type { ConnectionPorts, HttpFetch } from '../connection/ports';
 import { I18nContext } from '../i18n/context';
 import { createTranslator, type Locale } from '../i18n/translate';
@@ -52,6 +53,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     clock,
     connections: new ServerConnections(ports),
     preferences: new PreferencesStore(undefined),
+    outboxes: new OutboxRegistry(clock),
     systemLanguages: [locale],
   };
 }
