@@ -14,6 +14,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import type { Services } from './app/services';
+import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
 import { browserClock, browserPorts } from './connection/browser';
 import { PreferencesStore } from './preferences/preferences';
@@ -30,6 +31,7 @@ const services: Services = {
   preferences: new PreferencesStore(localStorageIfAvailable()),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
+  drafts: new DraftStore(),
   systemLanguages: navigator.languages,
 };
 

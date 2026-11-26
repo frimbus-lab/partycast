@@ -7,6 +7,9 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/context';
 import { checkMessage } from '../composer/message-rules';
 import { problemText } from '../composer/useComposer';
+import { MentionList, mentionField } from '../mentions/MentionList';
+import { fromWire, toWire } from '../mentions/mention-text';
+import { type MentionValue, useMentions } from '../mentions/useMentions';
 import { useChatModel } from '../useChat';
 
 export function MessageEditor({ message }: { message: Message }) {
@@ -15,6 +18,7 @@ export function MessageEditor({ message }: { message: Message }) {
   const errorId = useId();
   return (
     <div className="editor">
+      <MentionList model={editor.mentions} />
       <textarea
         ref={editor.input}
         className="editor__input"
@@ -22,7 +26,7 @@ export function MessageEditor({ message }: { message: Message }) {
         aria-invalid={editor.error !== undefined}
         aria-describedby={editor.error ? errorId : undefined}
         value={editor.text}
-        onChange={(event) => editor.change(event.target.value)}
+        {...mentionField(editor.mentions)}
         onKeyDown={editor.keyDown}
       />
       {editor.error ? (
@@ -30,48 +34,71 @@ export function MessageEditor({ message }: { message: Message }) {
           {editor.error}
         </p>
       ) : null}
-      <p className="editor__hint">
-        {t('chat.editHint')}{' '}
-        <button type="button" className="text-button" onClick={editor.cancel}>
-          {t('chat.cancel')}
-        </button>{' '}
-        <button type="button" className="text-button" onClick={editor.save}>
-          {t('chat.save')}
-        </button>
-      </p>
+      <EditorHint on={editor} />
     </div>
+  );
+}
+
+/** How to save or cancel, by key, and the same as buttons for the pointer. */
+function EditorHint({ on }: { on: { save(): void; cancel(): void } }) {
+  const { t } = useI18n();
+  return (
+    <p className="editor__hint">
+      {t('chat.editHint')}{' '}
+      <button type="button" className="text-button" onClick={on.cancel}>
+        {t('chat.cancel')}
+      </button>{' '}
+      <button type="button" className="text-button" onClick={on.save}>
+        {t('chat.save')}
+      </button>
+    </p>
   );
 }
 
 /** The text being edited, why it cannot be saved, and the keys that save or cancel. */
 function useEditor(message: Message) {
   const { t } = useI18n();
-  const { actions } = useChatModel();
-  const [text, setText] = useState(message.content);
+  const { actions, state } = useChatModel();
+  const [value, setValue] = useState<MentionValue>(() =>
+    fromWire(message.content, message.mentions, (id) => state.members.get(id)?.nickname),
+  );
   const [error, setError] = useState<string>();
+  const input = useCaretAtEnd();
+  const change = (next: MentionValue) => {
+    setValue(next);
+    setError(undefined);
+  };
+  const mentions = useMentions({ value, change, field: input });
   const save = () => {
-    const check = checkMessage(text);
+    const content = toWire(value.text, value.mentions);
+    const check = checkMessage(content);
     if (check.ok) {
-      actions.saveEdit(message, text);
+      actions.saveEdit(message, content);
     } else {
       setError(problemText(t, check));
     }
   };
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      save();
-    } else if (event.key === 'Escape') {
+    if (mentions.keyDown(event)) {
       event.preventDefault();
       event.stopPropagation();
-      actions.stopEdit();
+    } else {
+      editorKey(event, { save, cancel: actions.stopEdit });
     }
   };
-  const change = (value: string) => {
-    setText(value);
-    setError(undefined);
-  };
-  return { text, error, input: useCaretAtEnd(), save, cancel: actions.stopEdit, change, keyDown };
+  return { text: value.text, error, input, save, cancel: actions.stopEdit, keyDown, mentions };
+}
+
+/** Enter saves and Escape cancels; Shift+Enter is a new line. */
+function editorKey(event: KeyboardEvent, on: { save(): void; cancel(): void }): void {
+  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    event.preventDefault();
+    on.save();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    on.cancel();
+  }
 }
 
 /** Focuses the field once, with the caret after the text. */

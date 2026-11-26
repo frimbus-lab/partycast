@@ -170,6 +170,8 @@ export const en = {
     ping: 'Mention',
     pingHint: 'Mention {name} with this reply',
     cancelReply: 'Cancel reply',
+    replyTargetDeleted:
+      'The message you were replying to was deleted. Yours will be sent without it.',
     react: 'Add reaction',
     reactFailed: 'The reaction was not changed. {reason}',
     pickerTitle: 'Add a reaction',
@@ -178,6 +180,11 @@ export const en = {
     pickerAdd: 'Add',
     pickerInvalid: 'Type or paste a single emoji.',
     pickerFull: 'This message already has 20 different reactions; react with one of them.',
+    suggestionsLabel: 'Members to mention',
+    suggestions: {
+      one: '{count} member matches. Up and Down to choose, Enter to mention.',
+      other: '{count} members match. Up and Down to choose, Enter to mention.',
+    },
   },
   presence: {
     online: 'Online',

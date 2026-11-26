@@ -5,13 +5,15 @@
 import type { Message, SendMessage } from '@partycast/protocol';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import type { ServerFailure } from '../../shared/servers';
 import { useServices } from '../app/services';
 import type { ServerConnection } from '../store/server-connection';
 import type { PendingMessage } from './outbox';
 
 export interface OutboxModel {
   readonly pending: readonly PendingMessage[];
-  send(message: SendMessage): void;
+  /** Sends `message`; `restore` may take it back if the server refuses it as invalid. */
+  send(message: SendMessage, restore?: (failure: ServerFailure) => boolean): void;
   retry(localId: string): void;
   discard(localId: string): void;
 }
@@ -38,7 +40,7 @@ export function useOutbox({ connection, channelId, sent }: OutboxSource): Outbox
   return useMemo(
     () => ({
       pending: outbox.pending,
-      send: (message) => outboxes.send(channelId, message),
+      send: (message, restore) => outboxes.send(channelId, message, restore),
       retry: (localId) => outboxes.retry(localId),
       discard: (localId) => outboxes.discard(localId),
     }),

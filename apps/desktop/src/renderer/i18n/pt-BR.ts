@@ -174,6 +174,7 @@ export const ptBR: Dictionary = {
     ping: 'Mencionar',
     pingHint: 'Mencionar {name} nesta resposta',
     cancelReply: 'Cancelar resposta',
+    replyTargetDeleted: 'A mensagem que você respondia foi apagada. A sua será enviada sem ela.',
     react: 'Adicionar reação',
     reactFailed: 'A reação não foi alterada. {reason}',
     pickerTitle: 'Adicionar uma reação',
@@ -182,6 +183,11 @@ export const ptBR: Dictionary = {
     pickerAdd: 'Adicionar',
     pickerInvalid: 'Digite ou cole um único emoji.',
     pickerFull: 'Esta mensagem já tem 20 reações diferentes; reaja com uma delas.',
+    suggestionsLabel: 'Membros para mencionar',
+    suggestions: {
+      one: '{count} membro encontrado. Setas para escolher, Enter para mencionar.',
+      other: '{count} membros encontrados. Setas para escolher, Enter para mencionar.',
+    },
   },
   presence: {
     online: 'Online',

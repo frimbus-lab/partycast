@@ -92,7 +92,7 @@ describe('sending', () => {
   it('discards a failed message', async () => {
     const { api } = await connectChat({ messages: [chatMessage(1)] });
     api.answer((request) =>
-      request.method === 'POST' ? { status: 400, body: { error: 'invalid_message' } } : undefined,
+      request.method === 'POST' ? { status: 500, body: { error: 'internal' } } : undefined,
     );
     type('rejected');
     enter();

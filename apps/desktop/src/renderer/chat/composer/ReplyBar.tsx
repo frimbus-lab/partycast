@@ -16,11 +16,17 @@ export function ReplyBar() {
   }
   const name = authorName(t, chat.state, target.authorId);
   return (
-    <div className="reply-bar">
-      <p className="reply-bar__text">
-        {t('chat.replyingTo')} <strong className="reply-bar__name">{name}</strong>
-      </p>
-      {canPing(chat, target.authorId) ? <PingToggle name={name} /> : null}
+    <div className={target.deleted ? 'reply-bar reply-bar--deleted' : 'reply-bar'}>
+      {target.deleted ? (
+        <p className="reply-bar__text" role="status">
+          {t('chat.replyTargetDeleted')}
+        </p>
+      ) : (
+        <p className="reply-bar__text">
+          {t('chat.replyingTo')} <strong className="reply-bar__name">{name}</strong>
+        </p>
+      )}
+      {!target.deleted && canPing(chat, target.authorId) ? <PingToggle name={name} /> : null}
       <button
         type="button"
         className="icon-button icon-button--small"

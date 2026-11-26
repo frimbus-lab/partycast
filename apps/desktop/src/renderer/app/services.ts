@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 import type { DesktopApi } from '../../shared/api';
+import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
 import type { Clock } from '../connection/ports';
 import type { PreferencesStore } from '../preferences/preferences';
@@ -17,6 +18,8 @@ export interface Services {
   readonly clock: Clock;
   /** Messages being sent, and failed ones, by server and channel. */
   readonly outboxes: OutboxRegistry;
+  /** What the member was writing in each channel, for the session. */
+  readonly drafts: DraftStore;
   /** The operating system's preferred languages, e.g. `navigator.languages`. */
   readonly systemLanguages: readonly string[];
 }

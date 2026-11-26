@@ -3,11 +3,21 @@
 // services hold one registry; it keeps the outboxes of each connection.
 
 import type { Message, SendMessage } from '@partycast/protocol';
-
+import type { ServerFailure } from '../../shared/servers';
+import { Listeners } from '../app/listeners';
 import type { Clock } from '../connection/ports';
 import type { ServerConnection } from '../store/server-connection';
 import { isMessage, normalizeMessage, sendMessage } from './api';
-import { discarded, echoed, emptyOutbox, type Outbox, queued, retrying, settled } from './outbox';
+import {
+  discarded,
+  echoed,
+  emptyOutbox,
+  isRetriable,
+  type Outbox,
+  queued,
+  retrying,
+  settled,
+} from './outbox';
 
 export class OutboxRegistry {
   private readonly servers = new WeakMap<ServerConnection, ChannelOutboxes>();
@@ -27,14 +37,16 @@ export class OutboxRegistry {
 interface Body {
   readonly channelId: number;
   readonly message: SendMessage;
+  /** Puts a refused message back where it was written; says whether it could. */
+  readonly restore?: ((failure: ServerFailure) => boolean) | undefined;
 }
 
 /** One server's outboxes, by channel, with the bodies to retry. */
 export class ChannelOutboxes {
   private readonly outboxes = new Map<number, Outbox>();
   private readonly bodies = new Map<string, Body>();
-  private readonly listeners = new Set<() => void>();
-  private readonly sentListeners = new Set<(message: Message) => void>();
+  private readonly listeners = new Listeners();
+  private readonly sentListeners = new Listeners<[Message]>();
   private counter = 0;
 
   constructor(
@@ -56,21 +68,25 @@ export class ChannelOutboxes {
     return this.outboxes.get(channelId) ?? emptyOutbox;
   }
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  readonly subscribe = this.listeners.add;
 
   /** Calls `listener` with each message as soon as the server answers that it created it. */
   onSent(listener: (message: Message) => void): () => void {
-    this.sentListeners.add(listener);
-    return () => this.sentListeners.delete(listener);
+    return this.sentListeners.add(listener);
   }
 
-  send(channelId: number, message: SendMessage): void {
+  /**
+   * Sends `message`. If the server refuses it as invalid, `restore` may take it back,
+   * and the copy in the list goes; otherwise the copy stays, failed, to discard.
+   */
+  send(
+    channelId: number,
+    message: SendMessage,
+    restore?: (failure: ServerFailure) => boolean,
+  ): void {
     this.counter += 1;
     const localId = `pending-${this.counter}`;
-    this.bodies.set(localId, { channelId, message });
+    this.bodies.set(localId, { channelId, message, restore });
     this.change(channelId, (outbox) => queued(outbox, message.content, localId, this.clock.now()));
     this.deliver(localId);
   }
@@ -97,12 +113,14 @@ export class ChannelOutboxes {
       return;
     }
     const settle = (outcome: Parameters<typeof settled>[2]) => {
+      if (!outcome.ok && this.restored(body, outcome)) {
+        this.discard(localId);
+        return;
+      }
       this.change(body.channelId, (outbox) => settled(outbox, localId, outcome));
       if (outcome.ok) {
         this.bodies.delete(localId);
-        for (const listener of this.sentListeners) {
-          listener(outcome.value);
-        }
+        this.sentListeners.emit(outcome.value);
       }
     };
     sendMessage(this.connection.rest, body.channelId, body.message).then(settle, () =>
@@ -110,14 +128,17 @@ export class ChannelOutboxes {
     );
   }
 
+  /** A refusal of the message itself goes back to where it was written, if it can. */
+  private restored(body: Body, failure: ServerFailure): boolean {
+    return !isRetriable(failure) && body.restore?.(failure) === true;
+  }
+
   private change(channelId: number, update: (outbox: Outbox) => Outbox): void {
     const before = this.get(channelId);
     const after = update(before);
     if (after !== before) {
       this.outboxes.set(channelId, after);
-      for (const listener of this.listeners) {
-        listener();
-      }
+      this.listeners.emit();
     }
   }
 }

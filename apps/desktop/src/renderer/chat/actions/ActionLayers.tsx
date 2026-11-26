@@ -10,7 +10,7 @@ import { plainText } from '../../markdown/plain';
 import { Dialog } from '../../ui/Dialog';
 import { Menu, type MenuEntry } from '../../ui/Menu';
 import { authorName } from '../names';
-import type { PendingMessage } from '../outbox';
+import { isRetriable, type PendingMessage } from '../outbox';
 import { type ChatModel, useChatModel } from '../useChat';
 import { messageMenuEntries } from './MessageToolbar';
 import type { MenuTarget } from './useMessageActions';
@@ -48,21 +48,23 @@ function pendingMenuEntries(t: Translate, chat: ChatModel, pending: PendingMessa
   if (pending.state !== 'failed') {
     return [{ kind: 'heading', key: 'sending', label: t('chat.sending') }];
   }
-  return [
-    {
-      kind: 'item',
-      key: 'retry',
-      label: t('chat.retrySend'),
-      select: () => chat.outbox.retry(pending.localId),
-    },
-    {
-      kind: 'item',
-      key: 'discard',
-      label: t('chat.discard'),
-      danger: true,
-      select: () => chat.outbox.discard(pending.localId),
-    },
-  ];
+  const discard: MenuEntry = {
+    kind: 'item',
+    key: 'discard',
+    label: t('chat.discard'),
+    danger: true,
+    select: () => chat.outbox.discard(pending.localId),
+  };
+  if (!isRetriable(pending.failure)) {
+    return [discard];
+  }
+  const retry: MenuEntry = {
+    kind: 'item',
+    key: 'retry',
+    label: t('chat.retrySend'),
+    select: () => chat.outbox.retry(pending.localId),
+  };
+  return [retry, discard];
 }
 
 /** Asks before deleting; says when the message is someone else's. */

@@ -101,6 +101,14 @@ export function settled(outbox: Outbox, localId: string, outcome: SendOutcome): 
     : outbox;
 }
 
+/** Failures a retry cannot fix: the server refused the message itself. */
+const REFUSALS: ReadonlySet<string> = new Set(['bad_request', 'invalid_message']);
+
+/** Whether sending again might work: the message was fine, the moment was not. */
+export function isRetriable(failure: ServerFailure | undefined): boolean {
+  return failure === undefined || !REFUSALS.has(failure.reason);
+}
+
 export function retrying(outbox: Outbox, localId: string): Outbox {
   return mapItem(outbox, localId, ({ failure: _, ...rest }) => ({ ...rest, state: 'sending' }));
 }

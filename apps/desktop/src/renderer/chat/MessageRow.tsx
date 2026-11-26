@@ -21,7 +21,7 @@ import { MessageToolbar } from './actions/MessageToolbar';
 import type { MenuTarget } from './actions/useMessageActions';
 import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
 import { authorName } from './names';
-import type { PendingMessage } from './outbox';
+import { isRetriable, type PendingMessage } from './outbox';
 import { Reactions } from './reactions/Reactions';
 import type { Row } from './rows';
 import { dayLabel } from './time';
@@ -235,9 +235,17 @@ function SendStatus({ pending }: { pending: PendingMessage }) {
   return (
     <p className="message__status" role="alert">
       {t('chat.notSent', { reason: failureMessage(t, pending.failure) })}{' '}
-      <button type="button" className="text-button" onClick={() => outbox.retry(pending.localId)}>
-        {t('chat.retrySend')}
-      </button>{' '}
+      {isRetriable(pending.failure) ? (
+        <>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => outbox.retry(pending.localId)}
+          >
+            {t('chat.retrySend')}
+          </button>{' '}
+        </>
+      ) : null}
       <button type="button" className="text-button" onClick={() => outbox.discard(pending.localId)}>
         {t('chat.discard')}
       </button>

@@ -5,41 +5,74 @@ import type { SendMessage } from '@partycast/protocol';
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
 
 import { useI18n } from '../../i18n/context';
+import { failureMessage } from '../../i18n/failures';
 import type { Translate } from '../../i18n/types';
+import { type Draft, emptyDraft } from '../drafts';
+import { toWire } from '../mentions/mention-text';
+import { type MentionModel, useMentions } from '../mentions/useMentions';
 import { type ChatModel, useChatModel } from '../useChat';
 import { COUNTER_FROM, checkMessage, MAX_MESSAGE_LENGTH, type MessageCheck } from './message-rules';
 
 export function useComposer() {
   const { t } = useI18n();
   const chat = useChatModel();
-  const [text, setText] = useState('');
+  const { current } = chat.draft;
   const [error, setError] = useState<string>();
-  const check = checkMessage(text);
+  const mentions = useComposerMentions(chat, () => setError(undefined));
+  const content = toWire(current.text, current.mentions);
+  const check = checkMessage(content);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     setError(check.ok ? undefined : problemText(t, check));
     if (check.ok) {
-      send(chat, text);
-      setText('');
+      send(chat, content);
     }
   };
-  const change = (value: string) => {
-    setText(value);
-    setError(undefined);
-    if (value.trim() !== '') {
-      chat.connection.typing(chat.channel.id);
-    }
+  const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) =>
+    composerKey(event, { chat, mentions, submit });
+  return {
+    text: current.text,
+    error: error ?? refusedText(t, current),
+    length: check.length,
+    counter: counterText(t, check.length),
+    submit,
+    keyDown,
+    mentions,
   };
-  const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      submit(event);
-    } else if (handledKey(chat, event, text)) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
-  const counter = counterText(t, check.length);
-  return { text, error, length: check.length, counter, submit, change, keyDown };
+}
+
+/** A key in the composer: the suggestions first, then Escape and Up, then Enter sends. */
+function composerKey(
+  event: KeyboardEvent<HTMLTextAreaElement>,
+  on: { chat: ChatModel; mentions: MentionModel; submit: (event: FormEvent) => void },
+): void {
+  if (on.mentions.keyDown(event) || handledKey(on.chat, event, on.chat.draft.current.text)) {
+    event.preventDefault();
+    event.stopPropagation();
+  } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    on.submit(event);
+  }
+}
+
+/** Why the server refused the draft when it was last sent, if it did. */
+function refusedText(t: Translate, draft: Draft): string | undefined {
+  return draft.failure && t('chat.notSent', { reason: failureMessage(t, draft.failure) });
+}
+
+/** Mentions in the draft; any edit clears the reason a send was refused. */
+function useComposerMentions(chat: ChatModel, edited: () => void) {
+  const { current, update } = chat.draft;
+  return useMentions({
+    value: current,
+    change: (value) => {
+      update((draft) => ({ ...draft, ...value, failure: undefined }));
+      edited();
+      if (value.text.trim() !== '') {
+        chat.connection.typing(chat.channel.id);
+      }
+    },
+    field: chat.composer,
+  });
 }
 
 /**
@@ -70,21 +103,23 @@ function lastOwnMessage(chat: ChatModel): number | undefined {
 }
 
 /**
- * Sends `content`, as a reply if one is being written, returning to the present so the
- * new message comes into view.
+ * Sends `content`, as a reply if one is being written to a message that still exists,
+ * and empties the draft, returning to the present so the new message comes into view. A
+ * message the server refuses as invalid comes back to the draft with the reason.
  */
 function send(chat: ChatModel, content: string): void {
-  const target = chat.reply.target;
+  const sent = chat.draft.current;
+  const target = sent.reply?.deleted ? undefined : sent.reply;
   const body: SendMessage = { content };
   if (target) {
     body.replyTo = target.messageId;
     if (target.ping && canPing(chat, target.authorId)) {
       body.mentionReplied = true;
     }
-    chat.reply.cancel();
   }
+  chat.draft.update(() => emptyDraft);
   chat.jumpToPresent();
-  chat.outbox.send(body);
+  chat.outbox.send(body, (failure) => chat.draft.restore({ ...sent, failure }));
 }
 
 /** A reply can mention its author while they are a member other than the sender. */

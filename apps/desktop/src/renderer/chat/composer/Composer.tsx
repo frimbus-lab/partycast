@@ -5,6 +5,7 @@
 import { useId } from 'react';
 
 import { useI18n } from '../../i18n/context';
+import { MentionList, mentionField } from '../mentions/MentionList';
 import { useChatModel } from '../useChat';
 import { MAX_MESSAGE_LENGTH } from './message-rules';
 import { ReplyBar } from './ReplyBar';
@@ -21,6 +22,7 @@ export function Composer() {
   const label = t('chat.composer', { name: channel.name });
   return (
     <form className="composer" onSubmit={composer.submit}>
+      <MentionList model={composer.mentions} />
       <ReplyBar />
       <label htmlFor={ids.input} className="visually-hidden">
         {label}
@@ -34,7 +36,7 @@ export function Composer() {
         value={composer.text}
         aria-invalid={composer.error !== undefined}
         aria-describedby={described || undefined}
-        onChange={(event) => composer.change(event.target.value)}
+        {...mentionField(composer.mentions)}
         onKeyDown={composer.keyDown}
       />
       <SendButton label={t('chat.send')} />
