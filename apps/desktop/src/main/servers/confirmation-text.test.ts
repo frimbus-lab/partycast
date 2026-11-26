@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { forgetText, joinText } from './confirmation-text';
+import { forgetText, joinText, linkText } from './confirmation-text';
 
 const join = {
   name: 'Os Amigos',
@@ -56,5 +56,21 @@ describe('forgetText', () => {
     expect(text.message).toBe('Esquecer Os Amigos?');
     expect(text.detail).toContain('O servidor agora apresenta: pc1-new');
     expect(text.buttons).toEqual(['Esquecer', 'Cancelar']);
+  });
+});
+
+describe('linkText', () => {
+  it('names the host in Punycode and the full address, in both languages', () => {
+    const url = new URL('https://exämple.com/a?b');
+    const text = linkText('en', url);
+    expect(text.message).toBe('Open this link?');
+    expect(text.detail).toContain(
+      'Site: xn--exmple-cua.com\nAddress: https://xn--exmple-cua.com/a?b',
+    );
+    expect(text.buttons).toEqual(['Open', 'Cancel']);
+    const pt = linkText('pt-BR', url);
+    expect(pt.message).toBe('Abrir este link?');
+    expect(pt.detail).toContain('Endereço: https://xn--exmple-cua.com/a?b');
+    expect(pt.buttons).toEqual(['Abrir', 'Cancelar']);
   });
 });

@@ -3,6 +3,7 @@ import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isLocale, type Locale } from '../shared/locale';
 import type { DeviceIdentity } from './identity';
+import { type LinkPorts, openExternalLink } from './links';
 import { originOf } from './policy';
 import type { ServerHandlers } from './servers/handlers';
 
@@ -11,19 +12,22 @@ export interface IpcServices {
   readonly servers: ServerHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
+  /** The system browser and the question asked before opening some links. */
+  readonly links: LinkPorts;
 }
 
+type Handle = (channel: string, handler: (...args: unknown[]) => unknown) => void;
+
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
-export function registerIpc(
-  { identity, servers, setLocale }: IpcServices,
-  trustedOrigin: string,
-): void {
-  const handle = (channel: string, handler: (...args: unknown[]) => unknown) => {
+export function registerIpc(services: IpcServices, trustedOrigin: string): void {
+  const { identity, servers, setLocale } = services;
+  const handle: Handle = (channel, handler) => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       assertTrusted(event, trustedOrigin);
       return handler(...args);
     });
   };
+  registerAppIpc(handle, services);
 
   handle(IpcChannel.appSetLocale, (locale) => {
     if (!isLocale(locale)) {
@@ -44,6 +48,11 @@ export function registerIpc(
   handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
   handle(IpcChannel.serversForget, (origin) => servers.forget(origin));
   handle(IpcChannel.invitationTake, () => servers.takeInvitation());
+}
+
+/** Links from messages. */
+function registerAppIpc(handle: Handle, { links }: IpcServices): void {
+  handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

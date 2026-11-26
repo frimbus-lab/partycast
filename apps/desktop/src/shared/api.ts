@@ -17,6 +17,12 @@ export interface DesktopApi {
   readonly app: {
     /** The language the renderer shows, so native dialogs speak it too. */
     setLocale(locale: Locale): Promise<void>;
+    /**
+     * Opens a link from a message in the system browser. The main process checks that it
+     * is exactly a link the message formatting produces (`https`, no credentials, bounded
+     * length), asks first when its host is internationalized, and resolves whether it opened.
+     */
+    openExternal(url: string): Promise<boolean>;
   };
   readonly identity: {
     status(): Promise<IdentityStatus>;
@@ -53,6 +59,7 @@ export interface DesktopApi {
 
 export const IpcChannel = {
   appSetLocale: 'app:set-locale',
+  appOpenExternal: 'app:open-external',
   identityStatus: 'identity:status',
   memberPublicKey: 'identity:member-public-key',
   serversList: 'servers:list',

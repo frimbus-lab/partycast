@@ -29,6 +29,12 @@ const words = {
     joinButton: 'Join',
     forgetButton: 'Forget',
     cancel: 'Cancel',
+    link: 'Open this link?',
+    linkHost: 'Site',
+    linkAddress: 'Address',
+    linkAdvice:
+      'This address uses international characters, which can make one site look like another. Open it only if you expected this site.',
+    openButton: 'Open',
   },
   'pt-BR': {
     join: (name: string) => `Entrar em ${name}?`,
@@ -47,6 +53,12 @@ const words = {
     joinButton: 'Entrar',
     forgetButton: 'Esquecer',
     cancel: 'Cancelar',
+    link: 'Abrir este link?',
+    linkHost: 'Site',
+    linkAddress: 'Endereço',
+    linkAdvice:
+      'Este endereço usa caracteres internacionais, que podem fazer um site parecer outro. Abra só se você esperava este site.',
+    openButton: 'Abrir',
   },
 } satisfies Record<Locale, Record<string, unknown>>;
 
@@ -83,4 +95,16 @@ export function forgetText(
     detail: lines.join('\n'),
     buttons: [w.forgetButton, w.cancel],
   };
+}
+
+/** Before opening a link whose host is internationalized: the host as Punycode. */
+export function linkText(locale: Locale, url: URL): DialogText {
+  const w = words[locale];
+  const lines = [
+    `${w.linkHost}: ${url.hostname}`,
+    `${w.linkAddress}: ${url.href}`,
+    '',
+    w.linkAdvice,
+  ];
+  return { message: w.link, detail: lines.join('\n'), buttons: [w.openButton, w.cancel] };
 }

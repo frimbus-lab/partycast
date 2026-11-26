@@ -28,6 +28,7 @@ ipcRenderer.on(IpcChannel.invitationAvailable, () => {
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
+    openExternal: (url) => invoke<boolean>(IpcChannel.appOpenExternal, url),
   },
   identity: {
     status: () => invoke<IdentityStatus>(IpcChannel.identityStatus),

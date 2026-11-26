@@ -2,13 +2,13 @@
 // override per case. Unstubbed calls reject, so a test notices a call it did not expect.
 
 import { vi } from 'vitest';
-
 import type { DesktopApi } from '../../shared/api';
 
 type Servers = DesktopApi['servers'];
+type App = DesktopApi['app'];
 
 export interface FakeBridge extends DesktopApi {
-  readonly app: { setLocale: ReturnType<typeof vi.fn<DesktopApi['app']['setLocale']>> };
+  readonly app: { [K in keyof App]: ReturnType<typeof vi.fn<App[K]>> };
   readonly identity: {
     [K in keyof DesktopApi['identity']]: ReturnType<typeof vi.fn<DesktopApi['identity'][K]>>;
   };
@@ -20,14 +20,26 @@ export interface FakeBridge extends DesktopApi {
 const unused = () => Promise.reject(new Error('not stubbed'));
 
 export function fakeBridge(): FakeBridge {
-  const listeners = new Set<(link: string) => void>();
+  const servers = fakeServers();
   return {
-    app: { setLocale: vi.fn<DesktopApi['app']['setLocale']>(() => Promise.resolve()) },
+    app: {
+      setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
+      openExternal: vi.fn<App['openExternal']>(() => Promise.resolve(true)),
+    },
     identity: {
       status: vi.fn<DesktopApi['identity']['status']>(() => Promise.resolve({ protection: 'os' })),
       memberPublicKey: vi.fn<DesktopApi['identity']['memberPublicKey']>(unused),
     },
-    servers: {
+    servers: servers.port,
+    deliver: servers.deliver,
+  };
+}
+
+/** The servers port, with no server joined; `deliver` plays an opened invitation. */
+function fakeServers() {
+  const listeners = new Set<(link: string) => void>();
+  return {
+    port: {
       list: vi.fn<Servers['list']>(() => Promise.resolve([])),
       inspect: vi.fn<Servers['inspect']>(unused),
       join: vi.fn<Servers['join']>(unused),
@@ -39,7 +51,7 @@ export function fakeBridge(): FakeBridge {
         return () => listeners.delete(listener);
       }),
     },
-    deliver: (link) => {
+    deliver: (link: string) => {
       for (const listener of listeners) {
         listener(link);
       }

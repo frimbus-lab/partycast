@@ -1,14 +1,15 @@
 import { join, resolve } from 'node:path';
 
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, dialog, session, shell } from 'electron';
 
 import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
 import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
-import { nativeConfirmations } from './dialogs';
+import { confirmLink, nativeConfirmations } from './dialogs';
 import { DeviceIdentity } from './identity';
 import { registerIpc } from './ipc';
+import { OpenThrottle } from './links';
 import { APP_ORIGIN, originOf } from './policy';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
@@ -65,7 +66,14 @@ async function start(): Promise<void> {
   const setLocale = (value: Locale) => {
     locale = value;
   };
-  registerIpc({ identity, servers: serverHandlers(servers, inbox), setLocale }, rendererOrigin);
+  const links = {
+    confirm: (url: URL) => confirmLink(locale, url),
+    open: (url: string) => shell.openExternal(url),
+    throttle: new OpenThrottle(() => Date.now()),
+  };
+  const handlers = serverHandlers(servers, inbox);
+  const services = { identity, servers: handlers, setLocale, links };
+  registerIpc(services, rendererOrigin);
   createMainWindow();
 }
 

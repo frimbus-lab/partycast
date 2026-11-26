@@ -96,3 +96,11 @@ export function openableLink(url: string): URL | undefined {
   const plain = parsed.username === '' && parsed.password === '';
   return parsed.protocol === 'https:' && parsed.hostname !== '' && plain ? parsed : undefined;
 }
+
+/**
+ * Whether the host of `url` is internationalized (a Punycode `xn--` label), so its text
+ * may imitate another domain with look-alike characters.
+ */
+export function hasInternationalHost(url: URL): boolean {
+  return url.hostname.split('.').some((label) => label.startsWith('xn--'));
+}
