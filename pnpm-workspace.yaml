@@ -30,5 +30,9 @@ allowBuilds:
 # electron-builder 26 pulls minimatch 9 and 10, which are affected by
 # GHSA-g3hv-75wg-m249 (fixed only in 11.0.1). Remove once electron-builder
 # depends on a fixed version.
+# typed-rest-client 2 (through @stryker-mutator/core 10) pins qs 6.15.1, which
+# has four denial-of-service advisories fixed by 6.16.1. Remove once Stryker
+# depends on typed-rest-client 3.
 overrides:
   "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  "qs@<6.16.1": 6.17.1
