@@ -74,7 +74,7 @@ pub struct Message {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub author_id: Option<u64>,
-    /// Plain text. `<@id>` mentions a member.
+    /// Formatted text (`docs/spec/chat.md` §6). `<@id>` mentions a member.
     pub content: String,
     /// The message this one replies to. It may since have been deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -89,8 +89,10 @@ proptest! {
 
     #[test]
     fn mentions_are_listed_once_in_order(
-        ids in prop::collection::vec(0..1_000_000_000_000_000_u64, 0..8),
-        filler in prop::collection::vec("[^<]{0,8}", 9),
+        ids in prop::collection::vec(1..1_000_000_000_000_000_u64, 0..8),
+        // Without `<`, nor the backticks and backslashes that would make a
+        // mention code or text.
+        filler in prop::collection::vec("[^<`\\\\]{0,8}", 9),
     ) {
         let mentioned = ids.iter().zip(&filler).map(|(id, text)| format!("{text}<@{id}>"));
         let content: String = std::iter::once(filler[8].clone()).chain(mentioned).collect();
@@ -106,7 +108,7 @@ proptest! {
     #[test]
     fn mentions_are_unique_and_at_most_fifteen_digits(content in any::<String>()) {
         let found = mentions(&content);
-        prop_assert!(found.iter().all(|&id| id < 10_u64.pow(15)));
+        prop_assert!(found.iter().all(|&id| (1..10_u64.pow(15)).contains(&id)));
         let unique: std::collections::HashSet<_> = found.iter().collect();
         prop_assert_eq!(unique.len(), found.len());
     }

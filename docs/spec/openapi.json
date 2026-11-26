@@ -1808,7 +1808,7 @@
           },
           "content": {
             "type": "string",
-            "description": "Plain text. `<@id>` mentions a member."
+            "description": "Formatted text (`docs/spec/chat.md` §6). `<@id>` mentions a member."
           },
           "createdAt": {
             "type": "integer",

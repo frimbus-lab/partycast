@@ -11,7 +11,7 @@ id: number, channelId: number,
  */
 authorId?: number, 
 /**
- * Plain text. `<@id>` mentions a member.
+ * Formatted text (`docs/spec/chat.md` §6). `<@id>` mentions a member.
  */
 content: string, 
 /**

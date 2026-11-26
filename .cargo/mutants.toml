@@ -1,6 +1,7 @@
 # cargo-mutants settings for `mise run mutants:rust`. The default scope is the
 # core logic where a surviving mutant is a bug to fix with a test (ADR 0009):
-# identity, permissions, text rules, invitations, sessions and challenges.
+# identity, permissions, text rules, invitations, sessions, challenges, the
+# message formatting parser, presence and message storage.
 # Pass `--file <path>` to the task to mutate other files instead.
 examine_globs = [
   "crates/identity/src/**/*.rs",
@@ -9,6 +10,9 @@ examine_globs = [
   "apps/server/src/invitations.rs",
   "apps/server/src/sessions.rs",
   "apps/server/src/challenges.rs",
+  "apps/server/src/messages.rs",
+  "apps/server/src/realtime/presence.rs",
+  "crates/protocol/src/markdown/**/*.rs",
 ]
 test_tool = "nextest"
 
@@ -21,3 +25,7 @@ exclude_re = [
   # lifetime old cannot be observed, so `<` and `<=` behave the same.
   'replace < with <= in Challenges::(insert|take)',
 ]
+
+# Hanging tests end at nextest's 30-second limit (.config/nextest.toml) and
+# count as caught; cargo-mutants must not give up on the run before that.
+minimum_test_timeout = 60

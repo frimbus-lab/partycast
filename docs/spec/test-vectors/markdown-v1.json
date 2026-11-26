@@ -1,0 +1,1912 @@
+{
+  "description": "Message formatting of docs/spec/chat.md section 6, written by the reference parser (crates/protocol/src/markdown). Every client's parser must turn each input into exactly its blocks.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "plain text",
+      "input": "just words",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "just words"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "line breaks and blank lines are kept",
+      "input": "one\n\ntwo\n",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "one"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "two"
+            },
+            {
+              "type": "lineBreak"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold, italic and strikethrough",
+      "input": "**bold** *italic* _also italic_ ~~gone~~",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "italic"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "also italic"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "strikethrough",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "gone"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bold italic",
+      "input": "***both***",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "both"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "spoiler",
+      "input": "the end: ||everyone wins||",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "the end: "
+            },
+            {
+              "type": "spoiler",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "everyone wins"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unclosed spoiler",
+      "input": "||never revealed",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "||never revealed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nested spans",
+      "input": "**bold *italic ~~struck~~* ||secret||**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "bold "
+                },
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "italic "
+                    },
+                    {
+                      "type": "strikethrough",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "struck"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " "
+                },
+                {
+                  "type": "spoiler",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "secret"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "italic inside italic",
+      "input": "*a *b* c*",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a "
+                },
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "b"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a closing run closes the nearest open run of its mark",
+      "input": "**a ~~b** c~~",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a ~~b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " c~~"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a closing run of another length closes nothing",
+      "input": "*a **b* c**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "*a "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "b* c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "*** closes two runs",
+      "input": "**a *b*** and *a **b***",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a "
+                },
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "b"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a "
+                },
+                {
+                  "type": "bold",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "* or ** closes part of a ***",
+      "input": "***a** b* and ***a* b**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "bold",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unused stars stay text",
+      "input": "*a *b*** and ***a* b",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "*a "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "** and **"
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an open *** counts as two levels until part of it closes",
+      "input": "***a* ~~b **c ||d *e*||**~~**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " "
+                },
+                {
+                  "type": "strikethrough",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "b "
+                    },
+                    {
+                      "type": "bold",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "c "
+                        },
+                        {
+                          "type": "spoiler",
+                          "children": [
+                            {
+                              "type": "text",
+                              "text": "d "
+                            },
+                            {
+                              "type": "italic",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "text": "e"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "every step of a *** close needs the top of the stack",
+      "input": "**a ~~b *c***d",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "**a ~~b "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "c"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "**d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a run that could open or close",
+      "input": "a*b*c **x**y**z**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "a"
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "c "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "y"
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a run that may open or close only closes the top run",
+      "input": "*a ~~b*c~~ d*",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "a "
+                },
+                {
+                  "type": "strikethrough",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "b*c"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unmatched delimiters are text",
+      "input": "**open *and ~~never closed",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "**open *and ~~never closed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "delimiters must touch their content",
+      "input": "2 * 3 * 4 and ** spaced ** and a*b*c",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "2 * 3 * 4 and ** spaced ** and a"
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "punctuation inside a word",
+      "input": "a**\"b\"**c and **\"quoted\"** and **\ud83c\udfae**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "a**\"b\"**c and "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\"quoted\""
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\ud83c\udfae"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "other run lengths are text",
+      "input": "**** __init__ ~~~ ||| ~x~ |y|",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "**** __init__ ~~~ ||| ~x~ |y|"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "underscores inside words are text",
+      "input": "snake_case_name and _word_s",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "snake_case_name and _word_s"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "spans stay on one line",
+      "input": "**one\ntwo**",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "**one"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "two**"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the nesting limit",
+      "input": "***~~**||deep||**~~***",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "strikethrough",
+                      "children": [
+                        {
+                          "type": "bold",
+                          "children": [
+                            {
+                              "type": "spoiler",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "text": "deep"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "beyond the nesting limit",
+      "input": "***~~**||*deeper*||**~~***",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "strikethrough",
+                      "children": [
+                        {
+                          "type": "bold",
+                          "children": [
+                            {
+                              "type": "spoiler",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "text": "*deeper*"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inline code",
+      "input": "run `cargo test` now",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "run "
+            },
+            {
+              "type": "code",
+              "code": "cargo test"
+            },
+            {
+              "type": "text",
+              "text": " now"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code ignores markup and escapes",
+      "input": "`**not bold** \\` and ``a ` b``",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code",
+              "code": "**not bold** \\"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "code",
+              "code": "a ` b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code strips one space on each side",
+      "input": "`` `tick` `` and `  ` and ` a`",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code",
+              "code": "`tick`"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "code",
+              "code": "  "
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "code",
+              "code": " a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unclosed backticks are text",
+      "input": "a ``b` c",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "a ``b` c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code inside a spoiler",
+      "input": "||`secret()`||",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "spoiler",
+              "children": [
+                {
+                  "type": "code",
+                  "code": "secret()"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a mention inside code",
+      "input": "`<@12>`",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code",
+              "code": "<@12>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "escapes",
+      "input": "\\*not italic\\* \\\\ \\a \\<@1> \\`code\\`",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "*not italic* \\ \\a <@1> `code`"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a backslash at the end",
+      "input": "end\\",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "end\\"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mentions",
+      "input": "<@12> hi <@7>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "mention",
+              "id": 12
+            },
+            {
+              "type": "text",
+              "text": " hi "
+            },
+            {
+              "type": "mention",
+              "id": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leading zeros are not mentions",
+      "input": "<@007> <@0>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "<@007> <@0>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "not mentions",
+      "input": "<@> <@x> <@1234567890123456> <@ 1> <@1",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "<@> <@x> <@1234567890123456> <@ 1> <@1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "time tokens",
+      "input": "<t:1700000000> <t:1700000000:t> <t:1700000000:T> <t:1700000000:d>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "time",
+              "unix": 1700000000,
+              "style": "f"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 1700000000,
+              "style": "t"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 1700000000,
+              "style": "T"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 1700000000,
+              "style": "d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "more time styles",
+      "input": "<t:0:D> <t:999999999999:f> <t:1:F> <t:1:R>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "time",
+              "unix": 0,
+              "style": "D"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 999999999999,
+              "style": "f"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 1,
+              "style": "F"
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "time",
+              "unix": 1,
+              "style": "R"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "not time tokens",
+      "input": "<t:> <t:1:x> <t:1:RR> <t:1234567890123> <t:-1> <T:1>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "<t:> <t:1:x> <t:1:RR> <t:1234567890123> <t:-1> <T:1>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links",
+      "input": "see https://example.com/path?q=1#top and HTTPS://EXAMPLE.COM",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "see "
+            },
+            {
+              "type": "link",
+              "url": "https://example.com/path?q=1#top"
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "link",
+              "url": "HTTPS://EXAMPLE.COM"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "trailing punctuation is not part of a link",
+      "input": "https://a.example/x. https://b.example/y?! (https://c.example/z)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://a.example/x"
+            },
+            {
+              "type": "text",
+              "text": ". "
+            },
+            {
+              "type": "link",
+              "url": "https://b.example/y"
+            },
+            {
+              "type": "text",
+              "text": "?! ("
+            },
+            {
+              "type": "link",
+              "url": "https://c.example/z"
+            },
+            {
+              "type": "text",
+              "text": ")"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "balanced parentheses stay in a link",
+      "input": "https://en.wikipedia.org/wiki/Rust_(language)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://en.wikipedia.org/wiki/Rust_(language)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "closing parentheses go while they outnumber opening ones",
+      "input": "https://x.example/a)b(c)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://x.example/a)b(c"
+            },
+            {
+              "type": "text",
+              "text": ")"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parentheses stay once they balance",
+      "input": "https://a.example/(b)) and https://b.example/(c)))",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://a.example/(b)"
+            },
+            {
+              "type": "text",
+              "text": ") and "
+            },
+            {
+              "type": "link",
+              "url": "https://b.example/(c)"
+            },
+            {
+              "type": "text",
+              "text": "))"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links stop at whitespace and angle brackets",
+      "input": "<https://a.example/x> https://b.example/<@1>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "<"
+            },
+            {
+              "type": "link",
+              "url": "https://a.example/x"
+            },
+            {
+              "type": "text",
+              "text": "> "
+            },
+            {
+              "type": "link",
+              "url": "https://b.example/"
+            },
+            {
+              "type": "mention",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links stop at bidirectional formatting characters",
+      "input": "https://a.example/\u202egpj.exe https://b.example\u2066x\u2069 https://c.example\u200f",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://a.example/"
+            },
+            {
+              "type": "text",
+              "text": "\u202egpj.exe "
+            },
+            {
+              "type": "link",
+              "url": "https://b.example"
+            },
+            {
+              "type": "text",
+              "text": "\u2066x\u2069 "
+            },
+            {
+              "type": "link",
+              "url": "https://c.example"
+            },
+            {
+              "type": "text",
+              "text": "\u200f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "only https links",
+      "input": "http://a.example ftp://b.example mailto:c@example.com javascript:alert(1)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "http://a.example ftp://b.example mailto:c@example.com javascript:alert(1)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "https is compared ASCII case-insensitively, so a long s is text",
+      "input": "http\u017f://example.com https://ok.example",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "http\u017f://example.com "
+            },
+            {
+              "type": "link",
+              "url": "https://ok.example"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no link after a letter or digit, or without a host",
+      "input": "xhttps://a.example https:// https://.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "xhttps://a.example https:// https://."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no link syntax with hidden targets",
+      "input": "[click](https://example.com) <a href=\"https://x.example\">x</a>",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "[click]("
+            },
+            {
+              "type": "link",
+              "url": "https://example.com"
+            },
+            {
+              "type": "text",
+              "text": ") <a href=\""
+            },
+            {
+              "type": "link",
+              "url": "https://x.example"
+            },
+            {
+              "type": "text",
+              "text": "\">x</a>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "spans around links",
+      "input": "*https://example.com/a_b_* ||https://example.com||",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "link",
+                  "url": "https://example.com/a_b"
+                },
+                {
+                  "type": "text",
+                  "text": "_"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "spoiler",
+              "children": [
+                {
+                  "type": "link",
+                  "url": "https://example.com"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no HTML or other markdown",
+      "input": "<b>bold</b> # heading\n- item\n1. item\n![img](https://x.example/i.png)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "<b>bold</b> # heading"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "- item"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "1. item"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "![img]("
+            },
+            {
+              "type": "link",
+              "url": "https://x.example/i.png"
+            },
+            {
+              "type": "text",
+              "text": ")"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "quote",
+      "input": "> quoted\n> still quoted\nnot quoted",
+      "blocks": [
+        {
+          "type": "quote",
+          "children": [
+            {
+              "type": "text",
+              "text": "quoted"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "still quoted"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "not quoted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "quote markup and empty quote lines",
+      "input": "> **bold** in a quote\n>\n> after",
+      "blocks": [
+        {
+          "type": "quote",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " in a quote"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "after"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "not quotes",
+      "input": ">no space\n\\> escaped\n >indented\n>> double",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": ">no space"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "> escaped"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": " >indented"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": ">> double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "quotes do not nest",
+      "input": "> > inner",
+      "blocks": [
+        {
+          "type": "quote",
+          "children": [
+            {
+              "type": "text",
+              "text": "> inner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code block",
+      "input": "```\nlet x = 1;\n```",
+      "blocks": [
+        {
+          "type": "codeBlock",
+          "code": "let x = 1;"
+        }
+      ]
+    },
+    {
+      "name": "code block with a language",
+      "input": "```rust\nfn main() {}\n```",
+      "blocks": [
+        {
+          "type": "codeBlock",
+          "language": "rust",
+          "code": "fn main() {}"
+        }
+      ]
+    },
+    {
+      "name": "code block keeps markup and blank lines",
+      "input": "before\n```  py \n**x** \\*\n\n> y\n```   \nafter",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "before"
+            }
+          ]
+        },
+        {
+          "type": "codeBlock",
+          "language": "py",
+          "code": "**x** \\*\n\n> y"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "after"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty code block",
+      "input": "```\n```",
+      "blocks": [
+        {
+          "type": "codeBlock",
+          "code": ""
+        }
+      ]
+    },
+    {
+      "name": "unclosed code fence",
+      "input": "```js\nlet a;",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "```js"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "let a;"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "not a code fence",
+      "input": "```two words\nx\n```\n````\ny",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "```two words"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "x"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "```"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "````"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "triple backticks on one line are inline code",
+      "input": "```inline code```",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code",
+              "code": "inline code"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a fence closes at the first closing line",
+      "input": "```\na\n```\nb\n```",
+      "blocks": [
+        {
+          "type": "codeBlock",
+          "code": "a"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "b"
+            },
+            {
+              "type": "lineBreak"
+            },
+            {
+              "type": "text",
+              "text": "```"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unicode",
+      "input": "**ol\u00e1** _\u00fcber_ ||\ud83c\udfae|| ~~\u65e5\u672c~~",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "ol\u00e1"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\u00fcber"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "spoiler",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\ud83c\udfae"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "strikethrough",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\u65e5\u672c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "whitespace other than spaces",
+      "input": "*\u3000x*\t**y**\u00a0",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "text": "*\u3000x*\t"
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "y"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "\u00a0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "U+FEFF is not whitespace",
+      "input": "*\ufeffx* https://a.example/\ufeffb",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "\ufeffx"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " "
+            },
+            {
+              "type": "link",
+              "url": "https://a.example/\ufeffb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4000 characters of closing parentheses after a link",
+      "input": "https://a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://a"
+            },
+            {
+              "type": "text",
+              "text": ")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

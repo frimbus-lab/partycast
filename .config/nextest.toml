@@ -1,0 +1,6 @@
+# cargo-nextest settings. `mise run mutants:rust` selects the `mutants`
+# profile, under which a test that hangs, as a mutant that never leaves a
+# loop does, fails after 30 seconds instead of timing out the whole run.
+
+[profile.mutants]
+slow-timeout = { period = "15s", terminate-after = 2 }

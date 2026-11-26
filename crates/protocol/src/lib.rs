@@ -14,6 +14,7 @@ mod auth;
 mod chat;
 mod community;
 mod discovery;
+pub mod markdown;
 mod realtime;
 
 pub use auth::{

@@ -22,6 +22,8 @@ export type { EditMessage } from './generated/EditMessage';
 export type { ErrorCode } from './generated/ErrorCode';
 export type { Invitation } from './generated/Invitation';
 export type { JoinRequest } from './generated/JoinRequest';
+export type { MarkdownBlock } from './generated/MarkdownBlock';
+export type { MarkdownInline } from './generated/MarkdownInline';
 export type { MarkRead } from './generated/MarkRead';
 export type { MediaInfo } from './generated/MediaInfo';
 export type { Member } from './generated/Member';
@@ -37,6 +39,7 @@ export type { ServerFrame } from './generated/ServerFrame';
 export type { ServerInfo } from './generated/ServerInfo';
 export type { Session } from './generated/Session';
 export type { SessionRequest } from './generated/SessionRequest';
+export type { TimeStyle } from './generated/TimeStyle';
 export type { UpdateChannel } from './generated/UpdateChannel';
 export type { UpdateMember } from './generated/UpdateMember';
 

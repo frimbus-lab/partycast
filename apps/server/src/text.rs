@@ -39,22 +39,11 @@ pub fn is_valid_emoji(emoji: &str) -> bool {
     (1..=MAX_EMOJI).contains(&length) && !emoji.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
-/// Member ids written as `<@id>` in `content`, deduplicated, in order.
+/// Member ids mentioned in `content`, deduplicated, in order: the `<@id>`
+/// mentions of the message formatting (chat spec §6), so text in code or
+/// escaped is never a mention.
 pub fn mentions(content: &str) -> Vec<u64> {
-    let mut ids = Vec::new();
-    for candidate in content.split("<@").skip(1) {
-        let Some((digits, _)) = candidate.split_once('>') else {
-            continue;
-        };
-        let valid =
-            !digits.is_empty() && digits.len() <= 15 && digits.bytes().all(|b| b.is_ascii_digit());
-        if let Some(id) = valid.then(|| digits.parse().ok()).flatten()
-            && !ids.contains(&id)
-        {
-            ids.push(id);
-        }
-    }
-    ids
+    partycast_protocol::markdown::mentions(content)
 }
 
 /// Controls, format characters (Unicode category Cf) and other
@@ -140,11 +129,12 @@ mod tests {
 
     #[test]
     fn mentions_are_parsed_once_each() {
-        assert_eq!(mentions("hi <@12> and <@3>, <@12>!"), [12, 3]);
+        assert_eq!(mentions("hi <@12> and <@3>, *<@12>*!"), [12, 3]);
         assert_eq!(
-            mentions("<@> <@x1> <@1 > <@9999999999999999> <@4"),
+            mentions("<@> <@x1> <@1 > <@9999999999999999> <@4 <@07> <@0>"),
             [] as [u64; 0]
         );
+        assert_eq!(mentions("`<@5>` \\<@6>\n```\n<@7>\n```"), [] as [u64; 0]);
     }
 }
 

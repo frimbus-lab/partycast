@@ -45,16 +45,22 @@ fi
 '''
 
 [tasks."vectors:generate"]
-description = "Rewrite the identity test vectors from the reference implementation"
+description = "Rewrite the identity and message formatting test vectors from the reference implementations"
 run = '''
 out="$(mktemp)"
 cargo run --locked -q -p partycast-identity --example identity_vectors > "$out"
 mv "$out" docs/spec/test-vectors/identity-v1.json
+out="$(mktemp)"
+cargo run --locked -q -p partycast-protocol --example markdown_vectors > "$out"
+mv "$out" docs/spec/test-vectors/markdown-v1.json
 '''
 
 [tasks."vectors:check"]
-description = "Fail if the committed identity test vectors differ from the reference implementation"
-run = "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -"
+description = "Fail if the committed test vectors differ from the reference implementations"
+run = [
+  "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -",
+  "cargo run --locked -q -p partycast-protocol --example markdown_vectors | diff -u docs/spec/test-vectors/markdown-v1.json -",
+]
 
 [tasks."openapi:generate"]
 description = "Rewrite the OpenAPI document from the server's route annotations"
@@ -146,6 +152,8 @@ run = "scripts/api-contract.sh"
 
 [tasks."mutants:rust"]
 description = "Mutation-test the core Rust modules in .cargo/mutants.toml (slow, Linux only; extra arguments go to cargo-mutants)"
+# Hanging tests fail under this profile (.config/nextest.toml).
+env = { NEXTEST_PROFILE = "mutants" }
 run = "cargo mutants"
 
 [tasks."test:js"]

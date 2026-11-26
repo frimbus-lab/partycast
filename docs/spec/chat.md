@@ -72,11 +72,11 @@ control characters. A message holds at most 20 distinct emoji.
   oldest first.
 - **Ids** increase with every message on the server and are never reused, so
   they work as cursors.
-- **Content** is plain text, 1 to 4000 characters, not blank, with no control
-  characters except tab and line feed.
-- **Mentions:** `<@id>` mentions a member. The server lists in `mentions` the
-  ids that belong to members when the message is sent or edited; other ids
-  stay plain text.
+- **Content** is formatted text (§6), 1 to 4000 characters, not blank, with
+  no control characters except tab and line feed.
+- **Mentions:** `<@id>` mentions a member (§6.2), except in code or after a
+  backslash. The server lists in `mentions` the ids that belong to members
+  when the message is sent or edited; other ids stay plain text.
 - **Replies:** `replyTo` must name a message in the same channel when sent,
   and keeps its id even after that message is deleted. A reply sent with
   `mentionReplied: true` also mentions the replied-to message's author, if
@@ -117,3 +117,125 @@ for `messageDeleted`.
 | 403    | `forbidden`            | The member's role does not allow the action                                              |
 | 404    | `not_found`            | The member, channel, message or invitation is missing, or `around` is not in the channel |
 | 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                      |
+
+## 6. Message formatting
+
+Every client renders message content with exactly this subset of Markdown,
+so a message looks the same everywhere. Anything not described here is
+literal text. Clients MUST NOT interpret HTML, and MUST build what they show
+from the tree below, never from markup.
+
+The reference parser is `partycast_protocol::markdown`.
+[`test-vectors/markdown-v1.json`](test-vectors/markdown-v1.json) lists inputs
+with the tree each must produce; a client's parser MUST reproduce every one.
+The tree's types are generated into `packages/protocol` as `MarkdownBlock`,
+`MarkdownInline` and `TimeStyle`.
+
+Terms:
+
+- _Whitespace_ is a character with the Unicode `White_Space` property:
+  U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028,
+  U+2029, U+202F, U+205F and U+3000 (`whiteSpace` in
+  [`names-v1.json`](test-vectors/names-v1.json)). Nothing else, U+FEFF
+  included, is whitespace.
+- A _letter or digit_ has the Unicode `Alphabetic` property or a general
+  category of `N`.
+- _Punctuation_ is any other character that is not whitespace.
+- _ASCII punctuation_ is ``!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~``.
+- _Before_ and _after_ a piece of a line mean the neighbouring characters of
+  the line as written; the start and end of a line count as whitespace.
+
+Parsing takes time linear in the length of the content.
+
+### 6.1 Blocks
+
+Content is split into lines at each line feed. From the top, the first of
+these rules that applies at a line wins:
+
+1. **Code block:** a line of three backticks followed by an optional
+   language name (1 to 32 ASCII letters, digits or `+#._-`, with spaces or
+   tabs around it), up to the next line that is three backticks followed
+   only by spaces or tabs. The lines between are `code`, verbatim, joined
+   with line feeds. Without a closing line, the opening line is text.
+2. **Quote:** consecutive lines that begin with `> `, or are just `>`,
+   without that prefix. Quotes do not nest, and contain no code blocks.
+3. **Paragraph:** consecutive other lines, blank ones included.
+
+The lines of a quote or paragraph are separated by `lineBreak` nodes; each
+line is parsed on its own (§6.2, §6.3), so no span crosses a line break.
+
+### 6.2 Inline
+
+Within a line, left to right, the first rule that applies at a character
+wins:
+
+1. **Escape:** `\` followed by ASCII punctuation is that character, as
+   text. Any other backslash is text.
+2. **Code:** a run of backticks opens a span that ends at the next run of
+   exactly as many backticks. The text between is `code`, verbatim; if it
+   begins and ends with a space and is not all spaces, one space is removed
+   from each end. Without a closing run, the run is text.
+3. **Mention:** `<@`, 1 to 15 ASCII digits of which the first is not `0`,
+   then `>`. `<@007>` and `<@0>` are text. Shown as a mention only if the id
+   is in the message's `mentions`, otherwise as written.
+4. **Time:** `<t:` and 1 to 12 ASCII digits of Unix seconds, optionally `:`
+   and a style letter, then `>`. Shown in the reader's time zone and locale:
+   `t` short time, `T` long time, `d` short date, `D` long date, `f` (the
+   default) short date and time, `F` long date and time, `R` relative.
+5. **Link:** `https://`, compared ASCII case-insensitively (so `httpſ://`,
+   with U+017F, is text), not preceded by a letter or digit. It runs up to the next whitespace, `<`, `>` or
+   bidirectional formatting character (U+061C, U+200E, U+200F,
+   U+202A–U+202E, U+2066–U+2069), so reordered text cannot disguise it.
+   Then, working back from its end, it loses a final character from
+   `.,:;!?'"*_~|`, or a final `)` while it has more `)` than `(`, until
+   neither applies. It needs at least one character after `https://`. The
+   link's text is its target; no other scheme and no syntax that hides a
+   target (`[text](url)`, HTML) exists.
+6. **Delimiter run:** a maximal run of `*`, `_`, `~` or `|`.
+7. Anything else is text.
+
+### 6.3 Emphasis
+
+These runs make spans; other run lengths are text:
+
+| Run        | Span                             |
+| ---------- | -------------------------------- |
+| `*` or `_` | `italic`                         |
+| `**`       | `bold`                           |
+| `***`      | `bold` around `italic`           |
+| `~~`       | `strikethrough`                  |
+| `\|\|`     | `spoiler`, hidden until revealed |
+
+A run _may open_ if the character after it is not whitespace and, when that
+character is punctuation, the character before it is not a letter or digit.
+It _may close_ if the character before it is not whitespace and, when that
+character is punctuation, the character after it is not a letter or digit.
+A `_` also may not open after a letter or digit, nor close before one.
+
+The runs of a line are taken left to right with a stack of open runs:
+
+1. A run that may close looks for the nearest open run of the same
+   character. If the run may also open, only an open run at the top of the
+   stack counts.
+2. Lengths must fit: equal lengths close the open run; a `*` or `**` closes
+   part of an open `***`, which stays open with the rest; a `***` closes an
+   open `*` or `**` and then, with its other characters, the next open run
+   of `*` as these rules allow. For a run that may also open, the
+   top-of-stack restriction of rule 1 applies again at that second step.
+   Otherwise the run closes nothing.
+3. Closing turns the runs opened above the closed one back into text where
+   they were, and wraps everything since the closed run in its span. A span
+   made by closing part of a `***` is the first node inside what is left.
+4. A run that closed nothing opens a span if it may open and the stack
+   stays within 5 levels. An open `***` counts as 2 until part of it
+   closes, then as 1; every other open run counts as 1. Otherwise the run's
+   unused characters are text, where the run was.
+5. At the end of the line, runs still open are text where they were.
+
+So `***x***` is bold around italic, `**a *b***` is bold around `a` and
+italic `b`, and `***a** b*` is italic around bold `a` and ` b`. Runs that
+would need more choice than this stay text, as the vectors show. Adjacent
+text merges into one `text` node, and no `text` node is empty.
+
+To show any text literally, put a backslash before each ASCII punctuation
+character in it (`markdown::escape`).
