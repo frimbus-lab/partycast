@@ -1,9 +1,15 @@
-// English messages for administering a server: channels and invitations. Part of `en`
-// (en.ts) under `admin`, kept apart only for the file size limit.
+// English messages for administering a server: channels, invitations and the server
+// settings. Part of `en` (en.ts) under `admin`, kept apart only for the file size limit.
 
 export const enAdmin = {
   cancel: 'Cancel',
   dismiss: 'Dismiss',
+  close: 'Close',
+  loading: 'Loading…',
+  loadFailed: 'This could not be loaded. {reason}',
+  retry: 'Try again',
+  someone: 'Someone',
+  unknownRole: 'Unknown role',
   channels: {
     create: 'Create channel',
     createTitle: 'Create a text channel',
@@ -57,6 +63,58 @@ export const enAdmin = {
     done: 'Done',
     failed: 'The invitation was not created. {reason}',
     unverified:
-      'An invitation was created, but the link the server gave for it could not be verified, so it is not shown. Admins can revoke it.',
+      'An invitation was created, but the link the server gave for it could not be verified, so it is not shown. Admins can revoke it in Server settings → Invitations.',
+  },
+  settings: {
+    open: 'Server settings',
+    title: 'Server settings',
+    name: 'Server name',
+    nameHint: 'Set in the host’s configuration. Only the host can change it.',
+    sections: 'Settings sections',
+    members: 'Members',
+    invitations: 'Invitations',
+    audit: 'Audit log',
+  },
+  members: {
+    role: 'Role of {name}',
+    failed: '{name}’s role was not changed. {reason}',
+    fixedHint: 'You can change the roles of members ranked below you: choose a role, then Apply.',
+    apply: 'Apply',
+    applyLabel: 'Make {name} {role}',
+  },
+  invitations: {
+    create: 'New invitation',
+    active: 'Active invitations',
+    none: 'No invitations are active.',
+    uses: 'Uses: {uses}, no limit',
+    usesOf: 'Uses: {uses} of {max}',
+    expires: 'Expires {date}',
+    neverExpires: 'Never expires',
+    createdBy: 'Created by {name}',
+    createdByHost: 'Created on the host’s command line',
+    revoke: 'Revoke',
+    revokeLabel: 'Revoke the {role} invitation created {date}',
+    failed: 'The invitation was not revoked. {reason}',
+    revokeTitle: 'Revoke this {role} invitation?',
+    revokeBody: 'Its link stops working at once. People who already joined with it stay.',
+    revoking: 'Revoking…',
+  },
+  audit: {
+    entries: 'Recorded changes, newest first',
+    none: 'Nothing has been recorded yet.',
+    older: 'Load older entries',
+    olderFailed: 'Older entries could not be loaded. {reason}',
+    end: 'That is everything recorded.',
+    action: {
+      memberJoined: '{actor} joined as {role}',
+      roleChanged: '{actor} made {target} {role}',
+      invitationCreated: '{actor} created an invitation for {role}',
+      invitationRevoked: '{actor} revoked an invitation',
+      channelCreated: '{actor} created #{channel}',
+      channelUpdated: '{actor} renamed or moved #{channel}',
+      channelDeleted: '{actor} deleted #{channel}',
+      messageDeleted: '{actor} deleted a message by {author}',
+      unknown: '{actor} made a change this version of PartyCast does not know',
+    },
   },
 } as const;

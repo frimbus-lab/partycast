@@ -16,7 +16,8 @@ import { ChannelNameDialog, DeleteChannelDialog } from './ChannelDialogs';
 import { type ChannelMove, moveChannel } from './channel-order';
 import { InviteDialog } from './InviteDialog';
 import type { Administration } from './menu-entries';
-import { canManageChannels, invitableRoles } from './roles';
+import { canManageChannels, canManageServer, invitableRoles } from './roles';
+import { ServerSettings } from './ServerSettings';
 import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
 
@@ -24,7 +25,8 @@ export type AdminDialog =
   | { readonly kind: 'createChannel' }
   | { readonly kind: 'renameChannel'; readonly channel: Channel }
   | { readonly kind: 'deleteChannel'; readonly channel: Channel }
-  | { readonly kind: 'invite' };
+  | { readonly kind: 'invite' }
+  | { readonly kind: 'settings' };
 
 /** Finds, inside the server's sidebar, what to focus once a dialog has closed. */
 export type FocusAfter = (sidebar: HTMLElement) => HTMLElement | null;
@@ -101,25 +103,36 @@ export function AdminDialogs({ server, dialog, on }: AdminDialogsProps) {
   const allowed = dialog === undefined || isAllowed(dialog, state);
   useEffect(() => {
     if (!allowed) {
-      on.close(dialog?.kind === 'invite' ? serverTitle : channelsTitle);
+      on.close(
+        dialog?.kind === 'invite' || dialog?.kind === 'settings' ? serverTitle : channelsTitle,
+      );
     }
   });
   if (!dialog || !allowed) {
     return null;
   }
-  if (dialog.kind === 'invite') {
-    return <InviteDialog connection={connection} me={state.me} close={() => on.close()} />;
+  switch (dialog.kind) {
+    case 'invite':
+      return <InviteDialog connection={connection} me={state.me} close={() => on.close()} />;
+    case 'settings':
+      return <ServerSettings server={server} close={() => on.close()} />;
+    default:
+      return <ChannelDialog server={server} dialog={dialog} on={on} />;
   }
-  return <ChannelDialog server={server} dialog={dialog} on={on} />;
 }
 
 /** Whether the member's role still allows `dialog`, and its channel still exists. */
 function isAllowed(dialog: AdminDialog, state: ServerState): boolean {
-  if (dialog.kind === 'invite') {
-    return invitableRoles(state.me).length > 0;
+  switch (dialog.kind) {
+    case 'invite':
+      return invitableRoles(state.me).length > 0;
+    case 'settings':
+      return canManageServer(state.me);
+    case 'createChannel':
+      return canManageChannels(state.me);
+    default:
+      return canManageChannels(state.me) && current(state, dialog.channel) !== undefined;
   }
-  const exists = dialog.kind === 'createChannel' || current(state, dialog.channel) !== undefined;
-  return canManageChannels(state.me) && exists;
 }
 
 function current(state: ServerState, channel: Channel): Channel | undefined {
@@ -127,7 +140,7 @@ function current(state: ServerState, channel: Channel): Channel | undefined {
 }
 
 type ChannelDialogProps = Omit<AdminDialogsProps, 'dialog'> & {
-  readonly dialog: Exclude<AdminDialog, { kind: 'invite' }>;
+  readonly dialog: Exclude<AdminDialog, { kind: 'invite' | 'settings' }>;
 };
 
 /** Creating a channel, or renaming or deleting one that still exists. */

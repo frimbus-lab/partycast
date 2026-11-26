@@ -75,4 +75,20 @@ describe('the dialog', () => {
     dialog.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
   });
+
+  it('lets a dialog opened from another answer Escape and outside clicks alone', () => {
+    const outer = vi.fn();
+    const inner = vi.fn();
+    render(
+      <Dialog options={{ label: 'Settings', close: outer }}>
+        <button type="button">Outside the question</button>
+        <Dialog options={{ label: 'Sure?', close: inner, alert: true }}>
+          <button type="button">Cancel</button>
+        </Dialog>
+      </Dialog>,
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Outside the question' }));
+    expect([outer.mock.calls.length, inner.mock.calls.length]).toEqual([0, 2]);
+  });
 });

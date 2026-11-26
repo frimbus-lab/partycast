@@ -8,3 +8,8 @@ export interface AdminServer {
   readonly connection: ServerConnection;
   readonly state: ServerState;
 }
+
+/** The props of a settings tab. */
+export interface TabProps {
+  readonly server: AdminServer;
+}

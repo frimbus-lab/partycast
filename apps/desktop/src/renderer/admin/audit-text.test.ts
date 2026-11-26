@@ -1,0 +1,52 @@
+import type { AuditEntry } from '@partycast/protocol';
+import { build, type Overrides } from '@partycast/testing';
+import { describe, expect, it } from 'vitest';
+
+import { createTranslator } from '../i18n/translate';
+import { initialState } from '../store/server-state';
+import { describeEntry } from './audit-text';
+
+const state = {
+  ...initialState,
+  members: new Map([
+    [1, build('Member', { id: 1, nickname: 'Ana' })],
+    [2, build('Member', { id: 2, nickname: 'Bruno' })],
+  ]),
+};
+
+/** An entry by Ana unless `fields` say otherwise; `undefined` leaves a field out. */
+const entry = (fields: Overrides<AuditEntry>) =>
+  build('AuditEntry', { actorId: 1, targetId: undefined, ...fields });
+
+describe('describeEntry (chat.md §4)', () => {
+  const { t } = createTranslator('en');
+
+  it.each([
+    [{ action: 'memberJoined', actorId: 2, detail: 'member' }, 'Bruno joined as Member'],
+    [{ action: 'roleChanged', targetId: 2, detail: 'moderator' }, 'Ana made Bruno Moderator'],
+    [{ action: 'invitationCreated', detail: 'admin' }, 'Ana created an invitation for Admin'],
+    [{ action: 'invitationRevoked', targetId: 4 }, 'Ana revoked an invitation'],
+    [{ action: 'channelCreated', detail: 'clips' }, 'Ana created #clips'],
+    [{ action: 'channelUpdated', detail: 'replays' }, 'Ana renamed or moved #replays'],
+    [{ action: 'channelDeleted', detail: 'old' }, 'Ana deleted #old'],
+    [{ action: 'messageDeleted', detail: '2' }, 'Ana deleted a message by Bruno'],
+  ] as const)('says what %o did', (fields, sentence) => {
+    expect(describeEntry(t, state, entry(fields))).toBe(sentence);
+  });
+
+  it('names the host or a former member as someone, a gone target as a former member, and a role from a newer server as unknown', () => {
+    const changed = entry({ action: 'roleChanged', actorId: undefined, targetId: 9, detail: 'x' });
+    expect(describeEntry(t, state, changed)).toBe('Someone made former member Unknown role');
+  });
+
+  it('reads an action from a newer server as unknown, in Brazilian Portuguese too', () => {
+    const newer = entry({ action: 'serverRenamed' as never });
+    expect(describeEntry(t, state, newer)).toBe(
+      'Ana made a change this version of PartyCast does not know',
+    );
+    const pt = createTranslator('pt-BR').t;
+    expect(describeEntry(pt, state, entry({ action: 'channelCreated', detail: 'clipes' }))).toBe(
+      'Ana criou #clipes',
+    );
+  });
+});

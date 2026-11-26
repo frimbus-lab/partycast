@@ -88,6 +88,7 @@ describe('inviting people', () => {
     const me = build('Member', { id: 1, nickname: 'Ana', role: 'member' });
     await connect({ me, locale: 'pt-BR' });
     fireEvent.click(screen.getByRole('button', { name: 'Opções do servidor' }));
+    expect(screen.queryByRole('menuitem', { name: 'Configurações do servidor' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Convidar pessoas' }));
     const role = screen.getByRole('combobox', { name: 'Entra como' }) as HTMLSelectElement;
     expect([...role.options].map((o) => o.text)).toEqual(['Membro']);

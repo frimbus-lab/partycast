@@ -1,12 +1,13 @@
 // The administration part of the channel and server menus, offered only to roles that may
-// use it (chat.md §1): rename, move and delete a channel; invite people. Pure: the menus pass in the member and what each entry does.
+// use it (chat.md §1): rename, move and delete a channel; invite people and open the
+// server settings. Pure: the menus pass in the member and what each entry does.
 
 import type { Channel, Member } from '@partycast/protocol';
 
 import type { Translate } from '../i18n/types';
 import type { MenuEntry } from '../ui/Menu';
 import type { AdminDialog } from './AdminDialogs';
-import { canManageChannels, invitableRoles } from './roles';
+import { canManageChannels, canManageServer, invitableRoles } from './roles';
 
 export interface Administration {
   readonly me: Member | undefined;
@@ -40,16 +41,18 @@ export function channelAdminEntries(
   ];
 }
 
-/** Invite people, for anyone who may invite, then a separator. */
+/** Invite people, for anyone who may invite, and the settings for admins, then a separator. */
 export function serverAdminEntries(t: Translate, admin: Administration): MenuEntry[] {
-  if (invitableRoles(admin.me).length === 0) {
-    return [];
+  const entries: MenuEntry[] = [];
+  if (invitableRoles(admin.me).length > 0) {
+    const open = () => admin.open({ kind: 'invite' });
+    entries.push({ kind: 'item', key: 'invite', label: t('admin.invite.open'), select: open });
   }
-  const open = () => admin.open({ kind: 'invite' });
-  return [
-    { kind: 'item', key: 'invite', label: t('admin.invite.open'), select: open },
-    { kind: 'separator', key: 'admin-separator' },
-  ];
+  if (canManageServer(admin.me)) {
+    const open = () => admin.open({ kind: 'settings' });
+    entries.push({ kind: 'item', key: 'settings', label: t('admin.settings.open'), select: open });
+  }
+  return entries.length === 0 ? [] : [...entries, { kind: 'separator', key: 'admin-separator' }];
 }
 
 /** Move up and Move down, each only where the channel can go. */

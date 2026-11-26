@@ -5,16 +5,27 @@ import { describe, expect, it } from 'vitest';
 import { type Answer, connectChat, type Request, settle } from '../test-support/chat';
 
 const MEMBER = build('Member', { id: 1, nickname: 'Ana', role: 'member' });
+/**
+ * Two empty channels. `lastMessageId` is set because the schema allows 0, which is no id
+ * (chat.md): a generated 0 makes the client refuse the whole channel list.
+ */
 const channels = [
-  build('Channel', { id: 1, name: 'general', kind: 'text', position: 0 }),
-  build('Channel', { id: 2, name: 'clips', kind: 'text', position: 1 }),
+  build('Channel', { id: 1, name: 'general', kind: 'text', position: 0, lastMessageId: undefined }),
+  build('Channel', { id: 2, name: 'clips', kind: 'text', position: 1, lastMessageId: undefined }),
 ];
 
 /** Answers the channel changes as the server would, echoing the channel. */
 function channelAnswers(request: Request): Answer | undefined {
   const body = request.body as { name?: string; position?: number } | undefined;
   if (request.method === 'POST' && request.path === '/channels') {
-    const created = build('Channel', { id: 3, name: body?.name ?? '', kind: 'text', position: 2 });
+    const name = body?.name ?? '';
+    const created = build('Channel', {
+      id: 3,
+      name,
+      kind: 'text',
+      position: 2,
+      lastMessageId: undefined,
+    });
     return { status: 201, body: created };
   }
   const id = Number(request.path.match(/^\/channels\/(\d+)$/)?.[1]);

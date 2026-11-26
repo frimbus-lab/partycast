@@ -1,5 +1,5 @@
-/* Administering a server: the "+" beside the channels, and the channel and invitation
-   dialogs. */
+/* Administering a server: the "+" beside the channels, the channel and invitation
+   dialogs, and the server settings with their tabs and lists. */
 
 .channels-heading {
   display: flex;
@@ -56,4 +56,118 @@
   flex: 1;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* Server settings */
+
+.settings {
+  width: min(44rem, 100%);
+  height: min(40rem, 100%);
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+}
+
+.settings__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings__name {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Read-only: the host sets the name. */
+.settings__name .text-input {
+  border-style: dashed;
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+}
+
+.settings__panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tabs__tab {
+  margin-bottom: -1px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabs__tab:hover {
+  color: var(--color-ink);
+}
+
+.tabs__tab[aria-selected="true"] {
+  border-bottom-color: var(--color-indicator);
+  color: var(--color-ink);
+}
+
+.admin-heading {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-list__item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.admin-list__row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.admin-list__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-list__meta {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  text-align: end;
+}
+
+.admin-list__select {
+  width: auto;
+  min-width: 9rem;
+  min-height: 2.25rem;
+}
+
+.audit-older {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
 }

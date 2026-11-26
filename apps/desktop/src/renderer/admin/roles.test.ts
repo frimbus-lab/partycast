@@ -1,20 +1,25 @@
+import { test } from '@fast-check/vitest';
 import type { Member } from '@partycast/protocol';
-import { build } from '@partycast/testing';
+import { arbitrary, build } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
-import { canManageChannels, invitableRoles } from './roles';
+import { rank } from '../chat/actions/permissions';
+import { assignableRoles, canManageChannels, canManageServer, invitableRoles } from './roles';
 
 const as = (role: string) => ({ ...build('Member'), role }) as Member;
 
 describe('admin permissions (chat.md §1)', () => {
-  it('lets admins and owners manage channels', () => {
+  it('lets admins and owners manage channels and the server', () => {
     for (const role of ['owner', 'admin']) {
       expect(canManageChannels(as(role))).toBe(true);
+      expect(canManageServer(as(role))).toBe(true);
     }
     for (const role of ['moderator', 'member', 'superstar']) {
       expect(canManageChannels(as(role))).toBe(false);
+      expect(canManageServer(as(role))).toBe(false);
     }
     expect(canManageChannels(undefined)).toBe(false);
+    expect(canManageServer(undefined)).toBe(false);
   });
 
   it('invites as member, or as a role below one’s own, highest first', () => {
@@ -23,5 +28,28 @@ describe('admin permissions (chat.md §1)', () => {
     expect(invitableRoles(as('moderator'))).toEqual(['member']);
     expect(invitableRoles(as('member'))).toEqual(['member']);
     expect(invitableRoles(undefined)).toEqual([]);
+  });
+
+  test.prop([arbitrary('Member'), arbitrary('Member')])(
+    'offers a role change only when both roles rank below the actor’s',
+    (actor, member) => {
+      const roles = assignableRoles(actor, member);
+      const allowed = rank(actor.role) >= rank('admin') && rank(member.role) < rank(actor.role);
+      expect(roles.length > 0).toBe(allowed && actor.id !== member.id);
+      for (const role of roles) {
+        expect(rank(role)).toBeLessThan(rank(actor.role));
+      }
+    },
+  );
+
+  it('lists the roles an owner can give an admin, keeping the current one', () => {
+    const owner = { ...as('owner'), id: 1 };
+    expect(assignableRoles(owner, { ...as('admin'), id: 2 })).toEqual([
+      'admin',
+      'moderator',
+      'member',
+    ]);
+    expect(assignableRoles(owner, { ...owner })).toEqual([]);
+    expect(assignableRoles(undefined, as('member'))).toEqual([]);
   });
 });

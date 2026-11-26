@@ -1,5 +1,6 @@
 // Visual scenarios of administering the test community as its owner, in both themes and
-// both languages: creating and deleting a channel, and a new invitation's link. Rendering is fixed as in
+// both languages: creating and deleting a channel, a new invitation's link, and the
+// server settings' members, invitations and audit log. Rendering is fixed as in
 // visual.spec.ts; the invitation link, whose port varies, is masked with the origin.
 
 import { expect, type Page, test } from '@playwright/test';
@@ -49,6 +50,11 @@ const labels = {
     serverMenu: 'Server options',
     invite: 'Invite people',
     createLink: 'Create link',
+    settings: 'Server settings',
+    invitations: 'Invitations',
+    audit: 'Audit log',
+    revoke: 'Revoke',
+    everything: 'That is everything recorded.',
   },
   'pt-BR': {
     continue: 'Continuar',
@@ -61,6 +67,11 @@ const labels = {
     serverMenu: 'Opções do servidor',
     invite: 'Convidar pessoas',
     createLink: 'Criar link',
+    settings: 'Configurações do servidor',
+    invitations: 'Convites',
+    audit: 'Registro de auditoria',
+    revoke: 'Revogar',
+    everything: 'Isso é tudo o que foi registrado.',
   },
 } as const;
 
@@ -84,6 +95,7 @@ for (const scenario of scenarios) {
         const shot = screenshotter(page, scenario);
         await channels(page, ui, shot);
         await invite(page, ui, shot);
+        await settings(page, ui, shot);
       },
       RENDERING,
     );
@@ -110,5 +122,21 @@ async function invite(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.createLink }).click();
   await expect(page.getByLabel(ui.link)).toHaveValue(/\/i\/watchparty#pc1-/);
   await shot('invite-link');
+  await page.keyboard.press('Escape');
+}
+
+/** The server settings, tab by tab. */
+async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
+  await page.getByRole('button', { name: ui.serverMenu }).click();
+  await page.getByRole('menuitem', { name: ui.settings }).click();
+  const dialog = page.getByRole('dialog', { name: ui.settings });
+  await expect(dialog.getByRole('combobox')).toHaveCount(4);
+  await shot('settings-members');
+  await dialog.getByRole('tab', { name: ui.invitations }).click();
+  await expect(dialog.getByRole('button', { name: ui.revoke })).toHaveCount(2);
+  await shot('settings-invitations');
+  await dialog.getByRole('tab', { name: ui.audit }).click();
+  await expect(dialog.getByText(ui.everything)).toBeVisible();
+  await shot('settings-audit');
   await page.keyboard.press('Escape');
 }

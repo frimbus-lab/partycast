@@ -1,17 +1,37 @@
-// The administration endpoints of one server (docs/spec/chat.md §2): channels and
-// invitations. Server data is untrusted, so every
+// The administration endpoints of one server (docs/spec/chat.md §2, §4): channels,
+// members' roles, invitations and the audit log. Server data is untrusted, so every
 // answer is shape-checked for the fields the views read; `null` optionals become absent.
 
-import type { Channel, CreateInvitation, Invitation, UpdateChannel } from '@partycast/protocol';
+import type {
+  AuditEntry,
+  Channel,
+  CreateInvitation,
+  Invitation,
+  Member,
+  Role,
+  UpdateChannel,
+} from '@partycast/protocol';
 
 import type { ServerSummary } from '../../shared/servers';
 import { isOptionalTime, isTime } from '../chat/api';
 import type { RestClient, RestResult } from '../connection/rest';
-import { isChannel, isCount, isId, isOptionalId, isRecord } from '../store/snapshot';
+import {
+  isChannel,
+  isCount,
+  isId,
+  isMember,
+  isOptionalId,
+  isRecord,
+  listOf,
+} from '../store/snapshot';
+
+/** Audit entries per page: the server's default. */
+export const AUDIT_PAGE_SIZE = 50;
 
 const isOptional = (check: (value: unknown) => boolean) => (value: unknown) =>
   value === undefined || value === null || check(value);
 const isOptionalCount = isOptional(isCount);
+const isOptionalText = isOptional((value) => typeof value === 'string');
 
 export const isInvitation = (value: unknown): value is Invitation =>
   isRecord(value) &&
@@ -22,6 +42,15 @@ export const isInvitation = (value: unknown): value is Invitation =>
   isOptionalTime(value.expiresAt) &&
   isOptionalId(value.createdBy) &&
   isTime(value.createdAt);
+
+export const isAuditEntry = (value: unknown): value is AuditEntry =>
+  isRecord(value) &&
+  isId(value.id) &&
+  isTime(value.at) &&
+  isOptionalId(value.actorId) &&
+  typeof value.action === 'string' &&
+  isOptionalId(value.targetId) &&
+  isOptionalText(value.detail);
 
 /** `value` without the `null` a newer server may send for an absent field. */
 function withoutNulls<T extends object>(value: T): T {
@@ -36,6 +65,18 @@ function checked<T>(result: RestResult<unknown>, check: (value: unknown) => valu
   return check(result.value)
     ? ({ ok: true, value: withoutNulls(result.value as T & object) } as const)
     : ({ ok: false, reason: 'unexpected' } as const);
+}
+
+/** `result`'s list if every item passes `check`, else `unexpected`. */
+function checkedList<T extends object>(
+  result: RestResult<unknown>,
+  check: (value: unknown) => value is T,
+): RestResult<T[]> {
+  if (!result.ok) {
+    return result;
+  }
+  const list = listOf(result.value, check);
+  return list ? { ok: true, value: list.map(withoutNulls) } : { ok: false, reason: 'unexpected' };
 }
 
 export async function createChannel(rest: RestClient, name: string): Promise<RestResult<Channel>> {
@@ -54,6 +95,19 @@ export async function updateChannel(
 /** Deletes a channel with all its messages. */
 export function deleteChannel(rest: RestClient, id: number): Promise<RestResult<null>> {
   return rest.request<null>('DELETE', `/channels/${id}`);
+}
+
+export async function changeRole(
+  rest: RestClient,
+  id: number,
+  role: Role,
+): Promise<RestResult<Member>> {
+  return checked(await rest.request('PATCH', `/members/${id}`, { role }), isMember);
+}
+
+/** Usable invitations, newest first. */
+export async function listInvitations(rest: RestClient): Promise<RestResult<Invitation[]>> {
+  return checkedList(await rest.get('/invitations'), isInvitation);
 }
 
 /**
@@ -76,6 +130,10 @@ export async function createInvitation(
   return { ok: true, value: isInvitation(created.invitation) ? link : undefined };
 }
 
+export function revokeInvitation(rest: RestClient, id: number): Promise<RestResult<null>> {
+  return rest.request<null>('DELETE', `/invitations/${id}`);
+}
+
 const CODE = /^[A-Za-z0-9]{1,64}$/;
 
 /**
@@ -94,4 +152,13 @@ export function invitationLink(
   }
   const code = link.slice(prefix.length, link.length - suffix.length);
   return CODE.test(code) ? `${prefix}${code}${suffix}` : undefined;
+}
+
+/** A page of the audit log, newest first: the newest entries, or those before `before`. */
+export async function fetchAuditLog(
+  rest: RestClient,
+  before?: number,
+): Promise<RestResult<AuditEntry[]>> {
+  const after = before === undefined ? '' : `&before=${before}`;
+  return checkedList(await rest.get(`/audit-log?limit=${AUDIT_PAGE_SIZE}${after}`), isAuditEntry);
 }

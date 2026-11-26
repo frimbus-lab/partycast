@@ -1,0 +1,183 @@
+// Every member with their role, highest first, and a choice of role for each member the
+// signed-in admin ranks above (chat.md §1). The list is the store's, so role changes from
+// any admin show at once through `memberUpdated`. Removing members is not in the protocol.
+
+import type { Member, Role } from '@partycast/protocol';
+import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
+
+import { rank } from '../chat/actions/permissions';
+import { useI18n } from '../i18n/context';
+import { failureMessage } from '../i18n/failures';
+import { Avatar } from '../shell/Avatar';
+import { roleLabel } from '../shell/MemberList';
+import type { ServerConnection } from '../store/server-connection';
+import { presenceOf } from '../store/server-state';
+import { changeRole } from './api';
+import { FailureNote } from './Feedback';
+import { adminRoleLabel, assignableRoles } from './roles';
+import type { TabProps } from './server';
+import { useRequest } from './useRequest';
+
+export function MembersTab({ server }: TabProps) {
+  const { t } = useI18n();
+  const members = useSteadyOrder([...server.state.members.values()]);
+  return (
+    <>
+      <p className="field-hint">{t('admin.members.fixedHint')}</p>
+      <ul className="admin-list">
+        {members.map((member) => (
+          <MemberRow key={member.id} server={server} member={member} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * Members highest role first, then by nickname, in the order they had when the tab
+ * opened: a role change does not move a row, so focus stays where the admin is working.
+ * Members who join meanwhile come last.
+ */
+function useSteadyOrder(members: readonly Member[]): Member[] {
+  const { locale } = useI18n();
+  const order = useRef<readonly number[]>([]);
+  const byId = new Map(members.map((member) => [member.id, member]));
+  const kept = order.current.filter((id) => byId.has(id));
+  const added = members
+    .filter((member) => !kept.includes(member.id))
+    .sort((a, b) => rank(b.role) - rank(a.role) || a.nickname.localeCompare(b.nickname, locale))
+    .map((member) => member.id);
+  order.current = [...kept, ...added];
+  return order.current.flatMap((id) => byId.get(id) ?? []);
+}
+
+function MemberRow({ server, member }: TabProps & { member: Member }) {
+  const { t } = useI18n();
+  const { state } = server;
+  const me = state.me?.id === member.id;
+  const roles = assignableRoles(state.me, member);
+  const role = useRoleChange(server.connection, member);
+  return (
+    <li className="admin-list__item">
+      <div className="admin-list__row">
+        <Avatar name={member.nickname} presence={presenceOf(state, member.id)} />
+        <span className="admin-list__name">
+          {me ? t('shell.you', { name: member.nickname }) : member.nickname}
+        </span>
+        {roles.length > 0 ? (
+          <RoleControl member={member} roles={roles} role={role} />
+        ) : (
+          <span className="admin-list__meta">{adminRoleLabel(t, member.role)}</span>
+        )}
+      </div>
+      <FailureNote text={role.refused} />
+    </li>
+  );
+}
+
+/**
+ * Changing `member`'s role, which happens only on Apply: arrowing through a closed select
+ * fires a change for every role passed, so choosing alone must not send anything. The
+ * chosen role shows until the store has the change; a refusal shows the role as the
+ * server has it again, with the reason.
+ */
+function useRoleChange(connection: ServerConnection, member: Member) {
+  const { t } = useI18n();
+  const request = useRequest();
+  const [chosen, setChosen] = useState<Role>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new role from the server replaces the choice
+  useEffect(() => setChosen(undefined), [member.role]);
+  const choose = (role: Role) => {
+    request.reset();
+    setChosen(role === member.role ? undefined : role);
+  };
+  const apply = (role: Role) =>
+    request.run(
+      () => changeRole(connection.rest, member.id, role),
+      () => undefined,
+      () => setChosen(undefined),
+    );
+  const refused =
+    request.failure &&
+    t('admin.members.failed', {
+      name: member.nickname,
+      reason: failureMessage(t, request.failure),
+    });
+  return { chosen, shown: chosen ?? member.role, choose, apply, pending: request.pending, refused };
+}
+
+interface RoleControlProps {
+  readonly member: Member;
+  readonly roles: readonly Role[];
+  readonly role: ReturnType<typeof useRoleChange>;
+}
+
+/** The role select, and Apply once another role is chosen. */
+function RoleControl({ member, roles, role }: RoleControlProps) {
+  const { t } = useI18n();
+  const { chosen } = role;
+  return (
+    <>
+      <RoleSelect member={member} choice={{ roles, value: role.shown }} change={role.choose} />
+      {chosen ? (
+        <button
+          type="button"
+          className="button button--small button--primary"
+          aria-label={t('admin.members.applyLabel', {
+            name: member.nickname,
+            role: roleLabel(t, chosen),
+          })}
+          disabled={role.pending}
+          onClick={() => role.apply(chosen)}
+        >
+          {t('admin.members.apply')}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+interface RoleSelectProps {
+  readonly member: Member;
+  readonly choice: { readonly roles: readonly Role[]; readonly value: string };
+  change(role: Role): void;
+}
+
+/** The roles `member` may be given; a role this client does not know shows as unknown. */
+function RoleSelect({ member, choice, change }: RoleSelectProps) {
+  const { t } = useI18n();
+  const id = useId();
+  const { roles, value } = choice;
+  const known = roles.find((role) => role === value);
+  const choose = ({ target }: ChangeEvent<HTMLSelectElement>) => {
+    const role = roles.find((candidate) => candidate === target.value);
+    if (role) {
+      change(role);
+    }
+  };
+  return (
+    <>
+      <label className="visually-hidden" htmlFor={id}>
+        {t('admin.members.role', { name: member.nickname })}
+      </label>
+      <select id={id} className="select admin-list__select" value={known ?? ''} onChange={choose}>
+        {known ? null : <UnknownRoleOption />}
+        {roles.map((role) => (
+          <option key={role} value={role}>
+            {roleLabel(t, role)}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+/** Stands for a role a newer server gave, which this client cannot offer. */
+function UnknownRoleOption() {
+  const { t } = useI18n();
+  return (
+    <option value="" disabled>
+      {t('admin.unknownRole')}
+    </option>
+  );
+}

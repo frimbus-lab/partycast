@@ -1,11 +1,17 @@
-// Brazilian Portuguese messages for administering a server: channels and invitations.
-// Part of `ptBR` (pt-BR.ts) under `admin`, kept apart only for the file size limit.
+// Brazilian Portuguese messages for administering a server. Part of `ptBR` (pt-BR.ts)
+// under `admin`, kept apart only for the file size limit.
 
 import type { Dictionary } from './types';
 
 export const ptBRAdmin: Dictionary['admin'] = {
   cancel: 'Cancelar',
   dismiss: 'Fechar',
+  close: 'Fechar',
+  loading: 'Carregando…',
+  loadFailed: 'Não foi possível carregar. {reason}',
+  retry: 'Tentar de novo',
+  someone: 'Alguém',
+  unknownRole: 'Cargo desconhecido',
   channels: {
     create: 'Criar canal',
     createTitle: 'Criar um canal de texto',
@@ -60,6 +66,59 @@ export const ptBRAdmin: Dictionary['admin'] = {
     done: 'Pronto',
     failed: 'O convite não foi criado. {reason}',
     unverified:
-      'Um convite foi criado, mas o link que o servidor deu para ele não pôde ser verificado, então ele não aparece. Admins podem revogá-lo.',
+      'Um convite foi criado, mas o link que o servidor deu para ele não pôde ser verificado, então ele não aparece. Admins podem revogá-lo em Configurações do servidor → Convites.',
+  },
+  settings: {
+    open: 'Configurações do servidor',
+    title: 'Configurações do servidor',
+    name: 'Nome do servidor',
+    nameHint: 'Definido na configuração do host. Só o host pode mudá-lo.',
+    sections: 'Seções das configurações',
+    members: 'Membros',
+    invitations: 'Convites',
+    audit: 'Registro de auditoria',
+  },
+  members: {
+    role: 'Cargo de {name}',
+    failed: 'O cargo de {name} não foi alterado. {reason}',
+    fixedHint:
+      'Você pode mudar o cargo de membros abaixo do seu: escolha um cargo e clique em Aplicar.',
+    apply: 'Aplicar',
+    applyLabel: 'Tornar {name} {role}',
+  },
+  invitations: {
+    create: 'Novo convite',
+    active: 'Convites ativos',
+    none: 'Nenhum convite está ativo.',
+    uses: 'Usos: {uses}, sem limite',
+    usesOf: 'Usos: {uses} de {max}',
+    expires: 'Expira em {date}',
+    neverExpires: 'Não expira',
+    createdBy: 'Criado por {name}',
+    createdByHost: 'Criado no terminal do host',
+    revoke: 'Revogar',
+    revokeLabel: 'Revogar o convite de {role} criado em {date}',
+    failed: 'O convite não foi revogado. {reason}',
+    revokeTitle: 'Revogar este convite de {role}?',
+    revokeBody: 'O link para de funcionar na hora. Quem já entrou com ele continua no servidor.',
+    revoking: 'Revogando…',
+  },
+  audit: {
+    entries: 'Alterações registradas, das mais novas às mais antigas',
+    none: 'Nada foi registrado ainda.',
+    older: 'Carregar entradas mais antigas',
+    olderFailed: 'Não foi possível carregar as entradas mais antigas. {reason}',
+    end: 'Isso é tudo o que foi registrado.',
+    action: {
+      memberJoined: '{actor} entrou como {role}',
+      roleChanged: '{actor} tornou {target} {role}',
+      invitationCreated: '{actor} criou um convite de {role}',
+      invitationRevoked: '{actor} revogou um convite',
+      channelCreated: '{actor} criou #{channel}',
+      channelUpdated: '{actor} renomeou ou moveu #{channel}',
+      channelDeleted: '{actor} apagou #{channel}',
+      messageDeleted: '{actor} apagou uma mensagem de {author}',
+      unknown: '{actor} fez uma alteração que esta versão do PartyCast não conhece',
+    },
   },
 };

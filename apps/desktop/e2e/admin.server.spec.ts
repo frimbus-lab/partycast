@@ -1,6 +1,6 @@
 // Administering a real partycast-server from the app, as its owner: creating a channel,
-// and inviting a friend with a copied link that they join with, with the friend's app
-// following changes live. `mise run test:desktop-server` starts the
+// inviting a friend with a copied link that they join with, and promoting them, with the
+// friend's app following every change live. `mise run test:desktop-server` starts the
 // server and passes the invitations.
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
@@ -71,7 +71,20 @@ async function joinWithLink(page: Page, app: ElectronApplication, link: string):
   await expectConnected(page);
 }
 
-test('the owner creates a channel and invites a friend', async () => {
+/** Makes Caio an admin from the server settings. */
+async function promote(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Server options' }).click();
+  await page.getByRole('menuitem', { name: 'Server settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Server settings' });
+  await settings.getByLabel('Role of Caio').selectOption({ label: 'Admin' });
+  await settings.getByRole('button', { name: 'Make Caio Admin' }).click();
+  await expect(settings.getByLabel('Role of Caio')).toHaveValue('admin');
+  await settings.getByRole('tab', { name: 'Audit log' }).click();
+  await expect(settings.getByRole('list')).toContainText('Ana made Caio Admin');
+  await settings.getByRole('button', { name: 'Close' }).click();
+}
+
+test('the owner creates a channel, invites a friend and promotes them', async () => {
   test.setTimeout(120_000);
   const [ownerProfile = '', friendProfile = ''] = profiles;
   await withApp(
@@ -89,6 +102,11 @@ test('the owner creates a channel and invites a friend', async () => {
         await expect(channels(friend).getByRole('button', { name: 'Create channel' })).toBeHidden();
         await createChannel(owner, 'replays');
         await expect(channels(friend).getByRole('button', { name: 'replays' })).toBeVisible();
+        await promote(owner);
+        await expect(friend.locator('.me__role')).toHaveText('Admin');
+        await expect(
+          channels(friend).getByRole('button', { name: 'Create channel' }),
+        ).toBeVisible();
       });
     },
     [ownerInvitation.replace(/^http:/, 'partycast:')],

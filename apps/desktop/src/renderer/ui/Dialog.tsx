@@ -60,10 +60,25 @@ function useInitialFocus(ref: RefObject<HTMLDialogElement | null>) {
   }, [ref]);
 }
 
+/** Open dialogs, in the order they opened. */
+const openDialogs: HTMLElement[] = [];
+
+/**
+ * The dialog that answers keys and clicks outside: one opened inside another, such as a
+ * confirmation, comes before it whatever order their effects ran in; else the newest.
+ */
+function topDialog(): HTMLElement | undefined {
+  const innermost = openDialogs.filter(
+    (dialog) => !openDialogs.some((other) => other !== dialog && dialog.contains(other)),
+  );
+  return innermost.at(-1);
+}
+
 /**
  * Escape, the focus trap, and a click outside. Keys are caught on the document, before
  * anything else sees them, so Escape closes the dialog wherever focus is, even if
- * nothing inside could take it.
+ * nothing inside could take it. A dialog opened from another, such as a confirmation,
+ * takes them over until it closes.
  */
 function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObject<() => void>) {
   useEffect(() => {
@@ -71,7 +86,12 @@ function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObjec
     if (!node) {
       return;
     }
+    openDialogs.push(node);
+    const onTop = () => topDialog() === node;
     const keyDown = (event: KeyboardEvent) => {
+      if (!onTop()) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -81,8 +101,9 @@ function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObjec
       }
     };
     document.addEventListener('keydown', keyDown, true);
-    const stopOutside = onPointerOutside(node, () => close.current());
+    const stopOutside = onPointerOutside(node, () => onTop() && close.current());
     return () => {
+      openDialogs.splice(openDialogs.indexOf(node), 1);
       document.removeEventListener('keydown', keyDown, true);
       stopOutside();
     };

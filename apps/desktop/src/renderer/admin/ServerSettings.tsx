@@ -1,0 +1,155 @@
+// The server settings, for admins and owners: members' roles, invitations and the audit
+// log, as tabs (WAI-ARIA tabs pattern: the arrows, Home and End move between tabs and
+// show each). The server's name comes from the host's configuration, so it is shown
+// read-only.
+
+import { type KeyboardEvent, useId, useState } from 'react';
+
+import { useI18n } from '../i18n/context';
+import { Dialog } from '../ui/Dialog';
+import { rovingIndex } from '../ui/roving';
+import { AuditLogTab } from './AuditLogTab';
+import { InvitationsTab } from './InvitationsTab';
+import { MembersTab } from './MembersTab';
+import type { AdminServer } from './server';
+
+export const SETTINGS_TABS = ['members', 'invitations', 'audit'] as const;
+
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+export interface SettingsProps {
+  readonly server: AdminServer;
+  close(): void;
+}
+
+export function ServerSettings({ server, close }: SettingsProps) {
+  const { t } = useI18n();
+  const ids = useId();
+  const [tab, setTab] = useState<SettingsTab>('members');
+  // While an invitation is created, its one-time link must not be lost to a close or a tab.
+  const [busy, setBusy] = useState(false);
+  const closeUnlessBusy = () => (busy ? undefined : close());
+  const title = t('admin.settings.title');
+  return (
+    <Dialog options={{ label: title, close: closeUnlessBusy, className: 'settings' }}>
+      <SettingsHeader title={title} close={close} busy={busy} />
+      <ServerName name={server.connection.server.name} />
+      <TabList ids={ids} selected={tab} select={(next) => (busy ? undefined : setTab(next))} />
+      <section
+        id={`${ids}-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${ids}-${tab}`}
+        className="settings__panel"
+      >
+        <TabPanel tab={tab} server={server} busy={setBusy} />
+      </section>
+    </Dialog>
+  );
+}
+
+interface TabPanelProps {
+  readonly tab: SettingsTab;
+  readonly server: AdminServer;
+  busy(pending: boolean): void;
+}
+
+/** The title, and Close, which waits while an invitation is created. */
+function SettingsHeader(props: { title: string; close(): void; busy: boolean }) {
+  const { t } = useI18n();
+  return (
+    <header className="settings__header">
+      <h2 className="dialog__title">{props.title}</h2>
+      <button
+        type="button"
+        className="button button--small button--quiet"
+        disabled={props.busy}
+        onClick={props.close}
+      >
+        {t('admin.close')}
+      </button>
+    </header>
+  );
+}
+
+function TabPanel({ tab, server, busy }: TabPanelProps) {
+  switch (tab) {
+    case 'members':
+      return <MembersTab server={server} />;
+    case 'invitations':
+      return <InvitationsTab server={server} busy={busy} />;
+    default:
+      return <AuditLogTab server={server} />;
+  }
+}
+
+/** The name, as the host configured it, with why it cannot be changed here. */
+function ServerName({ name }: { name: string }) {
+  const { t } = useI18n();
+  const id = useId();
+  return (
+    <div className="settings__name">
+      <label className="field-label" htmlFor={id}>
+        {t('admin.settings.name')}
+      </label>
+      <input id={id} className="text-input" value={name} readOnly aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className="field-hint">
+        {t('admin.settings.nameHint')}
+      </p>
+    </div>
+  );
+}
+
+interface TabListProps {
+  readonly ids: string;
+  readonly selected: SettingsTab;
+  select(tab: SettingsTab): void;
+}
+
+/** The tab an arrow, Home or End moves to from `selected`, wrapping at either end. */
+export function tabAfter(key: string, selected: SettingsTab): SettingsTab | undefined {
+  const current = SETTINGS_TABS.indexOf(selected);
+  const options = { orientation: 'horizontal', wrap: true } as const;
+  const next = rovingIndex(key, current, SETTINGS_TABS.length, options);
+  return next === undefined ? undefined : SETTINGS_TABS[next];
+}
+
+function tabKeys({ ids, selected, select }: TabListProps) {
+  return (event: KeyboardEvent<HTMLDivElement>) => {
+    const tab = tabAfter(event.key, selected);
+    if (tab) {
+      event.preventDefault();
+      select(tab);
+      document.getElementById(`${ids}-${tab}`)?.focus();
+    }
+  };
+}
+
+function TabList(props: TabListProps) {
+  const { t } = useI18n();
+  const { ids, selected, select } = props;
+  return (
+    <div
+      role="tablist"
+      aria-label={t('admin.settings.sections')}
+      className="tabs"
+      onKeyDown={tabKeys(props)}
+    >
+      {SETTINGS_TABS.map((tab) => (
+        <button
+          key={tab}
+          id={`${ids}-${tab}`}
+          type="button"
+          role="tab"
+          className="tabs__tab"
+          aria-selected={tab === selected}
+          aria-controls={tab === selected ? `${ids}-${tab}-panel` : undefined}
+          tabIndex={tab === selected ? 0 : -1}
+          data-autofocus={tab === selected ? true : undefined}
+          onClick={() => select(tab)}
+        >
+          {t(`admin.settings.${tab}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
