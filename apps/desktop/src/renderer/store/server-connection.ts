@@ -5,7 +5,7 @@
 // rather than leaving a half-updated store. React reads the state through
 // `useSyncExternalStore`.
 
-import type { ServerFrame } from '@partycast/protocol';
+import type { ClientStatus, ServerFrame } from '@partycast/protocol';
 
 import type { ServerSummary } from '../../shared/servers';
 import type { ConnectionPorts, TimerHandle } from '../connection/ports';
@@ -99,6 +99,11 @@ export class ServerConnection {
 
   typing(channelId: number): boolean {
     return this.realtime.typing(channelId);
+  }
+
+  /** This device's presence, reported on this connection and every reconnection. */
+  setPresence(status: ClientStatus): void {
+    this.realtime.setStatus(status);
   }
 
   private receive(frame: ServerFrame): void {

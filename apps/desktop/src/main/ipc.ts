@@ -1,3 +1,4 @@
+import type { ClientStatus } from '@partycast/protocol';
 import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
@@ -14,6 +15,8 @@ export interface IpcServices {
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
   readonly links: LinkPorts;
+  /** The presence status the idle monitor reports now. */
+  readonly presence: () => ClientStatus;
 }
 
 type Handle = (channel: string, handler: (...args: unknown[]) => unknown) => void;
@@ -50,9 +53,10 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   handle(IpcChannel.invitationTake, () => servers.takeInvitation());
 }
 
-/** Links from messages. */
-function registerAppIpc(handle: Handle, { links }: IpcServices): void {
+/** Links from messages, and this device's presence. */
+function registerAppIpc(handle: Handle, { links, presence }: IpcServices): void {
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
+  handle(IpcChannel.presenceStatus, () => presence());
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

@@ -272,9 +272,30 @@ describe('RealtimeClient', () => {
     clock.advance(1);
     expect(client.typing(2)).toBe(true);
     expect(sockets.last.sent.slice(1)).toEqual([
+      { type: 'status', status: 'online' },
       { type: 'typing', channelId: 1 },
       { type: 'typing', channelId: 2 },
     ]);
+  });
+
+  it('reports its status on every connection, and each change while connected', async () => {
+    const { client, sockets, clock } = setup();
+    client.setStatus('idle');
+    client.start();
+    await tick();
+    sockets.last.open();
+    expect(sockets.last.sent).toEqual([{ type: 'hello', token: 'token-1' }]);
+    sockets.last.receive(ready(1));
+    expect(sockets.last.sent.at(-1)).toEqual({ type: 'status', status: 'idle' });
+    client.setStatus('online');
+    expect(sockets.last.sent.at(-1)).toEqual({ type: 'status', status: 'online' });
+    sockets.last.closeWith(1006);
+    client.setStatus('idle');
+    clock.advance(backoffDelay(0, 0.5));
+    await tick();
+    sockets.last.open();
+    sockets.last.receive(ready(2, true));
+    expect(sockets.last.sent.slice(1)).toEqual([{ type: 'status', status: 'idle' }]);
   });
 
   it('closes and forgets the socket on stop, ignoring its late events', async () => {

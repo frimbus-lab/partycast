@@ -8,9 +8,11 @@ import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
 import { DeviceIdentity } from './identity';
+import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
 import { OpenThrottle } from './links';
 import { APP_ORIGIN, originOf } from './policy';
+import { systemIdleSource } from './power';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
@@ -71,10 +73,21 @@ async function start(): Promise<void> {
     open: (url: string) => shell.openExternal(url),
     throttle: new OpenThrottle(() => Date.now()),
   };
+  const idle = startIdleMonitor();
   const handlers = serverHandlers(servers, inbox);
-  const services = { identity, servers: handlers, setLocale, links };
+  const services = { identity, servers: handlers, setLocale, links, presence: () => idle.status };
   registerIpc(services, rendererOrigin);
   createMainWindow();
+}
+
+/** Tells the renderer whenever the person goes idle or comes back. */
+function startIdleMonitor(): IdleMonitor {
+  const idle = new IdleMonitor(systemIdleSource(), { setTimeout, clearTimeout }, (status) =>
+    mainWindow()?.webContents.send(IpcChannel.presenceChanged, status),
+  );
+  idle.start();
+  app.on('will-quit', () => idle.stop());
+  return idle;
 }
 
 function createMainWindow(): void {

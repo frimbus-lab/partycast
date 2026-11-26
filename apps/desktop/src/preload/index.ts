@@ -1,6 +1,7 @@
+import type { ClientStatus } from '@partycast/protocol';
 import { contextBridge, ipcRenderer } from 'electron';
 
-import { type DesktopApi, type IdentityStatus, IpcChannel } from '../shared/api';
+import { type DesktopApi, type IdentityStatus, IpcChannel, isClientStatus } from '../shared/api';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -25,10 +26,30 @@ ipcRenderer.on(IpcChannel.invitationAvailable, () => {
   );
 });
 
+/** Each presence change, passed on only if it is a status the protocol knows. */
+const presenceListeners = new Set<(status: ClientStatus) => void>();
+ipcRenderer.on(IpcChannel.presenceChanged, (_event, status: unknown) => {
+  if (isClientStatus(status)) {
+    for (const listener of presenceListeners) {
+      listener(status);
+    }
+  }
+});
+
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
     openExternal: (url) => invoke<boolean>(IpcChannel.appOpenExternal, url),
+  },
+  presence: {
+    status: () =>
+      invoke<unknown>(IpcChannel.presenceStatus).then((status) =>
+        isClientStatus(status) ? status : 'online',
+      ),
+    onChange: (listener) => {
+      presenceListeners.add(listener);
+      return () => presenceListeners.delete(listener);
+    },
   },
   identity: {
     status: () => invoke<IdentityStatus>(IpcChannel.identityStatus),

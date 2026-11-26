@@ -5,6 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { Root } from './app/Root';
 import { type Services, ServicesContext } from './app/services';
+import { usePresenceReporting } from './app/usePresence';
 import { StreamCheck } from './dev/StreamCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
@@ -33,6 +34,7 @@ export function App({ services }: { services: Services }) {
   }, [services, locale]);
 
   useEffect(() => () => services.connections.stopAll(), [services]);
+  usePresenceReporting(services);
 
   return (
     <ServicesContext value={services}>

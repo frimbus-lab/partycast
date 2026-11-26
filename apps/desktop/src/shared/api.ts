@@ -1,5 +1,7 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
+import type { ClientStatus } from '@partycast/protocol';
+
 import type { Locale } from './locale';
 import type { InvitationPreview, Result, ServerSession, ServerSummary } from './servers';
 
@@ -23,6 +25,12 @@ export interface DesktopApi {
      * length), asks first when its host is internationalized, and resolves whether it opened.
      */
     openExternal(url: string): Promise<boolean>;
+  };
+  /** Whether the person is at this device: `idle` after inactivity, a lock or sleep. */
+  readonly presence: {
+    status(): Promise<ClientStatus>;
+    /** Calls `listener` with each change of status. */
+    onChange(listener: (status: ClientStatus) => void): () => void;
   };
   readonly identity: {
     status(): Promise<IdentityStatus>;
@@ -60,6 +68,9 @@ export interface DesktopApi {
 export const IpcChannel = {
   appSetLocale: 'app:set-locale',
   appOpenExternal: 'app:open-external',
+  presenceStatus: 'presence:status',
+  /** Main to renderer: the presence status changed; carries the new status. */
+  presenceChanged: 'presence:changed',
   identityStatus: 'identity:status',
   memberPublicKey: 'identity:member-public-key',
   serversList: 'servers:list',
@@ -71,3 +82,8 @@ export const IpcChannel = {
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;
+
+/** The statuses a client reports (realtime.md §4); anything else from IPC is dropped. */
+export function isClientStatus(value: unknown): value is ClientStatus {
+  return value === 'online' || value === 'idle';
+}

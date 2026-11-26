@@ -2,7 +2,13 @@
 // `hello` with the token and resume cursor, `ready`, ordered events that advance the
 // cursor, the 4001–4004 close codes, and reconnects with backoff and jitter.
 
-import { API_V1, CLOSE, type Cursor, type ServerFrame } from '@partycast/protocol';
+import {
+  API_V1,
+  CLOSE,
+  type ClientStatus,
+  type Cursor,
+  type ServerFrame,
+} from '@partycast/protocol';
 
 import type { Failure, FailureReason } from '../i18n/failures';
 import { backoffDelay } from './backoff';
@@ -72,6 +78,7 @@ export class RealtimeClient {
   private rejectedTokens = 0;
   private protocolCloses = 0;
   private typedAt = Number.NEGATIVE_INFINITY;
+  private presence: ClientStatus = 'online';
 
   constructor(private readonly options: RealtimeOptions) {}
 
@@ -130,6 +137,17 @@ export class RealtimeClient {
     this.typedAt = now;
     this.socket?.send(encodeFrame({ type: 'typing', channelId }));
     return true;
+  }
+
+  /**
+   * This device's status (realtime.md §4), sent now if connected and again on every new
+   * connection, which the server starts as `online`.
+   */
+  setStatus(status: ClientStatus): void {
+    this.presence = status;
+    if (this.ready) {
+      this.socket?.send(encodeFrame({ type: 'status', status }));
+    }
   }
 
   private abandon(): void {
@@ -217,6 +235,7 @@ export class RealtimeClient {
       this.protocolCloses = 0;
     }, STABLE_AFTER_MS);
     this.options.onStatus({ state: 'connected' });
+    this.socket?.send(encodeFrame({ type: 'status', status: this.presence }));
     this.options.onFrame(frame);
   }
 

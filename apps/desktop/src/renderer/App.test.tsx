@@ -105,6 +105,36 @@ describe('App', () => {
     );
   });
 
+  it('reports this device’s presence to its servers, now and as it changes', async () => {
+    const services = testServices();
+    const { bridge, sockets } = services;
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    bridge.presence.status.mockResolvedValue('idle');
+    const member = build('Member', { id: 1 });
+    bridge.servers.signIn.mockResolvedValue({
+      ok: true,
+      value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member },
+    });
+    render(<App services={services} />);
+    await waitFor(() => expect(sockets.opened).toHaveLength(1));
+    const socket = sockets.last;
+    await act(async () => {
+      socket.open();
+      socket.receive({
+        type: 'ready',
+        member,
+        online: [1],
+        cursor: { epoch: 'e', seq: 0 },
+        resumed: false,
+      });
+    });
+    expect(socket.sent.filter((frame) => frame.type === 'status')).toEqual([
+      { type: 'status', status: 'idle' },
+    ]);
+    act(() => bridge.changePresence('online'));
+    expect(socket.sent.at(-1)).toEqual({ type: 'status', status: 'online' });
+  });
+
   it('keeps the stream check on a developer route', async () => {
     window.location.hash = STREAM_CHECK_ROUTE;
     start();
