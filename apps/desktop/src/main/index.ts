@@ -11,6 +11,8 @@ import { DeviceIdentity } from './identity';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
 import { OpenThrottle } from './links';
+import { setBadge, systemNotifications } from './notifications/electron';
+import { openNotifications } from './notifications/setup';
 import { APP_ORIGIN, originOf } from './policy';
 import { systemIdleSource } from './power';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
@@ -65,19 +67,51 @@ async function start(): Promise<void> {
     confirm: nativeConfirmations(() => locale),
     openedByUser: (link) => inbox.wasOpened(link),
   });
+  const idle = startIdleMonitor();
+  const handlers = serverHandlers(servers, inbox);
+  const notifications = await startNotifications(profile, {
+    locale: () => locale,
+    serverName: (origin) => handlers.list().find((server) => server.origin === origin)?.name,
+  });
   const setLocale = (value: Locale) => {
     locale = value;
   };
-  const links = {
-    confirm: (url: URL) => confirmLink(locale, url),
+  const links = externalLinks(() => locale);
+  const presence = () => idle.status;
+  registerIpc(
+    { identity, servers: handlers, setLocale, links, presence, notifications },
+    rendererOrigin,
+  );
+  createMainWindow();
+}
+
+/** The system browser, the question before some links, and the throttle. */
+function externalLinks(locale: () => Locale) {
+  return {
+    confirm: (url: URL) => confirmLink(locale(), url),
     open: (url: string) => shell.openExternal(url),
     throttle: new OpenThrottle(() => Date.now()),
   };
-  const idle = startIdleMonitor();
-  const handlers = serverHandlers(servers, inbox);
-  const services = { identity, servers: handlers, setLocale, links, presence: () => idle.status };
-  registerIpc(services, rendererOrigin);
-  createMainWindow();
+}
+
+/** Notifications from the renderer's requests; a click opens their message in the app. */
+async function startNotifications(
+  profile: string,
+  options: { locale: () => Locale; serverName: (origin: string) => string | undefined },
+) {
+  const { handlers, center } = await openNotifications({
+    ...options,
+    profile,
+    ...systemNotifications(),
+    badge: setBadge,
+    timers: { setTimeout, clearTimeout },
+    open: (target) => {
+      focusMainWindow();
+      mainWindow()?.webContents.send(IpcChannel.notificationOpen, target);
+    },
+  });
+  app.on('will-quit', () => center.stop());
+  return handlers;
 }
 
 /** Tells the renderer whenever the person goes idle or comes back. */

@@ -10,6 +10,7 @@ import { StreamCheck } from './dev/StreamCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
 import { createTranslator } from './i18n/translate';
+import { useBadge, useNotifications } from './notifications/useNotifications';
 import { usePreferences } from './store/hooks';
 
 /** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
@@ -35,6 +36,8 @@ export function App({ services }: { services: Services }) {
 
   useEffect(() => () => services.connections.stopAll(), [services]);
   usePresenceReporting(services);
+  useNotifications(services, translator.t);
+  useBadge(services);
 
   return (
     <ServicesContext value={services}>

@@ -17,6 +17,8 @@ import type { Services } from './app/services';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
 import { browserClock, browserPorts } from './connection/browser';
+import { Navigation } from './navigation/navigation';
+import { NotificationSettingsClient } from './notifications/settings-client';
 import { PreferencesStore } from './preferences/preferences';
 import { ServerConnections } from './store/server-connections';
 
@@ -32,6 +34,8 @@ const services: Services = {
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
   drafts: new DraftStore(),
+  navigation: new Navigation(),
+  notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
   systemLanguages: navigator.languages,
 };
 

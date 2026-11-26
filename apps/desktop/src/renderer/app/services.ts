@@ -7,6 +7,8 @@ import type { DesktopApi } from '../../shared/api';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
 import type { Clock } from '../connection/ports';
+import type { Navigation } from '../navigation/navigation';
+import type { NotificationSettingsClient } from '../notifications/settings-client';
 import type { PreferencesStore } from '../preferences/preferences';
 import type { ServerConnections } from '../store/server-connections';
 
@@ -20,6 +22,10 @@ export interface Services {
   readonly outboxes: OutboxRegistry;
   /** What the member was writing in each channel, for the session. */
   readonly drafts: DraftStore;
+  /** The channel chosen on each server, the one on screen, and messages to open. */
+  readonly navigation: Navigation;
+  /** This device's notification levels and mutes, stored by the main process. */
+  readonly notificationSettings: NotificationSettingsClient;
   /** The operating system's preferred languages, e.g. `navigator.languages`. */
   readonly systemLanguages: readonly string[];
 }

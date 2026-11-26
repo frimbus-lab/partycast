@@ -3,6 +3,12 @@
 import type { ClientStatus } from '@partycast/protocol';
 
 import type { Locale } from './locale';
+import type {
+  NotificationRequest,
+  NotificationSettings,
+  NotificationTarget,
+  SettingsChange,
+} from './notifications';
 import type { InvitationPreview, Result, ServerSession, ServerSummary } from './servers';
 
 export type * from './servers';
@@ -31,6 +37,21 @@ export interface DesktopApi {
     status(): Promise<ClientStatus>;
     /** Calls `listener` with each change of status. */
     onChange(listener: (status: ClientStatus) => void): () => void;
+  };
+  /**
+   * System notifications, shown by the main process, and this device's notification
+   * settings, which it stores. The main process checks every request against them again.
+   */
+  readonly notifications: {
+    settings(): Promise<NotificationSettings>;
+    /** Applies a change and resolves with the settings as stored. */
+    update(change: SettingsChange): Promise<NotificationSettings>;
+    /** Asks for a notification; resolves whether the settings allowed it. */
+    show(request: NotificationRequest): Promise<boolean>;
+    /** The unread-mention count on the dock or taskbar, where the system shows one. */
+    setBadge(count: number): Promise<void>;
+    /** Calls `listener` with the message a clicked notification was about. */
+    onOpen(listener: (target: NotificationTarget) => void): () => void;
   };
   readonly identity: {
     status(): Promise<IdentityStatus>;
@@ -71,6 +92,12 @@ export const IpcChannel = {
   presenceStatus: 'presence:status',
   /** Main to renderer: the presence status changed; carries the new status. */
   presenceChanged: 'presence:changed',
+  notificationsSettings: 'notifications:settings',
+  notificationsUpdate: 'notifications:update',
+  notificationsShow: 'notifications:show',
+  notificationsBadge: 'notifications:badge',
+  /** Main to renderer: a notification was clicked; carries its target. */
+  notificationOpen: 'notifications:open',
   identityStatus: 'identity:status',
   memberPublicKey: 'identity:member-public-key',
   serversList: 'servers:list',

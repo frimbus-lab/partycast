@@ -88,3 +88,19 @@ export function ReactIcon() {
     </Icon>
   );
 }
+
+export function BellIcon() {
+  return (
+    <Icon>
+      <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1.5h-11zM6.5 13.5a1.5 1.5 0 0 0 3 0" />
+    </Icon>
+  );
+}
+
+export function MutedIcon() {
+  return (
+    <Icon>
+      <path d="M4 11.5V7a4 4 0 0 1 6.5-3.1M12 7v4.5l1.5 1.5H5M6.5 13.5a1.5 1.5 0 0 0 3 0M2 2l12 12" />
+    </Icon>
+  );
+}

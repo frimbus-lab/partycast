@@ -5,6 +5,7 @@ import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isLocale, type Locale } from '../shared/locale';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
+import type { NotificationHandlers } from './notifications/handlers';
 import { originOf } from './policy';
 import type { ServerHandlers } from './servers/handlers';
 
@@ -17,6 +18,7 @@ export interface IpcServices {
   readonly links: LinkPorts;
   /** The presence status the idle monitor reports now. */
   readonly presence: () => ClientStatus;
+  readonly notifications: NotificationHandlers;
 }
 
 type Handle = (channel: string, handler: (...args: unknown[]) => unknown) => void;
@@ -31,6 +33,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
     });
   };
   registerAppIpc(handle, services);
+  registerNotificationIpc(handle, services.notifications);
 
   handle(IpcChannel.appSetLocale, (locale) => {
     if (!isLocale(locale)) {
@@ -57,6 +60,14 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
 function registerAppIpc(handle: Handle, { links, presence }: IpcServices): void {
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
   handle(IpcChannel.presenceStatus, () => presence());
+}
+
+/** Notification settings, requests and the badge, each argument checked by the handlers. */
+function registerNotificationIpc(handle: Handle, notifications: NotificationHandlers): void {
+  handle(IpcChannel.notificationsSettings, () => notifications.settings());
+  handle(IpcChannel.notificationsUpdate, (change) => notifications.update(change));
+  handle(IpcChannel.notificationsShow, (request) => notifications.show(request));
+  handle(IpcChannel.notificationsBadge, (count) => notifications.setBadge(count));
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

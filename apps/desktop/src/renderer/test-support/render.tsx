@@ -11,6 +11,8 @@ import { OutboxRegistry } from '../chat/outboxes';
 import type { ConnectionPorts, HttpFetch } from '../connection/ports';
 import { I18nContext } from '../i18n/context';
 import { createTranslator, type Locale } from '../i18n/translate';
+import { Navigation } from '../navigation/navigation';
+import { NotificationSettingsClient } from '../notifications/settings-client';
 import { PreferencesStore } from '../preferences/preferences';
 import { ServerConnections } from '../store/server-connections';
 import { type FakeBridge, fakeBridge } from './bridge';
@@ -56,6 +58,8 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     preferences: new PreferencesStore(undefined),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),
+    navigation: new Navigation(),
+    notificationSettings: new NotificationSettingsClient(bridge.notifications),
     systemLanguages: [locale],
   };
 }

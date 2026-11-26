@@ -53,7 +53,7 @@ export function useWindowActive(): boolean {
   return useSyncExternalStore(subscribeToWindow, isWindowActive);
 }
 
-function isWindowActive(): boolean {
+export function isWindowActive(): boolean {
   return document.visibilityState === 'visible' && document.hasFocus();
 }
 

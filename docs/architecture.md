@@ -92,6 +92,11 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   public keys and signatures, never secrets.
 - Server-provided text is rendered by a parser that emits React elements; no
   server HTML reaches the page.
+- System notifications come only from the main process, through a validated
+  IPC request it checks against the joined servers and this device's
+  notification settings, which it stores; the renderer's web `Notification`
+  permission stays denied. Drafts stay in the renderer's memory and are never
+  written to disk.
 
 ## Media policy
 

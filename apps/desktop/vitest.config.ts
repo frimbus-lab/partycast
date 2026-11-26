@@ -33,6 +33,7 @@ export default defineConfig({
       // Modules that import Electron, and entry points, run only in the e2e suite.
       exclude: [
         'src/main/{capture,deep-links,dialogs,identity,index,ipc,power,security}.ts',
+        'src/main/notifications/electron.ts',
         'src/main/test-support/**',
         'src/renderer/test-support/**',
         'src/preload/**',

@@ -27,12 +27,25 @@ import { fetchCounts, fetchSnapshot } from './snapshot';
 
 type Listener = () => void;
 
+/** How an event reached the client. */
+export interface FrameOrigin {
+  /**
+   * A resumed stream replays the events missed while disconnected, up to the new
+   * `ready.cursor` (realtime.md §2): they are news from the past, not happening now.
+   */
+  readonly replayed: boolean;
+}
+
+export type FrameListener = (frame: ServerFrame, origin: FrameOrigin) => void;
+
 export class ServerConnection {
   readonly rest: RestClient;
   private readonly realtime: RealtimeClient;
   private state: ServerState = initialState;
   private readonly listeners = new Set<Listener>();
-  private readonly frameListeners = new Set<(frame: ServerFrame) => void>();
+  private readonly frameListeners = new Set<FrameListener>();
+  /** The last event a resumed stream replays; later ones are live. */
+  private replayedThrough: number | undefined;
   private readonly resyncListeners = new Set<Listener>();
   /** Events received while a snapshot loads; `undefined` when none is loading. */
   private pending: ServerFrame[] | undefined;
@@ -68,7 +81,7 @@ export class ServerConnection {
   };
 
   /** Every frame after it has been applied: the seam for the chat views. */
-  onFrame(listener: (frame: ServerFrame) => void): () => void {
+  onFrame(listener: FrameListener): () => void {
     this.frameListeners.add(listener);
     return () => this.frameListeners.delete(listener);
   }
@@ -107,6 +120,9 @@ export class ServerConnection {
   }
 
   private receive(frame: ServerFrame): void {
+    if (frame.type === 'ready') {
+      this.replayedThrough = frame.resumed ? frame.cursor.seq : undefined;
+    }
     if (frame.type === 'ready' && (!frame.resumed || !this.state.synced)) {
       this.apply(frame);
       this.sync().catch((error: unknown) => this.crashed(error));
@@ -186,8 +202,10 @@ export class ServerConnection {
       frame.type === 'messageDeleted' &&
       deletionChangesCounts(this.state, frame.channelId, frame.messageId);
     this.update(applyFrame(this.state, frame, this.ports.clock.now()));
+    const through = this.replayedThrough;
+    const replayed = frame.type !== 'ready' && through !== undefined && frame.seq <= through;
     for (const listener of this.frameListeners) {
-      listener(frame);
+      listener(frame, { replayed });
     }
     if (counts) {
       this.refreshCounts();

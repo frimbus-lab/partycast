@@ -361,3 +361,21 @@
 .members__group--offline .chip {
   opacity: 0.55;
 }
+
+/* The server's name with its menu, and channels muted on this device. */
+
+.sidebar__heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.channel--muted:not([aria-current="page"]) {
+  font-weight: 400;
+}
+
+.channel--muted > .icon {
+  flex: none;
+  color: var(--color-ink-muted);
+}

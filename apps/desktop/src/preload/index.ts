@@ -2,6 +2,11 @@ import type { ClientStatus } from '@partycast/protocol';
 import { contextBridge, ipcRenderer } from 'electron';
 
 import { type DesktopApi, type IdentityStatus, IpcChannel, isClientStatus } from '../shared/api';
+import {
+  isNotificationTarget,
+  type NotificationSettings,
+  type NotificationTarget,
+} from '../shared/notifications';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -36,6 +41,16 @@ ipcRenderer.on(IpcChannel.presenceChanged, (_event, status: unknown) => {
   }
 });
 
+/** Each clicked notification, passed on only if it names a message. */
+const openListeners = new Set<(target: NotificationTarget) => void>();
+ipcRenderer.on(IpcChannel.notificationOpen, (_event, target: unknown) => {
+  if (isNotificationTarget(target)) {
+    for (const listener of openListeners) {
+      listener(target);
+    }
+  }
+});
+
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
@@ -49,6 +64,16 @@ const api: DesktopApi = {
     onChange: (listener) => {
       presenceListeners.add(listener);
       return () => presenceListeners.delete(listener);
+    },
+  },
+  notifications: {
+    settings: () => invoke<NotificationSettings>(IpcChannel.notificationsSettings),
+    update: (change) => invoke<NotificationSettings>(IpcChannel.notificationsUpdate, change),
+    show: (request) => invoke<boolean>(IpcChannel.notificationsShow, request),
+    setBadge: (count) => invoke<void>(IpcChannel.notificationsBadge, count),
+    onOpen: (listener) => {
+      openListeners.add(listener);
+      return () => openListeners.delete(listener);
     },
   },
   identity: {

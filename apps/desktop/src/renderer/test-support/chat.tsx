@@ -6,12 +6,15 @@ import type { Channel, Member, Message, ReadState, ServerFrame } from '@partycas
 import { build } from '@partycast/testing';
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
-
+import { useServices } from '../app/services';
 import type { HttpRequest, HttpResponse } from '../connection/ports';
+import { useI18n } from '../i18n/context';
 import type { Locale } from '../i18n/translate';
+import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
-import { ServerConnection } from '../store/server-connection';
+import { ServerConnections } from '../store/server-connections';
 import { ORIGIN, renderWith, testServices } from './render';
+import type { FakeSocket } from './sockets';
 
 export const ME = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
 
@@ -115,22 +118,47 @@ function page(all: readonly Message[], query: URLSearchParams): Answer {
   return { status: 200, body: all.filter((message) => message.id < before).slice(-limit) };
 }
 
-/** Renders ServerView connected to a fake server holding `fixture`. */
+/** What App adds around the views: notifications and the badge. */
+function AppHooks() {
+  const { t } = useI18n();
+  const services = useServices();
+  useNotifications(services, t);
+  useBadge(services);
+  return null;
+}
+
+/**
+ * Renders ServerView, with App's notification hooks, connected to a fake server holding
+ * `fixture`; the connection is the services' own, as in the app.
+ */
 export async function connectChat(fixture: ChatFixture = {}) {
-  const services = testServices(fixture.locale ?? 'en');
+  const base = testServices(fixture.locale ?? 'en');
   const api = fakeApi(withDefaults(fixture), fixture.answer);
   const ports = {
     fetch: api.fetch,
-    openSocket: services.sockets.open,
-    clock: services.clock,
+    openSocket: base.sockets.open,
+    clock: base.clock,
     random: () => 0.5,
-    signIn: services.bridge.servers.signIn,
+    signIn: base.bridge.servers.signIn,
   };
+  const services = { ...base, connections: new ServerConnections(ports) };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
-  const connection = new ServerConnection(server, ports, { token: 't', expiresAt: 2 ** 40 });
-  const view = renderWith(<ServerView connection={connection} />, fixture.locale, services);
-  await act(async () => connection.start());
-  const socket = services.sockets.last;
+  const session = { server, token: 't', expiresAt: 2 ** 40, member: fixture.me ?? ME };
+  const connection = services.connections.add(session);
+  const ui = (
+    <>
+      <AppHooks />
+      <ServerView connection={connection} />
+    </>
+  );
+  const view = renderWith(ui, fixture.locale, services);
+  await settle();
+  const socket = await accept(services.sockets.last, fixture);
+  return { ...view, services, connection, socket, api, push: pusher(socket) };
+}
+
+/** The server accepts the connection and sends `ready`. */
+async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSocket> {
   const ready: ServerFrame = {
     type: 'ready',
     member: fixture.me ?? ME,
@@ -143,7 +171,7 @@ export async function connectChat(fixture: ChatFixture = {}) {
     socket.receive(ready);
   });
   await settle();
-  return { ...view, services, connection, socket, api, push: pusher(socket) };
+  return socket;
 }
 
 /** Unless the fixture says otherwise, every channel is read up to its newest message. */

@@ -1,7 +1,7 @@
 // A text channel: its messages, the composer and who is typing. Keyed by channel, so each
 // channel starts fresh: its own history, outbox and unread divider.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
@@ -10,10 +10,11 @@ import type { ServerState } from '../store/server-state';
 import { Composer } from './composer/Composer';
 import { MessageList } from './MessageList';
 import { TypingIndicator } from './TypingIndicator';
-import { ChatContext, type ChatSource, useChat } from './useChat';
+import { ChatContext, type ChatModel, type ChatSource, useChat } from './useChat';
 
 export function ChannelView({ source }: { source: ChatSource }) {
   const chat = useChat(source);
+  usePendingJump(chat);
   const formatting = useMessageFormatting(source.state);
   const { history } = chat;
   const empty =
@@ -41,6 +42,27 @@ export function ChannelView({ source }: { source: ChatSource }) {
       </FormattingContext>
     </ChatContext>
   );
+}
+
+/**
+ * Brings a message into view once the channel has loaded, when one was opened from
+ * outside it: a clicked notification, for example.
+ */
+function usePendingJump(chat: ChatModel) {
+  const { navigation } = useServices();
+  const place = useMemo(
+    () => ({ origin: chat.connection.server.origin, channelId: chat.channel.id }),
+    [chat.connection, chat.channel.id],
+  );
+  const waiting = useSyncExternalStore(navigation.subscribe, () => navigation.hasJump(place));
+  const ready = chat.history.load.kind === 'ready';
+  const { jumpToMessage } = chat;
+  useEffect(() => {
+    const messageId = waiting && ready ? navigation.takeJump(place) : undefined;
+    if (messageId !== undefined) {
+      jumpToMessage(messageId);
+    }
+  }, [waiting, ready, navigation, place, jumpToMessage]);
 }
 
 /** A channel still loading, or one without messages yet. */

@@ -4,14 +4,24 @@
 import type { ClientStatus } from '@partycast/protocol';
 import { vi } from 'vitest';
 import type { DesktopApi } from '../../shared/api';
+import {
+  applyChange,
+  emptySettings,
+  type NotificationSettings,
+  type NotificationTarget,
+} from '../../shared/notifications';
 
 type Servers = DesktopApi['servers'];
 type App = DesktopApi['app'];
 type Presence = DesktopApi['presence'];
+type Notifications = DesktopApi['notifications'];
 
 export interface FakeBridge extends DesktopApi {
   readonly app: { [K in keyof App]: ReturnType<typeof vi.fn<App[K]>> };
   readonly presence: { [K in keyof Presence]: ReturnType<typeof vi.fn<Presence[K]>> };
+  readonly notifications: {
+    [K in keyof Notifications]: ReturnType<typeof vi.fn<Notifications[K]>>;
+  };
   readonly identity: {
     [K in keyof DesktopApi['identity']]: ReturnType<typeof vi.fn<DesktopApi['identity'][K]>>;
   };
@@ -20,6 +30,8 @@ export interface FakeBridge extends DesktopApi {
   deliver(link: string): void;
   /** Reports a presence change to the `presence.onChange` listeners, as the preload does. */
   changePresence(status: ClientStatus): void;
+  /** Reports a clicked notification to the `notifications.onOpen` listeners. */
+  clickNotification(target: NotificationTarget): void;
 }
 
 const unused = () => Promise.reject(new Error('not stubbed'));
@@ -27,12 +39,14 @@ const unused = () => Promise.reject(new Error('not stubbed'));
 export function fakeBridge(): FakeBridge {
   const presence = fakePresence();
   const servers = fakeServers();
+  const notifications = fakeNotifications();
   return {
     app: {
       setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
       openExternal: vi.fn<App['openExternal']>(() => Promise.resolve(true)),
     },
     presence: presence.port,
+    notifications: notifications.port,
     identity: {
       status: vi.fn<DesktopApi['identity']['status']>(() => Promise.resolve({ protection: 'os' })),
       memberPublicKey: vi.fn<DesktopApi['identity']['memberPublicKey']>(unused),
@@ -40,6 +54,33 @@ export function fakeBridge(): FakeBridge {
     servers: servers.port,
     deliver: servers.deliver,
     changePresence: presence.change,
+    clickNotification: notifications.click,
+  };
+}
+
+/** The notifications port: stored settings applied as the main process would. */
+function fakeNotifications() {
+  let settings: NotificationSettings = emptySettings;
+  const listeners = new Set<(target: NotificationTarget) => void>();
+  return {
+    port: {
+      settings: vi.fn<Notifications['settings']>(() => Promise.resolve(settings)),
+      update: vi.fn<Notifications['update']>((change) => {
+        settings = applyChange(settings, change);
+        return Promise.resolve(settings);
+      }),
+      show: vi.fn<Notifications['show']>(() => Promise.resolve(true)),
+      setBadge: vi.fn<Notifications['setBadge']>(() => Promise.resolve()),
+      onOpen: vi.fn<Notifications['onOpen']>((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+    },
+    click: (target: NotificationTarget) => {
+      for (const listener of listeners) {
+        listener(target);
+      }
+    },
   };
 }
 

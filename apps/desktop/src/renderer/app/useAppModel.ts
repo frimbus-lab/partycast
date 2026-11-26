@@ -85,7 +85,11 @@ function useStartup(
   load: () => Promise<readonly ServerSummary[]>,
   setView: (change: (view: View) => View) => void,
 ) {
-  const { bridge } = useServices();
+  const { bridge, navigation } = useServices();
+  useEffect(
+    () => navigation.onOpen((origin) => setView(() => ({ kind: 'server', origin }))),
+    [navigation, setView],
+  );
   useEffect(() => {
     const openLink = (link: string) => setView(() => ({ kind: 'join', link }));
     const unsubscribe = bridge.servers.onInvitation(openLink);

@@ -44,6 +44,36 @@ describe('ServerConnection', () => {
     expect(seen).toEqual(['ready', 'presence']);
   });
 
+  it('tells listeners which events a resumed stream replays, and which are live', async () => {
+    const { ports, sockets, answer, clock } = setup();
+    const connection = new ServerConnection(SERVER, ports);
+    const seen: string[] = [];
+    connection.onFrame((frame, origin) => seen.push(`${frame.type}:${origin.replayed}`));
+    connection.start();
+    await tick();
+    sockets.last.open();
+    sockets.last.receive(hello());
+    await answerSnapshot(answer);
+    sockets.last.receive({ type: 'typing', seq: 1, channelId: 1, memberId: 2 });
+    sockets.last.closeWith(1006);
+    clock.advance(60_000);
+    await tick();
+    sockets.last.open();
+    // Missed while away: the events up to the new ready's cursor (realtime.md §2).
+    sockets.last.receive(hello(true, 3));
+    sockets.last.receive({ type: 'typing', seq: 2, channelId: 1, memberId: 2 });
+    sockets.last.receive({ type: 'typing', seq: 3, channelId: 1, memberId: 2 });
+    sockets.last.receive({ type: 'typing', seq: 4, channelId: 1, memberId: 2 });
+    expect(seen).toEqual([
+      'ready:false',
+      'typing:false',
+      'ready:false',
+      'typing:true',
+      'typing:true',
+      'typing:false',
+    ]);
+  });
+
   it('skips the snapshot when the stream resumed', async () => {
     const { ports, sockets, answer, fetch, clock } = setup();
     const connection = new ServerConnection(SERVER, ports);
