@@ -5,6 +5,7 @@
 #
 #   port="$(free_port)"            # a free loopback port
 #   start_release_server "${port}" # build, start, and wait until healthy
+#   build_protocol_client          # or: only build the client, setting `client`
 #
 # start_release_server sets these variables for the calling script:
 #   server  path of the partycast-server binary
@@ -37,8 +38,14 @@ free_port() {
 # and then the protocol client, whose dev-dependencies enable test features.
 build_release_server() {
   cargo build --locked --release -p partycast-server --bin partycast-server
-  cargo build --locked --release -p partycast-server --example protocol_client
   server=target/release/partycast-server
+  build_protocol_client
+}
+
+# Builds only the protocol client and sets `client`, for a script whose server
+# runs elsewhere, such as test-image.sh's container.
+build_protocol_client() {
+  cargo build --locked --release -p partycast-server --example protocol_client
   client=target/release/examples/protocol_client
 }
 

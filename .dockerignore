@@ -1,0 +1,12 @@
+# Build context of deploy/docker/Dockerfile. The image needs only the Rust
+# workspace, so everything is excluded and its sources are let back in: .git,
+# target, node_modules, local data and any local secrets never reach the
+# build. A new workspace member or embedded file needs a line here.
+*
+!Cargo.toml
+!Cargo.lock
+!apps/server/Cargo.toml
+!apps/server/src
+!apps/server/web
+!crates/*/Cargo.toml
+!crates/*/src

@@ -1,0 +1,28 @@
+# Example for self-hosters: chat only, behind a reverse proxy on the same host
+# that terminates TLS and forwards to 127.0.0.1:8480. See README.md. The
+# project's own tooling does not use this file.
+services:
+  partycast:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: partycast-server:local
+    restart: unless-stopped
+    environment:
+      PARTYCAST_ORIGIN: https://chat.example.com
+      PARTYCAST_SERVER_NAME: My community
+      PARTYCAST_CLIENT_IP_HEADER: X-Forwarded-For
+    ports:
+      - "127.0.0.1:8480:8480"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:

@@ -11,6 +11,7 @@ pnpm = "12.23.0"
 "aqua:rhysd/actionlint" = "1.7.12"
 "aqua:crate-ci/typos" = "1.52.2"
 "aqua:koalaman/shellcheck" = "0.11.0"
+"aqua:hadolint/hadolint" = "2.15.1"
 "aqua:evilmartians/lefthook" = "2.2.2"
 # Rust test tooling; see docs/adr/0009-testing-strategy.md.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
@@ -115,9 +116,21 @@ run = "scripts/check-file-size.sh"
 description = "Run shellcheck on the repository scripts"
 run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh"
 
+# The build stage's Rust image must carry the toolchain pinned above.
+[tasks."lint:docker"]
+description = "Lint the server's Dockerfile and check that it builds with this file's Rust version"
+run = '''
+hadolint deploy/docker/Dockerfile
+rust="$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)"
+if ! grep -q "^FROM rust:${rust}-" deploy/docker/Dockerfile; then
+  echo "deploy/docker/Dockerfile must build with rust:${rust}, the version in mise.toml" >&2
+  exit 1
+fi
+'''
+
 [tasks.lint]
 description = "Run every linter"
-depends = ["lint:rust", "lint:js", "lint:security", "lint:typos", "lint:size", "lint:shell"]
+depends = ["lint:rust", "lint:js", "lint:security", "lint:typos", "lint:size", "lint:shell", "lint:docker"]
 
 [tasks."hooks:install"]
 description = "Opt in to the pre-commit hooks in lefthook.yml"
@@ -192,6 +205,10 @@ run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/party
 [tasks.smoke]
 description = "Run a release server, drive join, chat and reconnect against it, and check its idle memory (Linux)"
 run = "scripts/smoke.sh"
+
+[tasks."test:image"]
+description = "Build the server's container image and drive a hardened container of it with the protocol client (Linux, needs Docker)"
+run = "scripts/test-image.sh"
 
 [tasks."desktop:dev"]
 description = "Run the desktop app with hot reload"

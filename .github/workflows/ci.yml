@@ -36,6 +36,7 @@ jobs:
             aqua:nextest-rs/nextest/cargo-nextest aqua:taiki-e/cargo-llvm-cov
             aqua:EmbarkStudios/cargo-deny aqua:gitleaks/gitleaks aqua:zizmorcore/zizmor
             aqua:rhysd/actionlint aqua:crate-ci/typos aqua:koalaman/shellcheck
+            aqua:hadolint/hadolint
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run setup
@@ -60,6 +61,23 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # A release server driven by the protocol client, with a memory check.
       - run: mise run smoke
+
+  image:
+    name: Container image (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Rust builds the protocol client on the runner; Docker builds the image.
+          install_args: rust
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Builds deploy/docker/Dockerfile without a registry or BuildKit cache
+      # export, and drives a hardened container of it with the protocol client.
+      - run: mise run test:image
 
   api:
     name: API contract (Linux)

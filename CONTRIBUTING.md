@@ -39,6 +39,7 @@ The Rust test tasks, following [ADR 0009](docs/adr/0009-testing-strategy.md):
 | `mise run coverage:rust` | The same under cargo-llvm-cov, printing a summary            |
 | `mise run test:api`      | Schemathesis against a release server and `openapi.json`     |
 | `mise run mutants:rust`  | cargo-mutants on the core modules; fails on any survivor     |
+| `mise run test:image`    | The container image, driven by the protocol client (Docker)  |
 
 `mutants:rust` runs on Linux only, the one platform where mise installs
 cargo-mutants; CI's weekly mutation run covers everyone else.

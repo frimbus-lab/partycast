@@ -39,7 +39,7 @@ and one hostname.
 | `crates/protocol`   | Wire types; source of the generated TypeScript in `packages/protocol` |
 | `crates/identity`   | Rust reference implementation of the identity specification           |
 | `packages/identity` | TypeScript reference implementation, for Node.js and Electron main    |
-| `deploy/`           | Development configuration, later installers and templates             |
+| `deploy/`           | Development configuration, container image, installers and templates  |
 | `docs/`             | This document, the roadmap, ADRs and specifications                   |
 
 Rules:

@@ -22,6 +22,12 @@
       "groupName": "toolchain"
     },
     {
+      "description": "The Dockerfile's build image carries the Rust in mise.toml (`lint:docker`), so both move in one PR",
+      "matchManagers": ["mise", "dockerfile"],
+      "matchPackageNames": ["rust"],
+      "groupName": "Rust toolchain"
+    },
+    {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions"
     },

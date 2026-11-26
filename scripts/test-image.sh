@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Builds the partycast-server container image (deploy/docker/Dockerfile) and
+# checks it as an operator runs it: hardened, on a free loopback port with a
+# throwaway volume. The protocol client completes join, chat and reconnect
+# against it; then the script checks the image's HEALTHCHECK, the user, the
+# data directory's owner and modes, a clean stop with a realtime connection
+# open, an upgrade (a new container on the same volume) that keeps the server
+# key, and the image size. Every container, volume and image it creates is
+# named partycast-oss-test-image-<pid> and removed on exit. Linux, with Docker.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/lib/release-server.sh
+source scripts/lib/release-server.sh
+
+name="partycast-oss-test-image-$$"
+uid=65532
+max_image_mib=64
+# Docker's grace period before SIGKILL; the server needs at most 3 seconds.
+stop_seconds=10
+work="$(mktemp -d)"
+
+cleanup() {
+  docker rm -f "${name}" >/dev/null 2>&1 || true
+  docker volume rm "${name}" >/dev/null 2>&1 || true
+  docker image rm "${name}" >/dev/null 2>&1 || true
+  rm -rf "${work}"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "test-image: $*" >&2
+  docker logs "${name}" >&2 2>&1 || true
+  exit 1
+}
+
+# Starts a container of the image on the volume, as an operator would.
+run_container() {
+  docker run -d --name "${name}" -p "127.0.0.1:${port}:8480" -v "${name}:/data" \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    -e PARTYCAST_ORIGIN="${origin}" -e PARTYCAST_SERVER_NAME="Image test" \
+    "${name}" >/dev/null
+}
+
+# Waits until Docker reports the image's HEALTHCHECK healthy, failing at once
+# if the container exits; then checks /healthz from the host too.
+wait_until_healthy() {
+  local health
+  for _ in $(seq 1 100); do
+    health="$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "${name}")"
+    case "${health}" in
+    "running healthy") curl -fsS "${origin}/healthz" >/dev/null && return 0 ;;
+    running*) sleep 0.2 ;;
+    *) fail "the container is ${health} instead of starting" ;;
+    esac
+  done
+  fail "the container did not become healthy within 20 seconds"
+}
+
+# Opens a realtime connection on file descriptor 3, signs in with session
+# token `$1` and waits for `ready`. What the server sends goes to
+# work/realtime. A client frame must be masked; a zero mask leaves it as is.
+open_realtime() {
+  local hello="{\"type\":\"hello\",\"token\":\"$1\"}"
+  exec 3<>"/dev/tcp/127.0.0.1/${port}"
+  cat <&3 >"${work}/realtime" &
+  # The key is RFC 6455's sample nonce, base64 of "the sample nonce", not a secret.
+  printf '%s\r\n' 'GET /api/v1/realtime HTTP/1.1' "Host: localhost:${port}" 'Upgrade: websocket' \
+    'Connection: Upgrade' 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' 'Sec-WebSocket-Version: 13' '' >&3 # gitleaks:allow
+  # A text frame with a 16-bit length, the mask bit and a zero mask, then the text.
+  printf '%b%s' "$(printf '\\x81\\xfe\\x%02x\\x%02x\\x00\\x00\\x00\\x00' \
+    $((${#hello} >> 8)) $((${#hello} & 255)))" "${hello}" >&3
+  for _ in $(seq 1 50); do
+    grep -qa '"type":"ready"' "${work}/realtime" && return 0
+    sleep 0.1
+  done
+  fail "the realtime connection did not become ready"
+}
+
+# Stops the container with the realtime connection open: the server sends a
+# close frame (opcode 0x88) and exits 0 within its shutdown window, before
+# Docker resorts to SIGKILL.
+stop_with_realtime_open() {
+  local started="${SECONDS}"
+  docker stop -t "${stop_seconds}" "${name}" >/dev/null
+  exec 3>&-
+  wait
+  [ "$(docker inspect -f '{{.State.ExitCode}}' "${name}")" = 0 ] ||
+    fail "the server did not stop cleanly on SIGTERM"
+  [ $((SECONDS - started)) -lt "${stop_seconds}" ] || fail "the server outlived its shutdown window"
+  LC_ALL=C grep -qa $'\x88' "${work}/realtime" || fail "the realtime connection got no close frame"
+  echo "stopped cleanly in $((SECONDS - started)) s with a realtime connection open"
+}
+
+# GNU tar lists mode, owner/group, size, date, time and path. Every entry
+# belongs to the server's user and only the user can read or write it.
+check_data_dir() {
+  local listing
+  listing="$(docker cp "${name}:/data" - | tar -tvf - --numeric-owner)"
+  echo "${listing}"
+  echo "${listing}" | awk -v owner="${uid}/${uid}" '$2 != owner || substr($1, 5) != "------" { exit 1 }' ||
+    fail "a /data entry has another owner, or is open to group or others"
+  for path in data/keys/server.key data/partycast.db; do
+    echo "${listing}" | awk '{ print $6 }' | grep -qx -- "${path}" || fail "${path} is missing"
+  done
+}
+
+docker build -f deploy/docker/Dockerfile -t "${name}" .
+build_protocol_client
+
+port="$(free_port)"
+origin="http://localhost:${port}"
+docker volume create "${name}" >/dev/null
+run_container
+wait_until_healthy
+
+link="$(docker exec "${name}" partycast-server invite create --role owner)"
+"${client}" "${link}" || fail "the protocol client failed"
+
+[ "$(docker image inspect -f '{{.Config.User}}' "${name}")" = "${uid}:${uid}" ] ||
+  fail "the image does not run as ${uid}:${uid}"
+uids="$(docker top "${name}" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u)"
+[ "${uids}" = "${uid}" ] || fail "the container's processes run as ${uids:-nobody}, not ${uid}"
+check_data_dir
+
+fingerprint="$(docker exec "${name}" partycast-server fingerprint)"
+open_realtime "$("${client}" --print-token "$(docker exec "${name}" partycast-server invite create)")"
+stop_with_realtime_open
+
+# An upgrade replaces the container and keeps the volume, and with it the key.
+docker rm "${name}" >/dev/null
+run_container
+wait_until_healthy
+[ "$(docker exec "${name}" partycast-server fingerprint)" = "${fingerprint}" ] ||
+  fail "the server fingerprint changed when the container was replaced"
+
+size_mib=$(($(docker image inspect -f '{{.Size}}' "${name}") / 1024 / 1024))
+echo "image size: ${size_mib} MiB (limit ${max_image_mib} MiB)"
+[ "${size_mib}" -le "${max_image_mib}" ] || fail "the image is larger than ${max_image_mib} MiB"
+echo "test-image: all checks passed"

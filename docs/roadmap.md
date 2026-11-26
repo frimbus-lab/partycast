@@ -101,7 +101,8 @@ frame-rate, latency, packet-loss and game-impact targets.
 - `install.sh`, the `setup` wizard (DNS, CGNAT detection, firewall, TLS,
   systemd, QR code), `doctor`, `backup`, `restore`, `update` and `rollback`.
 - Docker image, cloud-init and Coolify templates, the hosting guide and sizing
-  table.
+  table. The image's Dockerfile landed early, in `deploy/docker`; publishing
+  it with releases remains.
 - The client's "Test this server" probe.
 
 **Exit:** from the installer command to the first voice call on a fresh Ubuntu
