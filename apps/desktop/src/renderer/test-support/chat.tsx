@@ -10,6 +10,7 @@ import { useServices } from '../app/services';
 import type { HttpRequest, HttpResponse } from '../connection/ports';
 import { useI18n } from '../i18n/context';
 import type { Locale } from '../i18n/translate';
+import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
 import { ServerConnections } from '../store/server-connections';
@@ -118,7 +119,7 @@ function page(all: readonly Message[], query: URLSearchParams): Answer {
   return { status: 200, body: all.filter((message) => message.id < before).slice(-limit) };
 }
 
-/** What App adds around the views: notifications and the badge. */
+/** What App adds around the views: notifications and the badge (Root adds the shortcuts). */
 function AppHooks() {
   const { t } = useI18n();
   const services = useServices();
@@ -149,6 +150,7 @@ export async function connectChat(fixture: ChatFixture = {}) {
     <>
       <AppHooks />
       <ServerView connection={connection} />
+      <GlobalShortcuts platform="Linux x86_64" />
     </>
   );
   const view = renderWith(ui, fixture.locale, services);

@@ -1,12 +1,14 @@
 // A text channel: its messages, the composer and who is typing. Keyed by channel, so each
 // channel starts fresh: its own history, outbox and unread divider.
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { type Formatting, FormattingContext } from '../markdown/formatting';
 import type { ServerState } from '../store/server-state';
+import { useKeyDown } from '../ui/useKeyDown';
+import { markRead } from './api';
 import { Composer } from './composer/Composer';
 import { MessageList } from './MessageList';
 import { TypingIndicator } from './TypingIndicator';
@@ -15,6 +17,7 @@ import { ChatContext, type ChatModel, type ChatSource, useChat } from './useChat
 export function ChannelView({ source }: { source: ChatSource }) {
   const chat = useChat(source);
   usePendingJump(chat);
+  const main = useCatchUpKey(chat);
   const formatting = useMessageFormatting(source.state);
   const { history } = chat;
   const empty =
@@ -24,7 +27,7 @@ export function ChannelView({ source }: { source: ChatSource }) {
   return (
     <ChatContext value={chat}>
       <FormattingContext value={formatting}>
-        <main id="content" className="main chat" tabIndex={-1}>
+        <main ref={main} id="content" className="main chat" tabIndex={-1}>
           <h2 className="main__title">
             <span aria-hidden="true">#</span>
             {source.channel.name}
@@ -42,6 +45,30 @@ export function ChannelView({ source }: { source: ChatSource }) {
       </FormattingContext>
     </ChatContext>
   );
+}
+
+/** Escape anywhere in the channel that nothing inside it took catches up (`catchUp`). */
+function useCatchUpKey(chat: ChatModel) {
+  const main = useRef<HTMLElement>(null);
+  useKeyDown(main, (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault();
+      catchUp(chat);
+    }
+  });
+  return main;
+}
+
+/** Escape in a channel: marks it read to its newest message and jumps to the present. */
+function catchUp(chat: ChatModel): void {
+  const newest = chat.channel.lastMessageId;
+  const lastRead = chat.state.readStates.get(chat.channel.id)?.lastReadId ?? 0;
+  if (newest !== undefined && newest > lastRead) {
+    markRead(chat.connection.rest, chat.channel.id, newest).catch((error: unknown) => {
+      console.error('Could not mark the channel read', error);
+    });
+  }
+  chat.jumpToPresent();
 }
 
 /**

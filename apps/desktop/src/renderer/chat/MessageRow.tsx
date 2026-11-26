@@ -10,6 +10,7 @@ import { type ReactNode, type RefObject, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { messageKeyOf } from '../keyboard/shortcuts';
 import { useTimeContext } from '../markdown/formatting';
 import { MessageText } from '../markdown/MessageText';
 import { Avatar } from '../shell/Avatar';
@@ -18,6 +19,7 @@ import { placementBelow } from '../ui/Menu';
 import { useElementEvent } from '../ui/useKeyDown';
 import { MessageEditor } from './actions/MessageEditor';
 import { MessageToolbar } from './actions/MessageToolbar';
+import { canDelete, canEdit } from './actions/permissions';
 import type { MenuTarget } from './actions/useMessageActions';
 import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
 import { authorName } from './names';
@@ -25,7 +27,7 @@ import { isRetriable, type PendingMessage } from './outbox';
 import { Reactions } from './reactions/Reactions';
 import type { Row } from './rows';
 import { dayLabel } from './time';
-import { useChatModel } from './useChat';
+import { type ChatModel, useChatModel } from './useChat';
 
 /** Where a row stands in the feed: whether it takes Tab, and its position. */
 export interface FeedPlace {
@@ -114,7 +116,7 @@ interface ArticleProps {
 /** A focusable article of the feed, whose context menu opens by mouse or keyboard. */
 function Article({ article, children }: { article: ArticleProps; children: ReactNode }) {
   const ref = useRef<HTMLLIElement>(null);
-  useArticleMenu(ref, article.target);
+  useArticleKeys(ref, article.target);
   const { rowKey, place } = article;
   return (
     // biome-ignore lint/a11y/useSemanticElements: the feed (an <ol>) owns its articles directly, so each article is a list item.
@@ -134,20 +136,53 @@ function Article({ article, children }: { article: ArticleProps; children: React
   );
 }
 
-function useArticleMenu(ref: RefObject<HTMLElement | null>, target: MenuTarget) {
-  const { actions } = useChatModel();
+/** A message row's context menu, by mouse or keyboard, and its own keys (shortcuts.ts). */
+function useArticleKeys(ref: RefObject<HTMLElement | null>, target: MenuTarget) {
+  const chat = useChatModel();
+  const { actions } = chat;
   useElementEvent(ref, 'contextmenu', (event) => {
     event.preventDefault();
     actions.openMenu({ target, at: { x: event.clientX, y: event.clientY }, opener: ref.current });
   });
   useElementEvent(ref, 'keydown', (event) => {
-    const menuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
     const article = ref.current;
-    if (menuKey && article && event.target === article) {
+    if (!article || event.target !== article) {
+      return;
+    }
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
       event.preventDefault();
       actions.openMenu({ target, at: placementBelow(article), opener: article });
+    } else if (target.kind === 'message' && messageKey(chat, target.message, event)) {
+      event.preventDefault();
     }
   });
+}
+
+/** Runs the action a key stands for on a focused message, if the member may; says if it did. */
+function messageKey(chat: ChatModel, message: Message, event: KeyboardEvent): boolean {
+  const me = chat.state.me;
+  switch (messageKeyOf(event)) {
+    case 'edit':
+      if (!canEdit(me, message)) {
+        return false;
+      }
+      chat.actions.startEdit(message.id, 'message');
+      return true;
+    case 'reply':
+      chat.reply.start(message);
+      return true;
+    case 'delete':
+      if (!canDelete(me, message)) {
+        return false;
+      }
+      chat.actions.requestDelete(message, event.shiftKey);
+      return true;
+    case 'react':
+      chat.actions.openPicker(message);
+      return true;
+    default:
+      return false;
+  }
 }
 
 function MessageItem({

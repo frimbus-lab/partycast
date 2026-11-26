@@ -53,8 +53,13 @@ export class Navigation {
     const { origin, channelId, messageId } = destination;
     this.chosen = new Map(this.chosen).set(origin, channelId);
     this.jump = messageId === undefined ? undefined : { origin, channelId, messageId };
-    this.openListeners.emit(origin);
+    this.showServer(origin);
     this.changed();
+  }
+
+  /** Shows a server, at the channel last chosen there. */
+  showServer(origin: string): void {
+    this.openListeners.emit(origin);
   }
 
   /** Calls `listener` with the server of each destination opened. */

@@ -137,3 +137,114 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* The quick switcher */
+
+.switcher {
+  width: min(34rem, 100%);
+  align-self: start;
+  margin-top: 12vh;
+}
+
+.switcher__list {
+  display: grid;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.switcher__option {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.switcher__option--unread {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.switcher__option:hover,
+.switcher__option[aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.switcher__option[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--color-indicator);
+}
+
+.switcher__name {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher__name > [aria-hidden] {
+  color: var(--color-accent-ink);
+}
+
+.switcher__where {
+  flex: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.switcher__empty {
+  padding: var(--space-3);
+  color: var(--color-ink-muted);
+}
+
+/* The shortcut sheet */
+
+.sheet {
+  width: min(36rem, 100%);
+}
+
+.sheet__section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sheet__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.sheet__row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+
+.sheet__row dd {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+kbd {
+  min-width: 1.75rem;
+  padding: 0.0625rem var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}

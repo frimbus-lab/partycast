@@ -5,6 +5,7 @@ import { type ReactNode, useRef } from 'react';
 import { useI18n } from '../i18n/context';
 import { AddServerScreen } from '../join/AddServerScreen';
 import { JoinFlow } from '../join/JoinFlow';
+import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { PreferencesMenu } from '../preferences/PreferencesMenu';
 import { ServerRail } from '../shell/ServerRail';
 import { ServerView } from '../shell/ServerView';
@@ -35,6 +36,7 @@ export function Root() {
         ) : null}
         <Screen model={model} />
       </div>
+      <GlobalShortcuts platform={navigator.platform} />
     </div>
   );
 }
