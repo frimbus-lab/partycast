@@ -1,6 +1,6 @@
 //! Messages with their mentions and reactions.
 
-use partycast_protocol::{Message, Reaction};
+use partycast_protocol::{Message, Reaction, SendMessage};
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
 use crate::text;
@@ -9,7 +9,7 @@ use crate::text;
 pub const DEFAULT_PAGE: u32 = 50;
 pub const MAX_PAGE: u32 = 100;
 
-const COLUMNS: &str = "id, channel_id, author_id, content, reply_to, created_at, edited_at";
+const COLUMNS: &str = "id, channel_id, author_id, content, reply_to, created_at, edited_at, silent";
 
 /// Which slice of a channel's history to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +18,13 @@ pub enum Page {
     Before(Option<u64>),
     /// The oldest messages after an id, for catching up.
     After(u64),
+    /// A message of the channel and the messages around it, for jumping to it.
+    Around(u64),
 }
+
+/// Older and newer neighbours of a message, nearest first.
+const OLDER: &str = "id < ?2 ORDER BY id DESC";
+const NEWER: &str = "id > ?2 ORDER BY id";
 
 /// Up to `limit` messages of `channel_id`, oldest first.
 ///
@@ -30,21 +36,62 @@ pub fn list(
     page: Page,
     limit: u32,
 ) -> rusqlite::Result<Vec<Message>> {
-    let (condition, order, cursor) = match page {
-        Page::Before(before) => ("id < ?2", "DESC", before.unwrap_or(u64::MAX >> 1)),
-        Page::After(after) => ("id > ?2", "ASC", after),
+    let mut messages = match page {
+        Page::Before(before) => {
+            let before = before.unwrap_or(u64::MAX >> 1);
+            let mut newest = select(connection, channel_id, OLDER, before, limit)?;
+            newest.reverse();
+            newest
+        }
+        Page::After(after) => select(connection, channel_id, NEWER, after, limit)?,
+        Page::Around(id) => around(connection, channel_id, id, limit)?,
     };
-    let sql = format!(
-        "SELECT {COLUMNS} FROM messages WHERE channel_id = ?1 AND {condition} \
-         ORDER BY id {order} LIMIT ?3"
-    );
-    let mut statement = connection.prepare(&sql)?;
-    let mut messages: Vec<Message> = statement
-        .query_map(params![channel_id, cursor, limit], from_row)?
-        .collect::<rusqlite::Result<_>>()?;
-    messages.sort_unstable_by_key(|message| message.id);
     attach_details(connection, &mut messages)?;
     Ok(messages)
+}
+
+/// The message `id` with the nearest of the others, `limit` in all at most.
+fn around(
+    connection: &Connection,
+    channel_id: u64,
+    id: u64,
+    limit: u32,
+) -> rusqlite::Result<Vec<Message>> {
+    let room = limit.saturating_sub(1);
+    let mut older = select(connection, channel_id, OLDER, id, room)?;
+    let newer = select(connection, channel_id, NEWER, id, room)?;
+    let target = select(connection, channel_id, "id = ?2", id, 1)?;
+    let (before, after) = split(room as usize, older.len(), newer.len());
+    older.truncate(before);
+    older.reverse();
+    older.extend(target);
+    older.extend(newer.into_iter().take(after));
+    Ok(older)
+}
+
+/// How many of `older` and `newer` neighbours fit around a message in `room`:
+/// half on each side, the older side taking an odd one, and each side
+/// taking the room the other cannot fill.
+pub(crate) fn split(room: usize, older: usize, newer: usize) -> (usize, usize) {
+    let before = older.min(room.div_ceil(2).max(room.saturating_sub(newer)));
+    (before, newer.min(room - before))
+}
+
+/// Up to `limit` messages of `channel_id` matching `condition`, which
+/// compares with `cursor` as `?2`, without their details.
+fn select(
+    connection: &Connection,
+    channel_id: u64,
+    condition: &str,
+    cursor: u64,
+    limit: u32,
+) -> rusqlite::Result<Vec<Message>> {
+    let sql =
+        format!("SELECT {COLUMNS} FROM messages WHERE channel_id = ?1 AND {condition} LIMIT ?3");
+    let mut statement = connection.prepare_cached(&sql)?;
+    statement
+        .query_map(params![channel_id, cursor, limit], from_row)?
+        .collect()
 }
 
 /// # Errors
@@ -82,21 +129,54 @@ pub fn create(
     connection: &Connection,
     channel_id: u64,
     author_id: u64,
-    content: &str,
-    reply_to: Option<u64>,
+    request: &SendMessage,
     now: i64,
 ) -> rusqlite::Result<Message> {
+    let reply_mention = replied_author(connection, author_id, request)?;
     let id: u64 = connection.query_row(
-        "INSERT INTO messages (channel_id, author_id, content, reply_to, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
-        params![channel_id, author_id, content, reply_to, now],
+        "INSERT INTO messages \
+         (channel_id, author_id, content, reply_to, silent, reply_mention_id, created_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id",
+        params![
+            channel_id,
+            author_id,
+            request.content,
+            request.reply_to,
+            request.silent.unwrap_or(false),
+            reply_mention,
+            now
+        ],
         |row| row.get(0),
     )?;
-    record_mentions(connection, id, channel_id, content)?;
+    record_mentions(connection, id, channel_id, &request.content)?;
     get(connection, id)?.ok_or(rusqlite::Error::QueryReturnedNoRows)
 }
 
-/// Replaces a message's content and mentions.
+/// The member a reply mentions: the author of the message it replies to,
+/// if the reply asks for it, the author is still a member and is not the
+/// sender.
+fn replied_author(
+    connection: &Connection,
+    author_id: u64,
+    request: &SendMessage,
+) -> rusqlite::Result<Option<u64>> {
+    let Some(reply_to) = request
+        .reply_to
+        .filter(|_| request.mention_replied == Some(true))
+    else {
+        return Ok(None);
+    };
+    connection
+        .query_row(
+            "SELECT author_id FROM messages WHERE id = ?1 AND author_id != ?2",
+            params![reply_to, author_id],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
+/// Replaces a message's content and the mentions in it. Whether it is silent
+/// and whom its reply mentions stay as sent.
 ///
 /// # Errors
 /// Fails on a database error.
@@ -170,7 +250,9 @@ pub fn unreact(
     Ok(())
 }
 
-/// Only ids of current members are recorded; other `<@id>` text stays text.
+/// Records the members `content` mentions, and the one the message's reply
+/// mentions. Only ids of current members are recorded; other `<@id>` text
+/// stays text.
 fn record_mentions(
     connection: &Connection,
     message_id: u64,
@@ -184,6 +266,12 @@ fn record_mentions(
     for member_id in text::mentions(content) {
         statement.execute(params![member_id, message_id, channel_id])?;
     }
+    connection.execute(
+        "INSERT OR IGNORE INTO mentions (member_id, message_id, channel_id) \
+         SELECT reply_mention_id, id, channel_id FROM messages \
+         WHERE id = ?1 AND reply_mention_id IS NOT NULL",
+        [message_id],
+    )?;
     Ok(())
 }
 
@@ -195,7 +283,8 @@ fn attach_details(connection: &Connection, messages: &mut [Message]) -> rusqlite
     let ids: Vec<u64> = messages.iter().map(|message| message.id).collect();
     let placeholders = vec!["?"; ids.len()].join(", ");
     let mut mentions = connection.prepare(&format!(
-        "SELECT message_id, member_id FROM mentions WHERE message_id IN ({placeholders})"
+        "SELECT message_id, member_id FROM mentions WHERE message_id IN ({placeholders}) \
+         ORDER BY member_id"
     ))?;
     let rows = mentions.query_map(params_from_iter(&ids), |row| Ok((row.get(0)?, row.get(1)?)))?;
     for row in rows {
@@ -251,5 +340,9 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         reactions: Vec::new(),
         created_at: row.get(5)?,
         edited_at: row.get(6)?,
+        silent: row.get(7)?,
     })
 }
+
+#[cfg(test)]
+mod properties;

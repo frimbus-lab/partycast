@@ -29,6 +29,10 @@ describe('SchemaCompiler', () => {
     expect(values.every((value) => value === null || typeof value === 'string')).toBe(true);
   });
 
+  it('generates both booleans', () => {
+    expect(new Set(sample({ type: ['boolean', 'null'] }))).toEqual(new Set([true, false, null]));
+  });
+
   it('generates arrays of their items', () => {
     const values = sample({ type: 'array', items: { type: 'null' } }) as unknown[][];
     expect(
@@ -177,7 +181,7 @@ describe('SchemaCompiler', () => {
     ['keyword "allOf"', { allOf: [{ type: 'string' }] }],
     ['keyword "nullable"', { $ref: '#/components/schemas/A', nullable: true, description: '' }],
     ['type "number"', { type: 'number' }],
-    ['type ["boolean","null"]', { type: ['boolean', 'null'] }],
+    ['type ["number","null"]', { type: ['number', 'null'] }],
     ['type []', { type: [] }],
     ['type undefined', {}],
     ['integer format "uint8"', { type: 'integer', format: 'uint8' }],

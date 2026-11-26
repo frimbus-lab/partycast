@@ -163,3 +163,13 @@ proptest! {
         prop_assert_eq!(parse::<ClientFrame>(renamed(&frame, extra))?, ClientFrame::Unknown);
     }
 }
+
+proptest! {
+    /// Fields added within v1 are optional, so a message that is not silent
+    /// looks exactly as it did before `silent` existed.
+    #[test]
+    fn silent_is_written_only_when_true(message in any::<Message>()) {
+        let json = serde_json::to_value(&message).map_err(|e| TestCaseError::fail(e.to_string()))?;
+        prop_assert_eq!(json.get("silent"), message.silent.then_some(&Value::Bool(true)));
+    }
+}

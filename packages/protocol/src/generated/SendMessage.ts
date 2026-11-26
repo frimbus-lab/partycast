@@ -8,4 +8,13 @@ export type SendMessage = {
  * 1 to 4000 characters, not blank, with no control characters except
  * tab and line feed.
  */
-content: string, replyTo?: number, };
+content: string, replyTo?: number, 
+/**
+ * Whether a reply mentions the author of `replyTo`. Absent means false;
+ * ignored without `replyTo`.
+ */
+mentionReplied?: boolean, 
+/**
+ * Send without notifications. Absent means false.
+ */
+silent?: boolean, };

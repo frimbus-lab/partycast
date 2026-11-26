@@ -80,10 +80,15 @@ pub struct Message {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub reply_to: Option<u64>,
-    /// Members mentioned in `content`.
+    /// Members mentioned in `content`, and the author of `replyTo` when the
+    /// reply mentions them.
     #[ts(type = "number[]")]
     pub mentions: Vec<u64>,
     pub reactions: Vec<Reaction>,
+    /// Sent without notifications. Absent means false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[ts(optional, type = "boolean")]
+    pub silent: bool,
     /// Unix seconds.
     #[ts(type = "number")]
     pub created_at: u64,
@@ -125,9 +130,19 @@ pub struct SendMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub reply_to: Option<u64>,
+    /// Whether a reply mentions the author of `replyTo`. Absent means false;
+    /// ignored without `replyTo`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mention_replied: Option<bool>,
+    /// Send without notifications. Absent means false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub silent: Option<bool>,
 }
 
-/// `PATCH /api/v1/messages/{id}`
+/// `PATCH /api/v1/messages/{id}`: changes the content only. Whether the
+/// message is silent or mentions the replied-to author stays as sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -172,4 +187,12 @@ pub struct ReadState {
 pub struct MarkRead {
     #[ts(type = "number")]
     pub message_id: u64,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes fields by reference"
+)]
+const fn is_false(value: &bool) -> bool {
+    !*value
 }

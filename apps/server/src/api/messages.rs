@@ -27,16 +27,40 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(react, unreact))
 }
 
-/// `?before=<id>` or `?after=<id>`, and `limit`.
+/// One of `?before=<id>`, `?after=<id>` and `?around=<id>`, and `limit`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 struct HistoryQuery {
     /// The newest messages older than this id; the newest overall without it.
     before: Option<u64>,
-    /// The oldest messages newer than this id. Not combined with `before`.
+    /// The oldest messages newer than this id.
     after: Option<u64>,
+    /// This message of the channel and the messages around it: about half
+    /// older and half newer. Not found unless the message is in the channel.
+    around: Option<u64>,
     #[param(minimum = 1, maximum = 100, default = 50)]
     limit: Option<u32>,
+}
+
+impl HistoryQuery {
+    /// The page asked for, and its size.
+    fn page(&self) -> Result<(Page, u32), ApiError> {
+        let page = match (self.before, self.after, self.around) {
+            (before, None, None) => Page::Before(before),
+            (None, Some(after), None) => Page::After(after),
+            (None, None, Some(around)) => Page::Around(around),
+            _ => {
+                return Err(ApiError::bad_request(
+                    "use only one of before, after and around",
+                ));
+            }
+        };
+        let limit = self.limit.unwrap_or(messages::DEFAULT_PAGE);
+        if !(1..=messages::MAX_PAGE).contains(&limit) {
+            return Err(ApiError::bad_request("limit must be between 1 and 100"));
+        }
+        Ok((page, limit))
+    }
 }
 
 /// The message and emoji of a reaction.
@@ -63,7 +87,8 @@ struct ReactionPath {
     params(Id, HistoryQuery),
     responses(
         (status = 200, body = Vec<Message>),
-        (status = 404, response = NotFound),
+        (status = 404, body = ErrorBody, description = "The channel does not exist, or the \
+            `around` message is not in it (`not_found`)"),
     ),
 )]
 async fn history(
@@ -72,19 +97,17 @@ async fn history(
     ApiPath(Id { id: channel_id }): ApiPath<Id>,
     ApiQuery(query): ApiQuery<HistoryQuery>,
 ) -> Result<Json<Vec<Message>>, ApiError> {
-    let page = match (query.before, query.after) {
-        (before, None) => Page::Before(before),
-        (None, Some(after)) => Page::After(after),
-        (Some(_), Some(_)) => return Err(ApiError::bad_request("use before or after, not both")),
-    };
-    let limit = query.limit.unwrap_or(messages::DEFAULT_PAGE);
-    if !(1..=messages::MAX_PAGE).contains(&limit) {
-        return Err(ApiError::bad_request("limit must be between 1 and 100"));
-    }
+    let (page, limit) = query.page()?;
     let list = state
         .db
         .call(move |connection| {
             channels::get(connection, channel_id)?.ok_or(ApiError::missing("channel"))?;
+            if let Page::Around(id) = page {
+                let (target_channel, _) = locate(connection, id)?;
+                if target_channel != channel_id {
+                    return Err(ApiError::missing("message"));
+                }
+            }
             Ok::<_, ApiError>(messages::list(connection, channel_id, page, limit)?)
         })
         .await?;
@@ -137,8 +160,7 @@ fn store(
     let transaction = connection.transaction()?;
     channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
     check_reply(&transaction, channel_id, request.reply_to)?;
-    let (content, reply_to) = (&request.content, request.reply_to);
-    let message = messages::create(&transaction, channel_id, author_id, content, reply_to, now)?;
+    let message = messages::create(&transaction, channel_id, author_id, request, now)?;
     channels::mark_read(&transaction, author_id, channel_id, message.id)?;
     let read_state = channels::read_state(&transaction, author_id, channel_id)?;
     transaction.commit()?;

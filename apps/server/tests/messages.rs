@@ -51,8 +51,51 @@ async fn history_pages_backwards_and_forwards() {
     assert_eq!(ids(&after), sent[3..]);
 }
 
+#[tokio::test]
+async fn history_around_a_message_centres_on_it() {
+    let server = Server::new();
+    let ana = server.new_member().create().await;
+    let mut sent = Vec::new();
+    for _ in 0..6 {
+        sent.push(server.new_message(&ana).create().await.id);
+    }
+    let around = |id: u64, limit: u32| format!("{GENERAL}?around={id}&limit={limit}");
+    let middle = get(&server, &ana, &around(sent[3], 4)).await;
+    assert_eq!(
+        ids(&middle),
+        sent[1..5],
+        "two older, the message, one newer"
+    );
+    let newest = get(&server, &ana, &around(sent[5], 3)).await;
+    assert_eq!(ids(&newest), sent[3..], "older ones fill the page");
+    let default_page = get(&server, &ana, &format!("{GENERAL}?around={}", sent[0])).await;
+    assert_eq!(ids(&default_page), sent);
+}
+
+#[tokio::test]
+async fn history_around_a_message_elsewhere_is_not_found() {
+    let server = Server::new();
+    let owner = server.new_member().role(Role::Owner).create().await;
+    let other = server.new_channel(&owner).create().await;
+    let elsewhere = server.new_message(&owner).channel(other.id).create().await;
+    let deleted = server.new_message(&owner).create().await;
+    let path = format!("/messages/{}", deleted.id);
+    server.act(&owner, Method::DELETE, &path, Value::Null).await;
+    for id in [elsewhere.id, deleted.id, 999] {
+        let path = format!("{GENERAL}?around={id}");
+        let missing = server.act(&owner, Method::GET, &path, Value::Null).await;
+        assert_eq!(
+            error(missing),
+            expected(StatusCode::NOT_FOUND, "not_found"),
+            "{id}"
+        );
+    }
+}
+
 #[rstest]
 #[case::both_directions("?before=9&after=1")]
+#[case::around_and_before("?around=5&before=9")]
+#[case::around_and_after("?around=5&after=1")]
 #[case::empty_page("?limit=0")]
 #[case::page_too_large("?limit=101")]
 #[case::not_a_number("?before=x")]

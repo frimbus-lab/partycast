@@ -49,6 +49,8 @@ impl Server {
             channel_id: 1,
             content: None,
             reply_to: None,
+            mention_replied: None,
+            silent: None,
         }
     }
 
@@ -140,6 +142,8 @@ pub struct NewMessage<'a> {
     channel_id: u64,
     content: Option<String>,
     reply_to: Option<u64>,
+    mention_replied: Option<bool>,
+    silent: Option<bool>,
 }
 
 impl NewMessage<'_> {
@@ -158,16 +162,38 @@ impl NewMessage<'_> {
         self
     }
 
-    /// Sends the message. Members may send 10 at once before the rate limit
-    /// applies; spread longer histories over several authors.
+    pub fn mention_replied(mut self, mention: bool) -> Self {
+        self.mention_replied = Some(mention);
+        self
+    }
+
+    pub fn silent(mut self, silent: bool) -> Self {
+        self.silent = Some(silent);
+        self
+    }
+
+    /// Sends the message, silent or not at random unless set. Members may
+    /// send 10 at once before the rate limit applies; spread longer histories
+    /// over several authors.
     pub async fn create(self) -> Message {
         let server = self.server;
         let content = self
             .content
             .unwrap_or_else(|| server.generate(arbitrary::content()));
+        // Absent, false or true: none of them changes anything but the flag.
+        let silent = self
+            .silent
+            .map_or_else(|| server.generate(any::<Option<bool>>()), Some);
         let mut body = json!({ "content": content });
-        if let Some(reply_to) = self.reply_to {
-            body["replyTo"] = reply_to.into();
+        let optional = [
+            ("replyTo", self.reply_to.map(Value::from)),
+            ("mentionReplied", self.mention_replied.map(Value::from)),
+            ("silent", silent.map(Value::from)),
+        ];
+        for (field, value) in optional {
+            if let Some(value) = value {
+                body[field] = value;
+            }
         }
         let path = format!("/channels/{}/messages", self.channel_id);
         let request = (Method::POST, path.as_str());

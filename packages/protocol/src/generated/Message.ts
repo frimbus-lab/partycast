@@ -19,9 +19,14 @@ content: string,
  */
 replyTo?: number, 
 /**
- * Members mentioned in `content`.
+ * Members mentioned in `content`, and the author of `replyTo` when the
+ * reply mentions them.
  */
 mentions: number[], reactions: Array<Reaction>, 
+/**
+ * Sent without notifications. Absent means false.
+ */
+silent?: boolean, 
 /**
  * Unix seconds.
  */

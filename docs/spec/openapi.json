@@ -471,7 +471,18 @@
           {
             "name": "after",
             "in": "query",
-            "description": "The oldest messages newer than this id. Not combined with `before`.",
+            "description": "The oldest messages newer than this id.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "description": "This message of the channel and the messages around it: about half\nolder and half newer. Not found unless the message is in the channel.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -513,7 +524,14 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "The channel does not exist, or the `around` message is not in it (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -1596,7 +1614,7 @@
       },
       "EditMessage": {
         "type": "object",
-        "description": "`PATCH /api/v1/messages/{id}`",
+        "description": "`PATCH /api/v1/messages/{id}`: changes the content only. Whether the\nmessage is silent or mentions the replied-to author stays as sent.",
         "required": [
           "content"
         ],
@@ -1819,7 +1837,7 @@
               "format": "int64",
               "minimum": 0
             },
-            "description": "Members mentioned in `content`."
+            "description": "Members mentioned in `content`, and the author of `replyTo` when the\nreply mentions them."
           },
           "reactions": {
             "type": "array",
@@ -1835,6 +1853,10 @@
             "format": "int64",
             "description": "The message this one replies to. It may since have been deleted.",
             "minimum": 0
+          },
+          "silent": {
+            "type": "boolean",
+            "description": "Sent without notifications. Absent means false."
           }
         }
       },
@@ -1941,6 +1963,13 @@
             "minLength": 1,
             "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
           },
+          "mentionReplied": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether a reply mentions the author of `replyTo`. Absent means false;\nignored without `replyTo`."
+          },
           "replyTo": {
             "type": [
               "integer",
@@ -1948,6 +1977,13 @@
             ],
             "format": "int64",
             "minimum": 0
+          },
+          "silent": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Send without notifications. Absent means false."
           }
         }
       },

@@ -10,7 +10,8 @@
 # - Channel names follow the nickname rules, whose invisible characters
 #   include ones outside the Basic Multilingual Plane that a portable pattern
 #   cannot list.
-# - `before` and `after` cannot be combined.
+# - `before`, `after` and `around` cannot be combined, and `around` must name
+#   a message of the channel.
 #
 # Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
 # once, then 1 message and 2 reactions a second; requests are paced to match.

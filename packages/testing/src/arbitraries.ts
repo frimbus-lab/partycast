@@ -17,6 +17,8 @@ const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   array: ['items'],
   object: ['properties', 'required'],
   // Stryker disable next-line ArrayDeclaration: allowing a keyword no schema uses changes nothing
+  boolean: [],
+  // Stryker disable next-line ArrayDeclaration: allowing a keyword no schema uses changes nothing
   null: [],
 };
 
@@ -127,6 +129,8 @@ export class SchemaCompiler {
         return fc.array(this.compile(asSchema(schema.items, `${path}/items`), `${path}/items`));
       case 'object':
         return this.object(schema, path);
+      case 'boolean':
+        return fc.boolean();
       default:
         return fc.constant(null);
     }
