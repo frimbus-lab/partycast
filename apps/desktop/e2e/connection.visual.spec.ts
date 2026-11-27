@@ -6,7 +6,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { type CommunityServer, startCommunityServer } from './community-server';
-import { banner } from './connection-support';
+import { banner, holdAutomaticAttempts } from './connection-support';
 import { removeProfile, temporaryProfile, withApp } from './support';
 import {
   applyScenario,
@@ -54,14 +54,17 @@ for (const scenario of scenarios) {
         await expect(status(page)).toHaveText(CONNECTED[locale]);
         await expect(page.locator('.message')).toHaveCount(11);
         const shot = screenshotter(page, scenario);
+        await page.clock.install();
         server.setDown(true);
         server.dropConnections();
         await expect(banner(page).locator('.connection-banner__retry')).toBeVisible({
           timeout: 10_000,
         });
         await shot('connection-banner', { mask: ['.connection-banner__retry'] });
+        await holdAutomaticAttempts(page);
         server.setDown(false);
         await banner(page).getByRole('button').click();
+        await page.clock.resume();
         await expect(banner(page)).toHaveCount(0, { timeout: 5_000 });
         await page.locator('.status__details').click();
         await expect(page.locator('.sparkline polyline')).toBeVisible({ timeout: 10_000 });

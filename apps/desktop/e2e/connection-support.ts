@@ -2,10 +2,24 @@
 // a test can say none appeared), and a record of anything that could interrupt the person:
 // system notifications and native dialogs.
 
-import type { ElectronApplication, Page } from '@playwright/test';
+import { type ElectronApplication, expect, type Page } from '@playwright/test';
 import type { Notification } from 'electron';
 
 export const banner = (page: Page) => page.locator('.connection-banner');
+
+/**
+ * Stops the page's clock, which `page.clock.install()` must have replaced before the
+ * outage began, once the banner counts down to the next attempt. No attempt is then under
+ * way and none can start, so until `page.clock.resume()` only "Retry now" reconnects.
+ * Otherwise an automatic attempt can reconnect first and take the button away.
+ */
+export async function holdAutomaticAttempts(page: Page): Promise<void> {
+  // Pausing never moves the clock back, so it stops a moment ahead of the page's time.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1_000);
+  // The countdown has a number of seconds in it; "Trying again…" does not.
+  await expect(banner(page).locator('.connection-banner__retry')).toHaveText(/\d/);
+}
 
 /** Starts recording each banner text the page shows, with when it appeared. */
 export function recordBanners(page: Page): Promise<void> {

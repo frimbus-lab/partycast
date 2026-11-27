@@ -9,6 +9,7 @@ import { type CommunityServer, startCommunityServer } from './community-server';
 import {
   banner,
   bannersSeen,
+  holdAutomaticAttempts,
   interruptions,
   recordBanners,
   recordInterruptions,
@@ -36,6 +37,7 @@ test('a server down behind its proxy reads as down, quietly, and comes back', as
       await page.getByLabel('Your nickname').fill('Ana');
       await page.getByRole('button', { name: 'Join server' }).click();
       await expect(page.getByRole('status')).toHaveText('Connected');
+      await page.clock.install();
       await recordBanners(page);
       await recordInterruptions(app);
       server.setDown(true);
@@ -50,9 +52,11 @@ test('a server down behind its proxy reads as down, quietly, and comes back', as
       await expect(page.locator('.message__status--queued')).toHaveText(
         'Waiting for the connection',
       );
+      await holdAutomaticAttempts(page);
       server.setDown(false);
       await banner(page).getByRole('button', { name: 'Retry now' }).click();
       await expect(banner(page)).toHaveText('Reconnected');
+      await page.clock.resume();
       await expect(banner(page)).toHaveCount(0, { timeout: 5_000 });
       await expect(page.getByRole('status')).toHaveText('Connected');
       // What came before "down" was quiet: never "Can't reach", never an alert.
