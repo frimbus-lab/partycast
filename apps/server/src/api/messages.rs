@@ -68,6 +68,7 @@ impl HistoryQuery {
 #[into_params(parameter_in = Path)]
 struct ReactionPath {
     /// The message's id.
+    #[param(minimum = 1)]
     id: u64,
     /// Percent-encoded; 1 to 16 characters without whitespace or control
     /// characters, that show as an emoji (chat.md §2): one has the

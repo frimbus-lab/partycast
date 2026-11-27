@@ -339,7 +339,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -387,7 +387,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -454,7 +454,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           },
           {
@@ -558,7 +558,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -629,7 +629,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -774,7 +774,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -892,7 +892,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -959,7 +959,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -1007,7 +1007,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           }
         ],
@@ -1074,7 +1074,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           },
           {
@@ -1141,7 +1141,7 @@
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             }
           },
           {
@@ -1386,7 +1386,7 @@
             ],
             "format": "int64",
             "description": "Absent when the host acted from the command line, or the actor has\nsince left.",
-            "minimum": 0
+            "minimum": 1
           },
           "at": {
             "type": "integer",
@@ -1404,7 +1404,7 @@
           "id": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "targetId": {
             "type": [
@@ -1413,7 +1413,7 @@
             ],
             "format": "int64",
             "description": "The member, invitation, channel or message acted on.",
-            "minimum": 0
+            "minimum": 1
           }
         }
       },
@@ -1466,7 +1466,7 @@
           "id": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "kind": {
             "$ref": "#/components/schemas/ChannelKind"
@@ -1478,7 +1478,7 @@
             ],
             "format": "int64",
             "description": "Newest message, for unread indicators. Absent in an empty channel.",
-            "minimum": 0
+            "minimum": 1
           },
           "name": {
             "type": "string"
@@ -1677,7 +1677,7 @@
             ],
             "format": "int64",
             "description": "Absent when the host created it from the command line.",
-            "minimum": 0
+            "minimum": 1
           },
           "expiresAt": {
             "type": [
@@ -1691,7 +1691,7 @@
           "id": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "maxUses": {
             "type": [
@@ -1737,7 +1737,7 @@
           "messageId": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           }
         }
       },
@@ -1765,7 +1765,7 @@
           "id": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "joinedAt": {
             "type": "integer",
@@ -1799,12 +1799,12 @@
             ],
             "format": "int64",
             "description": "Absent when the author is no longer a member.",
-            "minimum": 0
+            "minimum": 1
           },
           "channelId": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "content": {
             "type": "string",
@@ -1828,14 +1828,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Increases with every message on the server; never reused.",
-            "minimum": 0
+            "minimum": 1
           },
           "mentions": {
             "type": "array",
             "items": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             },
             "description": "Members mentioned in `content`, and the author of `replyTo` when the\nreply mentions them."
           },
@@ -1852,7 +1852,7 @@
             ],
             "format": "int64",
             "description": "The message this one replies to. It may since have been deleted.",
-            "minimum": 0
+            "minimum": 1
           },
           "silent": {
             "type": "boolean",
@@ -1895,7 +1895,7 @@
             "items": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 1
             },
             "description": "Who reacted, in the order they did."
           }
@@ -1912,7 +1912,7 @@
           "channelId": {
             "type": "integer",
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "lastReadId": {
             "type": [
@@ -1921,7 +1921,7 @@
             ],
             "format": "int64",
             "description": "The newest message read. Absent when nothing has been read.",
-            "minimum": 0
+            "minimum": 1
           },
           "mentions": {
             "type": "integer",
@@ -1976,7 +1976,7 @@
               "null"
             ],
             "format": "int64",
-            "minimum": 0
+            "minimum": 1
           },
           "silent": {
             "type": [

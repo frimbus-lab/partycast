@@ -247,6 +247,10 @@ async fn mark_read(
 ) -> Result<StatusCode, ApiError> {
     let member_id = session.member.id;
     state.limit(Limit::Read, Client::Member(member_id))?;
+    // Ids are positive (chat.md), so 0 names no message.
+    if request.message_id == 0 {
+        return Err(ApiError::bad_request("messageId must be a message id"));
+    }
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;

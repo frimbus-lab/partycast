@@ -80,6 +80,7 @@ pub struct Session {
 #[ts(export)]
 pub struct Member {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     pub nickname: String,
     pub role: Role,

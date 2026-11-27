@@ -83,16 +83,14 @@ describe('changeRole', () => {
 });
 
 describe('invitations', () => {
-  /** The schema allows 0, but ids are positive (chat.md); times fit in a date. */
-  const positive = arbitrary('Invitation').map((value) => ({
+  /** Times that fit in a date. */
+  const dated = arbitrary('Invitation').map((value) => ({
     ...value,
-    id: Math.max(1, value.id),
     createdAt: value.createdAt % 1e12,
-    ...(value.createdBy === undefined ? {} : { createdBy: Math.max(1, value.createdBy) }),
     ...(value.expiresAt === undefined ? {} : { expiresAt: value.expiresAt % 1e12 }),
   }));
 
-  test.prop([positive])('accepts every invitation with positive ids', (value) => {
+  test.prop([dated])('accepts every invitation the protocol allows', (value) => {
     expect(isInvitation(value)).toBe(true);
   });
 
@@ -170,15 +168,9 @@ describe('invitationLink (joining.md §1)', () => {
 });
 
 describe('fetchAuditLog', () => {
-  const positive = arbitrary('AuditEntry').map((entry) => ({
-    ...entry,
-    id: Math.max(1, entry.id),
-    at: entry.at % 1e12,
-    ...(entry.actorId === undefined ? {} : { actorId: Math.max(1, entry.actorId) }),
-    ...(entry.targetId === undefined ? {} : { targetId: Math.max(1, entry.targetId) }),
-  }));
+  const dated = arbitrary('AuditEntry').map((entry) => ({ ...entry, at: entry.at % 1e12 }));
 
-  test.prop([positive])('accepts every entry with positive ids', (entry) => {
+  test.prop([dated])('accepts every entry the protocol allows', (entry) => {
     expect(isAuditEntry(entry)).toBe(true);
   });
 

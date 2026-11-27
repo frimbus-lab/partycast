@@ -42,6 +42,7 @@ pub struct CreateInvitation {
 #[ts(export)]
 pub struct Invitation {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     pub role: Role,
     pub uses: u32,
@@ -55,6 +56,7 @@ pub struct Invitation {
     /// Absent when the host created it from the command line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub created_by: Option<u64>,
     #[ts(type = "number")]
     pub created_at: u64,
@@ -79,6 +81,7 @@ pub struct CreatedInvitation {
 #[ts(export)]
 pub struct AuditEntry {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     /// Unix seconds.
     #[ts(type = "number")]
@@ -87,11 +90,13 @@ pub struct AuditEntry {
     /// since left.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub actor_id: Option<u64>,
     pub action: AuditAction,
     /// The member, invitation, channel or message acted on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub target_id: Option<u64>,
     /// The new role, a channel's name, or a deleted message's author id.
     #[serde(default, skip_serializing_if = "Option::is_none")]

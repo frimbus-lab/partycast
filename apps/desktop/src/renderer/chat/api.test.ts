@@ -5,22 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { isMessage, normalizeMessage, pagePath } from './api';
 
 describe('isMessage', () => {
-  /** The schema allows 0, but ids are positive (chat.md §1); times fit in a date. */
-  const id = (value: number) => Math.max(1, value);
+  /** Times that fit in a date. */
   const time = (value: number) => value % 8_640_000_000_000;
-  const positive = arbitrary('Message').map((message) => ({
+  const dated = arbitrary('Message').map((message) => ({
     ...message,
-    id: id(message.id),
-    channelId: id(message.channelId),
-    mentions: message.mentions.map(id),
-    reactions: message.reactions.map((r) => ({ ...r, memberIds: r.memberIds.map(id) })),
-    ...(message.authorId === undefined ? {} : { authorId: id(message.authorId) }),
-    ...(message.replyTo === undefined ? {} : { replyTo: id(message.replyTo) }),
     createdAt: time(message.createdAt),
     ...(message.editedAt === undefined ? {} : { editedAt: time(message.editedAt) }),
   }));
 
-  test.prop([positive])('accepts every message the protocol allows', (message) => {
+  test.prop([dated])('accepts every message the protocol allows', (message) => {
     expect(isMessage(message)).toBe(true);
   });
 

@@ -36,6 +36,7 @@ pub(crate) use partycast_protocol::ApiError as ErrorBody;
 #[into_params(parameter_in = Path)]
 pub(crate) struct Id {
     /// The id of the member, channel, message or invitation.
+    #[param(minimum = 1)]
     pub id: u64,
 }
 

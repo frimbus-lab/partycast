@@ -8,6 +8,7 @@ use ts_rs::TS;
 #[ts(export)]
 pub struct Channel {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     pub name: String,
     pub kind: ChannelKind,
@@ -16,6 +17,7 @@ pub struct Channel {
     /// Newest message, for unread indicators. Absent in an empty channel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub last_message_id: Option<u64>,
 }
 
@@ -67,22 +69,27 @@ pub struct UpdateChannel {
 pub struct Message {
     /// Increases with every message on the server; never reused.
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub channel_id: u64,
     /// Absent when the author is no longer a member.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub author_id: Option<u64>,
     /// Formatted text (`docs/spec/chat.md` §6). `<@id>` mentions a member.
     pub content: String,
     /// The message this one replies to. It may since have been deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub reply_to: Option<u64>,
     /// Members mentioned in `content`, and the author of `replyTo` when the
     /// reply mentions them.
     #[ts(type = "number[]")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub mentions: Vec<u64>,
     pub reactions: Vec<Reaction>,
     /// Sent without notifications. Absent means false.
@@ -106,6 +113,7 @@ pub struct Reaction {
     pub emoji: String,
     /// Who reacted, in the order they did.
     #[ts(type = "number[]")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub member_ids: Vec<u64>,
 }
 
@@ -129,6 +137,7 @@ pub struct SendMessage {
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub reply_to: Option<u64>,
     /// Whether a reply mentions the author of `replyTo`. Absent means false;
     /// ignored without `replyTo`.
@@ -169,10 +178,12 @@ pub struct EditMessage {
 #[ts(export)]
 pub struct ReadState {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub channel_id: u64,
     /// The newest message read. Absent when nothing has been read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub last_read_id: Option<u64>,
     /// Unread messages that mention the member.
     pub mentions: u32,
@@ -186,6 +197,7 @@ pub struct ReadState {
 #[ts(export)]
 pub struct MarkRead {
     #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub message_id: u64,
 }
 

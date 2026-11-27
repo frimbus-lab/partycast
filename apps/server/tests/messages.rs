@@ -205,6 +205,7 @@ async fn mentions_count_until_read() {
     let server = Server::new();
     let ana = server.member(Role::Member, 1, "Ana").await;
     let bia = server.member(Role::Member, 2, "Bia").await;
+    let older = send(&server, &ana, "hello").await;
     let message = send(
         &server,
         &ana,
@@ -220,7 +221,7 @@ async fn mentions_count_until_read() {
         .act(&bia, Method::PUT, "/channels/1/read", read)
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let stale = json!({ "messageId": 0 });
+    let stale = json!({ "messageId": older["id"] });
     server
         .act(&bia, Method::PUT, "/channels/1/read", stale)
         .await;
@@ -229,6 +230,24 @@ async fn mentions_count_until_read() {
     assert_eq!(
         caught_up[0], expected_state,
         "read state never moves backwards"
+    );
+}
+
+#[tokio::test]
+async fn marking_read_up_to_message_zero_is_a_bad_request() {
+    let server = Server::new();
+    let ana = server.new_member().create().await;
+    let response = server
+        .act(
+            &ana,
+            Method::PUT,
+            "/channels/1/read",
+            json!({ "messageId": 0 }),
+        )
+        .await;
+    assert_eq!(
+        error(response),
+        expected(StatusCode::BAD_REQUEST, "bad_request")
     );
 }
 
