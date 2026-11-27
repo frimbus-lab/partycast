@@ -2,7 +2,9 @@
 // each decoder checks exactly the fields the client uses and ignores the rest, so newer
 // servers that add fields keep working (docs/spec/discovery.md, compatibility rules).
 
-import type { Challenge, Member, ProtocolRange, Role } from '@partycast/protocol';
+import type { Challenge, MediaFeature, Member, ProtocolRange, Role } from '@partycast/protocol';
+
+import { isLoopbackHost } from './invitation';
 
 export { decodeErrorCode } from '../../shared/error-code';
 
@@ -12,6 +14,10 @@ export interface DiscoveryEssentials {
   readonly server: { readonly name: string; readonly key: string; readonly fingerprint: string };
   /** Diagnostic only; empty when the server sent none. */
   readonly softwareVersion: string;
+  /** The media features offered, known ones only; none from servers without media. */
+  readonly media: readonly MediaFeature[];
+  /** Where clients reach LiveKit; absent when the server proxies it on its own origin. */
+  readonly livekitUrl?: string;
 }
 
 export interface DecodedSession {
@@ -19,6 +25,12 @@ export interface DecodedSession {
   readonly expiresAt: number;
   readonly member: Member;
 }
+
+const MEDIA_FEATURES: Readonly<Record<MediaFeature, true>> = {
+  voice: true,
+  camera: true,
+  screenShare: true,
+};
 
 const ROLES: Readonly<Record<Role, true>> = {
   owner: true,
@@ -51,7 +63,46 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     protocol: { min: min as number, max: max as number },
     server: { name, key, fingerprint },
     softwareVersion: typeof softwareVersion === 'string' ? softwareVersion.slice(0, 64) : '',
+    ...decodeMedia(isRecord(body) ? body.media : undefined),
   };
+}
+
+/**
+ * `media.features`, keeping the features this client knows, once each, and
+ * `media.livekitUrl` when it is a URL the client may connect to (discovery.md). A server
+ * whose `media` lacks `features` predates them and offers none: chat only.
+ */
+function decodeMedia(media: unknown): Pick<DiscoveryEssentials, 'media' | 'livekitUrl'> {
+  const { features, livekitUrl } = isRecord(media) ? media : {};
+  const known = Array.isArray(features)
+    ? features.filter(
+        (feature): feature is MediaFeature =>
+          typeof feature === 'string' && Object.hasOwn(MEDIA_FEATURES, feature),
+      )
+    : [];
+  const url = decodeLivekitUrl(livekitUrl);
+  return { media: [...new Set(known)], ...(url ? { livekitUrl: url } : {}) };
+}
+
+/** Longest LiveKit URL accepted. */
+const MAX_LIVEKIT_URL = 2048;
+
+/**
+ * A LiveKit URL over TLS, `https` or `wss`, or in plain text to a loopback host, as
+ * identity spec §2 allows for servers; without credentials. Anything else is ignored, and
+ * the client connects to the server's own origin.
+ */
+function decodeLivekitUrl(value: unknown): string | undefined {
+  const url =
+    typeof value === 'string' && value.length <= MAX_LIVEKIT_URL ? URL.parse(value) : null;
+  // No URL, or one with credentials.
+  if (url?.username !== '' || url.password !== '') {
+    return undefined;
+  }
+  const secure = url.protocol === 'https:' || url.protocol === 'wss:';
+  const loopback =
+    (url.protocol === 'http:' || url.protocol === 'ws:') && isLoopbackHost(url.hostname);
+  return secure || loopback ? url.href : undefined;
 }
 
 export function decodeChallenge(body: unknown): Challenge | undefined {

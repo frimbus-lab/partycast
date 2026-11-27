@@ -1,7 +1,7 @@
 // Server registry and sign-in types shared by the main process and the renderer.
 // The renderer receives these summaries and session tokens, never keys (ADR 0008).
 
-import type { ErrorCode, Member } from '@partycast/protocol';
+import type { ErrorCode, MediaFeature, Member } from '@partycast/protocol';
 
 /** A server this device has joined, as the renderer sees it. */
 export interface ServerSummary {
@@ -39,6 +39,10 @@ export interface ServerSession {
   /** Unix seconds; sign in again before then. */
   readonly expiresAt: number;
   readonly member: Member;
+  /** The media features the server offered at sign-in; none means chat only. */
+  readonly media: readonly MediaFeature[];
+  /** Where voice connects to LiveKit; the server's own origin when absent. */
+  readonly livekitUrl?: string;
 }
 
 /** The protocol major version this client implements. */
@@ -50,6 +54,10 @@ export interface ServerProbe {
   readonly softwareVersion: string;
   /** The protocol major versions the server speaks. */
   readonly protocol: { readonly min: number; readonly max: number };
+  /** The media features it offers; none means chat only. */
+  readonly media: readonly MediaFeature[];
+  /** Its `media.livekitUrl`, when it gives one this client may connect to. */
+  readonly livekitUrl?: string;
 }
 
 /** Failures before the server answers a sign-in, detected by the client itself. */

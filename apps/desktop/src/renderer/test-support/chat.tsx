@@ -2,7 +2,15 @@
 // read states and each channel's messages (answering `before`, `after` and `around` like
 // the server), the fake socket, and ServerView rendered around them.
 
-import type { Channel, Member, Message, ReadState, ServerFrame } from '@partycast/protocol';
+import type {
+  Channel,
+  MediaFeature,
+  Member,
+  Message,
+  ReadState,
+  ServerFrame,
+  VoiceState,
+} from '@partycast/protocol';
 import { build } from '@partycast/testing';
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
@@ -14,6 +22,7 @@ import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
 import { ServerConnections } from '../store/server-connections';
+import { useVoiceFollowsServers } from '../voice/hooks';
 import { ORIGIN, renderWith, testServices } from './render';
 import type { FakeSocket } from './sockets';
 
@@ -29,6 +38,10 @@ export interface ChatFixture {
   readonly messages?: Message[];
   readonly online?: number[];
   readonly locale?: Locale;
+  /** The media features the server offers; none unless a test needs voice. */
+  readonly media?: MediaFeature[];
+  /** Who `ready` says is in voice. */
+  readonly voice?: VoiceState[];
   /** Answers requests before the fixture does, from the first one on. */
   readonly answer?: Override;
 }
@@ -45,7 +58,9 @@ export type Answer = { status: number; body?: unknown };
 /** Answers a request first, unless it returns nothing; a promise holds the answer back. */
 export type Override = (request: Request) => Answer | Promise<Answer> | undefined;
 
-type Fixture = Required<Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me'>>;
+type Fixture = Required<
+  Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me' | 'media' | 'voice'>
+>;
 
 /** Answers requests from `fixture`; `override` answers first when it returns something. */
 export function fakeApi(fixture: Fixture, initial?: Override) {
@@ -125,11 +140,12 @@ function AppHooks() {
   const services = useServices();
   useNotifications(services, t);
   useBadge(services);
+  useVoiceFollowsServers(services);
   return null;
 }
 
 /**
- * Renders ServerView, with App's notification hooks, connected to a fake server holding
+ * Renders ServerView, with App's notification and voice hooks, connected to a fake server holding
  * `fixture`; the connection is the services' own, as in the app.
  */
 export async function connectChat(fixture: ChatFixture = {}) {
@@ -146,7 +162,8 @@ export async function connectChat(fixture: ChatFixture = {}) {
   };
   const services = { ...base, connections: new ServerConnections(ports) };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
-  const session = { server, token: 't', expiresAt: 2 ** 40, member: fixture.me ?? ME };
+  const member = fixture.me ?? ME;
+  const session = { server, token: 't', expiresAt: 2 ** 40, member, media: fixture.media ?? [] };
   const connection = services.connections.add(session);
   const ui = (
     <>
@@ -177,6 +194,7 @@ async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSoc
     online: fixture.online ?? [1],
     cursor: { epoch: 'e', seq: 0 },
     resumed: false,
+    ...(fixture.voice ? { voice: fixture.voice } : {}),
   };
   await act(async () => {
     socket.open();

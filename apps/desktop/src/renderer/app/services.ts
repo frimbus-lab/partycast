@@ -14,6 +14,7 @@ import type { Navigation } from '../navigation/navigation';
 import type { NotificationSettingsClient } from '../notifications/settings-client';
 import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnections } from '../store/server-connections';
+import type { VoiceSession } from '../voice/voice-session';
 import type { Overlays } from './overlays';
 
 export interface Services {
@@ -25,6 +26,8 @@ export interface Services {
   readonly appearance: AppearanceClient;
   /** The system's microphones, speakers and cameras. */
   readonly media: MediaPort;
+  /** The one voice session, on whichever server it is. */
+  readonly voice: VoiceSession;
   /** The switcher, shortcut sheet or User Settings covering the app, if any. */
   readonly overlays: Overlays;
   /** Time for the views: highlights, typing expiry, throttled read marks. */

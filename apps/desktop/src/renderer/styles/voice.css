@@ -1,0 +1,158 @@
+/* Voice: the voice channels and who is in them, the voice panel, and the volume dialog. */
+
+.voice-channels {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.voice-channel > .icon {
+  flex: none;
+  color: var(--color-accent-ink);
+}
+
+.voice-channel--here {
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.voice-members {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 var(--space-1);
+  padding: 0 0 0 var(--space-5);
+  list-style: none;
+}
+
+.voice-member__row {
+  display: flex;
+  width: 100%;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  text-align: start;
+}
+
+button.voice-member__row {
+  cursor: pointer;
+}
+
+button.voice-member__row:hover {
+  background: var(--color-raised);
+  color: var(--color-ink);
+}
+
+.voice-member__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-member__switch {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+/* Speaking: a ring around the chip, in the accent, without motion. */
+.voice-member--speaking .chip {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.voice-member--speaking .voice-member__name {
+  color: var(--color-ink);
+}
+
+.voice-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.voice-panel__status {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-panel__state {
+  margin: 0;
+  color: var(--color-success-ink);
+  font-weight: 700;
+}
+
+.voice-panel__where,
+.voice-panel__ptt {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-panel__ptt--talking {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.voice-panel__controls {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.voice-panel__button[aria-pressed="true"] {
+  color: var(--color-danger-ink);
+}
+
+.voice-panel__leave {
+  margin-inline-start: auto;
+}
+
+.voice-panel__problem {
+  margin: 0;
+}
+
+.volume-dialog__row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.volume-dialog__slider {
+  flex: 1;
+}
+
+.volume-dialog__value {
+  min-width: 3.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.user-settings__choice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.user-settings__choice .field-hint {
+  display: block;
+}
+
+.user-settings__key {
+  min-width: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  text-align: center;
+}

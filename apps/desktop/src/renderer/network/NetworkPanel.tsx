@@ -15,6 +15,8 @@ import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import type { ServerConnection } from '../store/server-connection';
 import { Dialog } from '../ui/Dialog';
+import { VoiceStatsSection } from '../voice/VoiceStats';
+import { PanelSection, type Row } from './PanelSection';
 import { Sparkline } from './Sparkline';
 import { useNow } from './useConnectionView';
 
@@ -40,6 +42,7 @@ export function NetworkPanel({ connection, close }: NetworkPanelProps) {
         title={t('connection.panel.link')}
         rows={linkRows(t, snapshot, server.origin)}
       />
+      <VoiceStatsSection origin={server.origin} />
       <PanelSection title={t('connection.panel.server')} rows={serverRows(t, connection, probe)} />
       <div className="button-row dialog__buttons">
         <button type="button" className="button button--small" onClick={close} data-autofocus>
@@ -129,26 +132,6 @@ function Stat({ label, value }: { label: string; value: string }) {
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
-  );
-}
-
-/** A fact: its label, its value, and a class for the value (`origin` is masked in screenshots). */
-type Row = readonly [label: string, value: string | number, className?: string];
-
-/** A titled list of facts: the unit the panel is made of. */
-function PanelSection({ title, rows }: { title: string; rows: readonly Row[] }) {
-  return (
-    <section className="network-panel__section">
-      <h3 className="section-title">{title}</h3>
-      <dl className="network-panel__facts">
-        {rows.map(([label, value, className]) => (
-          <div key={label} className="network-panel__fact">
-            <dt>{label}</dt>
-            <dd className={className}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
 

@@ -1,0 +1,171 @@
+// The voice panel at the foot of the sidebar while the member is in voice, on any server:
+// where they are, how it is going, mute, deafen and leave, and push-to-talk. A problem
+// that ended voice or muted the microphone stays until dismissed.
+
+import { useSyncExternalStore } from 'react';
+
+import { useServices } from '../app/services';
+import { useI18n } from '../i18n/context';
+import { failureMessage } from '../i18n/failures';
+import type { Translate } from '../i18n/types';
+import { useSettings } from '../store/hooks';
+import {
+  HeadphonesIcon,
+  HeadphonesOffIcon,
+  LeaveIcon,
+  MicrophoneIcon,
+  MicrophoneOffIcon,
+} from '../ui/voice-icons';
+import { useVoiceView } from './hooks';
+import { keyLabel } from './keys';
+import type { VoiceProblem, VoiceView } from './voice-session';
+
+export function VoicePanel() {
+  const { t } = useI18n();
+  const view = useVoiceView();
+  const where = useVoiceWhere(view);
+  if (view.phase === 'idle') {
+    return view.problem ? <ProblemNote problem={view.problem} /> : null;
+  }
+  return (
+    <section className="voice-panel" aria-label={t('voice.panel.label')}>
+      <div className="voice-panel__status">
+        <p className="voice-panel__state" role="status">
+          {t(`voice.panel.${view.phase}`)}
+        </p>
+        {where ? <p className="voice-panel__where">{where}</p> : null}
+        <PushToTalkHint view={view} />
+      </div>
+      <Controls view={view} />
+      {view.problem ? <ProblemNote problem={view.problem} /> : null}
+    </section>
+  );
+}
+
+/** "Channel · Server" for the channel joined, while its server is connected. */
+function useVoiceWhere(view: VoiceView): string | undefined {
+  const { t } = useI18n();
+  const { connections } = useServices();
+  return useSyncExternalStore(connections.subscribe, () => {
+    const connection = view.channel && connections.get(view.channel.origin);
+    const channel = connection
+      ?.getState()
+      .voiceChannels.find((candidate) => candidate.id === view.channel?.channelId);
+    return connection && channel
+      ? t('voice.panel.where', { channel: channel.name, server: connection.server.name })
+      : undefined;
+  });
+}
+
+/** How the member is heard: only listening, or which key to hold in push-to-talk. */
+function PushToTalkHint({ view }: { view: VoiceView }) {
+  const { t } = useI18n();
+  const { settings } = useServices();
+  const { voice } = useSettings(settings);
+  if (view.listenOnly) {
+    return <p className="voice-panel__ptt">{t('voice.panel.listenOnly')}</p>;
+  }
+  if (voice.inputMode !== 'pushToTalk' || view.selfMute || view.selfDeaf) {
+    return null;
+  }
+  return (
+    <p className={`voice-panel__ptt${view.talking ? ' voice-panel__ptt--talking' : ''}`}>
+      {view.talking
+        ? t('voice.panel.talking')
+        : t('voice.panel.pushToTalk', { key: keyLabel(t, voice.pushToTalkKey) })}
+    </p>
+  );
+}
+
+function Controls({ view }: { view: VoiceView }) {
+  return (
+    <div className="voice-panel__controls">
+      <MuteButton view={view} />
+      <DeafenButton deafened={view.selfDeaf} />
+      <LeaveButton />
+    </div>
+  );
+}
+
+/** Mute, which deafening also shows; off for those who may only listen. */
+function MuteButton({ view }: { view: VoiceView }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const muted = view.selfMute || view.selfDeaf || view.listenOnly;
+  const title = view.listenOnly
+    ? t('voice.panel.listenOnly')
+    : t(muted ? 'voice.panel.unmute' : 'voice.panel.mute');
+  return (
+    <button
+      type="button"
+      className="icon-button voice-panel__button"
+      aria-pressed={muted}
+      aria-label={t('voice.panel.mute')}
+      title={title}
+      disabled={view.listenOnly}
+      onClick={() => voice.setMute(!muted)}
+    >
+      {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+    </button>
+  );
+}
+
+function DeafenButton({ deafened }: { deafened: boolean }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  return (
+    <button
+      type="button"
+      className="icon-button voice-panel__button"
+      aria-pressed={deafened}
+      aria-label={t('voice.panel.deafen')}
+      title={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}
+      onClick={() => voice.setDeaf(!deafened)}
+    >
+      {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
+    </button>
+  );
+}
+
+function LeaveButton() {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const leave = () => {
+    voice.leave().catch((error: unknown) => console.error('Could not leave voice', error));
+  };
+  return (
+    <button
+      type="button"
+      className="icon-button voice-panel__button voice-panel__leave"
+      aria-label={t('voice.panel.leave')}
+      title={t('voice.panel.leave')}
+      onClick={leave}
+    >
+      <LeaveIcon />
+    </button>
+  );
+}
+
+function ProblemNote({ problem }: { problem: VoiceProblem }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  return (
+    <p className="note note--error voice-panel__problem" role="alert">
+      {problemText(t, problem)}{' '}
+      <button type="button" className="text-button" onClick={() => voice.dismiss()}>
+        {t('voice.panel.dismiss')}
+      </button>
+    </p>
+  );
+}
+
+/** What went wrong with voice, in words. */
+export function problemText(t: Translate, problem: VoiceProblem): string {
+  if (typeof problem === 'string') {
+    return t(`voice.problem.${problem}`);
+  }
+  if (problem.refused.reason === 'feature_disabled') {
+    return t('voice.problem.feature_disabled');
+  }
+  return t('voice.problem.refused', { reason: failureMessage(t, problem.refused) });
+}

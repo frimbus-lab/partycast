@@ -39,6 +39,8 @@ export default defineConfig({
         'src/preload/**',
         'src/renderer/main.tsx',
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
+        // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
+        'src/renderer/voice/livekit-room.ts',
         'src/renderer/test-setup.ts',
         '**/*.d.ts',
       ],

@@ -5,16 +5,17 @@
 // rather than leaving a half-updated store. React reads the state through
 // `useSyncExternalStore`.
 
-import type { ClientStatus } from '@partycast/protocol';
-import type { ServerSummary } from '../../shared/servers';
+import type { ClientStatus, VoiceToken } from '@partycast/protocol';
+import type { ServerSession, ServerSummary } from '../../shared/servers';
 import type { AttemptGate } from '../connection/attempts';
 import type { DeliveredFrame } from '../connection/frames';
 import type { LinkStats } from '../connection/link-stats';
 import type { ConnectionPorts, TimerHandle } from '../connection/ports';
 import { RealtimeClient } from '../connection/realtime';
 import { isTransient, type RealtimeStatus, type Wake } from '../connection/realtime-status';
-import { RestClient } from '../connection/rest';
+import { RestClient, type RestResult } from '../connection/rest';
 import { SessionKeeper, type Token } from '../connection/session';
+import type { VoiceSwitches } from '../connection/standing';
 import {
   applyCounts,
   applyFrame,
@@ -24,6 +25,7 @@ import {
   nextTypingExpiry,
   pruneTyping,
   type ServerState,
+  withMedia,
   withStatus,
 } from './server-state';
 import { fetchCounts, fetchSnapshot } from './snapshot';
@@ -56,15 +58,22 @@ export class ServerConnection {
   /** A refetch of the counts is due once the current refetch finishes. */
   private countsStale = false;
   private typingTimer: { readonly at: number; readonly handle: TimerHandle } | undefined;
+  /** The LiveKit URL the server gave at the last sign-in, if any. */
+  private livekitUrl: string | undefined;
 
   constructor(
     readonly server: ServerSummary,
     private readonly ports: ConnectionPorts,
-    token?: Token,
+    token?: Token & Partial<Pick<ServerSession, 'media' | 'livekitUrl'>>,
     gate?: AttemptGate,
   ) {
     const { clock } = ports;
-    const session = new SessionKeeper(server.origin, ports.signIn, clock, token);
+    this.state = withMedia(this.state, token?.media ?? []);
+    this.livekitUrl = token?.livekitUrl;
+    const session = new SessionKeeper(server.origin, ports.signIn, clock, token, (signedIn) => {
+      this.livekitUrl = signedIn.livekitUrl;
+      this.update(withMedia(this.state, signedIn.media));
+    });
     this.rest = new RestClient({ origin: server.origin, fetch: ports.fetch, session, clock });
     this.realtime = new RealtimeClient({
       origin: server.origin,
@@ -170,9 +179,37 @@ export class ServerConnection {
     return this.realtime.typing(channelId);
   }
 
+  /** Where voice connects to LiveKit (voice.md §2): the server's LiveKit URL, or its origin. */
+  get mediaUrl(): string {
+    return this.livekitUrl ?? this.server.origin;
+  }
+
+  /** A LiveKit token for voice channel `channelId` (voice.md §2). */
+  voiceToken(channelId: number): Promise<RestResult<VoiceToken>> {
+    return this.rest.request<VoiceToken>('POST', `/channels/${channelId}/voice-token`);
+  }
+
+  /**
+   * The member's voice switches while they are in voice on this server, reported now and
+   * after every reconnection; `undefined` once they leave.
+   */
+  setVoice(switches: VoiceSwitches | undefined): void {
+    this.realtime.standing.voice(switches);
+  }
+
+  /** The server refused voice (`feature_disabled`): it no longer offers it. */
+  voiceWithdrawn(): void {
+    this.update(
+      withMedia(
+        this.state,
+        this.state.media.filter((m) => m !== 'voice'),
+      ),
+    );
+  }
+
   /** This device's presence, reported on this connection and every reconnection. */
   setPresence(status: ClientStatus): void {
-    this.realtime.setStatus(status);
+    this.realtime.standing.status(status);
   }
 
   private receive(frame: DeliveredFrame): void {

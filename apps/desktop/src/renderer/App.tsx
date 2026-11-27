@@ -14,6 +14,7 @@ import { createTranslator, type Translator } from './i18n/translate';
 import { HighlightingContext } from './markdown/useHighlight';
 import { useBadge, useNotifications } from './notifications/useNotifications';
 import { useSettings } from './store/hooks';
+import { usePushToTalk, useVoiceFollowsServers } from './voice/hooks';
 
 /** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
 export const STREAM_CHECK_ROUTE = '#/dev/stream-check';
@@ -30,6 +31,8 @@ export function App({ services }: { services: Services }) {
   usePresenceReporting(services);
   useNotifications(services, translator.t);
   useBadge(services);
+  usePushToTalk(services, settings.voice);
+  useVoiceFollowsServers(services);
 
   return (
     <ServicesContext value={services}>

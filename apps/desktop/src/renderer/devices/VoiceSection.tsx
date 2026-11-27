@@ -18,6 +18,7 @@ import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { InputSettings } from '../voice/InputSettings';
 import type { ListedDevice } from './media';
 import { useDevices } from './useDevices';
 
@@ -49,6 +50,7 @@ export function VoiceSection() {
           />
         ))
       )}
+      <InputSettings />
       {failed ? <FieldError text={t('settings.voice.failed')} /> : null}
     </>
   );

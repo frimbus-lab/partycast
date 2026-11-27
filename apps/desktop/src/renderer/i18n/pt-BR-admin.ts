@@ -15,11 +15,13 @@ export const ptBRAdmin: Dictionary['admin'] = {
   channels: {
     create: 'Criar canal',
     createTitle: 'Criar um canal de texto',
+    createVoiceTitle: 'Criar um canal de voz',
     name: 'Nome do canal',
     nameHint: 'Até 32 caracteres. Todos no servidor veem o nome.',
     creating: 'Criando…',
     rename: 'Renomear canal',
     renameTitle: 'Renomear #{name}',
+    renameVoiceTitle: 'Renomear {name}',
     save: 'Salvar',
     saving: 'Salvando…',
     moveUp: 'Mover para cima',
@@ -28,6 +30,8 @@ export const ptBRAdmin: Dictionary['admin'] = {
     deleteTitle: 'Apagar #{name}?',
     deleteBody:
       'Todas as mensagens de #{name} serão apagadas para todos. Isso não pode ser desfeito.',
+    deleteVoiceTitle: 'Apagar {name}?',
+    deleteVoiceBody: 'Todos em {name} serão desconectados. Isso não pode ser desfeito.',
     deleting: 'Apagando…',
     failed: 'O canal não foi alterado. {reason}',
     moveFailed: 'Não foi possível mover #{name}. {reason}',

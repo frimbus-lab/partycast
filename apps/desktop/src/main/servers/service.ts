@@ -30,6 +30,8 @@ import {
 export interface ServerAllowlist {
   addServer(origin: string): void;
   removeServer(origin: string): void;
+  /** Allows the LiveKit URL a joined server gives, or withdraws it. */
+  setMedia(origin: string, livekitUrl: string | undefined): void;
 }
 
 export interface ServerServiceOptions {
@@ -116,7 +118,11 @@ export class ServerService {
       return failure('not_joined');
     }
     const signedIn = await signIn(this.options.network, entry, this.options.sign);
-    return signedIn.ok ? { ok: true, value: session(entry, signedIn.value) } : signedIn;
+    if (!signedIn.ok) {
+      return signedIn;
+    }
+    this.options.allowlist.setMedia(origin, signedIn.value.server.probe.livekitUrl);
+    return { ok: true, value: session(entry, signedIn.value) };
   }
 
   /**
@@ -189,6 +195,7 @@ export class ServerService {
       return failure('unexpected');
     }
     this.options.allowlist.addServer(entry.origin);
+    this.options.allowlist.setMedia(entry.origin, signedIn.server.probe.livekitUrl);
     this.forgotten.delete(entry.origin);
     return { ok: true, value: session(entry, signedIn) };
   }
@@ -198,6 +205,7 @@ function summary({ origin, fingerprint, name, addedAt }: ServerEntry): ServerSum
   return { origin, fingerprint, name, addedAt };
 }
 
-function session(entry: ServerEntry, { session }: SignedIn): ServerSession {
-  return { server: summary(entry), ...session };
+function session(entry: ServerEntry, { server, session }: SignedIn): ServerSession {
+  const { media, livekitUrl } = server.probe;
+  return { server: summary(entry), media, ...(livekitUrl ? { livekitUrl } : {}), ...session };
 }

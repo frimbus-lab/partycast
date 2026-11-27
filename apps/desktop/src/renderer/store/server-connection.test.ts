@@ -297,6 +297,7 @@ describe('ServerConnections', () => {
       token: 'joined',
       expiresAt: 2 ** 40,
       member: build('Member'),
+      media: [],
     };
     const connection = connections.add(session);
     expect(connections.add(session)).toBe(connection);

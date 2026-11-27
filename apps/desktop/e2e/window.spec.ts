@@ -144,6 +144,7 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
     profile: { nickname: 'Ana' },
     devices: DEFAULT_SETTINGS.devices,
+    voice: DEFAULT_SETTINGS.voice,
   });
   if (process.platform !== 'win32') {
     expect((await stat(file)).mode & 0o777).toBe(0o600);

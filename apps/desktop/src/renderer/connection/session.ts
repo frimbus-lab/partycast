@@ -2,7 +2,7 @@
 // bearer token; this keeps the current one and asks for a new one when it expires or
 // the server rejects it. Concurrent refreshes share one sign-in. Tokens are never logged.
 
-import type { ServerFailure } from '../../shared/servers';
+import type { ServerFailure, ServerSession } from '../../shared/servers';
 import { settle } from '../app/settle';
 import type { Clock, SignIn } from './ports';
 
@@ -28,6 +28,8 @@ export class SessionKeeper {
     private readonly signIn: SignIn,
     private readonly clock: Clock,
     initial?: Token,
+    /** Hears each new session, with what the server offers now. */
+    private readonly onSignIn: (session: ServerSession) => void = () => undefined,
   ) {
     this.current = initial;
   }
@@ -65,6 +67,7 @@ export class SessionKeeper {
     }
     const { token, expiresAt } = result.value;
     this.current = { token, expiresAt };
+    this.onSignIn(result.value);
     return { ok: true, token };
   }
 }

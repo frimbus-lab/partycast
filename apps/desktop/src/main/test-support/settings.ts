@@ -5,7 +5,13 @@ import { vi } from 'vitest';
 
 import { LOCALES } from '../../shared/locale';
 import { checkNickname } from '../../shared/nickname';
-import { type AppearanceSettings, type Settings, TEXT_SIZES } from '../../shared/settings';
+import {
+  type AppearanceSettings,
+  MAX_VOLUME,
+  type Settings,
+  TEXT_SIZES,
+  type VoiceSettings,
+} from '../../shared/settings';
 import type { SettingsStorage } from '../settings/store';
 
 /** A nickname as joining sends it, or empty. */
@@ -45,11 +51,24 @@ const device = fc.option(
   { nil: null },
 );
 
+export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
+  inputMode: fc.constantFrom('voiceActivity' as const, 'pushToTalk' as const),
+  pushToTalkKey: fc.stringMatching(/^[A-Za-z][A-Za-z0-9]{0,31}$/),
+  volumes: fc.dictionary(
+    fc
+      .tuple(fc.stringMatching(/^[a-z2-7]{1,32}$/), fc.integer({ min: 1, max: 2 ** 53 - 1 }))
+      .map(([body, id]) => `pc1-${body}/${id}`),
+    fc.integer({ min: 0, max: MAX_VOLUME }),
+    { maxKeys: 8 },
+  ),
+});
+
 export const settings: fc.Arbitrary<Settings> = fc.record({
   locale: fc.constantFrom('system' as const, ...LOCALES),
   appearance,
   profile: fc.record({ nickname: storedNickname }),
   devices: fc.record({ microphone: device, speaker: device, camera: device }),
+  voice,
 });
 
 /** A settings storage in memory, recording writes and backups. */

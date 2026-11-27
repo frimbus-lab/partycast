@@ -2,7 +2,12 @@ import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_DEVICES } from '../../shared/devices';
-import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_SETTINGS,
+  DEFAULT_VOICE,
+  SETTINGS_VERSION,
+} from '../../shared/settings';
 import { settings } from '../test-support/settings';
 import { MIGRATIONS, readDocument, serializeDocument, upgrade } from './document';
 
@@ -80,6 +85,20 @@ describe('migrations', () => {
     expect(readDocument(JSON.stringify(v2)).settings.devices).toEqual(DEFAULT_DEVICES);
   });
 
+  it('adds voice in version 4: voice activity, and no volumes yet', () => {
+    const v3 = { ...DEFAULT_SETTINGS, version: 3, voice: undefined };
+    expect(readDocument(JSON.stringify(v3)).settings.voice).toEqual(DEFAULT_VOICE);
+  });
+
+  it('keeps each voice setting that fits, and resets one that does not', () => {
+    const voice = { inputMode: 'pushToTalk', pushToTalkKey: 'no spaces', volumes: { a: 1 } };
+    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: SETTINGS_VERSION, voice });
+    expect(readDocument(text).settings.voice).toEqual({
+      ...DEFAULT_VOICE,
+      inputMode: 'pushToTalk',
+    });
+  });
+
   it('keeps each remembered device, and forgets one that does not fit', () => {
     const devices = {
       microphone: { id: 'a1', label: 'USB Headset' },
@@ -102,6 +121,7 @@ describe('migrations', () => {
         appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
         profile: { nickname: 'Ana' },
         devices: DEFAULT_DEVICES,
+        voice: DEFAULT_VOICE,
       },
       state: 'rewrite',
     });
@@ -118,6 +138,7 @@ describe('migrations', () => {
       appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
       profile: { nickname: '' },
       devices: DEFAULT_DEVICES,
+      voice: DEFAULT_VOICE,
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
   });

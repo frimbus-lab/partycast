@@ -2,7 +2,7 @@
 // generated sequences touch the same members and channels again and again.
 
 import { fc } from '@fast-check/vitest';
-import type { ServerFrame } from '@partycast/protocol';
+import type { ServerFrame, VoiceState } from '@partycast/protocol';
 import { arbitrary } from '@partycast/testing';
 
 import type { ServerEvent } from '../connection/frames';
@@ -26,6 +26,16 @@ const readState = fc
   .tuple(arbitrary('ReadState'), id)
   .map(([value, channelId]) => ({ ...value, channelId }));
 
+/** A voice state (voice.md §3), from the protocol type's fields. */
+export const voiceState: fc.Arbitrary<VoiceState> = fc.record({
+  memberId: id,
+  channelId: id,
+  selfMute: fc.boolean(),
+  selfDeaf: fc.boolean(),
+  video: fc.boolean(),
+  screen: fc.boolean(),
+});
+
 export const serverEvent: fc.Arbitrary<ServerEvent> = fc.oneof(
   fc.record({ type: fc.constant('memberJoined' as const), seq, member }),
   fc.record({ type: fc.constant('memberUpdated' as const), seq, member }),
@@ -38,6 +48,9 @@ export const serverEvent: fc.Arbitrary<ServerEvent> = fc.oneof(
   fc.record({ type: fc.constant('messageCreated' as const), seq, message }),
   fc.record({ type: fc.constant('messageUpdated' as const), seq, message }),
   fc.record({ type: fc.constant('messageDeleted' as const), seq, channelId: id, messageId: id }),
+  fc.record({ type: fc.constant('voiceJoined' as const), seq, voiceState }),
+  fc.record({ type: fc.constant('voiceUpdated' as const), seq, voiceState }),
+  fc.record({ type: fc.constant('voiceLeft' as const), seq, memberId: id, channelId: id }),
 );
 
 export const ready = (resumed = false, cursorSeq = 0) =>
@@ -47,6 +60,7 @@ export const ready = (resumed = false, cursorSeq = 0) =>
     online: fc.uniqueArray(id),
     cursor: fc.record({ epoch: fc.constantFrom('one', 'two'), seq: fc.constant(cursorSeq) }),
     resumed: fc.constant(resumed),
+    voice: fc.array(voiceState, { maxLength: 4 }),
   }) satisfies fc.Arbitrary<ServerFrame>;
 
 /** Events with strictly increasing `seq`, as one server stream delivers them. */

@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import type { ServerConnection } from '../store/server-connection';
+import { isVoiceChannel as isVoice } from '../store/server-state';
 import { Dialog } from '../ui/Dialog';
 import { createChannel, deleteChannel, updateChannel } from './api';
 import { FailureNote } from './Feedback';
@@ -19,6 +20,8 @@ export interface ChannelNameProps {
   readonly connection: ServerConnection;
   /** The channel to rename; absent to create one. */
   readonly channel?: Channel;
+  /** Creates a voice channel rather than a text one. */
+  readonly voice?: boolean;
   /** Closes the dialog, with the channel when it was created or renamed. */
   close(saved?: Channel): void;
 }
@@ -29,8 +32,10 @@ export function ChannelNameDialog(props: ChannelNameProps) {
   const form = useChannelName(props);
   const { channel, close } = props;
   const title = channel
-    ? t('admin.channels.renameTitle', { name: channel.name })
-    : t('admin.channels.createTitle');
+    ? t(isVoice(channel) ? 'admin.channels.renameVoiceTitle' : 'admin.channels.renameTitle', {
+        name: channel.name,
+      })
+    : t(props.voice ? 'admin.channels.createVoiceTitle' : 'admin.channels.createTitle');
   return (
     <Dialog options={{ label: title, close: () => close() }}>
       <form className="admin-form" onSubmit={form.submit} noValidate>
@@ -63,7 +68,7 @@ function NameField({ form }: { form: ReturnType<typeof useChannelName> }) {
 }
 
 /** The name being typed, its problem or the server's refusal, and submitting it. */
-function useChannelName({ connection, channel, close }: ChannelNameProps) {
+function useChannelName({ connection, channel, voice, close }: ChannelNameProps) {
   const { t } = useI18n();
   const [name, setName] = useState(channel?.name ?? '');
   const [problem, setProblem] = useState<string>();
@@ -79,7 +84,7 @@ function useChannelName({ connection, channel, close }: ChannelNameProps) {
     request.run(
       channel
         ? () => updateChannel(rest, channel.id, { name: check.nickname })
-        : () => createChannel(rest, check.nickname),
+        : () => createChannel(rest, check.nickname, voice ? 'voice' : 'text'),
       close,
     );
   };
@@ -132,7 +137,10 @@ export interface DeleteChannelProps {
 export function DeleteChannelDialog({ connection, channel, on }: DeleteChannelProps) {
   const { t } = useI18n();
   const request = useRequest();
-  const title = t('admin.channels.deleteTitle', { name: channel.name });
+  const voice = isVoice(channel);
+  const title = t(voice ? 'admin.channels.deleteVoiceTitle' : 'admin.channels.deleteTitle', {
+    name: channel.name,
+  });
   const close = () => on.close();
   const confirm = () => request.run(() => deleteChannel(connection.rest, channel.id), on.deleted);
   const refused =
@@ -140,7 +148,11 @@ export function DeleteChannelDialog({ connection, channel, on }: DeleteChannelPr
   return (
     <Dialog options={{ label: title, alert: true, close, className: 'confirm' }}>
       <h2 className="dialog__title">{title}</h2>
-      <p>{t('admin.channels.deleteBody', { name: channel.name })}</p>
+      <p>
+        {t(voice ? 'admin.channels.deleteVoiceBody' : 'admin.channels.deleteBody', {
+          name: channel.name,
+        })}
+      </p>
       <FailureNote text={refused} />
       <div className="button-row dialog__buttons">
         <button type="button" className="button button--quiet" data-autofocus onClick={close}>

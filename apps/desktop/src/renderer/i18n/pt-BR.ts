@@ -4,6 +4,7 @@ import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import { ptBRSettings } from './pt-BR-settings';
 import type { Dictionary } from './types';
+import { voicePtBR } from './voice-pt-BR';
 
 export const ptBR: Dictionary = {
   app: {
@@ -82,6 +83,7 @@ export const ptBR: Dictionary = {
     retry: 'Reconectar',
   },
   connection: connectionPtBR,
+  voice: voicePtBR,
   shell: {
     servers: 'Servidores',
     addServer: 'Adicionar um servidor',

@@ -9,7 +9,7 @@ const ORIGIN = 'https://amigos.example.com';
 
 function signedIn(token: string, expiresAt: number): Result<ServerSession> {
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
-  return { ok: true, value: { server, token, expiresAt, member: build('Member') } };
+  return { ok: true, value: { server, token, expiresAt, member: build('Member'), media: [] } };
 }
 
 describe('SessionKeeper', () => {

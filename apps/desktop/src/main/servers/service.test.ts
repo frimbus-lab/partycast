@@ -194,7 +194,11 @@ describe('ServerService.probe', () => {
     const challenges = server.received.challenge.length;
     expect(await service.probe(ORIGIN)).toEqual({
       ok: true,
-      value: { softwareVersion: expect.any(String), protocol: { min: 1, max: 1 } },
+      value: {
+        softwareVersion: expect.any(String),
+        protocol: { min: 1, max: 1 },
+        media: expect.any(Array),
+      },
     });
     expect(server.received.challenge).toHaveLength(challenges);
   });
@@ -222,6 +226,24 @@ describe('ServerService.signIn', () => {
     const result = await service.signIn(ORIGIN);
     expect(result).toMatchObject({ ok: true, value: { server: { origin: ORIGIN } } });
     expect(server.received.session.at(-1)).not.toHaveProperty('join');
+  });
+
+  it('hands over and allows the LiveKit URL the server gives, as long as it gives one', async () => {
+    const { server, service, link, allowlist } = await setUp();
+    let livekitUrl: string | undefined = 'wss://lk.example.com';
+    server.answers.discovery = async (normal) => ({
+      ...normal,
+      body: { ...(normal.body as object), media: { features: ['voice'], livekitUrl } },
+    });
+    expect(await service.join(link, 'Ana')).toMatchObject({
+      ok: true,
+      value: { media: ['voice'], livekitUrl: 'wss://lk.example.com/' },
+    });
+    expect(allowlist.allows('wss://lk.example.com/rtc')).toBe(true);
+    livekitUrl = undefined;
+    const signedIn = await service.signIn(ORIGIN);
+    expect(signedIn.ok && signedIn.value).not.toHaveProperty('livekitUrl');
+    expect(allowlist.allows('wss://lk.example.com/rtc')).toBe(false);
   });
 
   it('refuses a server this device has not joined', async () => {

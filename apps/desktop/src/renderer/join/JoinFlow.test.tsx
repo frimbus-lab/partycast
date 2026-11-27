@@ -23,6 +23,7 @@ function session(): ServerSession {
     token: 't',
     expiresAt: 1,
     member: build('Member'),
+    media: [],
   };
 }
 

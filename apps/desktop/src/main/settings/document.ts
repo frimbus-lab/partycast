@@ -10,6 +10,7 @@ import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
+  DEFAULT_VOICE,
   SETTINGS_VERSION,
   type Settings,
 } from '../../shared/settings';
@@ -37,6 +38,8 @@ export const MIGRATIONS: readonly Migration[] = [
   }),
   // Version 3: the microphone, speakers and camera, each "System default".
   (document) => ({ ...document, devices: DEFAULT_DEVICES }),
+  // Version 4: voice activity or push-to-talk, and per-user volumes.
+  (document) => ({ ...document, voice: DEFAULT_VOICE }),
 ];
 
 // Every version up to this one has a migration.

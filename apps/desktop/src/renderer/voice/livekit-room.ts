@@ -1,0 +1,198 @@
+// The voice room over livekit-client (docs/architecture.md, media policy): Opus with DTX,
+// noise suppression and echo cancellation; `autoSubscribe` off, so only microphones are
+// subscribed here and screen shares stay the viewer's to choose; audio mixed through Web
+// Audio, so volumes can go above 100%. The microphone track stops whenever the member is
+// muted, deafened or not holding push-to-talk (ADR 0008). Covered by the voice end-to-end
+// tests.
+
+import {
+  ConnectionQuality,
+  ConnectionState,
+  DisconnectReason,
+  type Participant,
+  type RemoteParticipant,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+  Room,
+  RoomEvent,
+  type RoomOptions,
+  Track,
+} from 'livekit-client';
+
+import type { Quality, RoomDevices, RoomEnd, RoomEvents, VoiceRoom } from './room';
+import { VoiceMeter } from './stats';
+
+const QUALITY: Readonly<Record<ConnectionQuality, Quality>> = {
+  [ConnectionQuality.Excellent]: 'excellent',
+  [ConnectionQuality.Good]: 'good',
+  [ConnectionQuality.Poor]: 'poor',
+  [ConnectionQuality.Lost]: 'lost',
+  [ConnectionQuality.Unknown]: 'unknown',
+};
+
+/** Why LiveKit disconnected, for a session the member did not end. */
+function endOf(reason: DisconnectReason | undefined): RoomEnd {
+  switch (reason) {
+    case DisconnectReason.ROOM_DELETED:
+      return 'channel_gone';
+    case DisconnectReason.PARTICIPANT_REMOVED:
+      return 'removed';
+    case DisconnectReason.DUPLICATE_IDENTITY:
+      return 'replaced';
+    default:
+      return 'lost';
+  }
+}
+
+function roomOptions(devices: RoomDevices): RoomOptions {
+  return {
+    adaptiveStream: true,
+    dynacast: true,
+    webAudioMix: true,
+    audioCaptureDefaults: {
+      deviceId: devices.microphone,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+    audioOutput: { deviceId: devices.speaker },
+    // Privacy over latency (ADR 0008): a muted microphone is stopped, not just silenced, so
+    // the system's microphone indicator goes off. Unmuting, and each push-to-talk press,
+    // opens the device again, which costs some tens of milliseconds before audio flows.
+    publishDefaults: { dtx: true, red: true, stopMicTrackOnMute: true },
+  };
+}
+
+export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom {
+  const room = new Room(roomOptions(devices));
+  const playback = new Playback(room);
+  const meter = new VoiceMeter();
+  let leaving = false;
+  listen(room, events, playback, () => leaving);
+  return {
+    connect: async (url, token) => {
+      await room.connect(url, token, { autoSubscribe: false });
+      subscribeMicrophones(room);
+    },
+    disconnect: async () => {
+      leaving = true;
+      await room.disconnect();
+    },
+    setMicrophone: async (enabled) => {
+      await room.localParticipant.setMicrophoneEnabled(enabled);
+    },
+    switchDevice: async (kind, deviceId) => {
+      await room.switchActiveDevice(kind === 'microphone' ? 'audioinput' : 'audiooutput', deviceId);
+    },
+    setVolume: (identity, volume) => playback.setVolume(identity, volume),
+    setDeafened: (deafened) => playback.setDeafened(deafened),
+    stats: () => collectStats(room, meter),
+  };
+}
+
+/** The stats reports of the microphone sent and of every microphone heard. */
+async function collectStats(room: Room, meter: VoiceMeter) {
+  const microphone = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+  const heard = [...room.remoteParticipants.values()].map(
+    (participant) => participant.getTrackPublication(Track.Source.Microphone)?.track,
+  );
+  const report = async (track: { getRTCStatsReport(): Promise<RTCStatsReport | undefined> }) =>
+    (await track.getRTCStatsReport())?.values() ?? [];
+  const [sent, ...received] = await Promise.all(
+    [microphone, ...heard].map((track) => (track ? report(track) : Promise.resolve([]))),
+  );
+  return meter.measure(sent ?? [], received);
+}
+
+/** The audio heard: each participant at their volume, or silent while deafened. */
+class Playback {
+  private readonly volumes = new Map<string, number>();
+  private readonly playing = new Set<RemoteTrack>();
+  private deafened = false;
+
+  constructor(private readonly room: Room) {}
+
+  setVolume(identity: string, volume: number): void {
+    this.volumes.set(identity, volume);
+    const participant = this.room.remoteParticipants.get(identity);
+    if (participant) {
+      this.apply(participant);
+    }
+  }
+
+  setDeafened(deafened: boolean): void {
+    this.deafened = deafened;
+    for (const participant of this.room.remoteParticipants.values()) {
+      this.apply(participant);
+    }
+  }
+
+  play(track: RemoteTrack, participant: RemoteParticipant): void {
+    if (track.kind === Track.Kind.Audio) {
+      track.attach();
+      this.playing.add(track);
+      this.apply(participant);
+    }
+  }
+
+  stop(track: RemoteTrack): void {
+    track.detach();
+    this.playing.delete(track);
+  }
+
+  stopAll(): void {
+    for (const track of this.playing) {
+      track.detach();
+    }
+    this.playing.clear();
+  }
+
+  private apply(participant: RemoteParticipant): void {
+    participant.setVolume(this.deafened ? 0 : (this.volumes.get(participant.identity) ?? 1));
+  }
+}
+
+function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () => boolean) {
+  room
+    .on(RoomEvent.ConnectionStateChanged, (state) => {
+      if (state !== ConnectionState.Disconnected) {
+        events.state(state === ConnectionState.Connected ? 'connected' : stateOf(state));
+      }
+    })
+    .on(RoomEvent.Disconnected, (reason) => {
+      playback.stopAll();
+      events.state('disconnected', leaving() ? undefined : endOf(reason));
+    })
+    .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
+      events.speakers(speakers.map((speaker) => speaker.identity)),
+    )
+    .on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+      if (participant.isLocal) {
+        events.quality(QUALITY[quality]);
+      }
+    })
+    .on(RoomEvent.TrackPublished, subscribeIfMicrophone)
+    .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
+      playback.play(track, participant),
+    )
+    .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track));
+}
+
+function stateOf(state: ConnectionState): 'connecting' | 'reconnecting' {
+  return state === ConnectionState.Connecting ? 'connecting' : 'reconnecting';
+}
+
+function subscribeIfMicrophone(publication: RemoteTrackPublication): void {
+  if (publication.source === Track.Source.Microphone) {
+    publication.setSubscribed(true);
+  }
+}
+
+/** Subscribes to the microphones published before the member arrived. */
+function subscribeMicrophones(room: Room): void {
+  for (const participant of room.remoteParticipants.values()) {
+    for (const publication of participant.trackPublications.values()) {
+      subscribeIfMicrophone(publication);
+    }
+  }
+}

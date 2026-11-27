@@ -41,7 +41,13 @@ export function setup() {
     (): Promise<Result<ServerSession>> =>
       Promise.resolve({
         ok: true,
-        value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member: build('Member') },
+        value: {
+          server: SERVER,
+          token: 't',
+          expiresAt: 2 ** 40,
+          member: build('Member'),
+          media: [],
+        },
       }),
   );
   const network = new FakeNetwork();

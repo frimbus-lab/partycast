@@ -146,24 +146,25 @@ describe('applyFrame', () => {
 
 describe('channel kinds a newer server may add', () => {
   test.prop([fc.array(wire.arbitrary('Channel'), { maxLength: 8 })])(
-    'shows only text channels from a snapshot',
+    'sorts text and voice channels apart from a snapshot, and hides other kinds',
     (channels) => {
       const state = applySnapshot(initialState, {
         members: [],
         channels: channels as Channel[],
         readStates: [],
       });
-      expect(state.channels.every((channel) => channel.kind === 'text')).toBe(true);
-      const texts = new Set(channels.filter((c) => c.kind === 'text').map((c) => c.id));
-      expect(new Set(state.channels.map((c) => c.id))).toEqual(texts);
+      const ids = (kind: string) =>
+        new Set(channels.filter((c) => c.kind === kind).map((c) => c.id));
+      expect(new Set(state.channels.map((c) => c.id))).toEqual(ids('text'));
+      expect(new Set(state.voiceChannels.map((c) => c.id))).toEqual(ids('voice'));
     },
   );
 
   it('ignores a channel created with an unknown kind and removes one changed to it', () => {
-    const text = build('Channel', { id: 1, position: 0 });
+    const text = build('Channel', { id: 1, kind: 'text', position: 0 });
     const voice = wire.build('Channel', {
       id: 1,
-      kind: 'voice',
+      kind: 'hologram',
       lastMessageId: undefined,
     }) as Channel;
     const state = applySnapshot(initialState, {

@@ -59,7 +59,13 @@ describe('App', () => {
   it('joins from the add-server screen and lands in the server view', async () => {
     const { bridge } = start();
     bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
-    const session = { server: SERVER, token: 't', expiresAt: 2 ** 40, member: build('Member') };
+    const session = {
+      server: SERVER,
+      token: 't',
+      expiresAt: 2 ** 40,
+      member: build('Member'),
+      media: [],
+    };
     bridge.servers.join.mockResolvedValue({ ok: true, value: session });
     fireEvent.change(await screen.findByLabelText('Invitation link'), { target: { value: LINK } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -132,7 +138,7 @@ describe('App', () => {
     const member = build('Member', { id: 1 });
     bridge.servers.signIn.mockResolvedValue({
       ok: true,
-      value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member },
+      value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member, media: [] },
     });
     render(<App services={services} />);
     await waitFor(() => expect(sockets.opened).toHaveLength(1));

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { APP_ORIGIN, CONNECT_SOURCES, CONTENT_SECURITY_POLICY } from '../policy';
 import { serverOrigin } from '../test-support/arbitraries';
-import { NetworkAllowlist, realtimeOrigin } from './allowlist';
+import { mediaOrigins, NetworkAllowlist, realtimeOrigin } from './allowlist';
 
 const path = fc.webPath();
 
@@ -35,6 +35,32 @@ describe('NetworkAllowlist', () => {
     allowlist.addServer(joined);
     expect(allowlist.allows(`${other}/api/v1/me`)).toBe(false);
     expect(allowlist.allows(`${realtimeOrigin(other)}/api/v1/realtime`)).toBe(false);
+  });
+
+  it('allows the LiveKit URL a joined server gives, until it changes or is forgotten', () => {
+    const allowlist = new NetworkAllowlist([]);
+    allowlist.addServer('https://amigos.example.com');
+    allowlist.addServer('https://vizinhos.example.com');
+    allowlist.setMedia('https://amigos.example.com', 'wss://lk.example.com/');
+    allowlist.setMedia('https://vizinhos.example.com', 'https://lk.example.com/');
+    expect(allowlist.allows('wss://lk.example.com/rtc?access_token=x')).toBe(true);
+    expect(allowlist.allows('https://lk.example.com/rtc/validate')).toBe(true);
+    allowlist.removeServer('https://amigos.example.com');
+    expect(allowlist.allows('wss://lk.example.com/rtc')).toBe(true);
+    allowlist.setMedia('https://vizinhos.example.com', undefined);
+    expect(allowlist.allows('wss://lk.example.com/rtc')).toBe(false);
+    expect(allowlist.allows('https://vizinhos.example.com/api/v1/me')).toBe(true);
+  });
+
+  it('pairs a LiveKit URL with its HTTP and WebSocket origins', () => {
+    expect(mediaOrigins('wss://lk.example.com/')).toEqual([
+      'https://lk.example.com',
+      'wss://lk.example.com',
+    ]);
+    expect(mediaOrigins('http://127.0.0.1:7880/')).toEqual([
+      'http://127.0.0.1:7880',
+      'ws://127.0.0.1:7880',
+    ]);
   });
 
   it('pairs each scheme with its WebSocket scheme, keeping host and port', () => {

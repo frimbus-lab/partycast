@@ -12,7 +12,7 @@ import { RealtimeClient } from './realtime';
 import { CONNECT_TIMEOUT_MS, FOCUS_RETRY_AFTER_MS, type RealtimeStatus } from './realtime-status';
 
 const ORIGIN = 'https://amigos.example.com';
-const PROBE: ServerProbe = { softwareVersion: '1.0.0', protocol: { min: 1, max: 1 } };
+const PROBE: ServerProbe = { softwareVersion: '1.0.0', protocol: { min: 1, max: 1 }, media: [] };
 
 interface Options {
   readonly probe?: Result<ServerProbe>;

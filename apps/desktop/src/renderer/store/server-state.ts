@@ -2,10 +2,25 @@
 // an HTTP snapshot, then realtime frames (docs/spec/realtime.md). Messages themselves
 // belong to the chat views; here they only move each channel's newest message id.
 
-import type { Channel, Member, Message, PresenceStatus, ReadState } from '@partycast/protocol';
+import type {
+  Channel,
+  MediaFeature,
+  Member,
+  Message,
+  PresenceStatus,
+  ReadState,
+} from '@partycast/protocol';
 
 import type { DeliveredFrame, ServerEvent } from '../connection/frames';
 import type { RealtimeStatus } from '../connection/realtime-status';
+import {
+  NO_VOICE,
+  type VoiceStates,
+  voiceFromReady,
+  withoutVoiceChannel,
+  withoutVoiceState,
+  withVoiceState,
+} from './voice-state';
 
 /** How long a typing indicator lasts without another typing frame. */
 export const TYPING_TTL_MS = 6_000;
@@ -16,8 +31,14 @@ export interface ServerState {
   readonly synced: boolean;
   readonly me: Member | undefined;
   readonly members: ReadonlyMap<number, Member>;
-  /** In display order. */
+  /** Text channels, in display order. */
   readonly channels: readonly Channel[];
+  /** Voice channels, in display order; shown only when the server offers voice. */
+  readonly voiceChannels: readonly Channel[];
+  /** Who is in which voice channel (docs/spec/voice.md §3). */
+  readonly voice: VoiceStates;
+  /** The media features the server offered at the latest sign-in; none is chat only. */
+  readonly media: readonly MediaFeature[];
   readonly readStates: ReadonlyMap<number, ReadState>;
   /** Members whose status is not `offline`, idle ones included. */
   readonly online: ReadonlySet<number>;
@@ -42,6 +63,9 @@ export const initialState: ServerState = {
   me: undefined,
   members: new Map(),
   channels: [],
+  voiceChannels: [],
+  voice: NO_VOICE,
+  media: [],
   readStates: new Map(),
   online: new Set(),
   idle: new Set(),
@@ -66,6 +90,7 @@ export function applyCounts(state: ServerState, counts: Counts): ServerState {
   return {
     ...state,
     channels: sortChannels(counts.channels.filter(isTextChannel)),
+    voiceChannels: sortChannels(counts.channels.filter(isVoiceChannel)),
     readStates: new Map(counts.readStates.map((read) => [read.channelId, read])),
   };
 }
@@ -93,7 +118,8 @@ export function applyFrame(state: ServerState, frame: DeliveredFrame, now: numbe
       .filter((presence) => (presence.status as string) === 'idle')
       .map((presence) => presence.memberId);
     const online = new Set(frame.online);
-    return { ...state, me: frame.member, members, online, idle: new Set(idle) };
+    const voice = voiceFromReady(frame.voice);
+    return { ...state, me: frame.member, members, online, idle: new Set(idle), voice };
   }
   return applyEvent(state, frame, now);
 }
@@ -107,14 +133,14 @@ function applyEvent(state: ServerState, event: ServerEvent, now: number): Server
       return withPresence(state, event.memberId, presenceStatus(event));
     case 'channelCreated':
     case 'channelUpdated':
-      return isTextChannel(event.channel)
-        ? withChannels(state, [
-            ...state.channels.filter((c) => c.id !== event.channel.id),
-            event.channel,
-          ])
-        : withoutChannel(state, event.channel.id);
+      return withChannel(state, event.channel);
     case 'channelDeleted':
       return withoutChannel(state, event.channelId);
+    case 'voiceJoined':
+    case 'voiceUpdated':
+      return { ...state, voice: withVoiceState(state.voice, event.voiceState) };
+    case 'voiceLeft':
+      return { ...state, voice: withoutVoiceState(state.voice, event.memberId, event.channelId) };
     case 'readStateUpdated':
       return {
         ...state,
@@ -138,12 +164,28 @@ function withChannels(state: ServerState, channels: readonly Channel[]): ServerS
   return { ...state, channels: sortChannels(channels) };
 }
 
+/** A created or changed channel, in the list of its kind; one of an unknown kind goes. */
+function withChannel(state: ServerState, channel: Channel): ServerState {
+  const others = (list: readonly Channel[]) => list.filter((c) => c.id !== channel.id);
+  const channels = others(state.channels);
+  const voiceChannels = others(state.voiceChannels);
+  if (isTextChannel(channel)) {
+    return { ...state, voiceChannels, channels: sortChannels([...channels, channel]) };
+  }
+  if (isVoiceChannel(channel)) {
+    return { ...state, channels, voiceChannels: sortChannels([...voiceChannels, channel]) };
+  }
+  return withoutChannel(state, channel.id);
+}
+
 function withoutChannel(state: ServerState, channelId: number): ServerState {
   return {
     ...withChannels(
       state,
       state.channels.filter((channel) => channel.id !== channelId),
     ),
+    voiceChannels: state.voiceChannels.filter((channel) => channel.id !== channelId),
+    voice: withoutVoiceChannel(state.voice, channelId),
     readStates: remove(state.readStates, channelId),
     typing: remove(state.typing, channelId),
   };
@@ -223,12 +265,24 @@ function withMention(state: ServerState, message: Message): ReadonlyMap<number, 
 }
 
 /**
- * Whether this client can show `channel`. A newer server may add kinds (voice comes in
- * Phase 3); until the client knows one, it is hidden, and a channel changed to an
- * unknown kind disappears.
+ * Whether `channel` is a text channel. A newer server may add kinds; until the client
+ * knows one, it is hidden, and a channel changed to an unknown kind disappears.
  */
 export function isTextChannel(channel: Channel): boolean {
   return (channel.kind as string) === 'text';
+}
+
+export function isVoiceChannel(channel: Channel): boolean {
+  return (channel.kind as string) === 'voice';
+}
+
+/** Whether the server offers voice: voice channels and the voice controls show. */
+export function offersVoice(state: ServerState): boolean {
+  return state.media.includes('voice');
+}
+
+export function withMedia(state: ServerState, media: readonly MediaFeature[]): ServerState {
+  return { ...state, media };
 }
 
 /** Drops typing indicators that have expired at `now`. */

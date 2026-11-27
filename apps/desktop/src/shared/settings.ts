@@ -7,7 +7,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -37,12 +37,55 @@ export interface ProfileSettings {
   readonly nickname: string;
 }
 
+/** How the microphone opens in voice: whenever the person speaks, or while a key is held. */
+export type InputMode = 'voiceActivity' | 'pushToTalk';
+
+/** Per-user volume, in percent of the volume they arrive at. */
+export const MIN_VOLUME = 0;
+export const MAX_VOLUME = 200;
+/** Volumes remembered at most; the oldest beyond this are dropped. */
+export const MAX_VOLUMES = 500;
+
+export interface VoiceSettings {
+  readonly inputMode: InputMode;
+  /** The key held to talk, as `KeyboardEvent.code`, such as `Backquote`. */
+  readonly pushToTalkKey: string;
+  /**
+   * Volumes set for people, by `<server fingerprint>/<member id>`. People without one are
+   * heard at 100%.
+   */
+  readonly volumes: Readonly<Record<string, number>>;
+}
+
+export const DEFAULT_VOICE: VoiceSettings = {
+  inputMode: 'voiceActivity',
+  pushToTalkKey: 'Backquote',
+  volumes: {},
+};
+
+/**
+ * Keys that cannot hold push-to-talk: Enter and Tab type and move focus, and Escape
+ * cancels choosing a key.
+ */
+export const UNBINDABLE_KEYS: readonly string[] = ['Enter', 'NumpadEnter', 'Tab', 'Escape'];
+
+/** Whether `code`, a `KeyboardEvent.code`, can be the push-to-talk key. */
+export function isBindableKey(code: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(code) && !UNBINDABLE_KEYS.includes(code);
+}
+
+/** Where a person's volume is kept: their server's fingerprint and their member id. */
+export function volumeKey(fingerprint: string, memberId: number): string {
+  return `${fingerprint}/${memberId}`;
+}
+
 export interface Settings {
   readonly locale: LocaleChoice;
   readonly appearance: AppearanceSettings;
   readonly profile: ProfileSettings;
   /** The microphone, speakers and camera; each "System default" unless one is chosen. */
   readonly devices: DeviceSettings;
+  readonly voice: VoiceSettings;
 }
 
 /** A change to the settings: each key given replaces that setting whole. */
@@ -66,4 +109,5 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: DEFAULT_APPEARANCE,
   profile: { nickname: '' },
   devices: DEFAULT_DEVICES,
+  voice: DEFAULT_VOICE,
 };

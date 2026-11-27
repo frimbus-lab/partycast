@@ -11,6 +11,7 @@ import './styles/overlays.css';
 import './styles/admin.css';
 import './styles/title-bar.css';
 import './styles/settings.css';
+import './styles/voice.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,18 +30,24 @@ import { NotificationSettingsClient } from './notifications/settings-client';
 import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
 import { ServerConnections } from './store/server-connections';
+import { livekitRoom } from './voice/livekit-room';
+import { VoiceSession } from './voice/voice-session';
 
 const root = document.getElementById('root');
 if (!root) {
   throw new Error('Missing #root element');
 }
 
+const settings = new SettingsClient(window.partycast.settings);
+const media = browserMedia(navigator.mediaDevices, navigator.permissions);
+
 const services: Services = {
   bridge: window.partycast,
   connections: new ServerConnections(browserPorts(window.partycast)),
-  settings: new SettingsClient(window.partycast.settings),
+  settings,
   appearance: new AppearanceClient(window.partycast),
-  media: browserMedia(navigator.mediaDevices, navigator.permissions),
+  media,
+  voice: new VoiceSession({ createRoom: livekitRoom, media, settings }),
   overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),

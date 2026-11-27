@@ -1,0 +1,91 @@
+// Mensagens de voz em português do Brasil; pt-BR.ts as monta como `voice`.
+
+import type { Dictionary } from './types';
+
+export const voicePtBR: Dictionary['voice'] = {
+  channels: 'Canais de voz',
+  create: 'Criar um canal de voz',
+  channel: {
+    join: 'Entrar em {name}',
+    here: '{name}, você está aqui',
+    people: { one: '{count} pessoa', other: '{count} pessoas' },
+  },
+  member: {
+    muted: 'Microfone desligado',
+    deafened: 'Áudio desligado',
+    speaking: '{name}, falando',
+    volume: 'Volume de {name}',
+  },
+  volume: {
+    title: 'Volume de {name}',
+    value: '{value}%',
+    reset: 'Voltar para 100%',
+    done: 'Pronto',
+  },
+  panel: {
+    label: 'Voz',
+    joining: 'Entrando na voz…',
+    connected: 'Voz conectada',
+    reconnecting: 'Reconectando a voz…',
+    where: '{channel} · {server}',
+    mute: 'Desligar microfone',
+    unmute: 'Ligar microfone',
+    deafen: 'Desligar áudio',
+    undeafen: 'Ligar áudio',
+    leave: 'Sair da voz',
+    pushToTalk: 'Segure {key} para falar',
+    talking: 'Falando',
+    listenOnly: 'Neste canal você só pode ouvir',
+    dismiss: 'Dispensar',
+  },
+  problem: {
+    channel_gone: 'O canal de voz foi excluído.',
+    removed: 'Você foi desconectado da voz.',
+    replaced: 'Você entrou neste canal de voz em outro dispositivo.',
+    lost: 'A conexão de voz caiu.',
+    media_unreachable:
+      'Não foi possível alcançar o servidor de voz. Se continuar acontecendo, avise quem hospeda.',
+    microphone:
+      'Não foi possível abrir seu microfone, então ele ficou desligado. Confira em Configurações > Voz e vídeo.',
+    feature_disabled: 'Este servidor não oferece mais voz.',
+    refused: 'Não foi possível entrar na voz. {reason}',
+  },
+  stats: {
+    title: 'Voz',
+    quality: 'Qualidade',
+    roundTrip: 'Ida e volta',
+    jitter: 'Variação',
+    sentLoss: 'Perda no envio',
+    receivedLoss: 'Perda no recebimento',
+    percent: '{value}%',
+    qualities: {
+      excellent: 'Excelente',
+      good: 'Boa',
+      poor: 'Ruim',
+      lost: 'Perdida',
+      unknown: 'Medindo…',
+    },
+  },
+  input: {
+    mode: 'Modo de entrada',
+    voiceActivity: 'Detecção de voz',
+    voiceActivityHint: 'Seu microfone abre quando você fala.',
+    pushToTalk: 'Apertar para falar',
+    pushToTalkHint: 'Seu microfone abre só enquanto você segura a tecla, com o PartyCast em foco.',
+    key: 'Tecla de apertar para falar',
+    change: 'Trocar tecla',
+    press: 'Aperte uma tecla… (Esc cancela)',
+    failed: 'A configuração de entrada não foi alterada. Tente de novo.',
+  },
+  keys: {
+    Backquote: '`',
+    Space: 'Espaço',
+    ControlLeft: 'Ctrl esquerdo',
+    ControlRight: 'Ctrl direito',
+    ShiftLeft: 'Shift esquerdo',
+    ShiftRight: 'Shift direito',
+    AltLeft: 'Alt esquerdo',
+    AltRight: 'Alt direito',
+    CapsLock: 'Caps Lock',
+  },
+};

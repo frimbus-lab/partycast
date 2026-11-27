@@ -14,6 +14,8 @@ export interface RestMember {
   /** The newest page of a channel's messages, oldest first. */
   history(channelId: number): Promise<Message[]>;
   remove(messageId: number): Promise<void>;
+  /** Creates a channel, as an admin may. */
+  createChannel(name: string, kind: 'text' | 'voice'): Promise<Channel>;
 }
 
 async function call<T>(
@@ -50,6 +52,8 @@ export async function joinAsMember(invitation: string, nickname: string): Promis
     channels: () => call<Channel[]>(`${origin}/api/v1/channels`, { method: 'GET', token }),
     history: (channelId) =>
       call<Message[]>(`${origin}/api/v1/channels/${channelId}/messages`, { method: 'GET', token }),
+    createChannel: (name, kind) =>
+      call<Channel>(`${origin}/api/v1/channels`, { method: 'POST', token, body: { name, kind } }),
     remove: (messageId) =>
       call<null>(`${origin}/api/v1/messages/${messageId}`, { method: 'DELETE', token }).then(
         () => undefined,

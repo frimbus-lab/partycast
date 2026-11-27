@@ -111,6 +111,9 @@ TypeScript:
   every changed image, and commit them with the change.
 - `mise run test:desktop-server` also starts a release `partycast-server` on
   a free loopback port and joins it from the app through `window.partycast`.
+- `mise run test:desktop-voice` (Linux, needs Docker) starts LiveKit in a
+  container and a release server with voice on, and joins a voice channel
+  from the app with Chromium's fake microphone.
 
 ## Code standards
 

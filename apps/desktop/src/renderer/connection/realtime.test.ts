@@ -283,17 +283,17 @@ describe('RealtimeClient', () => {
 
   it('reports its status on every connection, and each change while connected', async () => {
     const { client, sockets, clock } = setup();
-    client.setStatus('idle');
+    client.standing.status('idle');
     client.start();
     await tick();
     sockets.last.open();
     expect(sockets.last.sent).toEqual([{ type: 'hello', token: 'token-1' }]);
     sockets.last.receive(ready(1));
     expect(withoutPings(sockets.last).at(-1)).toEqual({ type: 'status', status: 'idle' });
-    client.setStatus('online');
+    client.standing.status('online');
     expect(withoutPings(sockets.last).at(-1)).toEqual({ type: 'status', status: 'online' });
     sockets.last.closeWith(1006);
-    client.setStatus('idle');
+    client.standing.status('idle');
     clock.advance(backoffDelay(0, 0.5));
     await tick();
     sockets.last.open();

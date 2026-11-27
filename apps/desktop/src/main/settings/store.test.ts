@@ -1,7 +1,12 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_SETTINGS,
+  DEFAULT_VOICE,
+  SETTINGS_VERSION,
+} from '../../shared/settings';
 
 const LIGHT = { ...DEFAULT_APPEARANCE, theme: 'partycast-light' };
 
@@ -57,6 +62,8 @@ describe('SettingsStore', () => {
     ['an unnormalized nickname', { profile: { nickname: ' Ana' } }],
     ['a nickname too long', { profile: { nickname: 'a'.repeat(33) } }],
     ['a profile with extra fields', { profile: { nickname: 'Ana', picture: 'x' } }],
+    ['Enter as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Enter' } }],
+    ['Tab as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Tab' } }],
   ])('rejects %s as a change, writing nothing', async (_, change) => {
     const { storage } = memoryStorage();
     const store = await SettingsStore.load(storage);

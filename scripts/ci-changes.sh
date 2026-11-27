@@ -8,7 +8,7 @@
 # and lints it. Changing this file, ci.yml or mise.toml selects every job.
 set -euo pipefail
 
-jobs=(test smoke api image livekit desktop desktop_server)
+jobs=(test smoke api image livekit desktop desktop_server desktop_voice)
 declare -A selected=()
 
 want() {
@@ -25,17 +25,18 @@ classify() {
     # openapi.json drives the TypeScript factories; the vectors feed the Rust,
     # TypeScript and Electron suites.
     docs/spec/*) want test api desktop ;;
-    crates/protocol/*) want test smoke api image livekit desktop desktop_server ;;
+    crates/protocol/*) want test smoke api image livekit desktop desktop_server desktop_voice ;;
     apps/server/* | crates/* | Cargo.toml | Cargo.lock | .cargo/* | .config/*)
-      want test smoke api image livekit desktop_server ;;
+      want test smoke api image livekit desktop_server desktop_voice ;;
     apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
-      want test desktop desktop_server ;;
+      want test desktop desktop_server desktop_voice ;;
     deploy/docker/* | .dockerignore | scripts/test-image.sh) want image ;;
     scripts/smoke.sh) want smoke ;;
     scripts/api-contract.sh | scripts/schemathesis.toml) want api ;;
     scripts/desktop-server-e2e.sh) want desktop_server ;;
-    scripts/ci-linux-display.sh) want desktop desktop_server ;;
-    scripts/lib/*) want smoke api image desktop_server ;;
+    scripts/desktop-voice-e2e.sh) want desktop_voice ;;
+    scripts/ci-linux-display.sh) want desktop desktop_server desktop_voice ;;
+    scripts/lib/*) want smoke api image desktop_server desktop_voice ;;
     # Everything else (docs, lint configuration, other workflows) is Check's.
     *) ;;
   esac

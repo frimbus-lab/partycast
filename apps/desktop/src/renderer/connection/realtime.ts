@@ -3,7 +3,7 @@
 // cursor, the 4001–4004 close codes, pings, and reconnects with backoff and jitter that
 // a wake, focus or the network coming back cut short. `trouble.ts` tells the outage.
 
-import { CLOSE, type ClientStatus, type Cursor, type ServerFrame } from '@partycast/protocol';
+import { CLOSE, type Cursor, type ServerFrame } from '@partycast/protocol';
 
 import type { Result, ServerProbe } from '../../shared/servers';
 import type { Failure } from '../i18n/failures';
@@ -25,6 +25,7 @@ import {
   type Wake,
 } from './realtime-status';
 import type { SessionKeeper, TokenResult } from './session';
+import { StandingFrames } from './standing';
 import { Trouble } from './trouble';
 
 const NORMAL_CLOSURE = 1000;
@@ -64,7 +65,13 @@ export class RealtimeClient {
   private rejectedTokens = 0;
   private protocolCloses = 0;
   private typedAt = Number.NEGATIVE_INFINITY;
-  private presence: ClientStatus = 'online';
+  /**
+   * This device's status (realtime.md §4) and voice switches (voice.md §3): sent now if
+   * connected, and again on every new connection, which starts without them.
+   */
+  readonly standing = new StandingFrames(
+    (frame) => this.ready && this.socket?.send(encodeFrame(frame)),
+  );
   private attemptedAt = Number.NEGATIVE_INFINITY;
   private connectedSince = 0;
   private readonly heartbeat: Heartbeat;
@@ -181,17 +188,6 @@ export class RealtimeClient {
     this.typedAt = now;
     this.socket?.send(encodeFrame({ type: 'typing', channelId }));
     return true;
-  }
-
-  /**
-   * This device's status (realtime.md §4), sent now if connected and again on every new
-   * connection, which the server starts as `online`.
-   */
-  setStatus(status: ClientStatus): void {
-    this.presence = status;
-    if (this.ready) {
-      this.socket?.send(encodeFrame({ type: 'status', status }));
-    }
   }
 
   private abandon(): void {
@@ -338,7 +334,7 @@ export class RealtimeClient {
     this.connectedSince = this.options.clock.now();
     this.stats.connected(this.connectedSince);
     this.emitConnected(false);
-    this.socket?.send(encodeFrame({ type: 'status', status: this.presence }));
+    this.standing.resend();
     this.heartbeat.start();
     this.options.onFrame(frame);
   }

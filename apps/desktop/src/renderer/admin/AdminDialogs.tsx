@@ -22,7 +22,7 @@ import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
 
 export type AdminDialog =
-  | { readonly kind: 'createChannel' }
+  | { readonly kind: 'createChannel'; readonly voice?: boolean }
   | { readonly kind: 'renameChannel'; readonly channel: Channel }
   | { readonly kind: 'deleteChannel'; readonly channel: Channel }
   | { readonly kind: 'invite' }
@@ -136,7 +136,7 @@ function isAllowed(dialog: AdminDialog, state: ServerState): boolean {
 }
 
 function current(state: ServerState, channel: Channel): Channel | undefined {
-  return state.channels.find((c) => c.id === channel.id);
+  return [...state.channels, ...state.voiceChannels].find((c) => c.id === channel.id);
 }
 
 type ChannelDialogProps = Omit<AdminDialogsProps, 'dialog'> & {
@@ -146,13 +146,14 @@ type ChannelDialogProps = Omit<AdminDialogsProps, 'dialog'> & {
 /** Creating a channel, or renaming or deleting one that still exists. */
 function ChannelDialog({ server: { connection, state }, dialog, on }: ChannelDialogProps) {
   if (dialog.kind === 'createChannel') {
+    const voice = dialog.voice === true;
     const close = (created?: Channel) => {
       on.close();
-      if (created) {
+      if (created && !voice) {
         on.select(created.id);
       }
     };
-    return <ChannelNameDialog connection={connection} close={close} />;
+    return <ChannelNameDialog connection={connection} voice={voice} close={close} />;
   }
   const channel = current(state, dialog.channel) ?? dialog.channel;
   if (dialog.kind === 'renameChannel') {

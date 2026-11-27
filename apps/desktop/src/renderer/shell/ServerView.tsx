@@ -18,6 +18,8 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
+import { VoiceChannels } from '../voice/VoiceChannels';
+import { VoicePanel } from '../voice/VoicePanel';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
@@ -59,6 +61,7 @@ function Sidebar({ server, selected, select }: SidebarProps) {
         administration={administration}
         current={{ selected, select }}
       />
+      <VoicePanel />
       <Me state={server.state} />
       <AdminDialogs
         server={server}
@@ -95,6 +98,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
       />
       <Notice text={moves.notice} dismiss={moves.dismiss} />
       {channelMenu.element}
+      <VoiceChannels server={server} admin={admin} />
     </nav>
   );
 }

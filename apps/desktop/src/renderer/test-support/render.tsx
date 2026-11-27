@@ -17,12 +17,14 @@ import { Navigation } from '../navigation/navigation';
 import { NotificationSettingsClient } from '../notifications/settings-client';
 import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
+import { VoiceSession } from '../voice/voice-session';
 import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
 import { inProcessHighlighting } from './highlighting';
 import { FakeMedia } from './media';
 import { FakeNetwork } from './network';
 import { FakeSockets } from './sockets';
+import { FakeRooms } from './voice-room';
 
 export const ORIGIN = 'https://amigos.example.com';
 export const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
@@ -45,6 +47,7 @@ export interface TestServices extends Services {
   readonly clock: FakeClock;
   readonly media: FakeMedia;
   readonly network: FakeNetwork;
+  readonly rooms: FakeRooms;
 }
 
 export function testServices(locale: Locale = 'en', bridge = fakeBridge()): TestServices {
@@ -60,15 +63,20 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     probe: bridge.servers.probe,
     network,
   };
+  const settings = new SettingsClient(bridge.settings);
+  const media = new FakeMedia();
+  const rooms = new FakeRooms();
   return {
     bridge,
     sockets,
     clock,
     network,
+    rooms,
     connections: new ServerConnections(ports),
-    settings: new SettingsClient(bridge.settings),
+    settings,
     appearance: new AppearanceClient(bridge, { themes: BUILT_IN_SUMMARIES, fonts: [] }),
-    media: new FakeMedia(),
+    media,
+    voice: new VoiceSession({ createRoom: rooms.create, media, settings }),
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),

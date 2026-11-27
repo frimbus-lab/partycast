@@ -24,7 +24,10 @@ function response(
 
 function session(token: string): Result<ServerSession> {
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
-  return { ok: true, value: { server, token, expiresAt: 2 ** 40, member: build('Member') } };
+  return {
+    ok: true,
+    value: { server, token, expiresAt: 2 ** 40, member: build('Member'), media: [] },
+  };
 }
 
 function setup(answers: HttpResponse[]) {

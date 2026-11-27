@@ -10,6 +10,7 @@ import type { Wake } from '../connection/realtime-status';
 export const HEALTHY_PROBE: ServerProbe = {
   softwareVersion: '1.2.3',
   protocol: { min: 1, max: 1 },
+  media: [],
 };
 
 export class FakeNetwork implements NetworkSignals {

@@ -17,10 +17,16 @@ import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
+  DEFAULT_VOICE,
   type FontChoice,
+  isBindableKey,
+  MAX_VOLUME,
+  MAX_VOLUMES,
+  MIN_VOLUME,
   type Settings,
   type SettingsUpdate,
   TEXT_SIZES,
+  type VoiceSettings,
 } from '../../shared/settings';
 
 /** A nickname as joining would send it (normalized), or empty for none. */
@@ -91,12 +97,36 @@ const storedDevices = z
   .object(Object.fromEntries(DEVICE_KINDS.map((kind) => [kind, device.catch(null)])))
   .catch({ ...DEFAULT_DEVICES }) as unknown as z.ZodType<DeviceSettings>;
 
+/** `KeyboardEvent.code` values are short ASCII names such as `KeyV` or `Backquote`. */
+const keyCode = z.string().refine(isBindableKey, 'not a push-to-talk key');
+/** `<server fingerprint>/<member id>`. */
+const volumeKey = z.string().regex(/^pc1-[a-z2-7]{1,64}\/[1-9][0-9]{0,15}$/);
+const volume = z.number().int().min(MIN_VOLUME).max(MAX_VOLUME);
+const volumes = z
+  .record(volumeKey, volume)
+  .refine((all) => Object.keys(all).length <= MAX_VOLUMES, 'too many volumes');
+const voiceFields = {
+  inputMode: z.enum(['voiceActivity', 'pushToTalk']),
+  pushToTalkKey: keyCode,
+  volumes,
+};
+const voice: z.ZodType<VoiceSettings> = z.strictObject(voiceFields);
+/** Stored voice settings, each field its default when it does not fit. */
+const storedVoice = z
+  .object({
+    inputMode: voiceFields.inputMode.catch(DEFAULT_VOICE.inputMode),
+    pushToTalkKey: keyCode.catch(DEFAULT_VOICE.pushToTalkKey),
+    volumes: volumes.catch(DEFAULT_VOICE.volumes),
+  })
+  .catch({ ...DEFAULT_VOICE }) as unknown as z.ZodType<VoiceSettings>;
+
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
   appearance: appearance.exactOptional(),
   profile: profile.exactOptional(),
   devices: devices.exactOptional(),
+  voice: voice.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
@@ -107,4 +137,5 @@ export const storedSchema: z.ZodType<Settings> = z.object({
     .object({ nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname) })
     .catch(DEFAULT_SETTINGS.profile),
   devices: storedDevices,
+  voice: storedVoice,
 });

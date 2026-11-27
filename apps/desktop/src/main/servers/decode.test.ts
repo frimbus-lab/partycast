@@ -25,9 +25,46 @@ describe('decodeDiscovery', () => {
           fingerprint: body.server.fingerprint,
         },
         softwareVersion: body.server.softwareVersion.slice(0, 64),
+        media: [...new Set(body.media?.features ?? [])].filter((feature) =>
+          ['voice', 'camera', 'screenShare'].includes(feature),
+        ),
       });
     },
   );
+
+  it('keeps the media features it knows, once each, and reads none as chat only', () => {
+    const body = build('Discovery');
+    const media = (value: unknown) => decodeDiscovery({ ...body, media: value })?.media;
+    expect(media({ features: ['voice', 'hologram', 'voice', 'camera', 7] })).toEqual([
+      'voice',
+      'camera',
+    ]);
+    expect(media({})).toEqual([]);
+    expect(media({ features: 'voice' })).toEqual([]);
+    expect(media(undefined)).toEqual([]);
+  });
+
+  it('keeps a LiveKit URL over TLS, or in plain text on loopback only', () => {
+    const body = build('Discovery');
+    const url = (livekitUrl: unknown) =>
+      decodeDiscovery({ ...body, media: { features: ['voice'], livekitUrl } })?.livekitUrl;
+    expect(url('wss://lk.example.com')).toBe('wss://lk.example.com/');
+    expect(url('https://media.example.com/livekit')).toBe('https://media.example.com/livekit');
+    expect(url('ws://127.0.0.1:7880')).toBe('ws://127.0.0.1:7880/');
+    expect(url('http://localhost:7880')).toBe('http://localhost:7880/');
+    for (const refused of [
+      'ws://lk.example.com',
+      'http://192.168.1.10:7880',
+      'ftp://lk.example.com',
+      'wss://user:secret@lk.example.com',
+      `wss://lk.example.com/${'a'.repeat(2048)}`,
+      'not a url',
+      7,
+      undefined,
+    ]) {
+      expect(url(refused)).toBeUndefined();
+    }
+  });
 
   it('reads a missing software version as empty, and cuts a long one short', () => {
     const body = build('Discovery');

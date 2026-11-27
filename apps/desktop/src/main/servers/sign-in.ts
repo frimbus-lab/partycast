@@ -61,7 +61,7 @@ export async function discover(
   if (!discovery) {
     return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
-  const { server, protocol, softwareVersion } = discovery;
+  const { server, protocol, softwareVersion, media, livekitUrl } = discovery;
   if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
     return failure('fingerprint_mismatch');
   }
@@ -69,7 +69,8 @@ export async function discover(
     const update = protocol.min > CLIENT_PROTOCOL ? 'app' : 'server';
     return { ok: false, reason: 'incompatible', update };
   }
-  return success({ name: server.name, key: server.key, probe: { softwareVersion, protocol } });
+  const probe = { softwareVersion, protocol, media, ...(livekitUrl ? { livekitUrl } : {}) };
+  return success({ name: server.name, key: server.key, probe });
 }
 
 /** Runs the whole handshake and returns a session; `join` makes a new key a member. */

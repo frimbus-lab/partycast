@@ -79,8 +79,12 @@ function checkedList<T extends object>(
   return list ? { ok: true, value: list.map(withoutNulls) } : { ok: false, reason: 'unexpected' };
 }
 
-export async function createChannel(rest: RestClient, name: string): Promise<RestResult<Channel>> {
-  return checked(await rest.request('POST', '/channels', { name, kind: 'text' }), isChannel);
+export async function createChannel(
+  rest: RestClient,
+  name: string,
+  kind: 'text' | 'voice' = 'text',
+): Promise<RestResult<Channel>> {
+  return checked(await rest.request('POST', '/channels', { name, kind }), isChannel);
 }
 
 /** Renames or moves a channel; absent fields stay as they are. */

@@ -4,6 +4,7 @@
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
+import { voiceEn } from './voice-en';
 
 export const en = {
   app: {
@@ -80,6 +81,7 @@ export const en = {
     retry: 'Reconnect',
   },
   connection: connectionEn,
+  voice: voiceEn,
   shell: {
     servers: 'Servers',
     addServer: 'Add a server',
