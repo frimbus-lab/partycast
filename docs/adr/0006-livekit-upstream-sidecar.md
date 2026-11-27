@@ -1,6 +1,6 @@
 # 6. LiveKit runs as an unmodified upstream sidecar
 
-- **Status:** Accepted
+- **Status:** Accepted; the `livekit-api` clause is superseded by [ADR 0012](0012-livekit-without-the-sdk-and-shared-instances.md)
 - **Date:** 2026-11-24
 
 ## Context

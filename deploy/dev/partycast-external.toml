@@ -1,0 +1,18 @@
+# Local development against `mise run livekit:dev`, used by
+# `mise run server:dev-external`: LiveKit runs on its own, as in deployments.
+listen = "127.0.0.1:8480"
+origin = "http://localhost:8480"
+data_dir = ".data/dev"
+server_name = "PartyCast Dev"
+access = ["invite"]
+
+# Every media feature: voice, cameras and screen sharing.
+[media]
+voice = true
+
+# The throwaway key of `livekit:dev`, valid only for that loopback LiveKit.
+[livekit]
+mode = "external"
+url = "http://127.0.0.1:17890"
+api_key = "partycast-dev"
+api_secret = "partycast-dev-throwaway-loopback-only"

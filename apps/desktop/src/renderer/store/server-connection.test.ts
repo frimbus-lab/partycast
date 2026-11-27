@@ -9,7 +9,7 @@ import { TYPING_TTL_MS } from './server-state';
 
 const snapshot = {
   members: buildList('Member', 2).map((member, index) => ({ ...member, id: index + 1 })),
-  channels: [build('Channel', { id: 1, position: 0, lastMessageId: 5 })],
+  channels: [build('Channel', { id: 1, kind: 'text', position: 0, lastMessageId: 5 })],
   readStates: [build('ReadState', { channelId: 1, lastReadId: 3 })],
 };
 

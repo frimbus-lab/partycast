@@ -277,7 +277,7 @@
         "tags": [
           "channels"
         ],
-        "summary": "Creates a text channel, placed last. Needs admin.",
+        "summary": "Creates a text or voice channel, placed last. Needs admin.",
         "operationId": "createChannel",
         "requestBody": {
           "content": {
@@ -307,7 +307,14 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "The member's role does not allow this (`forbidden`), or a voice channel is asked for and the server offers no voice (`feature_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -328,7 +335,7 @@
         "tags": [
           "channels"
         ],
-        "summary": "Deletes a channel and its messages. Needs admin.",
+        "summary": "Deletes a channel and its messages. Needs admin. Everyone in a voice\nchannel is disconnected.",
         "operationId": "deleteChannel",
         "parameters": [
           {
@@ -584,7 +591,7 @@
             }
           },
           "400": {
-            "description": "The content breaks the message rules (`invalid_message`), `replyTo` is not in this channel, or the request is malformed (`bad_request`)",
+            "description": "The content breaks the message rules (`invalid_message`), `replyTo` is not in this channel, the channel is not a text channel, or the request is malformed (`bad_request`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -652,6 +659,70 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/channels/{id}/voice-token": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "A LiveKit access token for a voice channel. Connect to the media URL of\nthe discovery document with it before `expiresAt`.",
+        "operationId": "createVoiceToken",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The channel is not a voice channel, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/FeatureDisabled"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -1496,7 +1567,8 @@
           {
             "type": "string",
             "enum": [
-              "text"
+              "text",
+              "voice"
             ]
           },
           {
@@ -1516,7 +1588,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "text"
+              "text",
+              "voice"
             ]
           },
           "name": {
@@ -1597,7 +1670,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/MediaInfo",
-                "description": "Present when the server offers voice, video and screen sharing."
+                "description": "Present when the server offers voice; `media.features` lists what."
               },
               {
                 "type": "null"
@@ -1644,6 +1717,7 @@
               "invalid_message",
               "reaction_limit",
               "rate_limited",
+              "feature_disabled",
               "busy",
               "not_found",
               "internal"
@@ -1741,9 +1815,36 @@
           }
         }
       },
+      "MediaFeature": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "voice",
+              "camera",
+              "screenShare"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A value added by a newer server"
+          }
+        ],
+        "description": "A media feature a host may turn on (`docs/spec/voice.md` §6)."
+      },
       "MediaInfo": {
         "type": "object",
         "properties": {
+          "features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MediaFeature"
+            },
+            "description": "The media features the server offers. Absent from servers that\npredate it, which offer none: clients show chat only."
+          },
           "livekitUrl": {
             "type": [
               "string",
@@ -1752,6 +1853,24 @@
             "description": "LiveKit server URL for clients. Absent means this server's own origin,\nwhich proxies LiveKit signaling under `/rtc`."
           }
         }
+      },
+      "MediaSource": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "microphone",
+              "camera",
+              "screenShare",
+              "screenShareAudio"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A value added by a newer server"
+          }
+        ],
+        "description": "A kind of track a member publishes in a voice channel."
       },
       "Member": {
         "type": "object",
@@ -2109,11 +2228,54 @@
             ]
           }
         }
+      },
+      "VoiceToken": {
+        "type": "object",
+        "description": "`POST /api/v1/channels/{id}/voice-token`: what a client connects to the\nchannel's LiveKit room with.",
+        "required": [
+          "token",
+          "expiresAt",
+          "identity",
+          "sources"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds. Connect before then; a connected client keeps its\nsession after it.",
+            "minimum": 0
+          },
+          "identity": {
+            "type": "string",
+            "description": "The member's LiveKit participant identity: their id in decimal."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSource"
+            },
+            "description": "What the member may publish in the room."
+          },
+          "token": {
+            "type": "string",
+            "description": "A LiveKit access token for the channel's room. Opaque to clients."
+          }
+        }
       }
     },
     "responses": {
       "BadRequest": {
         "description": "The request is malformed (`bad_request`); `message` says how.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "FeatureDisabled": {
+        "description": "The host turned off the media feature this needs (`feature_disabled`).",
         "content": {
           "application/json": {
             "schema": {
@@ -2230,11 +2392,15 @@
     },
     {
       "name": "channels",
-      "description": "Text channels and read state"
+      "description": "Channels and read state"
     },
     {
       "name": "messages",
       "description": "Messages and reactions"
+    },
+    {
+      "name": "voice",
+      "description": "Joining voice channels"
     },
     {
       "name": "realtime",

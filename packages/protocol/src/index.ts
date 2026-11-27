@@ -25,7 +25,9 @@ export type { JoinRequest } from './generated/JoinRequest';
 export type { MarkdownBlock } from './generated/MarkdownBlock';
 export type { MarkdownInline } from './generated/MarkdownInline';
 export type { MarkRead } from './generated/MarkRead';
+export type { MediaFeature } from './generated/MediaFeature';
 export type { MediaInfo } from './generated/MediaInfo';
+export type { MediaSource } from './generated/MediaSource';
 export type { Member } from './generated/Member';
 export type { MemberPresence } from './generated/MemberPresence';
 export type { Message } from './generated/Message';
@@ -42,6 +44,8 @@ export type { SessionRequest } from './generated/SessionRequest';
 export type { TimeStyle } from './generated/TimeStyle';
 export type { UpdateChannel } from './generated/UpdateChannel';
 export type { UpdateMember } from './generated/UpdateMember';
+export type { VoiceState } from './generated/VoiceState';
+export type { VoiceToken } from './generated/VoiceToken';
 
 /** Path of the discovery document, relative to the server origin. Mirrors `DISCOVERY_PATH`. */
 export const DISCOVERY_PATH = '/.well-known/partycast';

@@ -3,7 +3,9 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use partycast_protocol::{AuditAction, EditMessage, Message, SendMessage, ServerFrame};
+use partycast_protocol::{
+    AuditAction, ChannelKind, EditMessage, Message, SendMessage, ServerFrame,
+};
 use rusqlite::Connection;
 use serde::Deserialize;
 use utoipa::IntoParams;
@@ -127,8 +129,8 @@ async fn history(
     responses(
         (status = 201, body = Message),
         (status = 400, body = ErrorBody, description = "The content breaks the message rules \
-            (`invalid_message`), `replyTo` is not in this channel, or the request is \
-            malformed (`bad_request`)"),
+            (`invalid_message`), `replyTo` is not in this channel, the channel is not a \
+            text channel, or the request is malformed (`bad_request`)"),
         (status = 404, response = NotFound),
         (status = 429, response = RateLimited),
     ),
@@ -161,7 +163,10 @@ fn store(
     now: i64,
 ) -> Result<Message, ApiError> {
     let transaction = connection.transaction()?;
-    channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
+    let channel = channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
+    if channel.kind != ChannelKind::Text {
+        return Err(ApiError::bad_request("only text channels hold messages"));
+    }
     check_reply(&transaction, channel_id, request.reply_to)?;
     let message = messages::create(&transaction, channel_id, author_id, request, now)?;
     channels::mark_read(&transaction, author_id, channel_id, message.id)?;

@@ -14,6 +14,7 @@
 #   a message of the channel.
 # - A reaction must show as an emoji, a Unicode property a portable pattern
 #   cannot name.
+# - A voice token needs a voice channel; an id names a channel of any kind.
 #
 # Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
 # once, then 1 message and 2 reactions a second; requests are paced to match.
@@ -39,6 +40,7 @@ enabled = false
 [dictionaries]
 seeded-message = { values = [1] }
 deletable-messages = { values = [2, 3, 4, 5, 6] }
+voice-channel = { values = [3] }
 
 [[operations]]
 include-operation-id = "editMessage"
@@ -64,4 +66,9 @@ checks.positive_data_acceptance.enabled = false
 
 [[operations]]
 include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages)$"
+checks.positive_data_acceptance.enabled = false
+
+[[operations]]
+include-operation-id = "createVoiceToken"
+parameters = { "path.id" = { dictionary = "voice-channel", probability = 0.8 } }
 checks.positive_data_acceptance.enabled = false

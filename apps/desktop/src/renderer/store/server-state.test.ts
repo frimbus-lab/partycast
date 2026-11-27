@@ -108,7 +108,7 @@ describe('applyFrame', () => {
   );
 
   it('moves a channel’s newest message forward only', () => {
-    const channel = build('Channel', { id: 1, position: 0, lastMessageId: 10 });
+    const channel = build('Channel', { id: 1, kind: 'text', position: 0, lastMessageId: 10 });
     const state = applySnapshot(initialState, { members: [], channels: [channel], readStates: [] });
     const message = (id: number) => build('Message', { id, channelId: 1 });
     const older = applyFrame(state, { type: 'messageCreated', seq: 1, message: message(5) }, NOW);
@@ -211,9 +211,9 @@ describe('applySnapshot', () => {
     };
     const members = buildList('Member', 2).map((member, index) => ({ ...member, id: index + 1 }));
     const channels = [
-      build('Channel', { id: 2, position: 1 }),
-      build('Channel', { id: 1, position: 1 }),
-      build('Channel', { id: 3, position: 0 }),
+      build('Channel', { id: 2, kind: 'text', position: 1 }),
+      build('Channel', { id: 1, kind: 'text', position: 1 }),
+      build('Channel', { id: 3, kind: 'text', position: 0 }),
     ];
     const readStates = [build('ReadState', { channelId: 1 })];
     const state = applySnapshot(applyFrame(initialState, hello, NOW), {
@@ -307,7 +307,7 @@ describe('idle presence (realtime.md §4)', () => {
 
 describe('mentions as they arrive', () => {
   const me = build('Member', { id: 1 });
-  const channel = build('Channel', { id: 5, position: 0, lastMessageId: 10 });
+  const channel = build('Channel', { id: 5, kind: 'text', position: 0, lastMessageId: 10 });
   const start = applyAll(
     applySnapshot(initialState, {
       members: [me],

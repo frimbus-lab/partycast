@@ -7,6 +7,7 @@ mod community;
 mod error;
 mod json;
 mod messages;
+mod voice;
 
 use axum::Router;
 use std::convert::Infallible;
@@ -46,6 +47,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
+        .merge(voice::routes())
         .merge(crate::realtime::routes())
 }
 

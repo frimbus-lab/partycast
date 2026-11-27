@@ -5,6 +5,10 @@ data_dir = ".data/dev"
 server_name = "PartyCast Dev"
 access = ["invite"]
 
+# Every media feature: voice, cameras and screen sharing.
+[media]
+voice = true
+
 # LiveKit runs as a child process. Ports are offset from the defaults so a
 # development server never collides with a real LiveKit on the same machine.
 [livekit]

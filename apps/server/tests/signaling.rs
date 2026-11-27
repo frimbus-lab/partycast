@@ -48,7 +48,8 @@ async fn fake_livekit() -> SocketAddr {
 /// A PartyCast server whose media points at `livekit`.
 async fn partycast(livekit: Option<SocketAddr>) -> SocketAddr {
     let dir = tempfile::tempdir().unwrap().keep();
-    let state = common::state(&dir, livekit.map(|a| format!("http://{a}")));
+    let livekit = livekit.map(|address| common::livekit(format!("http://{address}"), "test"));
+    let state = common::state(&dir, livekit.as_ref());
     serve(http::router(state)).await
 }
 

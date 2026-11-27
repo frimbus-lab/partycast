@@ -142,6 +142,7 @@ text for developers.
 | 401    | `unauthorized`          | The session token is missing, unknown or expired                  |
 | 403    | `not_a_member`          | The key is valid but not a member; join with an invitation        |
 | 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up            |
+| 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)       |
 | 404    | `not_found`             | No such endpoint                                                  |
 | 405    | `bad_request`           | The endpoint does not support the method                          |
 | 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |

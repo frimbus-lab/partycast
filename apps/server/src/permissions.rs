@@ -16,6 +16,12 @@ pub enum Permission {
     ManageMembers,
     /// Read the audit log.
     ViewAuditLog,
+    /// Publish a microphone in voice channels.
+    Speak,
+    /// Publish a camera in voice channels.
+    Video,
+    /// Share a screen, with its audio, in voice channels.
+    ShareScreen,
 }
 
 /// Owner 3, admin 2, moderator 1, member 0. Unknown roles rank as members.
@@ -30,7 +36,10 @@ pub const fn rank(role: Role) -> u8 {
 
 pub const fn allows(role: Role, permission: Permission) -> bool {
     let needed = match permission {
-        Permission::CreateInvitations => Role::Member,
+        Permission::CreateInvitations
+        | Permission::Speak
+        | Permission::Video
+        | Permission::ShareScreen => Role::Member,
         Permission::ManageMessages => Role::Moderator,
         Permission::ManageChannels
         | Permission::ManageInvitations

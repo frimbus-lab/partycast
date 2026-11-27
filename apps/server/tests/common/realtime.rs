@@ -10,14 +10,21 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
+use partycast_server::http::AppState;
+
 use super::{Client, Server};
 
 pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 pub async fn listen(server: &Server) -> SocketAddr {
+    serve(server.state.clone()).await
+}
+
+/// Serves `state` on a free loopback port.
+pub async fn serve(state: AppState) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let router = partycast_server::http::router(server.state.clone());
+    let router = partycast_server::http::router(state);
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     address
 }

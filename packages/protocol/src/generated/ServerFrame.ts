@@ -6,6 +6,7 @@ import type { MemberPresence } from "./MemberPresence";
 import type { Message } from "./Message";
 import type { PresenceStatus } from "./PresenceStatus";
 import type { ReadState } from "./ReadState";
+import type { VoiceState } from "./VoiceState";
 
 /**
  * A frame the server sends. Every event (each frame except `ready` and
@@ -25,8 +26,13 @@ presences?: Array<MemberPresence>,
  * The newest event before this connection. Events that follow
  * continue its `seq`.
  */
-cursor: Cursor, resumed: boolean, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "presence", seq: number, memberId: number, online: boolean, 
+cursor: Cursor, resumed: boolean, 
+/**
+ * Everyone in a voice channel. Absent from servers without media or
+ * that predate voice.
+ */
+voice?: Array<VoiceState>, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "presence", seq: number, memberId: number, online: boolean, 
 /**
  * Absent from servers that predate idle presence.
  */
-status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, };
+status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, } | { "type": "voiceJoined", seq: number, voiceState: VoiceState, } | { "type": "voiceUpdated", seq: number, voiceState: VoiceState, } | { "type": "voiceLeft", seq: number, memberId: number, channelId: number, };

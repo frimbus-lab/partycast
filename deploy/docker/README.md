@@ -1,7 +1,8 @@
 # Container image
 
 `Dockerfile` builds `partycast-server` into a distroless image: glibc and CA
-certificates, no shell, running as UID 65532. It serves chat. Media needs an
+certificates, no shell, running as UID 65532. Out of the box it serves chat
+only and needs no LiveKit; voice, cameras and screen sharing need an
 external LiveKit (below). No image is published yet, so build it from the
 repository root:
 
@@ -228,18 +229,54 @@ the same volume. Migrations run on start. An older server refuses a
 database written by a newer one, so roll back by importing that backup with
 the older image.
 
-## Media later
+## Media
 
-Voice and screen sharing need LiveKit. This image has no `livekit-server`,
-so managed mode is unavailable. Point the server at a separate LiveKit
-instead:
+The server offers only the media features its host turns on
+([`docs/spec/voice.md`](../../docs/spec/voice.md) §6), and clients hide the
+rest:
+
+| Variable                        | Default       | Turns on                             |
+| ------------------------------- | ------------- | ------------------------------------ |
+| `PARTYCAST_MEDIA__VOICE`        | `false`       | Voice channels and microphones       |
+| `PARTYCAST_MEDIA__CAMERA`       | same as voice | Cameras in voice channels            |
+| `PARTYCAST_MEDIA__SCREEN_SHARE` | same as voice | Screen sharing, with audio, in voice |
+
+With voice off the server is chat only: it starts no LiveKit, reads no
+`PARTYCAST_LIVEKIT__*` variable and serves no `/rtc` signaling. Cameras and
+screen sharing need voice; turning either on without it stops the server
+with an error. Voice channels created while voice was on stay, and refuse
+joins until it is on again.
+
+Voice needs LiveKit. This image has no `livekit-server`, so managed mode is
+unavailable. Point the server at a separate LiveKit instead:
 
 ```sh
+PARTYCAST_MEDIA__VOICE=true
 PARTYCAST_LIVEKIT__MODE=external
 PARTYCAST_LIVEKIT__URL=http://livekit:7880
 PARTYCAST_LIVEKIT__API_KEY=<key>
 PARTYCAST_LIVEKIT__API_SECRET=<secret>
 ```
+
+API and webhook secrets must be at least 32 bytes; the server refuses
+to start with a shorter or empty one. LiveKit must post webhooks to
+`http://<this server>/livekit/webhook`,
+signed with a key the server knows (`docs/spec/voice.md` §4). By default
+that is the server's own key: set LiveKit's `webhook.api_key` to it.
+
+Several PartyCast servers may share one LiveKit. Give each its own API key
+in LiveKit's `keys`, add one more key that only signs webhooks, list every
+server's webhook URL, and give each server that webhook key:
+
+```sh
+PARTYCAST_LIVEKIT__WEBHOOK_API_KEY=<webhook key>
+PARTYCAST_LIVEKIT__WEBHOOK_API_SECRET=<webhook secret>
+```
+
+Rooms are named after each server's fingerprint, so they never collide,
+and each server ignores events about other servers' rooms. LiveKit does not
+isolate keys from each other, though: every key can reach every room, so
+share a LiveKit only between servers whose hosts trust each other.
 
 Clients reach LiveKit signaling through this server, so the HTTP side
 still needs only one hostname. LiveKit's own media ports must be reachable

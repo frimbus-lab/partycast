@@ -21,8 +21,11 @@ use crate::challenges::Challenges;
 use crate::db::Database;
 use crate::landing::{self, Landing};
 use crate::limits::{Client, Limit, Limiter};
+use crate::livekit::LiveKit;
+use crate::media::MediaFeatures;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
+use crate::voice::{self, Voice};
 
 /// Shared request state.
 #[derive(Debug, Clone)]
@@ -33,27 +36,36 @@ pub struct AppState {
     pub(crate) identity: Arc<ServerIdentity>,
     pub(crate) challenges: Arc<Challenges>,
     pub(crate) hub: Arc<Hub>,
+    /// The media features offered.
+    pub(crate) features: MediaFeatures,
+    /// Present when the server offers voice.
+    pub(crate) voice: Option<Arc<Voice>>,
     pub(crate) landing: Arc<Landing>,
     limits: Arc<Limiter>,
     pub(crate) client_ip_header: Option<HeaderName>,
 }
 
 impl AppState {
-    /// `livekit_url` is LiveKit's base URL when media is enabled.
-    pub fn new(
-        config: &Config,
-        key: SigningKey,
-        db: Database,
-        livekit_url: Option<String>,
-    ) -> Self {
-        let signaling = livekit_url.map(SignalingProxy::new);
+    /// `livekit` is used when the configuration turns media on.
+    pub fn new(config: &Config, key: SigningKey, db: Database, livekit: Option<&LiveKit>) -> Self {
+        let livekit = livekit.filter(|_| config.features().voice);
+        let features = livekit.map_or(MediaFeatures::CHAT_ONLY, |_| config.features());
+        let signaling = livekit.map(|livekit| SignalingProxy::new(livekit.url.clone()));
+        let fingerprint = PublicKey::of(&key).fingerprint();
+        let hub = Arc::new(Hub::new(livekit.is_some()));
+        let voice = livekit.map(|livekit| {
+            let stores = (db.clone(), Arc::clone(&hub));
+            Arc::new(Voice::new(livekit, fingerprint.as_str(), features, stores))
+        });
         Self {
-            discovery: Arc::new(discovery_document(config, &key, signaling.is_some())),
+            discovery: Arc::new(discovery_document(config, &key, features)),
+            features,
             signaling,
             db,
             identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
             challenges: Arc::default(),
-            hub: Arc::default(),
+            hub,
+            voice,
             landing: Arc::new(Landing::new(config)),
             limits: Arc::default(),
             client_ip_header: config.client_ip_header(),
@@ -104,6 +116,7 @@ pub fn router(state: AppState) -> Router {
     let mut router = discovery
         .merge(landing::router())
         .route("/healthz", get(|| async { "ok" }))
+        .merge(voice::routes())
         .nest(API_V1, api::router());
     if state.signaling.is_some() {
         router = router
@@ -156,7 +169,7 @@ async fn signaling(State(state): State<AppState>, request: Request) -> Response 
     proxy.forward(request).await
 }
 
-fn discovery_document(config: &Config, key: &SigningKey, media: bool) -> Discovery {
+fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures) -> Discovery {
     let public = PublicKey::of(key);
     Discovery {
         protocol: PROTOCOL,
@@ -166,7 +179,10 @@ fn discovery_document(config: &Config, key: &SigningKey, media: bool) -> Discove
             fingerprint: public.fingerprint().to_string(),
             software_version: env!("CARGO_PKG_VERSION").to_owned(),
         },
-        media: media.then_some(MediaInfo { livekit_url: None }),
+        media: features.voice.then(|| MediaInfo {
+            livekit_url: None,
+            features: Some(features.list()),
+        }),
         access: config.access.clone(),
     }
 }

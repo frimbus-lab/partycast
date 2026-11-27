@@ -65,7 +65,7 @@ Secrets (session tokens, invitation codes) are stored only as SHA-256
 hashes, so a copy of the database cannot be used to sign in or join.
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 4.
+applied. This document describes schema version 5.
 
 ### `members`
 
@@ -120,7 +120,7 @@ Signed-in devices. Deleting a key deletes its sessions.
 | ------------ | ------- | -------------------------------------------------- |
 | `id`         | INTEGER | Channel id. Migration 2 creates `general` as id 1. |
 | `name`       | TEXT    | Channel name.                                      |
-| `kind`       | TEXT    | `text`.                                            |
+| `kind`       | TEXT    | `text` or, from migration 5, `voice`.              |
 | `position`   | INTEGER | Sort order, ascending; ties sort by id.            |
 | `created_at` | INTEGER | When it was created.                               |
 

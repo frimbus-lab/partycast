@@ -4,11 +4,14 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use partycast_protocol::{ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame};
+use partycast_protocol::{
+    ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, VoiceState,
+};
 use tokio::sync::{broadcast, watch};
 
 use super::presence::Presences;
 use crate::token;
+use crate::voice::state::{Action, Change, Update, VoiceStates};
 
 /// Events kept for resuming. At a busy community's pace this covers minutes
 /// of disconnection; beyond that, clients refetch over HTTP.
@@ -44,6 +47,8 @@ pub struct Subscription {
     /// Members with at least one connection, this one included, with their
     /// statuses.
     pub presences: Vec<MemberPresence>,
+    /// Everyone in voice, when the server offers voice.
+    pub voice: Option<Vec<VoiceState>>,
     /// Identifies this connection to [`Hub::report`] and [`Hub::disconnect`].
     pub connection: u64,
 }
@@ -55,6 +60,8 @@ pub struct Hub {
     sender: broadcast::Sender<Arc<Event>>,
     state: Mutex<State>,
     closing: watch::Sender<bool>,
+    /// Whether the server offers voice, so `ready` lists voice states.
+    voice: bool,
 }
 
 #[derive(Debug, Default)]
@@ -62,20 +69,43 @@ struct State {
     seq: u64,
     recent: VecDeque<Arc<Event>>,
     presences: Presences,
+    voice: VoiceStates,
 }
 
 impl Default for Hub {
     fn default() -> Self {
+        Self::new(false)
+    }
+}
+
+impl Hub {
+    /// A hub for a server that offers voice or not.
+    pub fn new(voice: bool) -> Self {
         Self {
             epoch: token::generate::<12>().unwrap_or_else(|_| startup_time()),
             sender: broadcast::channel(BACKLOG).0,
             state: Mutex::default(),
             closing: watch::Sender::new(false),
+            voice,
         }
     }
-}
 
-impl Hub {
+    /// Reads voice state without changing it.
+    pub fn with_voice<T>(&self, read: impl FnOnce(&VoiceStates) -> T) -> T {
+        read(&self.lock().voice)
+    }
+
+    /// Changes voice state and announces each change, in the order made.
+    /// Returns what LiveKit is to be asked to do.
+    pub fn voice(&self, change: impl FnOnce(&mut VoiceStates) -> Update) -> Vec<Action> {
+        let mut state = self.lock();
+        let update = change(&mut state.voice);
+        for change in update.changes {
+            self.publish_locked(&mut state, None, true, |seq| voice_frame(seq, change));
+        }
+        update.actions
+    }
+
     /// Sends an event to everyone.
     pub fn broadcast(&self, frame: impl FnOnce(u64) -> ServerFrame) {
         self.publish(None, true, frame);
@@ -149,6 +179,7 @@ impl Hub {
             resumed,
             cursor,
             presences: state.presences.snapshot(),
+            voice: self.voice.then(|| state.voice.snapshot()),
             connection,
         })
     }
@@ -211,6 +242,21 @@ fn presence(seq: u64, member_id: u64, status: PresenceStatus) -> ServerFrame {
         member_id,
         online: status != PresenceStatus::Offline,
         status: Some(status),
+    }
+}
+
+fn voice_frame(seq: u64, change: Change) -> ServerFrame {
+    match change {
+        Change::Joined(voice_state) => ServerFrame::VoiceJoined { seq, voice_state },
+        Change::Updated(voice_state) => ServerFrame::VoiceUpdated { seq, voice_state },
+        Change::Left {
+            member_id,
+            channel_id,
+        } => ServerFrame::VoiceLeft {
+            seq,
+            member_id,
+            channel_id,
+        },
     }
 }
 

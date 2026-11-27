@@ -15,6 +15,7 @@ pub mod keys;
 mod landing;
 pub mod limits;
 pub mod livekit;
+pub mod media;
 pub mod members;
 pub mod messages;
 pub mod openapi;
@@ -25,6 +26,7 @@ pub mod sessions;
 pub mod supervisor;
 pub mod text;
 pub mod token;
+pub mod voice;
 
 use anyhow::Context;
 use std::time::Duration;
@@ -49,9 +51,12 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot listen on {}", config.listen))?;
     let passphrase = archive::Passphrase::from_env(|name| std::env::var(name).ok())?;
-    let (livekit_url, supervisor) = start_media(&config)?;
-    let state = http::AppState::new(&config, key, db, livekit_url);
+    let (livekit, supervisor) = start_media(&config)?;
+    let state = http::AppState::new(&config, key, db, livekit.as_ref());
     let backups = backup::start(&config.data_dir, &config.backup, passphrase);
+    let reconciler = livekit
+        .is_some()
+        .then(|| tokio::spawn(voice::run_reconciler(state.clone())));
     tracing::info!(
         address = %config.listen,
         origin = %config.origin,
@@ -59,8 +64,8 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         "partycast-server is ready",
     );
     let served = run_http(listener, state).await;
-    if let Some(backups) = backups {
-        backups.abort();
+    for task in [backups, reconciler].into_iter().flatten() {
+        task.abort();
     }
     if let Some(supervisor) = supervisor {
         // Dropping the child process kills it.
@@ -88,14 +93,19 @@ async fn run_http(listener: TcpListener, state: http::AppState) -> anyhow::Resul
     served
 }
 
-/// Starts or connects to LiveKit when media is configured. Returns its URL and,
-/// for a managed LiveKit, the task supervising it.
-fn start_media(config: &Config) -> anyhow::Result<(Option<String>, Option<JoinHandle<()>>)> {
-    let Some(livekit) = &config.livekit else {
+/// Starts or connects to LiveKit when media is configured. Returns how to
+/// reach it and, for a managed LiveKit, the task supervising it.
+fn start_media(
+    config: &Config,
+) -> anyhow::Result<(Option<livekit::LiveKit>, Option<JoinHandle<()>>)> {
+    let Some(livekit) = config.livekit()? else {
+        if config.livekit.is_present() {
+            tracing::warn!("every media feature is off, so [livekit] is ignored");
+        }
         return Ok((None, None));
     };
-    let (livekit, supervisor) = livekit::start(livekit, &config.data_dir)?;
-    Ok((Some(livekit.url), supervisor))
+    let (livekit, supervisor) = livekit::start(&livekit, &config.data_dir, config.listen)?;
+    Ok((Some(livekit), supervisor))
 }
 
 /// Creates an invitation from the host's command line and returns its link.

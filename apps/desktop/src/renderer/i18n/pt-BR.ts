@@ -282,6 +282,7 @@ export const ptBR: Dictionary = {
       'Este convite expirou, foi revogado ou já foi usado. Peça um novo a quem hospeda.',
     invalid_nickname: 'O servidor não aceitou esse apelido. Escolha outro.',
     forbidden: 'Seu cargo neste servidor não permite isso.',
+    feature_disabled: 'Este servidor não oferece isso. Peça a quem hospeda para ativar.',
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',
     invalid_message: 'Mensagens precisam ter de 1 a 4000 caracteres e não podem ficar em branco.',
     reaction_limit: 'Esta mensagem já tem o máximo de reações diferentes.',

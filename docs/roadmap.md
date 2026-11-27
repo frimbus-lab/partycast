@@ -111,18 +111,20 @@ order, so each step builds on the last:
 **Exit:** a tester picks a theme and a picture once. Joining a second server
 then takes one click and shows that picture there.
 
-### Phase 3: Voice and screen sharing
+### Phase 3: Voice, screen sharing and webcam
 
 - Voice channels as LiveKit rooms; token issuance, webhooks, and voice presence
-  that survives reconnects.
+  that survives reconnects. One LiveKit may serve several servers.
 - Voice controls, devices, speaking state, per-user volume and push-to-talk.
 - The share picker, 1080p60 presets, the four-publisher cap, and a viewer with
   focus, grid, fullscreen, per-stream audio and statistics.
+- Opt-in camera with simulcast, device settings, and adaptive tiles that share
+  the stage with screen shares (moved up from Phase 6).
 - A Rust capture sidecar for per-application audio on Windows, with explicit
   fallbacks.
 
 **Exit:** a five-person session on a reference VPS meets the recorded encoder,
-frame-rate, latency, packet-loss and game-impact targets.
+frame-rate, latency, packet-loss and game-impact targets, with cameras on.
 
 ### Phase 4: Self-hosting toolkit, then the 0.1 alpha
 
@@ -147,10 +149,10 @@ uses 0.1 for two weeks.
 **Exit:** linking a device restores every server in one action; all recovery
 paths are covered by end-to-end tests.
 
-### Phase 6: Webcam
+### Phase 6: Cameras at scale
 
-- Opt-in camera with simulcast, adaptive tiles that share the stage with screen
-  shares, device settings and background blur.
+- Background blur, and camera quality tuned for large rooms. The camera itself
+  arrives in Phase 3.
 
 **Exit:** ten cameras plus one 1080p60 share in one room without viewer frame
 drops on reference hardware, with server egress recorded in the sizing guide.

@@ -1,4 +1,5 @@
-# Production image of partycast-server, chat only (Phase 2). Build it from
+# Production image of partycast-server, without LiveKit (media needs an
+# external one; see README.md). Build it from
 # the repository root, the context that .dockerignore filters:
 #
 #   docker build -f deploy/docker/Dockerfile -t partycast-server .

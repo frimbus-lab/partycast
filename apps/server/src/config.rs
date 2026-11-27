@@ -11,6 +11,7 @@ use partycast_protocol::AccessMode;
 use serde::{Deserialize, Deserializer};
 
 pub use crate::backup::BackupConfig;
+use crate::media::{MediaConfig, MediaFeatures};
 
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
 /// environment variables (`PARTYCAST_SERVER_NAME` sets `server_name`; `__`
@@ -35,9 +36,13 @@ pub struct Config {
     pub backup: BackupConfig,
     /// Community name shown to people joining.
     pub server_name: String,
-    /// Voice, video and screen sharing. Absent means the server offers chat only.
+    /// Which media features the server offers. All off by default: chat only.
     #[serde(default)]
-    pub livekit: Option<LiveKitConfig>,
+    pub media: MediaConfig,
+    /// The LiveKit for media. Read, and required, only when a media feature
+    /// is on; a chat-only server ignores it.
+    #[serde(default)]
+    pub livekit: Unparsed,
     /// How new members may join.
     #[serde(default = "default_access")]
     pub access: Vec<AccessMode>,
@@ -95,8 +100,93 @@ pub struct ManagedLiveKit {
 pub struct ExternalLiveKit {
     /// Base URL this server proxies signaling to and calls the API on, e.g. `http://livekit:7880`.
     pub url: String,
+    /// This server's own key. Give every server that shares one LiveKit its
+    /// own key.
     pub api_key: String,
     pub api_secret: Secret,
+    /// The key LiveKit signs webhooks with (its `webhook.api_key`), when it
+    /// is not `api_key`: LiveKit signs every webhook with one key, so servers
+    /// sharing a LiveKit share this one. Set both or neither.
+    #[serde(default)]
+    pub webhook_api_key: Option<String>,
+    #[serde(default)]
+    pub webhook_api_secret: Option<Secret>,
+}
+
+impl ExternalLiveKit {
+    fn validate(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.url
+                .parse::<Uri>()
+                .is_ok_and(|uri| uri.scheme_str() == Some("http")),
+            "livekit.url `{}` is not an http:// URL",
+            self.url
+        );
+        anyhow::ensure!(
+            self.webhook_api_key.is_some() == self.webhook_api_secret.is_some(),
+            "set both livekit.webhook_api_key and livekit.webhook_api_secret, or neither"
+        );
+        check_key(
+            "livekit.api_key",
+            "livekit.api_secret",
+            &self.api_key,
+            &self.api_secret,
+        )?;
+        if let (Some(key), Some(secret)) = (&self.webhook_api_key, &self.webhook_api_secret) {
+            check_key(
+                "livekit.webhook_api_key",
+                "livekit.webhook_api_secret",
+                key,
+                secret,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Shortest LiveKit secret accepted. Anyone holding the webhook secret can
+/// post webhooks to the public `/livekit/webhook`, so a short or empty one,
+/// such as an unset variable, must stop the server.
+pub const MIN_SECRET_BYTES: usize = 32;
+
+fn check_key(key_name: &str, secret_name: &str, key: &str, secret: &Secret) -> anyhow::Result<()> {
+    anyhow::ensure!(!key.trim().is_empty(), "{key_name} is empty");
+    anyhow::ensure!(
+        secret.expose().len() >= MIN_SECRET_BYTES,
+        "{secret_name} is shorter than {MIN_SECRET_BYTES} bytes"
+    );
+    Ok(())
+}
+
+/// A configuration section kept as written until it is needed, so that a
+/// section a server does not use is never checked. Never shown in `Debug`
+/// output, since it may hold secrets.
+#[derive(Clone, Default, Deserialize)]
+#[serde(transparent)]
+pub struct Unparsed(Option<figment::value::Value>);
+
+impl Unparsed {
+    pub fn is_present(&self) -> bool {
+        self.0.is_some()
+    }
+
+    fn parse<T: serde::de::DeserializeOwned>(&self) -> anyhow::Result<Option<T>> {
+        self.0
+            .as_ref()
+            .map(figment::value::Value::deserialize)
+            .transpose()
+            .map_err(anyhow::Error::from)
+    }
+}
+
+impl fmt::Debug for Unparsed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.is_present() {
+            "Unparsed(<redacted>)"
+        } else {
+            "None"
+        })
+    }
 }
 
 /// A configuration value that never appears in `Debug` output or logs.
@@ -220,7 +310,32 @@ impl Config {
                 "download_url `{url}` is not an https:// URL"
             );
         }
+        config.livekit()?;
         Ok(config)
+    }
+
+    /// The media features to offer. [`Config::load`] has validated them.
+    pub fn features(&self) -> MediaFeatures {
+        self.media.features().unwrap_or_default()
+    }
+
+    /// The LiveKit to use: `None` for a chat-only server, which reads
+    /// nothing of `[livekit]`.
+    ///
+    /// # Errors
+    /// Fails when a media feature is on and `[livekit]` is missing or
+    /// invalid, or the media switches contradict each other.
+    pub fn livekit(&self) -> anyhow::Result<Option<LiveKitConfig>> {
+        if !self.media.features()?.voice {
+            return Ok(None);
+        }
+        let livekit = (self.livekit.parse::<LiveKitConfig>())
+            .context("invalid [livekit] section")?
+            .context("media.voice is on, which needs a [livekit] section")?;
+        if let LiveKitConfig::External(external) = &livekit {
+            external.validate()?;
+        }
+        Ok(Some(livekit))
     }
 
     /// The parsed `client_ip_header`. [`Config::load`] has validated it.
@@ -231,132 +346,4 @@ impl Config {
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::result_large_err,
-    reason = "figment::Jail fixes the closure's error type"
-)]
-mod tests {
-    use std::path::Path;
-    use std::time::Duration;
-
-    use figment::Jail;
-
-    use super::{Config, Storage};
-
-    #[test]
-    fn environment_overrides_file_and_ignores_the_config_path() {
-        Jail::expect_with(|jail| {
-            jail.create_file(
-                "partycast.toml",
-                "origin = \"https://a.example\"\ndata_dir = \"data\"\nserver_name = \"File\"",
-            )?;
-            jail.set_env("PARTYCAST_CONFIG", "partycast.toml");
-            jail.set_env("PARTYCAST_SERVER_NAME", "Env");
-            let config =
-                Config::load(Some("partycast.toml".as_ref())).map_err(|e| e.to_string())?;
-            assert_eq!(config.server_name, "Env");
-            Ok(())
-        });
-    }
-
-    #[test]
-    fn livekit_modes_parse_and_secrets_stay_out_of_debug_output() {
-        Jail::expect_with(|jail| {
-            jail.create_file(
-                "partycast.toml",
-                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n[livekit]\nmode = \"external\"\n\
-                 url = \"http://livekit:7880\"\napi_key = \"k\"\napi_secret = \"hunter2\"",
-            )?;
-            let config =
-                Config::load(Some("partycast.toml".as_ref())).map_err(|e| e.to_string())?;
-            assert!(matches!(
-                config.livekit,
-                Some(super::LiveKitConfig::External(_))
-            ));
-            assert!(!format!("{config:?}").contains("hunter2"));
-            jail.set_env("PARTYCAST_LIVEKIT__MODE", "managed");
-            let config = Config::load(Some("partycast.toml".as_ref()));
-            assert!(
-                config.is_err(),
-                "external-only keys are rejected in managed mode"
-            );
-            Ok(())
-        });
-    }
-
-    #[test]
-    fn download_url_must_be_https() {
-        Jail::expect_with(|jail| {
-            jail.create_file(
-                "partycast.toml",
-                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"",
-            )?;
-            let load = || Config::load(Some("partycast.toml".as_ref()));
-            assert_eq!(load().map_err(|e| e.to_string())?.download_url, None);
-            jail.set_env("PARTYCAST_DOWNLOAD_URL", "https://example.com/partycast");
-            let config = load().map_err(|e| e.to_string())?;
-            assert_eq!(
-                config.download_url.as_deref(),
-                Some("https://example.com/partycast")
-            );
-            for bad in [
-                "http://example.com",
-                "javascript:alert(1)",
-                "https://",
-                "https://a b",
-                "https:///no-host",
-                "/releases",
-                "github.com/frimbus-lab/partycast",
-            ] {
-                jail.set_env("PARTYCAST_DOWNLOAD_URL", bad);
-                assert!(load().is_err(), "{bad}");
-            }
-            Ok(())
-        });
-    }
-
-    #[test]
-    fn backup_settings_come_from_nested_variables_and_the_passphrase_is_not_a_key() {
-        Jail::expect_with(|jail| {
-            jail.set_env("PARTYCAST_ORIGIN", "https://a.example");
-            jail.set_env("PARTYCAST_DATA_DIR", "/data");
-            jail.set_env("PARTYCAST_SERVER_NAME", "n");
-            jail.set_env("PARTYCAST_BACKUP__INTERVAL", "12h");
-            jail.set_env("PARTYCAST_BACKUP__KEEP", "3");
-            jail.set_env("PARTYCAST_BACKUP__DIR", "/backups");
-            jail.set_env("PARTYCAST_BACKUP_PASSPHRASE", "throwaway");
-            jail.set_env("PARTYCAST_BACKUP_PASSPHRASE_FILE", "/run/secrets/x");
-            let config = Config::load(None).map_err(|e| format!("{e:#}"))?;
-            assert_eq!(config.backup.interval.0, Some(Duration::from_hours(12)));
-            assert_eq!(config.backup.keep.get(), 3);
-            assert_eq!(config.backup.dir.as_deref(), Some(Path::new("/backups")));
-            jail.set_env("PARTYCAST_BACKUP__KEEP", "0");
-            assert!(Config::load(None).is_err(), "keep must be at least 1");
-            Ok(())
-        });
-    }
-
-    #[test]
-    fn storage_needs_only_the_data_directory() {
-        Jail::expect_with(|jail| {
-            jail.set_env("PARTYCAST_DATA_DIR", "/data");
-            jail.set_env("PARTYCAST_LISTEN", "not an address");
-            let storage = Storage::load(None).map_err(|e| format!("{e:#}"))?;
-            assert_eq!(storage.data_dir, Path::new("/data"));
-            assert_eq!(storage.backup.interval, crate::backup::Interval::default());
-            Ok(())
-        });
-    }
-
-    #[test]
-    fn unknown_keys_are_errors() {
-        Jail::expect_with(|jail| {
-            jail.create_file(
-                "partycast.toml",
-                "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\nlisten_port = 1",
-            )?;
-            assert!(Config::load(Some("partycast.toml".as_ref())).is_err());
-            Ok(())
-        });
-    }
-}
+mod tests;

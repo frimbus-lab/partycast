@@ -128,6 +128,12 @@ docker volume create "${name}" >/dev/null
 run_container
 wait_until_healthy
 
+# Out of the box the image is chat only: no media in discovery, no signaling.
+curl -fsS "${origin}/.well-known/partycast" | grep -q '"media"' &&
+  fail "the image offers media without being configured for it"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "${origin}/rtc/validate")" = 404 ] ||
+  fail "the image proxies LiveKit signaling without media"
+
 link="$(docker exec "${name}" partycast-server invite create --role owner)"
 "${client}" "${link}" || fail "the protocol client failed"
 

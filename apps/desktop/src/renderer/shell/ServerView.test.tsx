@@ -24,8 +24,8 @@ const routes: Record<string, unknown> = {
     build('Member', { id: 3, nickname: 'Carla', role: 'member' }),
   ],
   '/api/v1/channels': [
-    build('Channel', { id: 1, name: 'general', position: 0, lastMessageId: 4 }),
-    build('Channel', { id: 2, name: 'game-night', position: 1, lastMessageId: 9 }),
+    build('Channel', { id: 1, name: 'general', kind: 'text', position: 0, lastMessageId: 4 }),
+    build('Channel', { id: 2, name: 'game-night', kind: 'text', position: 1, lastMessageId: 9 }),
   ],
   '/api/v1/read-states': [
     build('ReadState', { channelId: 1, lastReadId: 4, mentions: 0 }),

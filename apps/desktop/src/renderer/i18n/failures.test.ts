@@ -29,6 +29,7 @@ const codes: Record<ErrorCode, true> = {
   invitation_invalid: true,
   invalid_nickname: true,
   forbidden: true,
+  feature_disabled: true,
   invalid_channel_name: true,
   invalid_message: true,
   reaction_limit: true,

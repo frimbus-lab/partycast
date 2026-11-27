@@ -7,9 +7,10 @@ use std::fmt::Debug;
 use partycast_protocol::{
     AccessMode, ApiError, AuditAction, AuditEntry, Challenge, ChallengeRequest, Channel,
     ChannelKind, ClientFrame, ClientStatus, CreateChannel, CreateInvitation, CreatedInvitation,
-    Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest, MarkRead, MediaInfo,
-    Member, MemberPresence, Message, PresenceStatus, ProtocolRange, Reaction, ReadState, Role,
-    SendMessage, ServerFrame, ServerInfo, Session, SessionRequest, UpdateChannel, UpdateMember,
+    Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest, MarkRead, MediaFeature,
+    MediaInfo, MediaSource, Member, MemberPresence, Message, PresenceStatus, ProtocolRange,
+    Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo, Session, SessionRequest,
+    UpdateChannel, UpdateMember, VoiceState, VoiceToken,
 };
 use proptest::prelude::*;
 use serde::Serialize;
@@ -85,7 +86,9 @@ wire_types! {
     invitation: Invitation,
     join_request: JoinRequest,
     mark_read: MarkRead,
+    media_feature: MediaFeature,
     media_info: MediaInfo,
+    media_source: MediaSource,
     member: Member,
     member_presence: MemberPresence,
     message: Message,
@@ -101,6 +104,8 @@ wire_types! {
     session_request: SessionRequest,
     update_channel: UpdateChannel,
     update_member: UpdateMember,
+    voice_state: VoiceState,
+    voice_token: VoiceToken,
 }
 
 /// Any string parses: as the variant that writes exactly that string, or as
@@ -141,6 +146,8 @@ open_enums! {
     unknown_channel_kinds_parse: ChannelKind,
     unknown_client_statuses_parse: ClientStatus,
     unknown_error_codes_parse: ErrorCode,
+    unknown_media_features_parse: MediaFeature,
+    unknown_media_sources_parse: MediaSource,
     unknown_presence_statuses_parse: PresenceStatus,
     unknown_roles_parse: Role,
 }
@@ -176,5 +183,17 @@ proptest! {
     fn silent_is_written_only_when_true(message in any::<Message>()) {
         let json = serde_json::to_value(&message).map_err(|e| TestCaseError::fail(e.to_string()))?;
         prop_assert_eq!(json.get("silent"), message.silent.then_some(&Value::Bool(true)));
+    }
+}
+
+proptest! {
+    /// `ready.voice` is new within v1: a server without voice leaves it
+    /// out, and frames from servers that predate it still parse.
+    #[test]
+    fn ready_without_voice_omits_it(frame in any::<ServerFrame>()) {
+        let json = serde_json::to_value(&frame).map_err(|e| TestCaseError::fail(e.to_string()))?;
+        if let ServerFrame::Ready { voice: None, .. } = frame {
+            prop_assert!(json.get("voice").is_none());
+        }
     }
 }

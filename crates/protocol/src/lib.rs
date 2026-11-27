@@ -16,6 +16,7 @@ mod community;
 mod discovery;
 pub mod markdown;
 mod realtime;
+mod voice;
 
 pub use auth::{
     ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,
@@ -28,10 +29,11 @@ pub use chat::{
 pub use community::{
     AuditAction, AuditEntry, CreateInvitation, CreatedInvitation, Invitation, UpdateMember,
 };
-pub use discovery::{AccessMode, Discovery, MediaInfo, ProtocolRange, ServerInfo};
+pub use discovery::{AccessMode, Discovery, MediaFeature, MediaInfo, ProtocolRange, ServerInfo};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
 };
+pub use voice::{MediaSource, VoiceState, VoiceToken};
 
 /// The protocol major versions this build implements.
 pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };

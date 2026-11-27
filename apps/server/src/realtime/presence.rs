@@ -110,36 +110,54 @@ const fn rank(status: PresenceStatus) -> u8 {
     }
 }
 
-/// Paces one connection's status reports: at most one applies per
-/// [`STATUS_INTERVAL`]. A report that comes sooner waits for the interval to
-/// end, replacing any report already waiting, so the latest always applies.
-#[derive(Debug, Default)]
-pub struct StatusThrottle {
+/// Paces one connection's reports of one kind: at most one applies per
+/// interval. A report that comes sooner waits for the interval to end,
+/// replacing any report already waiting, so the latest always applies.
+#[derive(Debug)]
+pub struct Throttle<T> {
+    interval: Duration,
     applied_at: Option<Instant>,
-    waiting: Option<ClientStatus>,
+    waiting: Option<T>,
 }
 
-impl StatusThrottle {
+/// Status reports, paced by [`STATUS_INTERVAL`].
+pub type StatusThrottle = Throttle<ClientStatus>;
+
+impl Default for StatusThrottle {
+    fn default() -> Self {
+        Self::new(STATUS_INTERVAL)
+    }
+}
+
+impl<T> Throttle<T> {
+    pub const fn new(interval: Duration) -> Self {
+        Self {
+            interval,
+            applied_at: None,
+            waiting: None,
+        }
+    }
+
     /// Takes a report made at `now`. Returns it if it applies now; otherwise
-    /// it waits until [`StatusThrottle::due`].
-    pub fn report(&mut self, status: ClientStatus, now: Instant) -> Option<ClientStatus> {
-        if self.applied_at.is_some_and(|at| now < at + STATUS_INTERVAL) {
-            self.waiting = Some(status);
+    /// it waits until [`Throttle::due`].
+    pub fn report(&mut self, report: T, now: Instant) -> Option<T> {
+        if self.applied_at.is_some_and(|at| now < at + self.interval) {
+            self.waiting = Some(report);
             return None;
         }
         self.applied_at = Some(now);
         self.waiting = None;
-        Some(status)
+        Some(report)
     }
 
     /// When the waiting report applies, if one is waiting.
     pub fn due(&self) -> Option<Instant> {
-        self.waiting?;
-        Some(self.applied_at? + STATUS_INTERVAL)
+        self.waiting.as_ref()?;
+        Some(self.applied_at? + self.interval)
     }
 
     /// The waiting report, once it is due at `now`.
-    pub fn take_due(&mut self, now: Instant) -> Option<ClientStatus> {
+    pub fn take_due(&mut self, now: Instant) -> Option<T> {
         if self.due().is_none_or(|due| now < due) {
             return None;
         }

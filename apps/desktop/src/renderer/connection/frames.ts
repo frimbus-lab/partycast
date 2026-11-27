@@ -20,6 +20,9 @@ const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
   typing: true,
   readStateUpdated: true,
   pong: true,
+  voiceJoined: true,
+  voiceUpdated: true,
+  voiceLeft: true,
 };
 
 /** Frames that are not events, so carry no `seq`. */

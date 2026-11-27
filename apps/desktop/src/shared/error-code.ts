@@ -16,6 +16,7 @@ const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
   invalid_message: true,
   reaction_limit: true,
   rate_limited: true,
+  feature_disabled: true,
   busy: true,
   not_found: true,
   internal: true,

@@ -20,7 +20,9 @@ import type {
   Invitation,
   JoinRequest,
   MarkRead,
+  MediaFeature,
   MediaInfo,
+  MediaSource,
   Member,
   Message,
   ProtocolRange,
@@ -33,6 +35,7 @@ import type {
   SessionRequest,
   UpdateChannel,
   UpdateMember,
+  VoiceToken,
 } from '@partycast/protocol';
 
 import type { SchemaName } from './schema';
@@ -56,7 +59,9 @@ export interface Protocol {
   Invitation: Invitation;
   JoinRequest: JoinRequest;
   MarkRead: MarkRead;
+  MediaFeature: MediaFeature;
   MediaInfo: MediaInfo;
+  MediaSource: MediaSource;
   Member: Member;
   Message: Message;
   ProtocolRange: ProtocolRange;
@@ -69,6 +74,7 @@ export interface Protocol {
   SessionRequest: SessionRequest;
   UpdateChannel: UpdateChannel;
   UpdateMember: UpdateMember;
+  VoiceToken: VoiceToken;
 }
 
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

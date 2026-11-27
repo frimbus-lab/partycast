@@ -53,6 +53,7 @@ An additional owner can only be made from the host's command line
 | `PUT /messages/{id}/reactions/{emoji}`    | → `204`; adding one twice changes nothing         |
 | `DELETE /messages/{id}/reactions/{emoji}` | → `204`                                           |
 | `PUT /channels/{id}/read`                 | `MarkRead` → `204`                                |
+| `POST /channels/{id}/voice-token`         | → `VoiceToken` ([`voice.md`](voice.md) §2)        |
 | `GET /read-states`                        | → `ReadState[]`, one per channel                  |
 | `GET /audit-log`                          | → `AuditEntry[]`, newest first; `before`, `limit` |
 
@@ -80,6 +81,8 @@ test against it.
   oldest first.
 - **Ids** increase with every message on the server and are never reused, so
   they work as cursors.
+- **Channels:** messages live in `text` channels. A `voice` channel holds
+  none ([`voice.md`](voice.md) §1): sending to it is a `bad_request`.
 - **Content** is formatted text (§6), 1 to 4000 characters, not blank, with
   no control characters except tab and line feed. Characters are Unicode
   scalar values, _blank_ means only whitespace as §6 defines it, and control
@@ -128,6 +131,7 @@ for `messageDeleted`.
 | 400    | `invalid_channel_name` | Channel names follow the nickname rules of joining §2                                    |
 | 400    | `invalid_message`      | The content breaks the rules in §3                                                       |
 | 403    | `forbidden`            | The member's role does not allow the action                                              |
+| 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)  |
 | 404    | `not_found`            | The member, channel, message or invitation is missing, or `around` is not in the channel |
 | 409    | `reaction_limit`       | Adding the reaction would give the message more than 20 distinct emoji                   |
 | 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                      |

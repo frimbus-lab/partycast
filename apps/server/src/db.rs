@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 const FILE_NAME: &str = "partycast.db";
 
@@ -19,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0002_chat.sql"),
     include_str!("migrations/0003_audit.sql"),
     include_str!("migrations/0004_message_flags.sql"),
+    include_str!("migrations/0005_voice_channels.sql"),
 ];
 
 #[derive(Debug, Clone)]
@@ -123,11 +124,27 @@ fn configure(connection: &Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Applies pending migrations in one transaction. Foreign keys are off while
+/// they run, so a migration can rebuild a table (SQLite's procedure for
+/// changes `ALTER TABLE` cannot make); they are checked before committing.
+/// A database already up to date is only read, so opening one next to a
+/// running server takes no write lock.
 fn migrate(connection: &mut Connection) -> anyhow::Result<()> {
-    // Immediate: a second process (the CLI next to a running server) waits
-    // instead of applying the same migration twice.
-    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let applied: u32 = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if pending(connection)? == 0 {
+        return Ok(());
+    }
+    connection.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    let migrated = apply_migrations(connection);
+    connection.execute_batch("PRAGMA foreign_keys = ON;")?;
+    migrated
+}
+
+/// How many migrations the database lacks.
+///
+/// # Errors
+/// Fails when the database was written by a newer server.
+fn pending(connection: &Connection) -> anyhow::Result<usize> {
+    let applied: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let applied = usize::try_from(applied)?;
     if applied > MIGRATIONS.len() {
         bail!(
@@ -136,10 +153,31 @@ fn migrate(connection: &mut Connection) -> anyhow::Result<()> {
             MIGRATIONS.len()
         );
     }
+    Ok(MIGRATIONS.len() - applied)
+}
+
+fn apply_migrations(connection: &mut Connection) -> anyhow::Result<()> {
+    // Immediate: a second process (the CLI next to a running server) waits
+    // instead of applying the same migration twice, and finds none pending.
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let applied = MIGRATIONS.len() - pending(&transaction)?;
+    if applied == MIGRATIONS.len() {
+        return Ok(());
+    }
     for (index, migration) in MIGRATIONS.iter().enumerate().skip(applied) {
         transaction
             .execute_batch(migration)
             .with_context(|| format!("migration {} failed", index + 1))?;
+    }
+    let broken: Option<String> = transaction
+        .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
+        .optional()?;
+    if let Some(table) = broken {
+        bail!(
+            "after migrations {} to {}, rows in {table} refer to missing rows",
+            applied + 1,
+            MIGRATIONS.len()
+        );
     }
     transaction.pragma_update(None, "user_version", u32::try_from(MIGRATIONS.len())?)?;
     transaction.commit()?;
@@ -229,5 +267,55 @@ mod tests {
         drop(connection);
         let error = Database::open(dir.path()).unwrap_err();
         assert!(error.to_string().contains("newer"), "{error}");
+    }
+
+    /// The voice migration rebuilds `channels`; rows that refer to channels
+    /// must survive it, and foreign keys apply again afterwards.
+    #[test]
+    fn rebuilding_channels_keeps_their_messages() {
+        let dir = tempfile::tempdir().unwrap();
+        let connection = Connection::open(dir.path().join(FILE_NAME)).unwrap();
+        configure(&connection).unwrap();
+        for migration in &MIGRATIONS[..4] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 4).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
+                 INSERT INTO messages (channel_id, author_id, content, created_at)
+                     VALUES (1, 1, 'oi', 1);
+                 INSERT INTO read_states VALUES (1, 1, 1);",
+            )
+            .unwrap();
+        drop(connection);
+        let db = Database::open(dir.path()).unwrap();
+        let connection = db.connection.lock().unwrap();
+        let count = |table: &str| -> i64 {
+            let query = format!("SELECT count(*) FROM {table}");
+            connection.query_row(&query, [], |row| row.get(0)).unwrap()
+        };
+        assert_eq!((count("messages"), count("read_states")), (1, 1));
+        let voice = "INSERT INTO channels (name, kind, position, created_at) VALUES ('Sala', 'voice', 1, 1)";
+        connection.execute(voice, []).unwrap();
+        let orphan = "INSERT INTO messages (channel_id, content, created_at) VALUES (99, 'x', 1)";
+        assert!(connection.execute(orphan, []).is_err());
+    }
+
+    /// Opening an up-to-date database only reads it: a row that breaks a
+    /// foreign key, written while they were off, does not stop the server.
+    #[test]
+    fn an_up_to_date_database_is_not_checked_again() {
+        let dir = tempfile::tempdir().unwrap();
+        drop(Database::open(dir.path()).unwrap());
+        let connection = Connection::open(dir.path().join(FILE_NAME)).unwrap();
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO messages (channel_id, content, created_at) VALUES (99, 'x', 1);",
+            )
+            .unwrap();
+        drop(connection);
+        assert!(Database::open(dir.path()).is_ok());
     }
 }

@@ -58,9 +58,12 @@ Rules:
   [`docs/spec/data.md`](spec/data.md) specifies. Backups, export and import
   share one encrypted archive: an online-backup snapshot of the database,
   the keys and the blobs ([ADR 0010](adr/0010-data-storage-and-portability.md)).
-- **Media:** one LiveKit room per voice channel. The server issues tokens whose
-  grants are limited to that room and to the sources the member's role may
-  publish, and enforces stream caps through grants and webhooks.
+- **Media:** one LiveKit room per voice channel, named after the server's
+  fingerprint so several servers can share one LiveKit. The server issues
+  tokens whose grants are limited to that room and to the sources the
+  member's role may publish, learns who is in voice from webhooks and
+  periodic listings, and enforces stream caps through grants and webhooks
+  ([`spec/voice.md`](spec/voice.md)).
 - **Configuration:** one TOML file, overridable by `PARTYCAST_*` environment
   variables. Unknown keys are errors.
 - **Exposure:** the server binds to loopback by default and is published either

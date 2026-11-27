@@ -1,0 +1,171 @@
+//! A real LiveKit in a container, shared by PartyCast servers in the test,
+//! and participants that join it with LiveKit's own CLI (ADR 0009).
+//!
+//! Every container uses the host's network so that LiveKit, the CLI and the
+//! servers under test reach each other on loopback. Signaling binds to
+//! loopback; LiveKit's media port binds every interface, on a free port the
+//! host firewall leaves closed. Containers are removed when dropped.
+
+use std::fmt::Write as _;
+use std::net::{SocketAddr, TcpListener, UdpSocket};
+use std::time::Duration;
+
+use partycast_server::livekit::{Credentials, LiveKit};
+use testcontainers::core::WaitFor;
+use testcontainers::runners::AsyncRunner;
+use testcontainers::{ContainerAsync, GenericImage, ImageExt};
+
+use super::credentials;
+
+/// `livekit/livekit-server`, pinned by digest: the version in `mise.toml`.
+const SERVER_IMAGE: (&str, &str) = (
+    "livekit/livekit-server",
+    "v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20",
+);
+/// `livekit/livekit-cli`, pinned by digest.
+const CLI_IMAGE: (&str, &str) = (
+    "livekit/livekit-cli",
+    "v2.20.1@sha256:3955b4e52a4c73acc2cf2b039b7bc68d8a40e3fd4ffbdca6ec6a5cb93073eaed",
+);
+/// The key LiveKit signs webhooks with, shared by every server in a test.
+pub const WEBHOOK_KEY: &str = "livekit-webhooks";
+
+/// A LiveKit, on a signaling port reserved before it starts so that the
+/// servers it posts webhooks to can be configured with its URL first.
+pub struct MediaServer {
+    signaling: u16,
+    container: Option<ContainerAsync<GenericImage>>,
+}
+
+impl MediaServer {
+    pub fn reserve() -> Self {
+        Self {
+            signaling: free_tcp_port(),
+            container: None,
+        }
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://127.0.0.1:{}", self.signaling)
+    }
+
+    /// How a PartyCast server with API key `key` reaches this LiveKit.
+    pub fn for_server(&self, key: &str) -> LiveKit {
+        LiveKit {
+            url: self.url(),
+            api: credentials(key),
+            webhook: credentials(WEBHOOK_KEY),
+        }
+    }
+
+    /// Starts LiveKit with an API key for each of `keys` and webhooks to
+    /// each of `webhooks`, signed with [`WEBHOOK_KEY`].
+    pub async fn start(&mut self, keys: &[&str], webhooks: &[SocketAddr]) {
+        let config = config(self.signaling, free_udp_port(), keys, webhooks);
+        let container = GenericImage::new(SERVER_IMAGE.0, SERVER_IMAGE.1)
+            .with_wait_for(WaitFor::message_on_either_std("starting LiveKit server"))
+            .with_network("host")
+            .with_env_var("LIVEKIT_CONFIG", config)
+            .with_startup_timeout(Duration::from_secs(120))
+            .start()
+            .await
+            .expect("Docker runs LiveKit; `mise run test:livekit` needs Docker");
+        self.container = Some(container);
+    }
+}
+
+/// LiveKit's configuration: loopback signaling, media on `udp`, no TCP or
+/// TURN, throwaway keys.
+fn config(signaling: u16, udp: u16, keys: &[&str], webhooks: &[SocketAddr]) -> String {
+    let mut yaml = format!(
+        "port: {signaling}\nbind_addresses: [\"127.0.0.1\"]\n\
+         rtc:\n  tcp_port: 0\n  udp_port: {udp}\n  node_ip: 127.0.0.1\n  use_external_ip: false\n\
+         keys:\n"
+    );
+    for key in keys.iter().copied().chain([WEBHOOK_KEY]) {
+        let Credentials { key, secret } = credentials(key);
+        writeln!(yaml, "  {key}: {}", secret.expose()).unwrap();
+    }
+    let urls: Vec<String> = (webhooks.iter())
+        .map(|address| format!("\"http://{address}/livekit/webhook\""))
+        .collect();
+    writeln!(
+        yaml,
+        "webhook:\n  api_key: {WEBHOOK_KEY}\n  urls: [{}]",
+        urls.join(", ")
+    )
+    .unwrap();
+    yaml
+}
+
+/// A participant that LiveKit's CLI keeps in a room until stopped.
+pub struct Participant {
+    container: ContainerAsync<GenericImage>,
+}
+
+impl Participant {
+    /// Joins `room` as member `identity` through `url`, with a token the
+    /// CLI signs with `key`; `camera` also publishes a looping test video.
+    pub async fn join(url: &str, key: &str, room: &str, identity: u64, camera: bool) -> Self {
+        let mut options = vec!["--identity".to_owned(), identity.to_string()];
+        if camera {
+            options.push("--publish-demo".to_owned());
+        }
+        Self::start(url, key, room, options).await
+    }
+
+    /// Joins `room` as `identity`, which need not be a member's.
+    pub async fn join_as(url: &str, key: &str, room: &str, identity: &str) -> Self {
+        let options = vec!["--identity".to_owned(), identity.to_owned()];
+        Self::start(url, key, room, options).await
+    }
+
+    async fn start(url: &str, key: &str, room: &str, options: Vec<String>) -> Self {
+        let Credentials { key, secret } = credentials(key);
+        let mut command = vec!["--url".to_owned(), url.to_owned(), "room".to_owned()];
+        command.push("join".to_owned());
+        command.extend(options);
+        command.push(room.to_owned());
+        let container = GenericImage::new(CLI_IMAGE.0, CLI_IMAGE.1)
+            .with_wait_for(WaitFor::message_on_either_std("connected to room"))
+            .with_network("host")
+            .with_env_var("LIVEKIT_API_KEY", key)
+            .with_env_var("LIVEKIT_API_SECRET", secret.expose())
+            .with_cmd(command)
+            .with_startup_timeout(Duration::from_secs(120))
+            .start()
+            .await
+            .expect("the participant joins");
+        Self { container }
+    }
+
+    /// Leaves the room the way a client does when it closes.
+    pub async fn leave(self) {
+        self.container.stop_with_timeout(Some(10)).await.unwrap();
+    }
+}
+
+fn free_tcp_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+fn free_udp_port() -> u16 {
+    let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
+    socket.local_addr().unwrap().port()
+}
+
+/// Waits up to 20 seconds for `check` to pass.
+pub async fn eventually<F, Fut>(what: &str, mut check: F)
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = bool>,
+{
+    for _ in 0..100 {
+        if check().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    panic!("{what} did not happen within 20 seconds");
+}

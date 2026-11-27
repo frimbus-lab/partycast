@@ -11,6 +11,14 @@ cd "$(dirname "$0")/.."
 source scripts/lib/release-server.sh
 
 export PARTYCAST_SERVER_NAME="API contract test"
+# Voice is on, so voice tokens are issued; nothing listens at the LiveKit
+# URL, which token issuance never calls. The key is a throwaway.
+export PARTYCAST_MEDIA__VOICE=true
+export PARTYCAST_LIVEKIT__MODE=external
+PARTYCAST_LIVEKIT__URL="http://127.0.0.1:$(free_port)"
+export PARTYCAST_LIVEKIT__URL
+export PARTYCAST_LIVEKIT__API_KEY=api-contract
+export PARTYCAST_LIVEKIT__API_SECRET=api-contract-throwaway-not-a-secret
 start_release_server "$(free_port)"
 
 # An owner session for most operations, a member session for deleting
@@ -42,6 +50,8 @@ seed() {
 # Message 1, which edits and reactions target, in a channel of its own so
 # that deleting the default channel leaves it alone.
 seed "${PARTYCAST_TOKEN}" /channels '{"name":"edits","kind":"text"}' 2
+# Channel 3, which voice tokens are issued for.
+seed "${PARTYCAST_TOKEN}" /channels '{"name":"voice","kind":"voice"}' 3
 seed "${PARTYCAST_TOKEN}" /channels/2/messages '{"content":"Edit and react to me"}' 1
 # Messages 2 to 6, which the member may delete.
 for id in 2 3 4 5 6; do

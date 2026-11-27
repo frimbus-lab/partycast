@@ -13,7 +13,7 @@ use ts_rs::TS;
 pub struct Discovery {
     pub protocol: ProtocolRange,
     pub server: ServerInfo,
-    /// Present when the server offers voice, video and screen sharing.
+    /// Present when the server offers voice; `media.features` lists what.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub media: Option<MediaInfo>,
@@ -58,6 +58,30 @@ pub struct MediaInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub livekit_url: Option<String>,
+    /// The media features the server offers. Absent from servers that
+    /// predate it, which offer none: clients show chat only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub features: Option<Vec<MediaFeature>>,
+}
+
+/// A media feature a host may turn on (`docs/spec/voice.md` §6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MediaFeature {
+    /// Voice channels and microphones.
+    Voice,
+    /// Cameras in voice channels.
+    Camera,
+    /// Screen sharing, with its audio, in voice channels.
+    ScreenShare,
+    /// A feature added by a newer server. Clients ignore it.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

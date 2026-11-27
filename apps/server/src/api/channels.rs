@@ -11,12 +11,14 @@ use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use super::{ApiError, ApiJson, ApiPath, Authenticated, Id};
+use super::{ApiError, ApiJson, ApiPath, Authenticated, ErrorBody, Id};
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
+use crate::media::MediaFeatures;
 use crate::openapi::{Forbidden, InvalidChannelName, NotFound, RateLimited};
 use crate::permissions::Permission;
+use crate::realtime::Hub;
 use crate::text;
 use crate::{audit, channels};
 
@@ -46,7 +48,7 @@ async fn list(
     Ok(Json(list))
 }
 
-/// Creates a text channel, placed last. Needs admin.
+/// Creates a text or voice channel, placed last. Needs admin.
 #[utoipa::path(
     post, path = "/channels",
     operation_id = "createChannel", tag = "channels",
@@ -55,7 +57,9 @@ async fn list(
     responses(
         (status = 201, body = Channel),
         (status = 400, response = InvalidChannelName),
-        (status = 403, response = Forbidden),
+        (status = 403, body = ErrorBody, description = "The member's role does not allow \
+            this (`forbidden`), or a voice channel is asked for and the server offers no \
+            voice (`feature_disabled`)"),
         (status = 429, response = RateLimited),
     ),
 )]
@@ -67,7 +71,7 @@ async fn create(
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let actor = session.member.id;
     session.require(Permission::ManageChannels)?;
-    let name = new_channel_name(&request)?;
+    let name = new_channel_name(&request, state.features)?;
     let now = unix_time();
     let channel = state
         .write(move |connection, hub| {
@@ -142,7 +146,8 @@ async fn update(
     Ok(Json(channel))
 }
 
-/// Deletes a channel and its messages. Needs admin.
+/// Deletes a channel and its messages. Needs admin. Everyone in a voice
+/// channel is disconnected.
 #[utoipa::path(
     delete, path = "/channels/{id}",
     operation_id = "deleteChannel", tag = "channels",
@@ -164,33 +169,48 @@ async fn remove(
     let actor = session.member.id;
     let now = unix_time();
     session.require(Permission::ManageChannels)?;
-    state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            let channel = channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
-            channels::delete(&transaction, id)?;
-            record(
-                &transaction,
-                actor,
-                AuditAction::ChannelDeleted,
-                &channel,
-                now,
-            )?;
-            transaction.commit()?;
-            hub.broadcast(|seq| ServerFrame::ChannelDeleted {
-                seq,
-                channel_id: id,
-            });
-            Ok(())
-        })
+    let kind = state
+        .write(move |connection, hub| delete(connection, hub, id, (actor, now)))
         .await?;
+    if let Some(voice) = state.voice.as_ref().filter(|_| kind == ChannelKind::Voice) {
+        voice.close(id);
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The normalized name of a channel to create, if it can be created.
-fn new_channel_name(request: &CreateChannel) -> Result<String, ApiError> {
-    if request.kind == ChannelKind::Unknown {
-        return Err(ApiError::bad_request("unsupported channel kind"));
+/// Deletes a channel, empties its voice state and announces it. Returns the
+/// channel's kind.
+fn delete(
+    connection: &mut Connection,
+    hub: &Hub,
+    id: u64,
+    (actor, now): (u64, i64),
+) -> Result<ChannelKind, ApiError> {
+    let transaction = connection.transaction()?;
+    let channel = channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+    channels::delete(&transaction, id)?;
+    record(
+        &transaction,
+        actor,
+        AuditAction::ChannelDeleted,
+        &channel,
+        now,
+    )?;
+    transaction.commit()?;
+    hub.voice(|voice| voice.close(id, tokio::time::Instant::now()));
+    hub.broadcast(|seq| ServerFrame::ChannelDeleted {
+        seq,
+        channel_id: id,
+    });
+    Ok(channel.kind)
+}
+
+/// The normalized name of a channel to create, if this server can create it.
+fn new_channel_name(request: &CreateChannel, features: MediaFeatures) -> Result<String, ApiError> {
+    match request.kind {
+        ChannelKind::Unknown => return Err(ApiError::bad_request("unsupported channel kind")),
+        ChannelKind::Voice if !features.voice => return Err(ApiError::feature_disabled("voice")),
+        ChannelKind::Text | ChannelKind::Voice => {}
     }
     text::normalize_name(&request.name).ok_or_else(ApiError::invalid_channel_name)
 }

@@ -35,8 +35,9 @@ use crate::http::{self, AppState};
         (name = "invitations", description = "The page an invitation link opens in a browser"),
         (name = "auth", description = "Sign-in, joining and sessions"),
         (name = "community", description = "Members, invitations and the audit log"),
-        (name = "channels", description = "Text channels and read state"),
+        (name = "channels", description = "Channels and read state"),
         (name = "messages", description = "Messages and reactions"),
+        (name = "voice", description = "Joining voice channels"),
         (name = "realtime", description = "The event stream"),
     ),
     components(responses(
@@ -48,6 +49,7 @@ use crate::http::{self, AppState};
         Internal,
         InvalidChannelName,
         InvalidMessage,
+        FeatureDisabled,
     )),
 )]
 struct Document;
@@ -86,6 +88,10 @@ pub struct InvalidChannelName(pub ErrorBody);
 /// malformed (`bad_request`).
 #[derive(Debug, ToResponse)]
 pub struct InvalidMessage(pub ErrorBody);
+
+/// The host turned off the media feature this needs (`feature_disabled`).
+#[derive(Debug, ToResponse)]
+pub struct FeatureDisabled(pub ErrorBody);
 
 /// The OpenAPI document for every protocol endpoint.
 pub fn document() -> OpenApi {

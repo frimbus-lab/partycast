@@ -8,7 +8,7 @@
 # and lints it. Changing this file, ci.yml or mise.toml selects every job.
 set -euo pipefail
 
-jobs=(test smoke api image desktop desktop_server)
+jobs=(test smoke api image livekit desktop desktop_server)
 declare -A selected=()
 
 want() {
@@ -25,9 +25,9 @@ classify() {
     # openapi.json drives the TypeScript factories; the vectors feed the Rust,
     # TypeScript and Electron suites.
     docs/spec/*) want test api desktop ;;
-    crates/protocol/*) want test smoke api image desktop desktop_server ;;
+    crates/protocol/*) want test smoke api image livekit desktop desktop_server ;;
     apps/server/* | crates/* | Cargo.toml | Cargo.lock | .cargo/* | .config/*)
-      want test smoke api image desktop_server ;;
+      want test smoke api image livekit desktop_server ;;
     apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
       want test desktop desktop_server ;;
     deploy/docker/* | .dockerignore | scripts/test-image.sh) want image ;;

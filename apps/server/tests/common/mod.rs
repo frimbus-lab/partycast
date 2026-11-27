@@ -5,7 +5,9 @@
 
 pub mod archive;
 mod factories;
+pub mod media;
 pub mod realtime;
+pub mod voice;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -19,10 +21,12 @@ use partycast_identity::{
     encode_signature, sign_member_auth, verify_server_proof,
 };
 use partycast_protocol::{AccessMode, Role};
-use partycast_server::config::BackupConfig;
+use partycast_server::config::{BackupConfig, Secret, Unparsed};
 use partycast_server::db::Database;
 use partycast_server::http::AppState;
 use partycast_server::invitations::NewInvitation;
+use partycast_server::livekit::{Credentials, LiveKit};
+use partycast_server::media::MediaConfig;
 use partycast_server::{Config, http, keys};
 use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
 use serde_json::{Value, json};
@@ -37,18 +41,49 @@ pub fn config(data_dir: &Path) -> Config {
         data_dir: data_dir.to_path_buf(),
         backup: BackupConfig::default(),
         server_name: "Os Amigos".into(),
-        livekit: None,
+        media: MediaConfig::default(),
+        livekit: Unparsed::default(),
         access: vec![AccessMode::Invite],
         client_ip_header: None,
         download_url: None,
     }
 }
 
-/// A server on `data_dir`, with media proxied to `livekit_url` if given.
-pub fn state(data_dir: &Path, livekit_url: Option<String>) -> http::AppState {
+/// A server on `data_dir`, with every media feature on `livekit` if given.
+pub fn state(data_dir: &Path, livekit: Option<&LiveKit>) -> http::AppState {
+    let media = MediaConfig {
+        voice: livekit.is_some(),
+        ..MediaConfig::default()
+    };
+    state_with(data_dir, livekit, media)
+}
+
+/// A server on `data_dir` offering what `media` turns on, on `livekit`.
+pub fn state_with(data_dir: &Path, livekit: Option<&LiveKit>, media: MediaConfig) -> AppState {
     let key = keys::load_or_create(data_dir).unwrap();
     let db = Database::open(data_dir).unwrap();
-    http::AppState::new(&config(data_dir), key, db, livekit_url)
+    let config = Config {
+        media,
+        ..config(data_dir)
+    };
+    http::AppState::new(&config, key, db, livekit)
+}
+
+/// Throwaway credentials named `key`, for tests only.
+pub fn credentials(key: &str) -> Credentials {
+    Credentials {
+        key: key.into(),
+        secret: Secret::new(format!("{key}-throwaway-test-secret-0123456789")),
+    }
+}
+
+/// LiveKit at `url`, with API key `key` that also signs webhooks.
+pub fn livekit(url: String, key: &str) -> LiveKit {
+    LiveKit {
+        url,
+        api: credentials(key),
+        webhook: credentials(key),
+    }
 }
 
 pub type Response = (StatusCode, Value);
@@ -62,10 +97,30 @@ pub struct Server {
 
 impl Server {
     pub fn new() -> Self {
+        Self::with_media(None)
+    }
+
+    /// A server with every media feature on `livekit` if given.
+    pub fn with_media(livekit: Option<&LiveKit>) -> Self {
+        let media = MediaConfig {
+            voice: livekit.is_some(),
+            ..MediaConfig::default()
+        };
+        Self::with_features(livekit, media)
+    }
+
+    /// A server offering what `media` turns on, on `livekit`.
+    pub fn with_features(livekit: Option<&LiveKit>, media: MediaConfig) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let state = state(dir.path(), None);
+        let state = state_with(dir.path(), livekit, media);
         let runner = Mutex::new(factory_runner());
         Self { dir, state, runner }
+    }
+
+    /// The same server restarted on its data with other media settings.
+    pub fn restarted(self, livekit: Option<&LiveKit>, media: MediaConfig) -> Self {
+        let state = state_with(self.dir.path(), livekit, media);
+        Self { state, ..self }
     }
 
     /// Creates an invitation the way `partycast-server invite create` does

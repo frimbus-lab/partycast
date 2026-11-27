@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Channel, Member, Message, ReadState};
+use crate::{Channel, Member, Message, ReadState, VoiceState};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -34,6 +34,10 @@ pub enum ClientFrame {
     /// Asks for a `pong` with the same `nonce`, to measure the round trip and
     /// to check that the connection is alive. Send at most one per second.
     Ping { nonce: u32 },
+    /// The member's own microphone and speaker switches, sent on joining a
+    /// voice channel, on every change, and after a `ready` that did not
+    /// resume.
+    Voice { self_mute: bool, self_deaf: bool },
     /// A frame type added by a newer client. Servers ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -123,6 +127,11 @@ pub enum ServerFrame {
         /// continue its `seq`.
         cursor: Cursor,
         resumed: bool,
+        /// Everyone in a voice channel. Absent from servers without media or
+        /// that predate voice.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        voice: Option<Vec<VoiceState>>,
     },
     MessageCreated {
         #[ts(type = "number")]
@@ -199,6 +208,27 @@ pub enum ServerFrame {
     /// The answer to `ping`, sent after every frame queued before it. Not an
     /// event: it carries no `seq` and is never replayed.
     Pong { nonce: u32 },
+    /// A member entered a voice channel, leaving any other one.
+    VoiceJoined {
+        #[ts(type = "number")]
+        seq: u64,
+        voice_state: VoiceState,
+    },
+    /// A member's voice state changed within the same channel.
+    VoiceUpdated {
+        #[ts(type = "number")]
+        seq: u64,
+        voice_state: VoiceState,
+    },
+    /// A member left a voice channel.
+    VoiceLeft {
+        #[ts(type = "number")]
+        seq: u64,
+        #[ts(type = "number")]
+        member_id: u64,
+        #[ts(type = "number")]
+        channel_id: u64,
+    },
     /// A frame type added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -274,7 +304,7 @@ mod tests {
     #[test]
     fn unknown_frames_from_newer_servers_parse() {
         let frame: ServerFrame =
-            serde_json::from_str(r#"{ "type": "voiceJoined", "seq": 1 }"#).unwrap();
+            serde_json::from_str(r#"{ "type": "stageOpened", "seq": 1 }"#).unwrap();
         assert_eq!(frame, ServerFrame::Unknown);
     }
 }

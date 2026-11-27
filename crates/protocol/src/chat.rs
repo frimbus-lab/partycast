@@ -28,6 +28,9 @@ pub struct Channel {
 #[ts(export)]
 pub enum ChannelKind {
     Text,
+    /// A LiveKit room members talk, share screens and use cameras in. It
+    /// holds no messages (`docs/spec/voice.md`).
+    Voice,
     /// A kind added by a newer server. Clients hide such channels.
     #[serde(other)]
     #[ts(skip)]

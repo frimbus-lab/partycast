@@ -159,6 +159,11 @@ cargo llvm-cov nextest --locked --workspace \
   --fail-under-lines {{vars.rust_line_coverage_floor}}
 '''
 
+# Docker pulls the LiveKit images pinned in apps/server/tests/common/media.rs.
+[tasks."test:livekit"]
+description = "Run the voice tests against a real LiveKit in containers (Linux, needs Docker)"
+run = "cargo nextest run --locked -p partycast-server -E 'binary(livekit)' --run-ignored only"
+
 [tasks."test:api"]
 description = "Fuzz every documented endpoint of a release server with Schemathesis (Linux, macOS)"
 run = "scripts/api-contract.sh"
@@ -201,6 +206,31 @@ run = [
 [tasks."server:dev"]
 description = "Run partycast-server with a local development data directory"
 run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/partycast.toml"
+
+# A standalone LiveKit for `server:dev-external`, the external mode hosts
+# deploy. Keep it running while restarting the server to see voice state
+# rebuilt from LiveKit. The key and secret are throwaways for loopback only.
+[tasks."livekit:dev"]
+description = "Run a standalone LiveKit on loopback for server:dev-external (macOS: brew install livekit)"
+env = { LIVEKIT_CONFIG = """
+port: 17890
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 17891
+  udp_port: 17892
+  node_ip: 127.0.0.1
+  use_external_ip: false
+keys:
+  partycast-dev: partycast-dev-throwaway-loopback-only
+webhook:
+  api_key: partycast-dev
+  urls: ["http://127.0.0.1:8480/livekit/webhook"]
+""" }
+run = "livekit-server"
+
+[tasks."server:dev-external"]
+description = "Run partycast-server against `mise run livekit:dev`, in external mode"
+run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/partycast-external.toml"
 
 [tasks.smoke]
 description = "Run a release server, drive join, chat and reconnect against it, and check its idle memory (Linux)"

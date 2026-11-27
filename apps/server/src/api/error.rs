@@ -115,6 +115,15 @@ impl ApiError {
         )
     }
 
+    /// The host turned off the media feature this needs.
+    pub fn feature_disabled(feature: &'static str) -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::FeatureDisabled,
+            format!("this server does not offer {feature}"),
+        )
+    }
+
     /// The client is over a rate limit and may retry after `wait`.
     pub fn rate_limited(wait: Duration) -> Self {
         let mut error = Self::new(

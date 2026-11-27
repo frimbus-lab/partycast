@@ -18,31 +18,35 @@ MUST be `hello`.
 
 **Client to server:**
 
-| `type`   | Fields             | Meaning                                                                            |
-| -------- | ------------------ | ---------------------------------------------------------------------------------- |
-| `hello`  | `token`, `resume`? | MUST be the first frame, within 10 seconds of connecting                           |
-| `typing` | `channelId`        | The member is typing; the server relays at most one every 3 seconds per connection |
-| `status` | `status`           | This connection's status, `online` or `idle` (§4)                                  |
-| `ping`   | `nonce`            | Asks for a `pong` with the same `nonce` (§5)                                       |
+| `type`   | Fields                 | Meaning                                                                            |
+| -------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| `hello`  | `token`, `resume`?     | MUST be the first frame, within 10 seconds of connecting                           |
+| `typing` | `channelId`            | The member is typing; the server relays at most one every 3 seconds per connection |
+| `status` | `status`               | This connection's status, `online` or `idle` (§4)                                  |
+| `voice`  | `selfMute`, `selfDeaf` | The member's voice switches ([`voice.md`](voice.md) §3)                            |
+| `ping`   | `nonce`                | Asks for a `pong` with the same `nonce` (§5)                                       |
 
 **Server to client:** `ready` first, then events. Every event carries `seq`.
 `pong` is not an event: it carries no `seq` and is never replayed.
 
-| `type`                             | Fields                                               |
-| ---------------------------------- | ---------------------------------------------------- |
-| `ready`                            | `member`, `online`, `presences`, `cursor`, `resumed` |
-| `messageCreated`, `messageUpdated` | `message`                                            |
-| `messageDeleted`                   | `channelId`, `messageId`                             |
-| `channelCreated`, `channelUpdated` | `channel`                                            |
-| `channelDeleted`                   | `channelId`                                          |
-| `memberJoined`, `memberUpdated`    | `member`                                             |
-| `presence`                         | `memberId`, `online`, `status`                       |
-| `typing`                           | `channelId`, `memberId`                              |
-| `readStateUpdated`                 | `readState`, sent only to its member                 |
-| `pong`                             | `nonce`, the answer to a `ping` (§5)                 |
+| `type`                             | Fields                                                        |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `ready`                            | `member`, `online`, `presences`, `cursor`, `resumed`, `voice` |
+| `messageCreated`, `messageUpdated` | `message`                                                     |
+| `messageDeleted`                   | `channelId`, `messageId`                                      |
+| `channelCreated`, `channelUpdated` | `channel`                                                     |
+| `channelDeleted`                   | `channelId`                                                   |
+| `memberJoined`, `memberUpdated`    | `member`                                                      |
+| `presence`                         | `memberId`, `online`, `status`                                |
+| `typing`                           | `channelId`, `memberId`                                       |
+| `readStateUpdated`                 | `readState`, sent only to its member                          |
+| `voiceJoined`, `voiceUpdated`      | `voiceState` ([`voice.md`](voice.md) §3)                      |
+| `voiceLeft`                        | `memberId`, `channelId`                                       |
+| `pong`                             | `nonce`, the answer to a `ping` (§5)                          |
 
 `messageUpdated` carries the whole message after an edit or a reaction
-change.
+change. `ready.voice` lists everyone in a voice channel; it is absent from
+servers without voice.
 
 ## 2. Resuming
 

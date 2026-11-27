@@ -6,7 +6,9 @@ use std::time::Duration;
 use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
 use axum::response::{IntoResponse, Response};
-use partycast_protocol::{ClientFrame, ClientStatus, Cursor, Member, ServerFrame, close};
+use partycast_protocol::{
+    ChannelKind, ClientFrame, ClientStatus, Cursor, Member, ServerFrame, close,
+};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until, timeout};
@@ -14,11 +16,12 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::hub::{Event, Hub, Subscription};
-use super::presence::StatusThrottle;
+use super::presence::{StatusThrottle, Throttle};
 use crate::api::ClientIp;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
+use crate::voice::state::Switches;
 use crate::{channels, sessions};
 
 /// How long a new connection may take to send `hello`.
@@ -30,6 +33,8 @@ const HEARTBEAT: Duration = Duration::from_secs(30);
 const SILENCE: Duration = Duration::from_secs(75);
 /// A client that cannot take a frame for this long has stopped reading.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+/// Voice switch changes closer together than this wait.
+const SWITCH_INTERVAL: Duration = Duration::from_secs(1);
 /// Typing frames closer together than this are ignored.
 const TYPING_INTERVAL: Duration = Duration::from_secs(3);
 /// Client frames are small; anything larger is abuse.
@@ -142,6 +147,7 @@ async fn serve(
         heard_at: Instant::now(),
         typed_at: None,
         status: StatusThrottle::default(),
+        switches: Throttle::new(SWITCH_INTERVAL),
     };
     loop {
         // In this order, so a `pong` never overtakes an event queued before its `ping`.
@@ -153,6 +159,7 @@ async fn serve(
             event = receiver.recv() => forward(socket, member_id, event).await?,
             frame = socket.recv() => answer(socket, client.receive(frame).await?).await?,
             () = until(client.status.due()) => client.report_due(),
+            () = until(client.switches.due()) => client.switch(None),
             _ = heartbeat.tick() => client.beat(socket).await?,
         }
     }
@@ -186,6 +193,7 @@ async fn greet(
         resumed,
         cursor,
         presences,
+        voice,
         ..
     } = subscription;
     let ready = ServerFrame::Ready {
@@ -197,6 +205,7 @@ async fn greet(
         presences: Some(presences),
         cursor,
         resumed,
+        voice,
     };
     send(socket, &ready).await?;
     for event in replay {
@@ -234,6 +243,7 @@ struct Peer<'a> {
     heard_at: Instant,
     typed_at: Option<Instant>,
     status: StatusThrottle,
+    switches: Throttle<Switches>,
 }
 
 impl Peer<'_> {
@@ -247,24 +257,31 @@ impl Peer<'_> {
         };
         self.heard_at = Instant::now();
         match frame {
-            WsMessage::Text(text) => match serde_json::from_str(&text) {
-                Ok(ClientFrame::Typing { channel_id }) => {
-                    self.typing(channel_id).await;
-                    Ok(None)
-                }
-                Ok(ClientFrame::Status { status }) => {
-                    self.report(status);
-                    Ok(None)
-                }
-                Ok(ClientFrame::Ping { nonce }) => Ok(Some(ServerFrame::Pong { nonce })),
-                Ok(ClientFrame::Unknown) => Ok(None),
-                Ok(ClientFrame::Hello { .. }) | Err(_) => {
-                    Err(Some((close::PROTOCOL, "unexpected frame")))
-                }
-            },
+            WsMessage::Text(text) => self.frame(&text).await,
             WsMessage::Close(_) => Err(None),
             WsMessage::Binary(_) | WsMessage::Ping(_) | WsMessage::Pong(_) => Ok(None),
         }
+    }
+
+    /// Acts on a text frame after `hello`; returns the answer to send, if any.
+    async fn frame(&mut self, text: &str) -> Result<Option<ServerFrame>, End> {
+        match serde_json::from_str(text) {
+            Ok(ClientFrame::Typing { channel_id }) => self.typing(channel_id).await,
+            Ok(ClientFrame::Status { status }) => self.report(status),
+            Ok(ClientFrame::Voice {
+                self_mute,
+                self_deaf,
+            }) => self.switch(Some(Switches {
+                self_mute,
+                self_deaf,
+            })),
+            Ok(ClientFrame::Ping { nonce }) => return Ok(Some(ServerFrame::Pong { nonce })),
+            Ok(ClientFrame::Unknown) => {}
+            Ok(ClientFrame::Hello { .. }) | Err(_) => {
+                return Err(Some((close::PROTOCOL, "unexpected frame")));
+            }
+        }
+        Ok(None)
     }
 
     async fn typing(&mut self, channel_id: u64) {
@@ -281,7 +298,8 @@ impl Peer<'_> {
         let _ = self
             .state
             .write(move |connection, hub| {
-                if channels::get(connection, channel_id)?.is_some() {
+                let channel = channels::get(connection, channel_id)?;
+                if channel.is_some_and(|channel| channel.kind == ChannelKind::Text) {
                     hub.flash(|seq| ServerFrame::Typing {
                         seq,
                         channel_id,
@@ -312,6 +330,22 @@ impl Peer<'_> {
             self.state
                 .hub
                 .report(self.member_id, self.connection, status);
+        }
+    }
+
+    /// Applies reported voice switches now or once the throttle allows;
+    /// `None` applies the ones waiting for it.
+    fn switch(&mut self, report: Option<Switches>) {
+        let now = Instant::now();
+        let due = match report {
+            Some(switches) => self.switches.report(switches, now),
+            None => self.switches.take_due(now),
+        };
+        if let Some(switches) = due {
+            let member_id = self.member_id;
+            self.state
+                .hub
+                .voice(|voice| voice.report(member_id, switches));
         }
     }
 

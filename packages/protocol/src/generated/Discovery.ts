@@ -12,7 +12,7 @@ import type { ServerInfo } from "./ServerInfo";
  */
 export type Discovery = { protocol: ProtocolRange, server: ServerInfo, 
 /**
- * Present when the server offers voice, video and screen sharing.
+ * Present when the server offers voice; `media.features` lists what.
  */
 media?: MediaInfo, 
 /**

@@ -38,6 +38,7 @@ impl Server {
             server: self,
             admin,
             name: None,
+            kind: ChannelKind::Text,
         }
     }
 
@@ -115,6 +116,7 @@ pub struct NewChannel<'a> {
     server: &'a Server,
     admin: &'a Client,
     name: Option<String>,
+    kind: ChannelKind,
 }
 
 impl NewChannel<'_> {
@@ -123,12 +125,17 @@ impl NewChannel<'_> {
         self
     }
 
+    pub fn voice(mut self) -> Self {
+        self.kind = ChannelKind::Voice;
+        self
+    }
+
     pub async fn create(self) -> Channel {
         let server = self.server;
         let name = self
             .name
             .unwrap_or_else(|| server.generate(arbitrary::channel_name()));
-        let body = json!({ "name": name, "kind": ChannelKind::Text });
+        let body = json!({ "name": name, "kind": self.kind });
         let request = (Method::POST, "/channels");
         server
             .expect(self.admin, request, body, StatusCode::CREATED)

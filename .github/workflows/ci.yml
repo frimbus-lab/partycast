@@ -40,6 +40,7 @@ jobs:
       smoke: ${{ steps.filter.outputs.smoke }}
       api: ${{ steps.filter.outputs.api }}
       image: ${{ steps.filter.outputs.image }}
+      livekit: ${{ steps.filter.outputs.livekit }}
       desktop: ${{ steps.filter.outputs.desktop }}
       desktop_server: ${{ steps.filter.outputs.desktop_server }}
     steps:
@@ -125,6 +126,25 @@ jobs:
       # Builds deploy/docker/Dockerfile without a registry or BuildKit cache
       # export, and drives a hardened container of it with the protocol client.
       - run: mise run test:image
+
+  livekit:
+    name: LiveKit (Linux)
+    needs: changes
+    if: needs.changes.outputs.livekit == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust aqua:nextest-rs/nextest/cargo-nextest
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The runner's Docker starts LiveKit and its CLI, pinned by digest in
+      # apps/server/tests/common/media.rs, with two servers sharing LiveKit.
+      - run: mise run test:livekit
 
   api:
     name: API contract (Linux)
@@ -234,7 +254,18 @@ jobs:
     name: All green
     if: always()
     needs:
-      [changes, check, smoke, image, api, desktop, desktop-server, windows-test, windows-desktop]
+      [
+        changes,
+        check,
+        smoke,
+        image,
+        livekit,
+        api,
+        desktop,
+        desktop-server,
+        windows-test,
+        windows-desktop,
+      ]
     runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:

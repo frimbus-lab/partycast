@@ -165,6 +165,8 @@ pub enum ErrorCode {
     ReactionLimit,
     /// Too many requests; retry after the `Retry-After` header's seconds.
     RateLimited,
+    /// The host turned off the media feature this needs.
+    FeatureDisabled,
     /// The server is overloaded; retry later.
     Busy,
     NotFound,

@@ -144,6 +144,7 @@ fn query_read_states(
 
 const fn kind_name(kind: ChannelKind) -> &'static str {
     match kind {
+        ChannelKind::Voice => "voice",
         ChannelKind::Text | ChannelKind::Unknown => "text",
     }
 }
@@ -153,10 +154,10 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Channel> {
     Ok(Channel {
         id: row.get(0)?,
         name: row.get(1)?,
-        kind: if kind == "text" {
-            ChannelKind::Text
-        } else {
-            ChannelKind::Unknown
+        kind: match kind.as_str() {
+            "text" => ChannelKind::Text,
+            "voice" => ChannelKind::Voice,
+            _ => ChannelKind::Unknown,
         },
         position: row.get(3)?,
         last_message_id: row.get(4)?,

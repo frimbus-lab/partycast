@@ -16,6 +16,8 @@ clap.workspace = true
 data-encoding.workspace = true
 figment.workspace = true
 getrandom.workspace = true
+hmac.workspace = true
+http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 partycast-identity.workspace = true
@@ -46,6 +48,7 @@ partycast-protocol = { workspace = true, features = ["arbitrary", "openapi"] }
 proptest.workspace = true
 regex.workspace = true
 rstest.workspace = true
+testcontainers.workspace = true
 tokio-tungstenite.workspace = true
 tower.workspace = true
 
