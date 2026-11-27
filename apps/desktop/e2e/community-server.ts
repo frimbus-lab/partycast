@@ -8,7 +8,14 @@ import type { Duplex } from 'node:stream';
 
 import { adminRoutes } from './community-admin';
 import { historyPage } from './community-messages';
-import { type Route, reply, replyEmpty, startTestServer, type TestServer } from './test-server';
+import {
+  PROXY_DOWN_PAGE,
+  type Route,
+  reply,
+  replyEmpty,
+  startTestServer,
+  type TestServer,
+} from './test-server';
 import { acceptWebSocket, type TestSocket } from './websocket';
 
 /** 2026-01-15, so member dates are stable. */
@@ -139,14 +146,24 @@ function matchChannelRoute(url: URL, method: string): Route | undefined {
   };
 }
 
-/** Answers each realtime `hello` with `ready`; returns the open sockets and their peers. */
+/**
+ * Answers each realtime `hello` with `ready` and each `ping` with `pong`, or refuses the
+ * upgrade with a proxy's 502 while the server is down; returns the open sockets and peers.
+ */
 function acceptRealtime(server: TestServer) {
   const upgraded = new Set<Duplex>();
   const peers = new Set<TestSocket>();
   server.http.on('upgrade', (request, socket) => {
+    if (server.isDown()) {
+      socket.end(`HTTP/1.1 502 Bad Gateway\r\ncontent-type: text/html\r\n\r\n${PROXY_DOWN_PAGE}`);
+      return;
+    }
     upgraded.add(socket);
     const peer = acceptWebSocket(request, socket, (text, client) => {
-      if ((JSON.parse(text) as { type?: string }).type === 'hello') {
+      const frame = JSON.parse(text) as { type?: string; nonce?: number };
+      if (frame.type === 'ping') {
+        client.send(JSON.stringify({ type: 'pong', nonce: frame.nonce }));
+      } else if (frame.type === 'hello') {
         const cursor = { epoch: 'fixture', seq: 0 };
         const { me: member, online, presences } = COMMUNITY;
         const ready = { type: 'ready', member, online, presences, cursor, resumed: false };

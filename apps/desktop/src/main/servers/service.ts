@@ -4,7 +4,13 @@
 // joining needs a user action the main process can attribute: a link the operating
 // system delivered, or the user's answer to a native confirmation.
 
-import type { InvitationPreview, Result, ServerSession, ServerSummary } from '../../shared/servers';
+import type {
+  InvitationPreview,
+  Result,
+  ServerProbe,
+  ServerSession,
+  ServerSummary,
+} from '../../shared/servers';
 import type { Confirmations } from './confirmations';
 import { formatInvitation, type Invitation, parseInvitation } from './invitation';
 import type { ServerNetwork } from './network';
@@ -111,6 +117,20 @@ export class ServerService {
     }
     const signedIn = await signIn(this.options.network, entry, this.options.sign);
     return signedIn.ok ? { ok: true, value: session(entry, signedIn.value) } : signedIn;
+  }
+
+  /**
+   * What a joined server's discovery document says now, checked against its pin: the
+   * renderer asks after a failed reconnect, to tell a server that is down behind its proxy
+   * from one that cannot be reached, and for its versions.
+   */
+  async probe(origin: string): Promise<Result<ServerProbe>> {
+    const entry = this.options.registry.get(origin);
+    if (!entry) {
+      return failure('not_joined');
+    }
+    const server = await discover(this.options.network, entry);
+    return server.ok ? { ok: true, value: server.value.probe } : server;
   }
 
   /** Removes a joined server and its pin once the user confirms, and blocks it again. */

@@ -8,6 +8,7 @@ import { createTranslator, LOCALES } from './translate';
 /** Every reason, as a value; the `Record` types stop compiling when one is added. */
 const connection: Record<ConnectionFailure, true> = {
   unreachable: true,
+  server_down: true,
   not_partycast: true,
   fingerprint_mismatch: true,
   proof_invalid: true,

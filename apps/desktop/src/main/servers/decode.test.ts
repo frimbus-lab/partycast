@@ -24,9 +24,18 @@ describe('decodeDiscovery', () => {
           key: body.server.key,
           fingerprint: body.server.fingerprint,
         },
+        softwareVersion: body.server.softwareVersion.slice(0, 64),
       });
     },
   );
+
+  it('reads a missing software version as empty, and cuts a long one short', () => {
+    const body = build('Discovery');
+    const { softwareVersion: _, ...server } = body.server;
+    expect(decodeDiscovery({ ...body, server })?.softwareVersion).toBe('');
+    const long = { ...body, server: { ...body.server, softwareVersion: 'v'.repeat(100) } };
+    expect(decodeDiscovery(long)?.softwareVersion).toHaveLength(64);
+  });
 
   test.prop([arbitrary('Discovery'), fc.constantFrom('name', 'key', 'fingerprint'), notString])(
     'refuses a server field that is not a string',

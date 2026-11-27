@@ -129,7 +129,7 @@ describe('RestClient', () => {
     expect(await unknown.client.get('/me')).toEqual({ ok: false, reason: 'internal' });
     expect(await setup([response(502, '<html>')]).client.get('/me')).toEqual({
       ok: false,
-      reason: 'unexpected',
+      reason: 'server_down',
     });
     expect(await setup([response(500, '')]).client.get('/me')).toEqual({
       ok: false,
@@ -141,6 +141,36 @@ describe('RestClient', () => {
       ok: false,
       reason: 'forbidden',
     });
+  });
+});
+
+describe('RestClient behind a proxy, and with a deadline', () => {
+  test.prop([fc.constantFrom(502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530)])(
+    'reads a proxy page, or an empty answer, saying the server is down as server_down',
+    async (status) => {
+      const html = '<!DOCTYPE html><title>Bad gateway</title>';
+      expect(await setup([response(status, html)]).client.get('/me')).toEqual({
+        ok: false,
+        reason: 'server_down',
+      });
+      expect(await setup([response(status, '')]).client.get('/me')).toMatchObject({
+        reason: 'server_down',
+      });
+    },
+  );
+
+  it('still reads the server’s own 503 busy as busy', async () => {
+    const busy = response(503, build('ApiError', { error: 'busy' }));
+    expect(await setup([busy]).client.get('/me')).toEqual({ ok: false, reason: 'busy' });
+  });
+
+  it('gives up on a request with a deadline as unreachable', async () => {
+    const { client, requests } = setup([]);
+    const result = await client.request('POST', '/x', { a: 1 }, { timeoutMs: 5 });
+    expect(result).toEqual({ ok: false, reason: 'unreachable' });
+    expect(requests[0]?.[1].signal).toBeInstanceOf(AbortSignal);
+    await client.get('/me');
+    expect(requests[1]?.[1].signal).toBeUndefined();
   });
 });
 

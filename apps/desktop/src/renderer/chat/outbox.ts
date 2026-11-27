@@ -4,13 +4,19 @@
 // each id once. Each delivery that arrives first is remembered until the other comes, so
 // the second never replaces a copy that belongs to another message.
 //
+// A message written without a connection is queued, and goes out once the connection is
+// back; one whose request could not reach the server is queued again. Queued messages
+// of a channel go out one at a time, in order (`outboxes.ts`).
+//
 // HTTP names the copy exactly. An echo (the member's own message in this channel) names it
 // only by content, so the rule is: the copies that match it are those with the same
-// content, sending or failed, written within `ECHO_WINDOW_SECONDS` of the message. One
-// match is replaced. Of several, the oldest is replaced when all have failed; otherwise
-// the copies wait for their HTTP answers. A failed copy is matched because its answer may
-// have been lost after the server created the message: replacing it means a retry cannot
-// send the message twice.
+// content, already sent at least once, whose latest request went out within
+// `ECHO_WINDOW_SECONDS` of the message (a message queued offline for an hour is still
+// matched by the echo of the request that delivered it). One match is replaced. Of several, the oldest is replaced when none is waiting
+// for an answer; otherwise the copies wait for their HTTP answers. A failed or requeued
+// copy is matched because its answer may have been lost after the server created the
+// message: replacing it means a retry cannot send the message twice. A copy never sent
+// is never matched, so the same words from another device cannot swallow it.
 
 import type { Message } from '@partycast/protocol';
 
@@ -25,7 +31,12 @@ export interface PendingMessage {
   readonly content: string;
   /** Unix seconds, when the member pressed Enter. */
   readonly createdAt: number;
-  readonly state: 'sending' | 'failed';
+  /** `queued` waits for the connection; `sending` waits for the server's answer. */
+  readonly state: 'queued' | 'sending' | 'failed';
+  /** Unix seconds, when its latest request went out; the server's time is near it. */
+  readonly sentAt?: number;
+  /** Requests made for it so far. */
+  readonly attempts: number;
   readonly failure?: ServerFailure;
 }
 
@@ -52,7 +63,8 @@ export function queued(outbox: Outbox, content: string, localId: string, now: nu
     localId,
     content,
     createdAt: Math.floor(now / 1000),
-    state: 'sending',
+    state: 'queued',
+    attempts: 0,
   };
   return { ...outbox, pending: [...outbox.pending, item] };
 }
@@ -71,7 +83,7 @@ export function echoed(outbox: Outbox, message: Message, me: number | undefined)
     // Sent from another device, or long ago.
     return outbox;
   }
-  if (matches.length === 1 || matches.every((pending) => pending.state === 'failed')) {
+  if (matches.length === 1 || matches.every((pending) => pending.state !== 'sending')) {
     return withoutItem(outbox, match.localId);
   }
   return { ...outbox, awaitingHttp: new Set(outbox.awaitingHttp).add(message.id) };
@@ -79,8 +91,9 @@ export function echoed(outbox: Outbox, message: Message, me: number | undefined)
 
 function matchesEcho(pending: PendingMessage, message: Message): boolean {
   return (
+    pending.attempts > 0 &&
     pending.content === message.content &&
-    Math.abs(pending.createdAt - message.createdAt) <= ECHO_WINDOW_SECONDS
+    Math.abs((pending.sentAt ?? pending.createdAt) - message.createdAt) <= ECHO_WINDOW_SECONDS
   );
 }
 
@@ -109,8 +122,27 @@ export function isRetriable(failure: ServerFailure | undefined): boolean {
   return failure === undefined || !REFUSALS.has(failure.reason);
 }
 
+/** Back in the queue: retried by the member, or its request could not reach the server. */
 export function retrying(outbox: Outbox, localId: string): Outbox {
-  return mapItem(outbox, localId, ({ failure: _, ...rest }) => ({ ...rest, state: 'sending' }));
+  return mapItem(outbox, localId, ({ failure: _, ...rest }) => ({ ...rest, state: 'queued' }));
+}
+
+/** Its request goes out at `now` (milliseconds). */
+export function sending(outbox: Outbox, localId: string, now: number): Outbox {
+  return mapItem(outbox, localId, ({ failure: _, ...rest }) => ({
+    ...rest,
+    state: 'sending',
+    attempts: rest.attempts + 1,
+    sentAt: Math.floor(now / 1000),
+  }));
+}
+
+/** The message that goes out next in a channel: the first queued, unless one is sending. */
+export function nextToSend(outbox: Outbox): PendingMessage | undefined {
+  if (outbox.pending.some((pending) => pending.state === 'sending')) {
+    return undefined;
+  }
+  return outbox.pending.find((pending) => pending.state === 'queued');
 }
 
 export function discarded(outbox: Outbox, localId: string): Outbox {

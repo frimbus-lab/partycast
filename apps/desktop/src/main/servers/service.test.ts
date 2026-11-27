@@ -187,6 +187,34 @@ describe('ServerService.join', () => {
   });
 });
 
+describe('ServerService.probe', () => {
+  it('reports the versions of a joined server without signing in', async () => {
+    const { server, service, link } = await setUp();
+    await service.join(link, 'Ana');
+    const challenges = server.received.challenge.length;
+    expect(await service.probe(ORIGIN)).toEqual({
+      ok: true,
+      value: { softwareVersion: expect.any(String), protocol: { min: 1, max: 1 } },
+    });
+    expect(server.received.challenge).toHaveLength(challenges);
+  });
+
+  it('tells a server down behind its proxy from one that cannot be reached', async () => {
+    const { server, service, link } = await setUp();
+    await service.join(link, 'Ana');
+    server.answers.discovery = async () => ({ status: 502, body: undefined });
+    expect(await service.probe(ORIGIN)).toEqual({ ok: false, reason: 'server_down' });
+    server.answers.discovery = () => Promise.reject(new TypeError('fetch failed'));
+    expect(await service.probe(ORIGIN)).toEqual({ ok: false, reason: 'unreachable' });
+  });
+
+  it('refuses a server this device has not joined, before any request', async () => {
+    const { server, service } = await setUp();
+    expect(await service.probe(ORIGIN)).toEqual({ ok: false, reason: 'not_joined' });
+    expect(server.received.discovery).toEqual([]);
+  });
+});
+
 describe('ServerService.signIn', () => {
   it('signs in to a joined server with its pinned fingerprint', async () => {
     const { server, service, link } = await setUp();

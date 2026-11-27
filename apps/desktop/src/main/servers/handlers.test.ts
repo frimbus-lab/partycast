@@ -31,6 +31,7 @@ describe('serverHandlers: argument validation', () => {
     expect(await handlers.join(value, 'Ana')).toEqual(INVALID);
     expect(await handlers.join(link, value)).toEqual(INVALID);
     expect(await handlers.signIn(value)).toEqual(INVALID);
+    expect(await handlers.probe(value)).toEqual(INVALID);
     expect(await handlers.forget(value)).toEqual(INVALID);
     expect(server.received.discovery).toEqual([]);
   });
@@ -57,6 +58,7 @@ describe('serverHandlers: calls', () => {
     expect(await handlers.inspect(link)).toMatchObject({ ok: true });
     expect(await handlers.join(link, 'Ana')).toMatchObject({ ok: true });
     expect(await handlers.signIn(ORIGIN)).toMatchObject({ ok: true });
+    expect(await handlers.probe(ORIGIN)).toMatchObject({ ok: true });
     expect(handlers.list()).toMatchObject([{ origin: ORIGIN }]);
     expect(await handlers.forget(ORIGIN)).toEqual({ ok: true, value: null });
     expect(handlers.list()).toEqual([]);

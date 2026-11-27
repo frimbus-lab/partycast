@@ -90,6 +90,7 @@ describe('buildRows', () => {
       content: 'hi',
       createdAt: 1060,
       state: 'sending',
+      attempts: 1,
     } as const;
     const later = { ...pending, localId: 'pending-2', createdAt: 2000 };
     const rows = buildRows([mine], [pending, later], options);

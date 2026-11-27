@@ -43,11 +43,11 @@ function entriesFor(t: Translate, chat: ChatModel, target: MenuTarget): MenuEntr
     : pendingMenuEntries(t, chat, target.pending);
 }
 
-/** A message being sent offers nothing until it fails; then, to retry or discard it. */
+/**
+ * A message being sent offers nothing; one waiting for the connection may be discarded;
+ * a failed one may be retried or discarded.
+ */
 function pendingMenuEntries(t: Translate, chat: ChatModel, pending: PendingMessage): MenuEntry[] {
-  if (pending.state !== 'failed') {
-    return [{ kind: 'heading', key: 'sending', label: t('chat.sending') }];
-  }
   const discard: MenuEntry = {
     kind: 'item',
     key: 'discard',
@@ -55,6 +55,12 @@ function pendingMenuEntries(t: Translate, chat: ChatModel, pending: PendingMessa
     danger: true,
     select: () => chat.outbox.discard(pending.localId),
   };
+  if (pending.state === 'queued') {
+    return [{ kind: 'heading', key: 'queued', label: t('connection.queued') }, discard];
+  }
+  if (pending.state !== 'failed') {
+    return [{ kind: 'heading', key: 'sending', label: t('chat.sending') }];
+  }
   if (!isRetriable(pending.failure)) {
     return [discard];
   }

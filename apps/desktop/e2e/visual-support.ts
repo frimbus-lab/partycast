@@ -49,16 +49,18 @@ export async function applyScenario(page: Page, { theme, locale }: VisualScenari
 }
 
 /**
- * A screenshot named for the scenario, with the origin (whose port varies) masked. The
- * pointer rests in a corner first, unless the scenario shows a hover.
+ * A screenshot named for the scenario, with the origin (whose port varies) masked, and any
+ * other selectors in `mask`. The pointer rests in a corner first, unless the scenario
+ * shows a hover.
  */
 export function screenshotter(page: Page, { theme, locale }: VisualScenario) {
-  return async (name: string, options: { hover?: boolean } = {}) => {
+  return async (name: string, options: { hover?: boolean; mask?: readonly string[] } = {}) => {
     if (!options.hover) {
       await page.mouse.move(0, 0);
     }
+    const masked = ['.origin', ...(options.mask ?? [])];
     await expect(page).toHaveScreenshot(`${name}-${theme}-${locale}.png`, {
-      mask: [page.locator('.origin')],
+      mask: masked.map((selector) => page.locator(selector)),
       maskColor: '#8a80a8',
     });
   };

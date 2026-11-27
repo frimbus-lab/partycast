@@ -144,15 +144,25 @@ async fn serve(
         status: StatusThrottle::default(),
     };
     loop {
+        // In this order, so a `pong` never overtakes an event queued before its `ping`.
         tokio::select! {
+            biased;
             () = shutting_down(&mut closing) => {
                 return Err(Some((GOING_AWAY, "server shutting down")));
             }
             event = receiver.recv() => forward(socket, member_id, event).await?,
-            frame = socket.recv() => client.receive(frame).await?,
+            frame = socket.recv() => answer(socket, client.receive(frame).await?).await?,
             () = until(client.status.due()) => client.report_due(),
             _ = heartbeat.tick() => client.beat(socket).await?,
         }
+    }
+}
+
+/// Sends the answer to a client frame, if it has one.
+async fn answer(socket: &mut WebSocket, reply: Option<ServerFrame>) -> Result<(), End> {
+    match reply {
+        Some(frame) => send(socket, &frame).await,
+        None => Ok(()),
     }
 }
 
@@ -227,7 +237,11 @@ struct Peer<'a> {
 }
 
 impl Peer<'_> {
-    async fn receive(&mut self, frame: Option<Result<WsMessage, axum::Error>>) -> Result<(), End> {
+    /// Handles one client frame, returning the frame to answer it with, if any.
+    async fn receive(
+        &mut self,
+        frame: Option<Result<WsMessage, axum::Error>>,
+    ) -> Result<Option<ServerFrame>, End> {
         let Some(Ok(frame)) = frame else {
             return Err(None);
         };
@@ -236,19 +250,20 @@ impl Peer<'_> {
             WsMessage::Text(text) => match serde_json::from_str(&text) {
                 Ok(ClientFrame::Typing { channel_id }) => {
                     self.typing(channel_id).await;
-                    Ok(())
+                    Ok(None)
                 }
                 Ok(ClientFrame::Status { status }) => {
                     self.report(status);
-                    Ok(())
+                    Ok(None)
                 }
-                Ok(ClientFrame::Unknown) => Ok(()),
+                Ok(ClientFrame::Ping { nonce }) => Ok(Some(ServerFrame::Pong { nonce })),
+                Ok(ClientFrame::Unknown) => Ok(None),
                 Ok(ClientFrame::Hello { .. }) | Err(_) => {
                     Err(Some((close::PROTOCOL, "unexpected frame")))
                 }
             },
             WsMessage::Close(_) => Err(None),
-            WsMessage::Binary(_) | WsMessage::Ping(_) | WsMessage::Pong(_) => Ok(()),
+            WsMessage::Binary(_) | WsMessage::Ping(_) | WsMessage::Pong(_) => Ok(None),
         }
     }
 

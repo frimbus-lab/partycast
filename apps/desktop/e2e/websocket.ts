@@ -1,5 +1,6 @@
 // Just enough of RFC 6455 for a test server: the upgrade handshake, unmasked text frames
-// out, and masked text frames in (small ones; the client sends `hello` and `typing`).
+// out, and masked text frames in (small ones: `hello`, `typing`, `status` and `ping`,
+// possibly several in one packet).
 
 import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
@@ -28,11 +29,12 @@ export function acceptWebSocket(
     send: (text) => socket.write(frame(TEXT, Buffer.from(text))),
   };
   socket.on('data', (data: Buffer) => {
-    const message = parse(data);
-    if (message?.opcode === TEXT) {
-      onText(message.payload.toString('utf8'), peer);
-    } else if (message?.opcode === CLOSE) {
-      socket.end(frame(CLOSE, message.payload));
+    for (const message of parseAll(data)) {
+      if (message.opcode === TEXT) {
+        onText(message.payload.toString('utf8'), peer);
+      } else if (message.opcode === CLOSE) {
+        socket.end(frame(CLOSE, message.payload));
+      }
     }
   });
   socket.on('error', () => socket.destroy());
@@ -47,8 +49,25 @@ function frame(opcode: number, payload: Buffer): Buffer {
   return Buffer.concat([header, payload]);
 }
 
-/** One masked client frame; test clients send each frame in a single packet. */
-function parse(data: Buffer): { opcode: number; payload: Buffer } | undefined {
+interface Frame {
+  readonly opcode: number;
+  readonly payload: Buffer;
+  /** Bytes the frame took. */
+  readonly size: number;
+}
+
+/** Every complete masked client frame in `data`; a packet never splits one. */
+function parseAll(data: Buffer): Frame[] {
+  const frames: Frame[] = [];
+  for (let rest = data, next = parse(rest); next; next = parse(rest)) {
+    frames.push(next);
+    rest = rest.subarray(next.size);
+  }
+  return frames;
+}
+
+/** The masked client frame at the start of `data`. */
+function parse(data: Buffer): Frame | undefined {
   if (data.length < 6) {
     return undefined;
   }
@@ -59,10 +78,14 @@ function parse(data: Buffer): { opcode: number; payload: Buffer } | undefined {
     length = data.readUInt16BE(2);
     offset = 4;
   }
+  const size = offset + 4 + length;
+  if (data.length < size) {
+    return undefined;
+  }
   const mask = data.subarray(offset, offset + 4);
-  const payload = Buffer.from(data.subarray(offset + 4, offset + 4 + length));
+  const payload = Buffer.from(data.subarray(offset + 4, size));
   for (let index = 0; index < payload.length; index += 1) {
     payload[index] = (payload[index] ?? 0) ^ (mask[index % 4] ?? 0);
   }
-  return { opcode, payload };
+  return { opcode, payload, size };
 }

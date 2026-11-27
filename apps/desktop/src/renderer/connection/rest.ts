@@ -1,10 +1,12 @@
 // HTTP client for one server's API (docs/spec/chat.md), typed from @partycast/protocol.
 // It sends the bearer token, signs in once more on 401, and waits out `Retry-After` on
-// 429 a few times before giving up. Failures are values, as over the bridge.
+// 429 a few times before giving up. Failures are values, as over the bridge: no answer
+// (or none in time) is `unreachable`, and a proxy's page saying the server behind it is
+// down is `server_down`.
 
 import { API_V1 } from '@partycast/protocol';
 
-import { decodeErrorCode } from '../../shared/error-code';
+import { decodeErrorCode, isGatewayFailure } from '../../shared/error-code';
 import type { ServerFailure } from '../../shared/servers';
 import type { Clock, HttpFetch, HttpResponse } from './ports';
 import type { SessionKeeper } from './session';
@@ -27,6 +29,17 @@ export interface RestOptions {
   readonly clock: Clock;
 }
 
+export interface RequestOptions {
+  /** Gives up after this long, as `unreachable`; a request may otherwise wait forever. */
+  readonly timeoutMs?: number;
+}
+
+interface Call extends RequestOptions {
+  readonly method: string;
+  readonly path: string;
+  readonly body: unknown;
+}
+
 type Attempt =
   | { readonly ok: true; readonly response: HttpResponse }
   | ({ readonly ok: false } & ServerFailure);
@@ -38,14 +51,20 @@ export class RestClient {
     return this.request<T>('GET', path);
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<RestResult<T>> {
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options: RequestOptions = {},
+  ): Promise<RestResult<T>> {
+    const call: Call = { method, path, body, ...options };
     let token = await this.options.session.token();
     let refreshed = false;
     for (let waits = 0; ; ) {
       if (!token.ok) {
         return token;
       }
-      const attempt = await this.send(method, path, token.token, body);
+      const attempt = await this.send(call, token.token);
       if (!attempt.ok) {
         return attempt;
       }
@@ -64,13 +83,17 @@ export class RestClient {
     }
   }
 
-  private async send(method: string, path: string, token: string, body: unknown): Promise<Attempt> {
+  private async send({ method, path, body, timeoutMs }: Call, token: string): Promise<Attempt> {
     const headers: Record<string, string> = { authorization: `Bearer ${token}` };
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
     }
-    const init =
-      body === undefined ? { method, headers } : { method, headers, body: JSON.stringify(body) };
+    const init = {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs) }),
+    };
     try {
       return {
         ok: true,
@@ -98,16 +121,20 @@ export function retryAfterMs(header: string | null): number {
 }
 
 async function decode<T>(response: HttpResponse): Promise<RestResult<T>> {
+  const { status } = response;
+  // A proxy's own error page (HTML) says the server behind it is down; PartyCast's own
+  // 503 `busy` still comes as its error code.
+  const unanswered = isGatewayFailure(status) ? 'server_down' : 'unexpected';
   let body: unknown = null;
   try {
     const text = await response.text();
     body = text === '' ? null : JSON.parse(text);
   } catch {
-    return { ok: false, reason: 'unexpected' };
+    return { ok: false, reason: unanswered };
   }
-  if (response.status >= 200 && response.status < 300) {
+  if (status >= 200 && status < 300) {
     // Server data is shown as text by React and never executed; the types are the contract.
     return { ok: true, value: body as T };
   }
-  return { ok: false, reason: decodeErrorCode(body) ?? 'unexpected' };
+  return { ok: false, reason: decodeErrorCode(body) ?? unanswered };
 }

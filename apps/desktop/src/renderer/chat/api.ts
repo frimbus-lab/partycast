@@ -98,12 +98,19 @@ export async function fetchMessage(
     : { ok: false, reason: 'unexpected' };
 }
 
+/**
+ * A message that has had no answer for this long goes back in the queue, so one hung
+ * request cannot hold up its channel.
+ */
+export const SEND_TIMEOUT_MS = 15_000;
+
 export async function sendMessage(
   rest: RestClient,
   channelId: number,
   body: SendMessage,
 ): Promise<RestResult<Message>> {
-  const result = await rest.request<unknown>('POST', `/channels/${channelId}/messages`, body);
+  const path = `/channels/${channelId}/messages`;
+  const result = await rest.request<unknown>('POST', path, body, { timeoutMs: SEND_TIMEOUT_MS });
   if (!result.ok) {
     return result;
   }

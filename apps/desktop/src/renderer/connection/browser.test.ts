@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeBridge } from '../test-support/bridge';
-import { browserClock, browserPorts, openBrowserSocket } from './browser';
+import { browserClock, browserNetwork, browserPorts, openBrowserSocket } from './browser';
+import type { Wake } from './realtime-status';
 
 class StubWebSocket extends EventTarget {
   static last: StubWebSocket | undefined;
@@ -56,6 +57,11 @@ describe('browserPorts', () => {
       reason: 'not_joined',
     });
     expect(bridge.servers.signIn).toHaveBeenCalledWith('https://amigos.example.com');
+    bridge.servers.probe.mockResolvedValue({ ok: false, reason: 'server_down' });
+    expect(await ports.probe('https://amigos.example.com')).toEqual({
+      ok: false,
+      reason: 'server_down',
+    });
     const callback = vi.fn();
     vi.useFakeTimers();
     try {
@@ -68,5 +74,23 @@ describe('browserPorts', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('browserNetwork', () => {
+  it('reports online, offline, focus and wake until unsubscribed', () => {
+    const bridge = fakeBridge();
+    const network = browserNetwork(bridge);
+    const wakes: Wake[] = [];
+    const stop = network.onWake((reason) => wakes.push(reason));
+    for (const type of ['online', 'offline', 'focus']) {
+      window.dispatchEvent(new Event(type));
+    }
+    bridge.resume();
+    stop();
+    window.dispatchEvent(new Event('online'));
+    bridge.resume();
+    expect(wakes).toEqual(['online', 'offline', 'focus', 'resume']);
+    expect(network.online()).toBe(navigator.onLine);
   });
 });

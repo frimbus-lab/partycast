@@ -1,5 +1,6 @@
 // Brazilian Portuguese messages. Typed `Dictionary`, so every English key must be here.
 
+import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import type { Dictionary } from './types';
 
@@ -88,6 +89,7 @@ export const ptBR: Dictionary = {
     failed: 'Desconectado',
     retry: 'Reconectar',
   },
+  connection: connectionPtBR,
   shell: {
     servers: 'Servidores',
     addServer: 'Adicionar um servidor',
@@ -255,6 +257,8 @@ export const ptBR: Dictionary = {
   failure: {
     unreachable:
       'Não foi possível alcançar o servidor. Verifique sua conexão com a internet; se ela estiver funcionando, o servidor pode estar fora do ar, então fale com quem hospeda.',
+    server_down:
+      'O servidor está fora do ar no momento; o proxy de quem hospeda respondeu no lugar dele. Tente mais tarde ou fale com quem hospeda.',
     not_partycast:
       'Esse endereço respondeu, mas não como um servidor PartyCast. Confira o link com quem hospeda.',
     fingerprint_mismatch:

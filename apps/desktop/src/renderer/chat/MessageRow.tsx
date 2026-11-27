@@ -223,32 +223,25 @@ function MessageItem({
   );
 }
 
-/** A message on its way, shown as sent; a failed one says why and offers to retry. */
-function PendingItem({
-  pending,
-  head,
-  place,
-}: {
-  pending: PendingMessage;
-  head: boolean;
-  place: FeedPlace;
-}) {
+/**
+ * A message on its way, shown as sent; one waiting for the connection says so; a failed
+ * one says why and offers to retry.
+ */
+interface PendingItemProps {
+  readonly pending: PendingMessage;
+  readonly head: boolean;
+  readonly place: FeedPlace;
+}
+
+function PendingItem({ pending, head, place }: PendingItemProps) {
   const { t } = useI18n();
   const { state } = useChatModel();
   const name = authorName(t, state, state.me?.id);
   const failed = pending.state === 'failed';
-  const classes = [
-    'message message--pending',
-    head ? 'message--head' : '',
-    failed ? 'message--failed' : '',
-  ];
-  const author = {
-    name,
-    authorId: state.me?.id,
-    createdAt: pending.createdAt,
-    head,
-    ids: pending.localId,
-  };
+  const classes = ['message message--pending', head ? 'message--head' : ''];
+  classes.push(failed ? 'message--failed' : '');
+  const { createdAt, localId: ids } = pending;
+  const author = { name, authorId: state.me?.id, createdAt, head, ids };
   const target = { kind: 'pending', pending } as const;
   return (
     <Article article={{ rowKey: pending.localId, classes, place, target }}>
@@ -263,7 +256,10 @@ function PendingItem({
 
 function SendStatus({ pending }: { pending: PendingMessage }) {
   const { t } = useI18n();
-  const { outbox } = useChatModel();
+  const { outbox, state } = useChatModel();
+  if (pending.state === 'queued' && state.status.state !== 'connected') {
+    return <p className="message__status message__status--queued">{t('connection.queued')}</p>;
+  }
   if (pending.state !== 'failed' || !pending.failure) {
     return <p className="message__status visually-hidden">{t('chat.sending')}</p>;
   }

@@ -48,10 +48,16 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
     }
     return identity.memberPublicKey(fingerprint);
   });
+  registerServerIpc(handle, servers);
+}
+
+/** Joined servers and invitations, each argument checked by the handlers. */
+function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversList, () => servers.list());
   handle(IpcChannel.serversInspect, (link) => servers.inspect(link));
   handle(IpcChannel.serversJoin, (link, nickname) => servers.join(link, nickname));
   handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
+  handle(IpcChannel.serversProbe, (origin) => servers.probe(origin));
   handle(IpcChannel.serversForget, (origin) => servers.forget(origin));
   handle(IpcChannel.invitationTake, () => servers.takeInvitation());
   handle(IpcChannel.serversCopyInvitation, (origin, link) =>

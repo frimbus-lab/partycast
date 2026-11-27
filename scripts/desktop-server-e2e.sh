@@ -17,7 +17,8 @@ export PARTYCAST_SERVER_NAME="Desktop end-to-end test"
 # Invitations to the throwaway server go to Playwright alone, never printed: an owner
 # invitation for each file, and a member invitation that the join flow's second
 # profile pastes. They are not exported, since the next server would read every
-# PARTYCAST_* variable as configuration.
+# PARTYCAST_* variable as configuration. The server's process, binary and log let a
+# file stop the server and start it again on the same data (connection.server.spec.ts).
 run_spec() {
   local spec="$1" owner ui member
   shift
@@ -27,6 +28,8 @@ run_spec() {
   member="$("${server}" invite create --role member --uses 5)"
   PARTYCAST_E2E_INVITATION="${owner}" PARTYCAST_E2E_UI_INVITATION="${ui}" \
     PARTYCAST_E2E_MEMBER_INVITATION="${member}" \
+    PARTYCAST_E2E_SERVER_PID="${pid}" PARTYCAST_E2E_SERVER_BIN="${PWD}/${server}" \
+    PARTYCAST_E2E_SERVER_LOG="${log}" \
     pnpm --filter @partycast/desktop exec playwright test "${spec}" --project=server "$@" ||
     { tail -n 50 "${log}"; exit 1; }
   stop_release_server

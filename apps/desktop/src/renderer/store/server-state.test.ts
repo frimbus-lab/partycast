@@ -1,9 +1,9 @@
 import { fc, test } from '@fast-check/vitest';
-import type { Channel, ServerFrame } from '@partycast/protocol';
+import type { Channel } from '@partycast/protocol';
 import { build, buildList, wire } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
-import type { ServerEvent } from '../connection/frames';
+import type { ServerEvent, DeliveredFrame as ServerFrame } from '../connection/frames';
 import { eventStream, ready, serverEvent } from '../test-support/frames';
 import {
   applyFrame,

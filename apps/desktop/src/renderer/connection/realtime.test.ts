@@ -5,16 +5,16 @@ import { describe, expect, it } from 'vitest';
 
 import { FakeClock } from '../test-support/clock';
 import { eventStream } from '../test-support/frames';
-import { FakeSockets } from '../test-support/sockets';
+import { type FakeSocket, FakeSockets } from '../test-support/sockets';
 import { BACKOFF_CAP_MS, backoffDelay } from './backoff';
+import { RealtimeClient } from './realtime';
 import {
   MAX_PROTOCOL_CLOSES,
-  RealtimeClient,
   type RealtimeStatus,
   realtimeUrl,
   STABLE_AFTER_MS,
   TYPING_INTERVAL_MS,
-} from './realtime';
+} from './realtime-status';
 import type { TokenResult } from './session';
 
 const ORIGIN = 'https://amigos.example.com';
@@ -58,6 +58,9 @@ function setup(random = 0.5) {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** What the client sent, without its pings. */
+const withoutPings = (socket: FakeSocket) => socket.sent.filter((frame) => frame.type !== 'ping');
 
 function ready(seq: number, resumed = false, epoch = 'epoch-1'): ServerFrame {
   return { type: 'ready', member: build('Member'), online: [], cursor: { epoch, seq }, resumed };
@@ -271,7 +274,7 @@ describe('RealtimeClient', () => {
     expect(client.typing(2)).toBe(false);
     clock.advance(1);
     expect(client.typing(2)).toBe(true);
-    expect(sockets.last.sent.slice(1)).toEqual([
+    expect(withoutPings(sockets.last).slice(1)).toEqual([
       { type: 'status', status: 'online' },
       { type: 'typing', channelId: 1 },
       { type: 'typing', channelId: 2 },
@@ -286,16 +289,16 @@ describe('RealtimeClient', () => {
     sockets.last.open();
     expect(sockets.last.sent).toEqual([{ type: 'hello', token: 'token-1' }]);
     sockets.last.receive(ready(1));
-    expect(sockets.last.sent.at(-1)).toEqual({ type: 'status', status: 'idle' });
+    expect(withoutPings(sockets.last).at(-1)).toEqual({ type: 'status', status: 'idle' });
     client.setStatus('online');
-    expect(sockets.last.sent.at(-1)).toEqual({ type: 'status', status: 'online' });
+    expect(withoutPings(sockets.last).at(-1)).toEqual({ type: 'status', status: 'online' });
     sockets.last.closeWith(1006);
     client.setStatus('idle');
     clock.advance(backoffDelay(0, 0.5));
     await tick();
     sockets.last.open();
     sockets.last.receive(ready(2, true));
-    expect(sockets.last.sent.slice(1)).toEqual([{ type: 'status', status: 'idle' }]);
+    expect(withoutPings(sockets.last).slice(1)).toEqual([{ type: 'status', status: 'idle' }]);
   });
 
   it('closes and forgets the socket on stop, ignoring its late events', async () => {

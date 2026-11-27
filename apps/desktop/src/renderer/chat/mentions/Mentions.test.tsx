@@ -40,7 +40,9 @@ describe('mention suggestions', () => {
     expect(composer().getAttribute('aria-autocomplete')).toBe('list');
     expect(composer().getAttribute('aria-controls')).toBe(list.id);
     expect(composer().getAttribute('aria-activedescendant')).toBe(options[0]?.id);
-    expect(document.querySelector('[aria-live="polite"]')?.textContent).toMatch(/^2 members match/);
+    expect(document.querySelector('.composer [aria-live="polite"]')?.textContent).toMatch(
+      /^2 members match/,
+    );
     fireEvent.keyDown(composer(), { key: 'ArrowDown' });
     expect(composer().getAttribute('aria-activedescendant')).toBe(options[1]?.id);
     fireEvent.keyDown(composer(), { key: 'ArrowUp' });
@@ -134,7 +136,7 @@ describe('mention suggestions', () => {
     await connectChat({ locale: 'pt-BR', members, messages: [chatMessage(1)] });
     type(composer('Mensagem em #general'), '@b');
     expect(screen.getByRole('listbox', { name: 'Membros para mencionar' })).toBeDefined();
-    expect(document.querySelector('[aria-live="polite"]')?.textContent).toMatch(
+    expect(document.querySelector('.composer [aria-live="polite"]')?.textContent).toMatch(
       /^2 membros encontrados/,
     );
   });

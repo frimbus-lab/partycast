@@ -7,7 +7,6 @@ import type { Locale } from '../i18n/translate';
 import { ServerConnection } from '../store/server-connection';
 import { ORIGIN, renderWith, testServices } from '../test-support/render';
 import { ServerView } from './ServerView';
-import { displayStatus } from './StatusBadge';
 
 const SERVER = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
 const JOINED_AT = Date.UTC(2026, 0, 15) / 1000;
@@ -34,6 +33,16 @@ const routes: Record<string, unknown> = {
   ],
 };
 
+function readyFrame(): ServerFrame {
+  return {
+    type: 'ready',
+    member: build('Member', { id: 1, nickname: 'Ana', role: 'owner', joinedAt: JOINED_AT }),
+    online: [1, 2],
+    cursor: { epoch: 'e', seq: 0 },
+    resumed: false,
+  };
+}
+
 async function connect(locale: Locale = 'en') {
   const services = testServices(locale);
   const fetch = vi.fn((url: string) => Promise.resolve(ok(routes[new URL(url).pathname] ?? [])));
@@ -43,21 +52,16 @@ async function connect(locale: Locale = 'en') {
     clock: services.clock,
     random: () => 0.5,
     signIn: services.bridge.servers.signIn,
+    probe: services.bridge.servers.probe,
+    network: services.network,
   };
   const connection = new ServerConnection(SERVER, ports, { token: 't', expiresAt: 2 ** 40 });
   renderWith(<ServerView connection={connection} />, locale, services);
   await act(async () => connection.start());
   const socket = services.sockets.last;
-  const ready: ServerFrame = {
-    type: 'ready',
-    member: build('Member', { id: 1, nickname: 'Ana', role: 'owner', joinedAt: JOINED_AT }),
-    online: [1, 2],
-    cursor: { epoch: 'e', seq: 0 },
-    resumed: false,
-  };
   await act(async () => {
     socket.open();
-    socket.receive(ready);
+    socket.receive(readyFrame());
   });
   return { connection, socket, services };
 }
@@ -112,13 +116,28 @@ describe('ServerView', () => {
     expect(screen.getByText('Ana (você)')).toBeDefined();
   });
 
-  it('says when the connection is lost and reconnects on request', async () => {
+  it('stays quiet through a blip, then explains a lost connection and reconnects on request', async () => {
     const { socket, services } = await connect();
+    const banner = () => document.querySelector('.connection-banner')?.textContent;
     act(() => socket.closeWith(1006));
+    expect(screen.getByRole('status').textContent).toBe('Connected');
+    expect(banner()).toBeUndefined();
+    await act(async () => services.clock.advance(3_000));
     expect(screen.getByRole('status').textContent).toBe('Connection lost. Reconnecting…');
-    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(banner()).toBe('Lost the connection to Os Amigos. Trying again…Retry now');
+    await act(async () => services.sockets.last.closeWith(1006));
+    expect(banner()).toBe('Lost the connection to Os Amigos. Trying again in 1 second.Retry now');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry now' }));
     await act(async () => undefined);
-    expect(services.sockets.opened).toHaveLength(2);
+    expect(services.sockets.opened).toHaveLength(3);
+    await act(async () => {
+      services.sockets.last.open();
+      services.sockets.last.receive({ ...readyFrame(), resumed: true });
+    });
+    expect(banner()).toBe('Reconnected');
+    expect(screen.getByRole('status').textContent).toBe('Connected');
+    await act(async () => services.clock.advance(3_000));
+    expect(banner()).toBeUndefined();
   });
 
   it('explains a connection that stopped, in Brazilian Portuguese', async () => {
@@ -127,13 +146,5 @@ describe('ServerView', () => {
     expect(screen.getByRole('status').textContent).toBe('Desconectado');
     expect(screen.getByText(/Esta conta já tem 8 conexões/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Reconectar' })).toBeDefined();
-  });
-});
-
-describe('displayStatus', () => {
-  it('is connected only once the snapshot has loaded', () => {
-    expect(displayStatus({ status: { state: 'connected' }, synced: false })).toBe('connecting');
-    expect(displayStatus({ status: { state: 'connected' }, synced: true })).toBe('connected');
-    expect(displayStatus({ status: { state: 'stopped' }, synced: true })).toBe('failed');
   });
 });

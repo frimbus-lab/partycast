@@ -9,7 +9,13 @@ import type {
   NotificationTarget,
   SettingsChange,
 } from './notifications';
-import type { InvitationPreview, Result, ServerSession, ServerSummary } from './servers';
+import type {
+  InvitationPreview,
+  Result,
+  ServerProbe,
+  ServerSession,
+  ServerSummary,
+} from './servers';
 
 export type * from './servers';
 
@@ -31,6 +37,8 @@ export interface DesktopApi {
      * length), asks first when its host is internationalized, and resolves whether it opened.
      */
     openExternal(url: string): Promise<boolean>;
+    /** Calls `listener` each time the system wakes from sleep, so connections check in. */
+    onResume(listener: () => void): () => void;
   };
   /** Whether the person is at this device: `idle` after inactivity, a lock or sleep. */
   readonly presence: {
@@ -75,6 +83,12 @@ export interface DesktopApi {
     /** A new session on a server this device has joined. */
     signIn(origin: string): Promise<Result<ServerSession>>;
     /**
+     * Fetches a joined server's discovery document and checks it against the pin: whether
+     * the server answers, is down behind its proxy (`server_down`) or cannot be reached,
+     * and which versions it runs. Signs nothing.
+     */
+    probe(origin: string): Promise<Result<ServerProbe>>;
+    /**
      * Removes a joined server and its pin, after the user confirms in a native dialog, so
      * an invitation with a new fingerprint can be joined. The server keeps the membership.
      */
@@ -95,6 +109,8 @@ export interface DesktopApi {
 export const IpcChannel = {
   appSetLocale: 'app:set-locale',
   appOpenExternal: 'app:open-external',
+  /** Main to renderer: the system woke from sleep. */
+  appResumed: 'app:resumed',
   presenceStatus: 'presence:status',
   /** Main to renderer: the presence status changed; carries the new status. */
   presenceChanged: 'presence:changed',
@@ -110,6 +126,7 @@ export const IpcChannel = {
   serversInspect: 'servers:inspect',
   serversJoin: 'servers:join',
   serversSignIn: 'servers:sign-in',
+  serversProbe: 'servers:probe',
   serversForget: 'servers:forget',
   invitationTake: 'invitation:take',
   serversCopyInvitation: 'servers:copy-invitation',

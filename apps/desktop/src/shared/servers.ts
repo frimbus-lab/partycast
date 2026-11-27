@@ -41,10 +41,23 @@ export interface ServerSession {
   readonly member: Member;
 }
 
+/** The protocol major version this client implements. */
+export const CLIENT_PROTOCOL = 1;
+
+/** What a joined server's discovery document says now, for diagnostics. */
+export interface ServerProbe {
+  /** Diagnostic only; never gate features on it. */
+  readonly softwareVersion: string;
+  /** The protocol major versions the server speaks. */
+  readonly protocol: { readonly min: number; readonly max: number };
+}
+
 /** Failures before the server answers a sign-in, detected by the client itself. */
 export type ConnectionFailure =
   /** No response: DNS, connection, TLS or timeout. */
   | 'unreachable'
+  /** A reverse proxy in front of the server answered that the server is down (502, 52x…). */
+  | 'server_down'
   /** The origin answered, but not with a PartyCast discovery document. */
   | 'not_partycast'
   /** The server's key does not match the fingerprint pinned from the invitation. */

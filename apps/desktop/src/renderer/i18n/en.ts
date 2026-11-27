@@ -1,6 +1,7 @@
 // English messages: the source of every key (see types.ts). Failures follow roadmap
 // principle 5: say what happened, then what to do, including what to ask the host.
 
+import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
 
 export const en = {
@@ -86,6 +87,7 @@ export const en = {
     failed: 'Disconnected',
     retry: 'Reconnect',
   },
+  connection: connectionEn,
   shell: {
     servers: 'Servers',
     addServer: 'Add a server',
@@ -253,6 +255,8 @@ export const en = {
   failure: {
     unreachable:
       'Could not reach the server. Check your internet connection; if it works, the server may be offline, so ask the host.',
+    server_down:
+      'The server is down for the moment; its host’s proxy answered in its place. Try again later, or ask the host.',
     not_partycast:
       'That address answered, but not as a PartyCast server. Check the link with the host.',
     fingerprint_mismatch:

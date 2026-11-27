@@ -4,12 +4,15 @@
 
 import { randomBytes } from 'node:crypto';
 import { publicKeyString, signingKeyFromSeed, signMemberAuth } from '@partycast/identity';
-import type { Member, Message, SendMessage } from '@partycast/protocol';
+import type { Channel, Member, Message, SendMessage } from '@partycast/protocol';
 
 export interface RestMember {
   readonly member: Member;
   send(channelId: number, message: SendMessage): Promise<Message>;
   members(): Promise<Member[]>;
+  channels(): Promise<Channel[]>;
+  /** The newest page of a channel's messages, oldest first. */
+  history(channelId: number): Promise<Message[]>;
   remove(messageId: number): Promise<void>;
 }
 
@@ -44,6 +47,9 @@ export async function joinAsMember(invitation: string, nickname: string): Promis
         body: message,
       }),
     members: () => call<Member[]>(`${origin}/api/v1/members`, { method: 'GET', token }),
+    channels: () => call<Channel[]>(`${origin}/api/v1/channels`, { method: 'GET', token }),
+    history: (channelId) =>
+      call<Message[]>(`${origin}/api/v1/channels/${channelId}/messages`, { method: 'GET', token }),
     remove: (messageId) =>
       call<null>(`${origin}/api/v1/messages/${messageId}`, { method: 'DELETE', token }).then(
         () => undefined,

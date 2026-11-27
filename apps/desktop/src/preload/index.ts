@@ -51,10 +51,22 @@ ipcRenderer.on(IpcChannel.notificationOpen, (_event, target: unknown) => {
   }
 });
 
+/** Each wake from sleep. */
+const resumeListeners = new Set<() => void>();
+ipcRenderer.on(IpcChannel.appResumed, () => {
+  for (const listener of resumeListeners) {
+    listener();
+  }
+});
+
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
     openExternal: (url) => invoke<boolean>(IpcChannel.appOpenExternal, url),
+    onResume: (listener) => {
+      resumeListeners.add(listener);
+      return () => resumeListeners.delete(listener);
+    },
   },
   presence: {
     status: () =>
@@ -85,6 +97,7 @@ const api: DesktopApi = {
     inspect: (link) => invoke(IpcChannel.serversInspect, link),
     join: (link, nickname) => invoke(IpcChannel.serversJoin, link, nickname),
     signIn: (origin) => invoke(IpcChannel.serversSignIn, origin),
+    probe: (origin) => invoke(IpcChannel.serversProbe, origin),
     forget: (origin) => invoke(IpcChannel.serversForget, origin),
     takeInvitation,
     copyInvitationLink: (origin, link) => invoke(IpcChannel.serversCopyInvitation, origin, link),

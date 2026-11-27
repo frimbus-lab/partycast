@@ -77,6 +77,8 @@ a release build; idle memory is below 50 MB.
 - Server registry, fingerprint pinning, network allowlist and deep links.
 - First-run and join flows; the multi-server rail, channels, chat, members and
   notifications in both languages.
+- Calm connection health: classified outages after a grace period, smart
+  reconnects, messages queued while offline, and a network panel.
 - The server's invitation landing page with download buttons per platform.
 - Visual scenarios with screenshot tests.
 

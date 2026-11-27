@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { type Formatting, FormattingContext } from '../markdown/formatting';
+import { ConnectionBanner } from '../network/ConnectionBanner';
 import type { ServerState } from '../store/server-state';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
@@ -19,11 +20,6 @@ export function ChannelView({ source }: { source: ChatSource }) {
   usePendingJump(chat);
   const main = useCatchUpKey(chat);
   const formatting = useMessageFormatting(source.state);
-  const { history } = chat;
-  const empty =
-    history.load.kind !== 'failed' &&
-    history.timeline.messages.length === 0 &&
-    chat.outbox.pending.length === 0;
   return (
     <ChatContext value={chat}>
       <FormattingContext value={formatting}>
@@ -32,11 +28,7 @@ export function ChannelView({ source }: { source: ChatSource }) {
             <span aria-hidden="true">#</span>
             {source.channel.name}
           </h2>
-          {empty ? (
-            <EmptyChannel loading={history.load.kind === 'loading'} name={source.channel.name} />
-          ) : (
-            <MessageList />
-          )}
+          <ChannelBody chat={chat} />
           <footer className="chat__footer">
             <Composer />
             <TypingIndicator />
@@ -44,6 +36,25 @@ export function ChannelView({ source }: { source: ChatSource }) {
         </main>
       </FormattingContext>
     </ChatContext>
+  );
+}
+
+/** The messages, or the empty channel's welcome, under the connection banner. */
+function ChannelBody({ chat }: { chat: ChatModel }) {
+  const { history, outbox, channel, connection } = chat;
+  const empty =
+    history.load.kind !== 'failed' &&
+    history.timeline.messages.length === 0 &&
+    outbox.pending.length === 0;
+  return (
+    <div className="connection-host">
+      <ConnectionBanner connection={connection} />
+      {empty ? (
+        <EmptyChannel loading={history.load.kind === 'loading'} name={channel.name} />
+      ) : (
+        <MessageList />
+      )}
+    </div>
   );
 }
 

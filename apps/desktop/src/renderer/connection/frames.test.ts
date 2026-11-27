@@ -20,6 +20,8 @@ describe('decodeFrame', () => {
       '{"type":"toString","seq":1}',
       '{"type":"presence"}',
       '{"type":"presence","seq":"1"}',
+      '{"type":"pong"}',
+      '{"type":"pong","nonce":"1"}',
     ]) {
       expect(decodeFrame(text)).toBeUndefined();
     }
@@ -35,5 +37,9 @@ describe('decodeFrame', () => {
       extra: 1,
     };
     expect(decodeFrame(JSON.stringify(ready))).toEqual(ready);
+  });
+
+  it('accepts pong without seq', () => {
+    expect(decodeFrame('{"type":"pong","nonce":7}')).toEqual({ type: 'pong', nonce: 7 });
   });
 });

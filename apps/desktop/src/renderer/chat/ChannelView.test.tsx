@@ -2,7 +2,7 @@ import { build } from '@partycast/testing';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TYPING_INTERVAL_MS } from '../connection/realtime';
+import { TYPING_INTERVAL_MS } from '../connection/realtime-status';
 import { TYPING_TTL_MS } from '../store/server-state';
 import {
   chatMessage,

@@ -1,41 +1,43 @@
-// The connection to the shown server, announced politely when it changes.
+// The connection to the shown server, announced politely when it changes. It follows the
+// same quiet rule as the banner (connection/notice.ts): a blip changes nothing here.
+// Activating it opens the network panel.
 
+import { useState } from 'react';
+
+import type { DisplayStatus } from '../connection/notice';
 import { useI18n } from '../i18n/context';
-import { failureMessage } from '../i18n/failures';
-import type { ServerState } from '../store/server-state';
+import type { Translate } from '../i18n/types';
+import { NetworkPanel } from '../network/NetworkPanel';
+import { useConnectionView } from '../network/useConnectionView';
+import type { ServerConnection } from '../store/server-connection';
 
-export type DisplayStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed';
-
-/** Connected only once the snapshot has loaded; a stopped connection reads as failed. */
-export function displayStatus(state: Pick<ServerState, 'status' | 'synced'>): DisplayStatus {
-  switch (state.status.state) {
-    case 'connected':
-      return state.synced ? 'connected' : 'connecting';
-    case 'reconnecting':
-      return 'reconnecting';
-    case 'connecting':
-      return 'connecting';
-    default:
-      return 'failed';
-  }
+function statusText(t: Translate, display: DisplayStatus): string {
+  return display === 'offline' ? t('connection.offline') : t(`status.${display}`);
 }
 
-export function StatusBadge({ state, retry }: { state: ServerState; retry: () => void }) {
+export function StatusBadge({ connection }: { connection: ServerConnection }) {
   const { t } = useI18n();
-  const status = displayStatus(state);
-  const failure = state.status.state === 'failed' ? state.status.failure : undefined;
+  const { display } = useConnectionView(connection);
+  const [open, setOpen] = useState(false);
+  const text = statusText(t, display);
+  // The live region sits beside the button: Chromium leaves a live region out of the
+  // button's name, which must start with the words it shows.
   return (
-    <div className={`status status--${status}`}>
-      <p className="status__line" role="status">
+    <div className={`status status--${display}`}>
+      <button
+        type="button"
+        className="status__line status__details"
+        aria-haspopup="dialog"
+        title={t('connection.details')}
+        onClick={() => setOpen(true)}
+      >
         <span className="status__light" aria-hidden="true" />
-        {t(`status.${status}`)}
-      </p>
-      {failure ? <p className="status__detail">{failureMessage(t, failure)}</p> : null}
-      {status === 'failed' || status === 'reconnecting' ? (
-        <button type="button" className="button button--small" onClick={retry}>
-          {t('status.retry')}
-        </button>
-      ) : null}
+        {text} <span className="visually-hidden">{t('connection.details')}</span>
+      </button>
+      <span className="visually-hidden" role="status">
+        {text}
+      </span>
+      {open ? <NetworkPanel connection={connection} close={() => setOpen(false)} /> : null}
     </div>
   );
 }

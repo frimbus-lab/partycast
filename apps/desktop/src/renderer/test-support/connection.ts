@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import type { Result, ServerSession } from '../../shared/servers';
 import type { ConnectionPorts, HttpResponse } from '../connection/ports';
 import { FakeClock } from './clock';
+import { FakeNetwork, HEALTHY_PROBE } from './network';
 import { FakeSockets } from './sockets';
 
 export const SERVER = {
@@ -43,12 +44,18 @@ export function setup() {
         value: { server: SERVER, token: 't', expiresAt: 2 ** 40, member: build('Member') },
       }),
   );
+  const network = new FakeNetwork();
+  const probe = vi.fn<ConnectionPorts['probe']>(() =>
+    Promise.resolve({ ok: true, value: HEALTHY_PROBE }),
+  );
   const ports: ConnectionPorts = {
     fetch,
     openSocket: sockets.open,
     clock,
     random: () => 0.5,
     signIn,
+    probe,
+    network,
   };
   /** Answers the oldest request for `path`. */
   const answer = (path: string, response: HttpResponse) => {
@@ -56,7 +63,7 @@ export function setup() {
     pending.set(path, rest);
     first?.resolve(response);
   };
-  return { ports, sockets, clock, fetch, signIn, answer };
+  return { ports, sockets, clock, fetch, signIn, answer, network, probe };
 }
 
 export const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

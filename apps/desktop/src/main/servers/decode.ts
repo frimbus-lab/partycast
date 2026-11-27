@@ -10,6 +10,8 @@ export { decodeErrorCode } from '../../shared/error-code';
 export interface DiscoveryEssentials {
   readonly protocol: ProtocolRange;
   readonly server: { readonly name: string; readonly key: string; readonly fingerprint: string };
+  /** Diagnostic only; empty when the server sent none. */
+  readonly softwareVersion: string;
 }
 
 export interface DecodedSession {
@@ -38,7 +40,7 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     return undefined;
   }
   const { min, max } = protocol;
-  const { name, key, fingerprint } = server;
+  const { name, key, fingerprint, softwareVersion } = server;
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
     return undefined;
   }
@@ -48,6 +50,7 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
   return {
     protocol: { min: min as number, max: max as number },
     server: { name, key, fingerprint },
+    softwareVersion: typeof softwareVersion === 'string' ? softwareVersion.slice(0, 64) : '',
   };
 }
 

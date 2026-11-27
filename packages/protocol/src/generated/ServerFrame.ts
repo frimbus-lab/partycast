@@ -8,8 +8,8 @@ import type { PresenceStatus } from "./PresenceStatus";
 import type { ReadState } from "./ReadState";
 
 /**
- * A frame the server sends. Every frame except `ready` carries `seq`, which
- * increases across the server; gaps are normal.
+ * A frame the server sends. Every event (each frame except `ready` and
+ * `pong`) carries `seq`, which increases across the server; gaps are normal.
  */
 export type ServerFrame = { "type": "ready", member: Member, 
 /**
@@ -29,4 +29,4 @@ cursor: Cursor, resumed: boolean, } | { "type": "messageCreated", seq: number, m
 /**
  * Absent from servers that predate idle presence.
  */
-status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, };
+status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, };

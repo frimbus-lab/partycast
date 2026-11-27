@@ -5,11 +5,14 @@
 // rather than leaving a half-updated store. React reads the state through
 // `useSyncExternalStore`.
 
-import type { ClientStatus, ServerFrame } from '@partycast/protocol';
-
+import type { ClientStatus } from '@partycast/protocol';
 import type { ServerSummary } from '../../shared/servers';
+import type { AttemptGate } from '../connection/attempts';
+import type { DeliveredFrame } from '../connection/frames';
+import type { LinkStats } from '../connection/link-stats';
 import type { ConnectionPorts, TimerHandle } from '../connection/ports';
-import { isTransient, RealtimeClient, type RealtimeStatus } from '../connection/realtime';
+import { RealtimeClient } from '../connection/realtime';
+import { isTransient, type RealtimeStatus, type Wake } from '../connection/realtime-status';
 import { RestClient } from '../connection/rest';
 import { SessionKeeper, type Token } from '../connection/session';
 import {
@@ -36,7 +39,7 @@ export interface FrameOrigin {
   readonly replayed: boolean;
 }
 
-export type FrameListener = (frame: ServerFrame, origin: FrameOrigin) => void;
+export type FrameListener = (frame: DeliveredFrame, origin: FrameOrigin) => void;
 
 export class ServerConnection {
   readonly rest: RestClient;
@@ -48,7 +51,7 @@ export class ServerConnection {
   private replayedThrough: number | undefined;
   private readonly resyncListeners = new Set<Listener>();
   /** Events received while a snapshot loads; `undefined` when none is loading. */
-  private pending: ServerFrame[] | undefined;
+  private pending: DeliveredFrame[] | undefined;
   private syncs = 0;
   /** A refetch of the counts is due once the current refetch finishes. */
   private countsStale = false;
@@ -58,6 +61,7 @@ export class ServerConnection {
     readonly server: ServerSummary,
     private readonly ports: ConnectionPorts,
     token?: Token,
+    gate?: AttemptGate,
   ) {
     const { clock } = ports;
     const session = new SessionKeeper(server.origin, ports.signIn, clock, token);
@@ -70,7 +74,15 @@ export class ServerConnection {
       random: ports.random,
       onFrame: (frame) => this.guard(() => this.receive(frame)),
       onStatus: (status) => this.setStatus(status),
+      online: () => ports.network.online(),
+      probe: ports.probe,
+      ...(gate ? { gate } : {}),
     });
+  }
+
+  /** Round trips and reconnections, for the network panel. */
+  get stats(): LinkStats {
+    return this.realtime.stats;
   }
 
   readonly getState = (): ServerState => this.state;
@@ -118,6 +130,42 @@ export class ServerConnection {
     this.refreshCounts();
   }
 
+  /**
+   * A sign that the network may have changed; see `RealtimeClient.wake`. Going online or
+   * offline changes `canSend`, so subscribers hear of it.
+   */
+  wake(reason: Wake): void {
+    this.realtime.wake(reason);
+    if (reason === 'online' || reason === 'offline') {
+      this.update(this.state);
+    }
+  }
+
+  /** Whether the system has a network at all. */
+  online(): boolean {
+    return this.ports.network.online();
+  }
+
+  /** Checks the connection now: a request just missed the server. */
+  checkLink(): void {
+    this.realtime.check();
+  }
+
+  /** Pings often while the network panel is open. */
+  watch(on: boolean): void {
+    this.realtime.watch(on);
+  }
+
+  /**
+   * Whether messages waiting to be sent may go out: online and connected, with the
+   * snapshot loaded and every replayed event in, so an echo of one already delivered has
+   * been matched.
+   */
+  canSend(): boolean {
+    const { status, synced } = this.state;
+    return status.state === 'connected' && status.caughtUp && synced && this.online();
+  }
+
   typing(channelId: number): boolean {
     return this.realtime.typing(channelId);
   }
@@ -127,7 +175,7 @@ export class ServerConnection {
     this.realtime.setStatus(status);
   }
 
-  private receive(frame: ServerFrame): void {
+  private receive(frame: DeliveredFrame): void {
     if (frame.type === 'ready') {
       this.replayedThrough = frame.resumed ? frame.cursor.seq : undefined;
     }
@@ -170,7 +218,7 @@ export class ServerConnection {
   }
 
   /** Applies the events held back during a refetch, then any refetch that waited. */
-  private replay(frames: readonly ServerFrame[]): void {
+  private replay(frames: readonly DeliveredFrame[]): void {
     for (const frame of frames) {
       this.apply(frame);
     }
@@ -205,7 +253,7 @@ export class ServerConnection {
     }
   }
 
-  private apply(frame: ServerFrame): void {
+  private apply(frame: DeliveredFrame): void {
     const counts =
       frame.type === 'messageDeleted' &&
       deletionChangesCounts(this.state, frame.channelId, frame.messageId);

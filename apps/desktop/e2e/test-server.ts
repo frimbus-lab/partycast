@@ -46,8 +46,17 @@ export interface TestServer {
   readonly http: Server;
   /** An invitation link to this server; `code` defaults to `fixture`. */
   link(code?: string): string;
+  /**
+   * Answers every request, WebSocket upgrades included, as a reverse proxy does when the
+   * server behind it is down: 502 with an HTML page and no CORS headers.
+   */
+  setDown(down: boolean): void;
+  readonly isDown: () => boolean;
   close(): Promise<void>;
 }
+
+/** What Cloudflare answers when it cannot reach the origin, give or take the markup. */
+export const PROXY_DOWN_PAGE = '<!DOCTYPE html><title>502 Bad Gateway</title><h1>Bad gateway</h1>';
 
 interface Identity {
   readonly privateKey: ReturnType<typeof signingKeyFromSeed>;
@@ -61,7 +70,13 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
   const key = publicKeyString(privateKey);
   const identity: Identity = { privateKey, key, fingerprint: fingerprint(key), origin: '' };
   const routes = { ...signInRoutes(identity, options), ...options.routes };
+  let down = false;
   const http = createServer((request, response) => {
+    if (down) {
+      response.writeHead(502, { 'content-type': 'text/html' });
+      response.end(PROXY_DOWN_PAGE);
+      return;
+    }
     const url = new URL(request.url ?? '/', identity.origin);
     const method = request.method ?? 'GET';
     const route =
@@ -77,6 +92,10 @@ export async function startTestServer(options: TestServerOptions): Promise<TestS
     fingerprint: identity.fingerprint,
     http,
     link: (code = 'fixture') => `${identity.origin}/i/${code}#${identity.fingerprint}`,
+    setDown: (value) => {
+      down = value;
+    },
+    isDown: () => down,
     close: () =>
       new Promise((resolve) => {
         http.closeAllConnections();

@@ -23,8 +23,10 @@ MUST be `hello`.
 | `hello`  | `token`, `resume`? | MUST be the first frame, within 10 seconds of connecting                           |
 | `typing` | `channelId`        | The member is typing; the server relays at most one every 3 seconds per connection |
 | `status` | `status`           | This connection's status, `online` or `idle` (§4)                                  |
+| `ping`   | `nonce`            | Asks for a `pong` with the same `nonce` (§5)                                       |
 
 **Server to client:** `ready` first, then events. Every event carries `seq`.
+`pong` is not an event: it carries no `seq` and is never replayed.
 
 | `type`                             | Fields                                               |
 | ---------------------------------- | ---------------------------------------------------- |
@@ -37,6 +39,7 @@ MUST be `hello`.
 | `presence`                         | `memberId`, `online`, `status`                       |
 | `typing`                           | `channelId`, `memberId`                              |
 | `readStateUpdated`                 | `readState`, sent only to its member                 |
+| `pong`                             | `nonce`, the answer to a `ping` (§5)                 |
 
 `messageUpdated` carries the whole message after an edit or a reaction
 change.
@@ -99,3 +102,17 @@ not know.
 
 `status` and `presences` are absent from servers that predate them; clients
 then treat every member in `online` as `online`.
+
+## 5. Round trips
+
+A client MAY send `ping` with a `nonce`, an integer from 0 to 4294967295 of
+its choosing, at most once per second. The server answers each with `pong`
+carrying the same `nonce`, after every frame it queued for the connection
+before reading the `ping`, so a client that pings right after `ready` knows,
+once the `pong` arrives, that every replayed event has arrived too.
+
+Clients use it to measure round-trip time and to notice a dead connection
+sooner than the server's own heartbeat would. A server that predates `pong`
+ignores `ping` (§1); a client therefore treats a missing `pong` as a dead
+connection only once the server has answered one, on that connection or an
+earlier one.

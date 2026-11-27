@@ -3,7 +3,13 @@
 
 import { isOrigin } from '@partycast/identity';
 
-import type { InvitationPreview, Result, ServerSession, ServerSummary } from '../../shared/servers';
+import type {
+  InvitationPreview,
+  Result,
+  ServerProbe,
+  ServerSession,
+  ServerSummary,
+} from '../../shared/servers';
 import { isPinnedInvitationLink, MAX_LINK_LENGTH } from './invitation';
 import type { InvitationInbox } from './invitation-inbox';
 import { failure } from './result';
@@ -17,6 +23,7 @@ export interface ServerHandlers {
   inspect(link: unknown): Promise<Result<InvitationPreview>>;
   join(link: unknown, nickname: unknown): Promise<Result<ServerSession>>;
   signIn(origin: unknown): Promise<Result<ServerSession>>;
+  probe(origin: unknown): Promise<Result<ServerProbe>>;
   forget(origin: unknown): Promise<Result<null>>;
   takeInvitation(): string | null;
   /** Copies `link`, but only if it is an invitation link of the joined server `origin`. */
@@ -42,6 +49,7 @@ export function serverHandlers(
         ? settle(service.join(link, nickname))
         : invalidRequest(),
     signIn: (origin) => (isOriginText(origin) ? settle(service.signIn(origin)) : invalidRequest()),
+    probe: (origin) => (isOriginText(origin) ? settle(service.probe(origin)) : invalidRequest()),
     forget: (origin) => (isOriginText(origin) ? settle(service.forget(origin)) : invalidRequest()),
     takeInvitation: () => inbox.take(),
     copyInvitationLink: (origin, link) => {

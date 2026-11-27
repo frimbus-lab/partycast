@@ -1,26 +1,35 @@
 // One connection per joined server. The app hands this the server list whenever it
 // changes; servers that left are disconnected, new ones connect.
 
-import type { ClientStatus, ServerFrame } from '@partycast/protocol';
-
+import type { ClientStatus } from '@partycast/protocol';
 import type { ServerSession, ServerSummary } from '../../shared/servers';
 import { Listeners } from '../app/listeners';
+import { AttemptGate } from '../connection/attempts';
+import type { DeliveredFrame } from '../connection/frames';
 import type { ConnectionPorts } from '../connection/ports';
+import type { Wake } from '../connection/realtime-status';
 import { type FrameOrigin, ServerConnection } from './server-connection';
 
 type FrameListener = (
   connection: ServerConnection,
-  frame: ServerFrame,
+  frame: DeliveredFrame,
   origin: FrameOrigin,
 ) => void;
+
+/** Servers woken together start their attempts up to this far apart. */
+export const WAKE_SPREAD_MS = 1_000;
 
 export class ServerConnections {
   private readonly connections = new Map<string, ServerConnection>();
   private presence: ClientStatus = 'online';
   private readonly frameListeners = new Listeners<Parameters<FrameListener>>();
   private readonly listeners = new Listeners();
+  private readonly gate = new AttemptGate();
+  private readonly stopWaking: () => void;
 
-  constructor(private readonly ports: ConnectionPorts) {}
+  constructor(private readonly ports: ConnectionPorts) {
+    this.stopWaking = ports.network.onWake((reason) => this.wake(reason));
+  }
 
   get(origin: string): ServerConnection | undefined {
     return this.connections.get(origin);
@@ -71,7 +80,25 @@ export class ServerConnections {
     this.listeners.emit();
   }
 
+  /**
+   * Passes a network change on to every connection. After a wake or the network coming
+   * back, each but the first waits a random moment, and the gate limits how many attempts
+   * run at once, so many servers never reconnect in one burst.
+   */
+  private wake(reason: Wake): void {
+    const spread = reason === 'online' || reason === 'resume';
+    for (const [index, connection] of this.list().entries()) {
+      if (!spread || index === 0) {
+        connection.wake(reason);
+      } else {
+        const delay = Math.round(this.ports.random() * WAKE_SPREAD_MS);
+        this.ports.clock.setTimeout(() => connection.wake(reason), delay);
+      }
+    }
+  }
+
   stopAll(): void {
+    this.stopWaking();
     for (const connection of this.connections.values()) {
       connection.stop();
     }
@@ -83,7 +110,7 @@ export class ServerConnections {
     if (existing) {
       return existing;
     }
-    const connection = new ServerConnection(server, this.ports, session);
+    const connection = new ServerConnection(server, this.ports, session, this.gate);
     this.connections.set(server.origin, connection);
     connection.subscribe(() => this.changed());
     connection.onFrame((frame, origin) => this.frameListeners.emit(connection, frame, origin));

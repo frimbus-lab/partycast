@@ -11,6 +11,7 @@ import { useServices } from '../app/services';
 import { ChannelView } from '../chat/ChannelView';
 import { ChatBoundary } from '../chat/ChatBoundary';
 import { useI18n } from '../i18n/context';
+import { ConnectionBanner } from '../network/ConnectionBanner';
 import { PreferencesMenu } from '../preferences/PreferencesMenu';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
@@ -140,7 +141,7 @@ function ChannelsHeading({ admin }: { admin: Administration }) {
 
 /** The server's name with its menu, and its connection. */
 function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administration }) {
-  const { connection, state } = server;
+  const { connection } = server;
   return (
     <header className="sidebar__header">
       <div className="sidebar__heading">
@@ -149,7 +150,7 @@ function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administ
         </h1>
         <ServerMenuButton connection={connection} admin={admin} />
       </div>
-      <StatusBadge state={state} retry={() => connection.retry()} />
+      <StatusBadge connection={connection} />
     </header>
   );
 }
@@ -176,7 +177,8 @@ function MainArea(props: { connection: ServerConnection; state: ServerState; cha
   const { connection, state, channel } = props;
   if (!channel) {
     return (
-      <main id="content" className="main" tabIndex={-1}>
+      <main id="content" className="main connection-anchor" tabIndex={-1}>
+        <ConnectionBanner connection={connection} />
         <p className="main__empty">{t('shell.noChannelPlaceholder')}</p>
       </main>
     );

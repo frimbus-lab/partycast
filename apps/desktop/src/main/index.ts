@@ -14,7 +14,7 @@ import { OpenThrottle } from './links';
 import { setBadge, systemNotifications } from './notifications/electron';
 import { openNotifications } from './notifications/setup';
 import { APP_ORIGIN, originOf } from './policy';
-import { systemIdleSource } from './power';
+import { onSystemResume, systemIdleSource } from './power';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
@@ -54,15 +54,12 @@ if (!app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   // Native dialogs follow the system until the renderer reports its language.
   let locale: Locale = systemLocale(app.getPreferredSystemLanguages());
-  serveRenderer(join(import.meta.dirname, '../renderer'));
-  hardenSession(session.defaultSession, rendererOrigin, allowlist);
-  allowScreenCapture(session.defaultSession, rendererOrigin);
+  prepareSession();
   const profile = app.getPath('userData');
   const identity = await DeviceIdentity.load(join(profile, 'device-seed.json'));
-  const sign = identity.signAuth.bind(identity);
   const servers = await openServers({
     profile,
-    sign,
+    sign: identity.signAuth.bind(identity),
     allowlist,
     confirm: nativeConfirmations(() => locale),
     openedByUser: (link) => inbox.wasOpened(link),
@@ -77,12 +74,24 @@ async function start(): Promise<void> {
     locale = value;
   };
   const links = externalLinks(() => locale);
-  const presence = () => idle.status;
   registerIpc(
-    { identity, servers: handlers, setLocale, links, presence, notifications },
+    { identity, servers: handlers, setLocale, links, presence: () => idle.status, notifications },
     rendererOrigin,
   );
+  forwardSystemResume();
   createMainWindow();
+}
+
+/** Serves the renderer and locks down what its session may reach and capture. */
+function prepareSession(): void {
+  serveRenderer(join(import.meta.dirname, '../renderer'));
+  hardenSession(session.defaultSession, rendererOrigin, allowlist);
+  allowScreenCapture(session.defaultSession, rendererOrigin);
+}
+
+/** Connections may have died during sleep; the renderer checks them at once on wake. */
+function forwardSystemResume(): void {
+  onSystemResume(() => mainWindow()?.webContents.send(IpcChannel.appResumed));
 }
 
 /** The system browser, the question before some links, and the throttle. */

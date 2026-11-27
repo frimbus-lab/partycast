@@ -2,13 +2,16 @@
 // randomness and the preload bridge. `browser.ts` adapts the real ones; tests pass
 // doubles, so nothing here needs Electron, a network or real time.
 
-import type { Result, ServerSession } from '../../shared/servers';
+import type { Result, ServerProbe, ServerSession } from '../../shared/servers';
+import type { Wake } from './realtime-status';
 
 export type TimerHandle = number;
 
 export interface Clock {
   /** Milliseconds since the epoch. */
   now(): number;
+  /** Milliseconds on a clock that never jumps, for measuring intervals; `now` if absent. */
+  monotonic?(): number;
   setTimeout(callback: () => void, ms: number): TimerHandle;
   clearTimeout(handle: TimerHandle): void;
 }
@@ -20,6 +23,8 @@ export interface HttpRequest {
   readonly method: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
+  /** Aborts the request, e.g. on a timeout. */
+  readonly signal?: AbortSignal;
 }
 
 export interface HttpResponse {
@@ -46,6 +51,17 @@ export type OpenSocket = (url: string, events: SocketEvents) => Socket;
 /** The bridge call that refreshes a session: `window.partycast.servers.signIn`. */
 export type SignIn = (origin: string) => Promise<Result<ServerSession>>;
 
+/** The bridge call that asks why a server does not answer: `window.partycast.servers.probe`. */
+export type Probe = (origin: string) => Promise<Result<ServerProbe>>;
+
+/** What the system says about the network: `navigator.onLine`, its events, focus and wake. */
+export interface NetworkSignals {
+  /** False only when the system knows it has no network; true can still mean a dead link. */
+  online(): boolean;
+  /** Calls `listener` with each sign that the network may have changed. */
+  onWake(listener: (reason: Wake) => void): () => void;
+}
+
 /** Everything a server connection needs from outside the renderer's own code. */
 export interface ConnectionPorts {
   readonly fetch: HttpFetch;
@@ -54,4 +70,6 @@ export interface ConnectionPorts {
   /** Uniform in [0, 1), for reconnect jitter. */
   readonly random: () => number;
   readonly signIn: SignIn;
+  readonly probe: Probe;
+  readonly network: NetworkSignals;
 }

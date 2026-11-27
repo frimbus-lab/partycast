@@ -33,3 +33,11 @@ export function decodeErrorCode(body: unknown): ErrorCode | undefined {
   }
   return Object.hasOwn(ERROR_CODES, error) ? (error as ErrorCode) : 'internal';
 }
+
+/**
+ * HTTP statuses a reverse proxy answers with when the server behind it is down or does
+ * not answer: 502, 503 and 504, and Cloudflare's 520–527 and 530.
+ */
+export function isGatewayFailure(status: number): boolean {
+  return (status >= 502 && status <= 504) || (status >= 520 && status <= 527) || status === 530;
+}

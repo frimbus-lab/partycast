@@ -2,17 +2,10 @@
 // an HTTP snapshot, then realtime frames (docs/spec/realtime.md). Messages themselves
 // belong to the chat views; here they only move each channel's newest message id.
 
-import type {
-  Channel,
-  Member,
-  Message,
-  PresenceStatus,
-  ReadState,
-  ServerFrame,
-} from '@partycast/protocol';
+import type { Channel, Member, Message, PresenceStatus, ReadState } from '@partycast/protocol';
 
-import type { ServerEvent } from '../connection/frames';
-import type { RealtimeStatus } from '../connection/realtime';
+import type { DeliveredFrame, ServerEvent } from '../connection/frames';
+import type { RealtimeStatus } from '../connection/realtime-status';
 
 /** How long a typing indicator lasts without another typing frame. */
 export const TYPING_TTL_MS = 6_000;
@@ -44,7 +37,7 @@ export interface Snapshot extends Counts {
 }
 
 export const initialState: ServerState = {
-  status: { state: 'connecting' },
+  status: { state: 'connecting', since: 0 },
   synced: false,
   me: undefined,
   members: new Map(),
@@ -92,7 +85,7 @@ export function deletionChangesCounts(
 }
 
 /** Applies one frame; `now` (milliseconds) stamps typing indicators. */
-export function applyFrame(state: ServerState, frame: ServerFrame, now: number): ServerState {
+export function applyFrame(state: ServerState, frame: DeliveredFrame, now: number): ServerState {
   if (frame.type === 'ready') {
     const members = upsert(state.members, frame.member.id, frame.member);
     // Servers that predate idle presence send no `presences`: everyone listed is online.

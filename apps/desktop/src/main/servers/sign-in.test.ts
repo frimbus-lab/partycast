@@ -213,7 +213,7 @@ describe('signIn: failures', () => {
   });
 
   it.each([
-    { status: 502, body: undefined },
+    { status: 500, body: undefined },
     { status: 200, body: { token: 'only a token' } },
     { status: 201, body: build('ApiError', { error: 'busy' }) },
   ])('reports an answer the protocol does not allow as unexpected: %o', async (answer) => {
@@ -222,6 +222,19 @@ describe('signIn: failures', () => {
     expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
       ok: false,
       reason: 'unexpected',
+    });
+  });
+
+  test.prop([
+    fc.constantFrom('discovery', 'challenge', 'session'),
+    fc.constantFrom(502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530),
+  ])('reports a proxy saying the server is down as server_down', async (route, status) => {
+    const server = new FakeServer(ORIGIN);
+    // A proxy's own error page: HTML, so not JSON.
+    server.answers[route] = async () => ({ status, body: undefined });
+    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+      ok: false,
+      reason: 'server_down',
     });
   });
 

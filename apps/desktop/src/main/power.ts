@@ -17,3 +17,8 @@ export function systemIdleSource(): IdleSource {
     },
   };
 }
+
+/** Calls `listener` each time the system wakes from sleep. */
+export function onSystemResume(listener: () => void): void {
+  powerMonitor.on('resume', listener);
+}

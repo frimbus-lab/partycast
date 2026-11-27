@@ -18,6 +18,7 @@ import { ServerConnections } from '../store/server-connections';
 import { type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
 import { inProcessHighlighting } from './highlighting';
+import { FakeNetwork } from './network';
 import { FakeSockets } from './sockets';
 
 export const ORIGIN = 'https://amigos.example.com';
@@ -39,22 +40,27 @@ export interface TestServices extends Services {
   readonly bridge: FakeBridge;
   readonly sockets: FakeSockets;
   readonly clock: FakeClock;
+  readonly network: FakeNetwork;
 }
 
 export function testServices(locale: Locale = 'en', bridge = fakeBridge()): TestServices {
   const sockets = new FakeSockets();
   const clock = new FakeClock();
+  const network = new FakeNetwork();
   const ports: ConnectionPorts = {
     fetch: vi.fn<HttpFetch>(() => new Promise(() => {})),
     openSocket: sockets.open,
     clock,
     random: () => 0.5,
     signIn: bridge.servers.signIn,
+    probe: bridge.servers.probe,
+    network,
   };
   return {
     bridge,
     sockets,
     clock,
+    network,
     connections: new ServerConnections(ports),
     preferences: new PreferencesStore(undefined),
     outboxes: new OutboxRegistry(clock),

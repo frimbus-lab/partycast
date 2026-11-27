@@ -10,6 +10,7 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '../../shared/notifications';
+import { HEALTHY_PROBE } from './network';
 
 type Servers = DesktopApi['servers'];
 type App = DesktopApi['app'];
@@ -32,6 +33,8 @@ export interface FakeBridge extends DesktopApi {
   changePresence(status: ClientStatus): void;
   /** Reports a clicked notification to the `notifications.onOpen` listeners. */
   clickNotification(target: NotificationTarget): void;
+  /** Reports a wake from sleep to the `app.onResume` listeners. */
+  resume(): void;
 }
 
 const unused = () => Promise.reject(new Error('not stubbed'));
@@ -40,10 +43,15 @@ export function fakeBridge(): FakeBridge {
   const presence = fakePresence();
   const servers = fakeServers();
   const notifications = fakeNotifications();
+  const resumeListeners = new Set<() => void>();
   return {
     app: {
       setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
       openExternal: vi.fn<App['openExternal']>(() => Promise.resolve(true)),
+      onResume: vi.fn<App['onResume']>((listener) => {
+        resumeListeners.add(listener);
+        return () => resumeListeners.delete(listener);
+      }),
     },
     presence: presence.port,
     notifications: notifications.port,
@@ -55,6 +63,11 @@ export function fakeBridge(): FakeBridge {
     deliver: servers.deliver,
     changePresence: presence.change,
     clickNotification: notifications.click,
+    resume: () => {
+      for (const listener of resumeListeners) {
+        listener();
+      }
+    },
   };
 }
 
@@ -93,6 +106,7 @@ function fakeServers() {
       inspect: vi.fn<Servers['inspect']>(unused),
       join: vi.fn<Servers['join']>(unused),
       signIn: vi.fn<Servers['signIn']>(() => new Promise(() => {})),
+      probe: vi.fn<Servers['probe']>(() => Promise.resolve({ ok: true, value: HEALTHY_PROBE })),
       forget: vi.fn<Servers['forget']>(unused),
       takeInvitation: vi.fn<Servers['takeInvitation']>(() => Promise.resolve(null)),
       copyInvitationLink: vi.fn<Servers['copyInvitationLink']>(unused),

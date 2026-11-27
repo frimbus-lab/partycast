@@ -190,6 +190,61 @@ async fn unknown_client_frames_are_ignored() {
 }
 
 #[tokio::test]
+async fn ping_is_answered_with_its_nonce_after_the_replayed_events() {
+    let server = Server::new();
+    let address = listen(&server).await;
+    let ana = server.member(Role::Member, 1, "Ana").await;
+    let bia = server.member(Role::Member, 2, "Bia").await;
+    let (mut socket, ready) = connect(address, &ana, Value::Null).await;
+    let cursor = ready["cursor"].clone();
+    socket.close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    say(&server, &bia, "while you were away").await;
+
+    let (mut socket, ready) = connect(address, &ana, cursor).await;
+    assert_eq!(ready["resumed"], true);
+    let ping = json!({ "type": "ping", "nonce": 4_000_000_000_u32 });
+    socket.send(Message::text(ping.to_string())).await.unwrap();
+    let mut frames = Vec::new();
+    while frames
+        .last()
+        .is_none_or(|frame: &Value| frame["type"] != "pong")
+    {
+        frames.push(next(&mut socket).await);
+    }
+    let types: Vec<&Value> = frames.iter().map(|frame| &frame["type"]).collect();
+    assert!(types.contains(&&json!("messageCreated")), "{types:?}");
+    let answer = frames.last().unwrap();
+    assert_eq!(
+        answer,
+        &json!({ "type": "pong", "nonce": 4_000_000_000_u32 })
+    );
+}
+
+#[tokio::test]
+async fn pong_never_overtakes_live_events_queued_before_it() {
+    let server = Server::new();
+    let address = listen(&server).await;
+    let ana = server.member(Role::Member, 1, "Ana").await;
+    let bia = server.member(Role::Member, 2, "Bia").await;
+    let (mut socket, _) = connect(address, &ana, Value::Null).await;
+    for round in 0..6 {
+        say(&server, &bia, &format!("queued {round}")).await;
+    }
+    let ping = json!({ "type": "ping", "nonce": 1 });
+    socket.send(Message::text(ping.to_string())).await.unwrap();
+    let mut created = 0;
+    loop {
+        let frame = next(&mut socket).await;
+        if frame["type"] == "pong" {
+            break;
+        }
+        created += usize::from(frame["type"] == "messageCreated");
+    }
+    assert_eq!(created, 6, "every event queued before the ping comes first");
+}
+
+#[tokio::test]
 async fn a_member_holds_a_limited_number_of_connections() {
     let server = Server::new();
     let address = listen(&server).await;

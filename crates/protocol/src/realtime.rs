@@ -31,6 +31,9 @@ pub enum ClientFrame {
     /// This connection's status: `online`, or `idle` when the member is away.
     /// A connection starts `online`.
     Status { status: ClientStatus },
+    /// Asks for a `pong` with the same `nonce`, to measure the round trip and
+    /// to check that the connection is alive. Send at most one per second.
+    Ping { nonce: u32 },
     /// A frame type added by a newer client. Servers ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -93,8 +96,8 @@ pub struct MemberPresence {
     pub status: PresenceStatus,
 }
 
-/// A frame the server sends. Every frame except `ready` carries `seq`, which
-/// increases across the server; gaps are normal.
+/// A frame the server sends. Every event (each frame except `ready` and
+/// `pong`) carries `seq`, which increases across the server; gaps are normal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(
@@ -193,6 +196,9 @@ pub enum ServerFrame {
         seq: u64,
         read_state: ReadState,
     },
+    /// The answer to `ping`, sent after every frame queued before it. Not an
+    /// event: it carries no `seq` and is never replayed.
+    Pong { nonce: u32 },
     /// A frame type added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -255,6 +261,14 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(old, ServerFrame::Presence { status: None, .. }));
+    }
+
+    #[test]
+    fn ping_and_pong_carry_a_nonce_and_no_seq() {
+        let asked: ClientFrame = serde_json::from_str(r#"{ "type": "ping", "nonce": 7 }"#).unwrap();
+        assert_eq!(asked, ClientFrame::Ping { nonce: 7 });
+        let answer = serde_json::to_value(ServerFrame::Pong { nonce: 7 }).unwrap();
+        assert_eq!(answer, serde_json::json!({ "type": "pong", "nonce": 7 }));
     }
 
     #[test]

@@ -1,11 +1,18 @@
 // Every channel's outbox on one server, outside the views: a message being sent, or one
 // that failed, stays with its channel when the reader switches away and comes back. The
 // services hold one registry; it keeps the outboxes of each connection.
+//
+// Messages wait in a queue until the connection can take them (`canSend`), and each
+// channel sends one at a time, in the order written, so a burst written offline arrives
+// in order once the connection is back. A request that cannot reach the server puts its
+// message back in the queue rather than failing it; only the server's refusals fail.
 
 import type { Message, SendMessage } from '@partycast/protocol';
 import type { ServerFailure } from '../../shared/servers';
 import { Listeners } from '../app/listeners';
+import { PONG_TIMEOUT_MS } from '../connection/heartbeat';
 import type { Clock } from '../connection/ports';
+import { isConnectivityFailure } from '../connection/problem';
 import type { ServerConnection } from '../store/server-connection';
 import { isMessage, normalizeMessage, sendMessage } from './api';
 import {
@@ -13,16 +20,31 @@ import {
   echoed,
   emptyOutbox,
   isRetriable,
+  nextToSend,
   type Outbox,
   queued,
   retrying,
+  type SendOutcome,
+  sending,
   settled,
 } from './outbox';
+
+/**
+ * Requests for one message that may miss a server that still looks connected, on one
+ * connection, before the message fails. The count starts over with each connection, and
+ * misses while the system is offline do not count.
+ */
+export const MAX_MISSES = 3;
+/**
+ * After a request missed a server that still looks connected, the queue waits this long,
+ * time for the connection's own check to find it dead, before trying again.
+ */
+export const REQUEUE_DELAY_MS = PONG_TIMEOUT_MS;
 
 export class OutboxRegistry {
   private readonly servers = new WeakMap<ServerConnection, ChannelOutboxes>();
 
-  constructor(private readonly clock: Pick<Clock, 'now'>) {}
+  constructor(private readonly clock: Clock) {}
 
   for(connection: ServerConnection): ChannelOutboxes {
     let outboxes = this.servers.get(connection);
@@ -48,11 +70,15 @@ export class ChannelOutboxes {
   private readonly listeners = new Listeners();
   private readonly sentListeners = new Listeners<[Message]>();
   private counter = 0;
+  private open = false;
+  /** Requests that missed the server, by message, on the current connection. */
+  private readonly misses = new Map<string, number>();
 
   constructor(
     private readonly connection: ServerConnection,
-    private readonly clock: Pick<Clock, 'now'>,
+    private readonly clock: Clock,
   ) {
+    connection.subscribe(() => this.connectionChanged());
     connection.onFrame((frame) => {
       // Shape-checked before use: a malformed frame must not stop the connection.
       if (frame.type !== 'messageCreated' || !isMessage(frame.message)) {
@@ -88,14 +114,14 @@ export class ChannelOutboxes {
     const localId = `pending-${this.counter}`;
     this.bodies.set(localId, { channelId, message, restore });
     this.change(channelId, (outbox) => queued(outbox, message.content, localId, this.clock.now()));
-    this.deliver(localId);
+    this.pump(channelId);
   }
 
   retry(localId: string): void {
     const body = this.bodies.get(localId);
     if (body) {
       this.change(body.channelId, (outbox) => retrying(outbox, localId));
-      this.deliver(localId);
+      this.pump(body.channelId);
     }
   }
 
@@ -107,25 +133,79 @@ export class ChannelOutboxes {
     }
   }
 
+  /** Sends every channel's next message once the connection can take them. */
+  private connectionChanged(): void {
+    const open = this.connection.canSend();
+    if (open && !this.open) {
+      this.misses.clear();
+      for (const channelId of this.outboxes.keys()) {
+        this.pump(channelId);
+      }
+    }
+    this.open = open;
+  }
+
+  /** Sends the channel's next queued message, if the connection can take it. */
+  private pump(channelId: number): void {
+    const next = this.connection.canSend() ? nextToSend(this.get(channelId)) : undefined;
+    if (next) {
+      this.change(channelId, (outbox) => sending(outbox, next.localId, this.clock.now()));
+      this.deliver(next.localId);
+    }
+  }
+
   private deliver(localId: string): void {
     const body = this.bodies.get(localId);
     if (!body) {
       return;
     }
-    const settle = (outcome: Parameters<typeof settled>[2]) => {
-      if (!outcome.ok && this.restored(body, outcome)) {
-        this.discard(localId);
-        return;
-      }
-      this.change(body.channelId, (outbox) => settled(outbox, localId, outcome));
-      if (outcome.ok) {
-        this.bodies.delete(localId);
-        this.sentListeners.emit(outcome.value);
+    const settle = (outcome: SendOutcome) => {
+      if (!this.settle(localId, body, outcome)) {
+        this.pump(body.channelId);
       }
     };
     sendMessage(this.connection.rest, body.channelId, body.message).then(settle, () =>
       settle({ ok: false, reason: 'unexpected' }),
     );
+  }
+
+  /** Applies the server's answer; says whether the message went back in the queue. */
+  private settle(localId: string, body: Body, outcome: SendOutcome): boolean {
+    if (!outcome.ok && isConnectivityFailure(outcome) && this.missed(localId)) {
+      this.requeue(localId, body.channelId);
+      return true;
+    }
+    this.misses.delete(localId);
+    if (!outcome.ok && this.restored(body, outcome)) {
+      this.discard(localId);
+    } else {
+      this.change(body.channelId, (outbox) => settled(outbox, localId, outcome));
+      if (outcome.ok) {
+        this.bodies.delete(localId);
+        this.sentListeners.emit(outcome.value);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Back in the queue after missing the server. The connection checks itself, and the
+   * queue tries again shortly in case it still looks fine.
+   */
+  private requeue(localId: string, channelId: number): void {
+    this.change(channelId, (outbox) => retrying(outbox, localId));
+    this.connection.checkLink();
+    this.clock.setTimeout(() => this.pump(channelId), REQUEUE_DELAY_MS);
+  }
+
+  /** Counts a miss; says whether the message may still wait for another try. */
+  private missed(localId: string): boolean {
+    if (!this.connection.online()) {
+      return true;
+    }
+    const misses = (this.misses.get(localId) ?? 0) + 1;
+    this.misses.set(localId, misses);
+    return misses < MAX_MISSES;
   }
 
   /** A refusal of the message itself goes back to where it was written, if it can. */

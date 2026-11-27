@@ -19,7 +19,11 @@ const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
   presence: true,
   typing: true,
   readStateUpdated: true,
+  pong: true,
 };
+
+/** Frames that are not events, so carry no `seq`. */
+const UNNUMBERED: ReadonlySet<string> = new Set<FrameType>(['ready', 'pong']);
 
 /** A frame the server sent, or `undefined` for anything this client does not know. */
 export function decodeFrame(text: string): ServerFrame | undefined {
@@ -36,7 +40,10 @@ export function decodeFrame(text: string): ServerFrame | undefined {
   if (typeof type !== 'string' || !Object.hasOwn(FRAME_TYPES, type)) {
     return undefined;
   }
-  if (type !== 'ready' && !Number.isSafeInteger(seq)) {
+  if (!UNNUMBERED.has(type) && !Number.isSafeInteger(seq)) {
+    return undefined;
+  }
+  if (type === 'pong' && !Number.isSafeInteger((value as { nonce?: unknown }).nonce)) {
     return undefined;
   }
   return value as ServerFrame;
@@ -46,5 +53,8 @@ export function encodeFrame(frame: ClientFrame): string {
   return JSON.stringify(frame);
 }
 
-/** Events are every frame except `ready`; each carries `seq`. */
-export type ServerEvent = Exclude<ServerFrame, { type: 'ready' }>;
+/** Events are every frame except `ready` and `pong`; each carries `seq`. */
+export type ServerEvent = Exclude<ServerFrame, { type: 'ready' | 'pong' }>;
+
+/** What the realtime client hands on: `ready` and events, never its own `pong`s. */
+export type DeliveredFrame = Exclude<ServerFrame, { type: 'pong' }>;

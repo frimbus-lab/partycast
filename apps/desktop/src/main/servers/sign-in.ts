@@ -7,7 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { type AuthContext, verifyServerProof } from '@partycast/identity';
 import { API_V1, DISCOVERY_PATH, type JoinRequest } from '@partycast/protocol';
 
-import type { Result } from '../../shared/servers';
+import { isGatewayFailure } from '../../shared/error-code';
+import { CLIENT_PROTOCOL, type Result, type ServerProbe } from '../../shared/servers';
 import type { MemberSignature } from '../member-keys';
 import {
   type DecodedSession,
@@ -20,9 +21,6 @@ import type { JsonResponse, ServerNetwork } from './network';
 import { keyMatches } from './registry';
 import { failure, success } from './result';
 
-/** The protocol major version this client implements. */
-export const CLIENT_PROTOCOL = 1;
-
 /** Where to sign in, and the fingerprint the server must have. */
 export interface Pin {
   readonly origin: string;
@@ -34,6 +32,8 @@ export interface DiscoveredServer {
   readonly name: string;
   /** The server's public key; its fingerprint is the pinned one. */
   readonly key: string;
+  /** Its software and protocol versions, for diagnostics. */
+  readonly probe: ServerProbe;
 }
 
 /** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
@@ -56,12 +56,12 @@ export async function discover(
   if (!response.ok) {
     return response;
   }
-  const discovery =
-    response.value.status === 200 ? decodeDiscovery(response.value.body) : undefined;
+  const { status, body } = response.value;
+  const discovery = status === 200 ? decodeDiscovery(body) : undefined;
   if (!discovery) {
-    return failure('not_partycast');
+    return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
-  const { server, protocol } = discovery;
+  const { server, protocol, softwareVersion } = discovery;
   if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
     return failure('fingerprint_mismatch');
   }
@@ -69,7 +69,7 @@ export async function discover(
     const update = protocol.min > CLIENT_PROTOCOL ? 'app' : 'server';
     return { ok: false, reason: 'incompatible', update };
   }
-  return success({ name: server.name, key: server.key });
+  return success({ name: server.name, key: server.key, probe: { softwareVersion, protocol } });
 }
 
 /** Runs the whole handshake and returns a session; `join` makes a new key a member. */
@@ -145,8 +145,11 @@ async function reach(request: () => Promise<JsonResponse>): Promise<Result<JsonR
   }
 }
 
-/** The server's error code, or `unexpected` for an answer the protocol does not allow. */
+/**
+ * The server's error code; `server_down` for a proxy's answer that the server behind it is
+ * down; or `unexpected` for an answer the protocol does not allow.
+ */
 function serverFailure(response: JsonResponse): Result<never> {
   const code = response.status >= 400 ? decodeErrorCode(response.body) : undefined;
-  return failure(code ?? 'unexpected');
+  return failure(code ?? (isGatewayFailure(response.status) ? 'server_down' : 'unexpected'));
 }

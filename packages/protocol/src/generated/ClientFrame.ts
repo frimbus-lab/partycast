@@ -5,4 +5,4 @@ import type { Cursor } from "./Cursor";
 /**
  * A frame the client sends.
  */
-export type ClientFrame = { "type": "hello", token: string, resume?: Cursor, } | { "type": "typing", channelId: number, } | { "type": "status", status: ClientStatus, };
+export type ClientFrame = { "type": "hello", token: string, resume?: Cursor, } | { "type": "typing", channelId: number, } | { "type": "status", status: ClientStatus, } | { "type": "ping", nonce: number, };

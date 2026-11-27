@@ -1,7 +1,12 @@
 // The joined servers, top to bottom, and the way to add another.
 
 import type { ServerSummary } from '../../shared/servers';
+import '../network/network.css';
+
+import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { useConnectionView } from '../network/useConnectionView';
+import type { ServerConnection } from '../store/server-connection';
 import { initials } from './initials';
 
 export interface ServerRailEvents {
@@ -48,13 +53,43 @@ interface ServerTokenProps {
   readonly open: (origin: string) => void;
 }
 
-function ServerToken({ server, current, open }: ServerTokenProps) {
+function ServerToken(props: ServerTokenProps) {
+  const connection = useServices().connections.get(props.server.origin);
+  return connection ? (
+    <WatchedToken token={props} connection={connection} />
+  ) : (
+    <Token token={props} down={false} />
+  );
+}
+
+/** A token that dims, with a tooltip, while its server is down and another one is shown. */
+function WatchedToken({
+  token,
+  connection,
+}: {
+  token: ServerTokenProps;
+  connection: ServerConnection;
+}) {
+  const { display } = useConnectionView(connection);
+  const trouble = display === 'reconnecting' || display === 'offline' || display === 'failed';
+  return <Token token={token} down={trouble && !token.current} />;
+}
+
+function Token({
+  token: { server, current, open },
+  down,
+}: {
+  token: ServerTokenProps;
+  down: boolean;
+}) {
+  const { t } = useI18n();
+  const label = down ? t('connection.rail.down', { name: server.name }) : server.name;
   return (
     <button
       type="button"
-      className="rail__token"
-      aria-label={server.name}
-      title={server.name}
+      className={down ? 'rail__token rail__token--down' : 'rail__token'}
+      aria-label={label}
+      title={label}
       aria-current={current ? 'page' : undefined}
       onClick={() => open(server.origin)}
     >

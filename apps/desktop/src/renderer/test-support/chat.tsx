@@ -141,6 +141,8 @@ export async function connectChat(fixture: ChatFixture = {}) {
     clock: base.clock,
     random: () => 0.5,
     signIn: base.bridge.servers.signIn,
+    probe: base.bridge.servers.probe,
+    network: base.network,
   };
   const services = { ...base, connections: new ServerConnections(ports) };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
@@ -160,6 +162,14 @@ export async function connectChat(fixture: ChatFixture = {}) {
 }
 
 /** The server accepts the connection and sends `ready`. */
+/** Answers the client's latest ping, as partycast-server does (realtime.md §5). */
+export function answerPing(socket: FakeSocket): void {
+  const ping = socket.sent.findLast((frame) => frame.type === 'ping');
+  if (ping?.type === 'ping') {
+    socket.receive({ type: 'pong', nonce: ping.nonce });
+  }
+}
+
 async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSocket> {
   const ready: ServerFrame = {
     type: 'ready',
@@ -171,6 +181,7 @@ async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSoc
   await act(async () => {
     socket.open();
     socket.receive(ready);
+    answerPing(socket);
   });
   await settle();
   return socket;
