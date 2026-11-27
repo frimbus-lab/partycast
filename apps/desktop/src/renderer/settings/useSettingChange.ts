@@ -11,8 +11,11 @@ export function useSettingChange() {
   const { settings } = useServices();
   const current = useSettings(settings);
   const [failed, setFailed] = useState(false);
-  const change = (update: SettingsUpdate): Promise<Settings | undefined> =>
-    settings.change(update).then(
+  /** Takes a change, or a function from the stored settings to one (`changeFrom`). */
+  const change = (
+    update: SettingsUpdate | ((current: Settings) => SettingsUpdate),
+  ): Promise<Settings | undefined> =>
+    (typeof update === 'function' ? settings.changeFrom(update) : settings.change(update)).then(
       (stored) => {
         setFailed(false);
         return stored;

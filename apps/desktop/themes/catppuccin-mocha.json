@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "catppuccin-mocha",
+  "name": "Catppuccin Mocha",
+  "scheme": "dark",
+  "credit": "Colours from Catppuccin, MIT License, Copyright (c) 2021 Catppuccin.",
+  "colors": {
+    "background": {
+      "app": "#11111b",
+      "sidebar": "#181825",
+      "main": "#1e1e2e",
+      "raised": "#313244",
+      "line": "#45475a"
+    },
+    "text": {
+      "normal": "#cdd6f4",
+      "muted": "#a6adc8",
+      "accent": "#cba6f7",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#cba6f7",
+      "indicator": "#cba6f7",
+      "onIndicator": "#000000",
+      "focus": "#89b4fa"
+    },
+    "field": {
+      "border": "#7f849c"
+    },
+    "status": {
+      "online": "#a6e3a1",
+      "danger": "#f38ba8",
+      "dangerSurface": "#443244"
+    },
+    "mention": {
+      "surface": "#4a4548",
+      "message": "#302e38",
+      "highlight": "#2d334b"
+    },
+    "pill": {
+      "background": "#cba6f7",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#181825",
+      "keyword": "#cba6f7",
+      "string": "#a6e3a1",
+      "number": "#fab387",
+      "comment": "#7f849c",
+      "title": "#89b4fa",
+      "type": "#89dceb",
+      "attribute": "#f38ba8",
+      "meta": "#b4befe",
+      "addition": "#a6e3a1",
+      "deletion": "#f38ba8"
+    },
+    "titleBar": {
+      "background": "#11111b",
+      "symbol": "#cdd6f4"
+    }
+  }
+}

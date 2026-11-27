@@ -1,7 +1,7 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
 import { settings } from '../test-support/settings';
 import { MIGRATIONS, readDocument, serializeDocument, upgrade } from './document';
 
@@ -69,6 +69,19 @@ describe('settings.json', () => {
 });
 
 describe('migrations', () => {
+  it('turns version 1’s dark or light theme into the PartyCast theme of that scheme', () => {
+    const v1 = { version: 1, locale: 'en', theme: 'light', profile: { nickname: 'Ana' } };
+    expect(readDocument(JSON.stringify(v1))).toEqual({
+      settings: {
+        locale: 'en',
+        appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
+        profile: { nickname: 'Ana' },
+      },
+      state: 'rewrite',
+    });
+    expect(upgrade({ theme: 'dark' }, 1).appearance.theme).toBe('partycast-dark');
+  });
+
   it('has one per version', () => {
     expect(MIGRATIONS).toHaveLength(SETTINGS_VERSION);
   });
@@ -76,7 +89,7 @@ describe('migrations', () => {
   it('brings local storage preferences (version 0) forward, keeping what fits', () => {
     expect(upgrade({ locale: 'pt-BR', theme: 'light' }, 0)).toEqual({
       locale: 'pt-BR',
-      theme: 'light',
+      appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
       profile: { nickname: '' },
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);

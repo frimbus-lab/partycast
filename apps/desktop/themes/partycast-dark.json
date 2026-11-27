@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "partycast-dark",
+  "name": "PartyCast Dark",
+  "scheme": "dark",
+  "colors": {
+    "background": {
+      "app": "#120f19",
+      "sidebar": "#1b1725",
+      "main": "#211c2d",
+      "raised": "#2b2540",
+      "line": "#3d3554"
+    },
+    "text": {
+      "normal": "#f2edfa",
+      "muted": "#b6adcc",
+      "accent": "#f7c766",
+      "onAccent": "#1d1404"
+    },
+    "accent": {
+      "fill": "#f5b841",
+      "indicator": "#f5b841",
+      "onIndicator": "#1d1404",
+      "focus": "#8fd3ff"
+    },
+    "field": {
+      "border": "#8a80a8"
+    },
+    "status": {
+      "online": "#6ad8a8",
+      "danger": "#ff9486",
+      "dangerSurface": "#3a1f28"
+    },
+    "mention": {
+      "surface": "#41321a",
+      "message": "#2a2330",
+      "highlight": "#2a3140"
+    },
+    "pill": {
+      "background": "#f5b841",
+      "text": "#1d1404"
+    },
+    "code": {
+      "surface": "#17131f",
+      "keyword": "#e79cf7",
+      "string": "#9ad98f",
+      "number": "#f5b866",
+      "comment": "#9d94b5",
+      "title": "#86c7ff",
+      "type": "#6fd6d0",
+      "attribute": "#ffa58f",
+      "meta": "#c3b2ff",
+      "addition": "#7fdc9a",
+      "deletion": "#ff9486"
+    },
+    "titleBar": {
+      "background": "#120f19",
+      "symbol": "#f2edfa"
+    }
+  },
+  "fonts": {
+    "ui": ["Figtree Variable", "system-ui", "sans-serif"],
+    "code": [
+      "ui-monospace",
+      "Cascadia Mono",
+      "SF Mono",
+      "Menlo",
+      "Consolas",
+      "DejaVu Sans Mono",
+      "monospace"
+    ]
+  },
+  "type": {
+    "xs": 0.75,
+    "sm": 0.875,
+    "md": 1,
+    "lg": 1.25,
+    "xl": 2
+  },
+  "density": "cozy",
+  "radii": {
+    "sm": 6,
+    "md": 10,
+    "lg": 18
+  }
+}

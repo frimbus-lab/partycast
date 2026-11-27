@@ -22,7 +22,7 @@ export async function readOptionalFile(file: string): Promise<string | undefined
  * rename, and the rename before this returns, so a crash or power loss leaves either the
  * old file or the new one, never an empty or partial one.
  */
-export async function writePrivateFile(file: string, text: string): Promise<void> {
+export async function writePrivateFile(file: string, text: string | Uint8Array): Promise<void> {
   const directory = dirname(file);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temporary = `${file}.tmp`;

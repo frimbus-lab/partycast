@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "format": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^(?!(con|prn|aux|nul|com[1-9]|lpt[1-9])$)[a-z0-9][a-z0-9-]{0,47}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "scheme": {
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "credit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "colors": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "description": "Behind everything: the server rail and the window itself.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "sidebar": {
+              "description": "Channel and member lists, settings navigation.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "main": {
+              "description": "The conversation and other main content.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "raised": {
+              "description": "Buttons, fields, menus and dialogs.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "line": {
+              "description": "Dividers and quiet borders.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "text": {
+          "type": "object",
+          "properties": {
+            "normal": {
+              "description": "Body text. AA (4.5:1) on every background.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "muted": {
+              "description": "Secondary text: times, hints, labels. AA on every background.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "accent": {
+              "description": "Links and accent-coloured text. AA on every background.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "onAccent": {
+              "description": "Text on the accent fill. AA on it.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "accent": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "description": "Primary buttons and the server token of the open server.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "indicator": {
+              "description": "Selected tabs and channels, badges. 3:1 on backgrounds.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "onIndicator": {
+              "description": "Text on the indicator, such as badge counts. AA on it.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "focus": {
+              "description": "The keyboard focus ring. 3:1 on every background and the title bar.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "field": {
+          "type": "object",
+          "properties": {
+            "border": {
+              "description": "Borders of inputs and other controls. 3:1 on backgrounds.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "online": {
+              "description": "Online presence and a healthy connection. AA on backgrounds.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "danger": {
+              "description": "Errors and destructive actions. AA on backgrounds.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "dangerSurface": {
+              "description": "Behind error notes and banners.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "mention": {
+          "type": "object",
+          "properties": {
+            "surface": {
+              "description": "Behind a mention of the reader.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "message": {
+              "description": "Behind a message that mentions the reader.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "highlight": {
+              "description": "Behind a message jumped to.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "pill": {
+          "type": "object",
+          "properties": {
+            "background": {
+              "description": "The \"new messages\" pill.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "text": {
+              "description": "Text on the pill. AA on it.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "code": {
+          "type": "object",
+          "properties": {
+            "surface": {
+              "description": "Behind inline code and code blocks.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "keyword": {
+              "description": "Keywords. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "string": {
+              "description": "Strings. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "number": {
+              "description": "Numbers and literals. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "comment": {
+              "description": "Comments. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "title": {
+              "description": "Function and class names. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "type": {
+              "description": "Types and built-ins. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "attribute": {
+              "description": "Attributes and properties. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "meta": {
+              "description": "Preprocessor and meta. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "addition": {
+              "description": "Added lines in a diff. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "deletion": {
+              "description": "Removed lines in a diff. AA on the code surface.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "titleBar": {
+          "type": "object",
+          "properties": {
+            "background": {
+              "description": "The window header and behind the native window buttons.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "symbol": {
+              "description": "The native window buttons. 3:1 on the title bar.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "fonts": {
+      "type": "object",
+      "properties": {
+        "ui": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,62}$"
+          }
+        },
+        "code": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,62}$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "type": {
+      "type": "object",
+      "properties": {
+        "xs": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 1
+        },
+        "sm": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.1
+        },
+        "md": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.3
+        },
+        "lg": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1.8
+        },
+        "xl": {
+          "type": "number",
+          "minimum": 1.4,
+          "maximum": 3
+        }
+      },
+      "additionalProperties": false,
+      "description": "Text sizes in rem, xs < sm < md < lg < xl."
+    },
+    "density": {
+      "type": "string",
+      "enum": [
+        "cozy",
+        "compact"
+      ]
+    },
+    "radii": {
+      "type": "object",
+      "properties": {
+        "sm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "md": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "lg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        }
+      },
+      "additionalProperties": false,
+      "description": "Corner radii in pixels: sm, md, lg."
+    }
+  },
+  "required": [
+    "format",
+    "id",
+    "name",
+    "scheme"
+  ],
+  "additionalProperties": false,
+  "title": "PartyCast theme",
+  "description": "A PartyCast theme: design tokens, not CSS."
+}

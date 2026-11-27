@@ -67,6 +67,11 @@ textarea {
   }
 }
 
+/* Or always, when the person asks for it in Appearance. */
+:root[data-reduce-motion] {
+  --duration: 0ms;
+}
+
 .eyebrow {
   color: var(--color-accent-ink);
   font-size: var(--text-sm);

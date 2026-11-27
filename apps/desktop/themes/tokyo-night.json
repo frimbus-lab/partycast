@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "tokyo-night",
+  "name": "Tokyo Night",
+  "scheme": "dark",
+  "credit": "Colours from Tokyo Night (folke/tokyonight.nvim), Apache License 2.0.",
+  "colors": {
+    "background": {
+      "app": "#0c0e14",
+      "sidebar": "#16161e",
+      "main": "#1a1b26",
+      "raised": "#292e42",
+      "line": "#3b4261"
+    },
+    "text": {
+      "normal": "#c0caf5",
+      "muted": "#a9b1d6",
+      "accent": "#7da5fa",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#7aa2f7",
+      "indicator": "#7aa2f7",
+      "onIndicator": "#000000",
+      "focus": "#7aa2f7"
+    },
+    "field": {
+      "border": "#737aa2"
+    },
+    "status": {
+      "online": "#9ece6a",
+      "danger": "#f7768e",
+      "dangerSurface": "#422b39"
+    },
+    "mention": {
+      "surface": "#423933",
+      "message": "#2a272b",
+      "highlight": "#272e43"
+    },
+    "pill": {
+      "background": "#7aa2f7",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#16161e",
+      "keyword": "#bb9af7",
+      "string": "#9ece6a",
+      "number": "#ff9e64",
+      "comment": "#7980a8",
+      "title": "#7aa2f7",
+      "type": "#7dcfff",
+      "attribute": "#f7768e",
+      "meta": "#9d7cd8",
+      "addition": "#9ece6a",
+      "deletion": "#f7768e"
+    },
+    "titleBar": {
+      "background": "#0c0e14",
+      "symbol": "#c0caf5"
+    }
+  }
+}

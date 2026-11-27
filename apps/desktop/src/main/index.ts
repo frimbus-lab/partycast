@@ -14,8 +14,8 @@ import {
 
 import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
-import type { ThemeChoice } from '../shared/settings';
-import { INITIAL_CHROME, type WindowChrome } from '../shared/window-chrome';
+import type { WindowChrome } from '../shared/window-chrome';
+import { startAppearance } from './appearance-electron';
 import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
@@ -83,8 +83,9 @@ async function start(): Promise<void> {
   const setLocale = (value: Locale) => {
     locale = value;
   };
-  prepareSession();
   const profile = app.getPath('userData');
+  const appearance = await startAppearance(profile);
+  secureRenderer(appearance.fontFile);
   const settings = await startSettings(profile);
   const { identity, servers } = await startServers(profile, () => locale);
   const idle = startIdleMonitor();
@@ -94,13 +95,21 @@ async function start(): Promise<void> {
   });
   const links = externalLinks(() => locale);
   const presence = () => idle.status;
+  const window = { settings, openLogs, setChrome, appearance: appearance.handlers };
   registerIpc(
-    { identity, servers, setLocale, links, presence, notifications, settings, openLogs, setChrome },
+    { identity, servers, setLocale, links, presence, notifications, ...window },
     rendererOrigin,
   );
   forwardSystemResume();
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, !app.isPackaged)));
-  createMainWindow(settings.get().theme);
+  createMainWindow(appearance.chrome(settings.get().appearance));
+}
+
+/** Serves the renderer and the custom fonts, under the security policy of ADR 0008. */
+function secureRenderer(fontFile: (id: string) => string | undefined): void {
+  serveRenderer(join(import.meta.dirname, '../renderer'), { file: fontFile, rendererOrigin });
+  hardenSession(session.defaultSession, rendererOrigin, allowlist);
+  allowScreenCapture(session.defaultSession, rendererOrigin);
 }
 
 /** The device identity, and the servers it has joined, with their IPC handlers. */
@@ -139,13 +148,6 @@ function setChrome(sender: WebContents, chrome: WindowChrome): void {
   if (window && !window.isDestroyed()) {
     applyChrome(window, process.platform, chrome);
   }
-}
-
-/** Serves the renderer and locks down what its session may reach and capture. */
-function prepareSession(): void {
-  serveRenderer(join(import.meta.dirname, '../renderer'));
-  hardenSession(session.defaultSession, rendererOrigin, allowlist);
-  allowScreenCapture(session.defaultSession, rendererOrigin);
 }
 
 /** Connections may have died during sleep; the renderer checks them at once on wake. */
@@ -201,7 +203,7 @@ function windowIcon(): { icon?: string } {
   return { icon: app.isPackaged ? packaged : join(import.meta.dirname, '../../build/icon.png') };
 }
 
-function createMainWindow(theme: ThemeChoice): void {
+function createMainWindow(chrome: WindowChrome): void {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -209,7 +211,7 @@ function createMainWindow(theme: ThemeChoice): void {
     minHeight: 560,
     show: false,
     title: 'PartyCast',
-    ...frameOptions(process.platform, INITIAL_CHROME[theme]),
+    ...frameOptions(process.platform, chrome),
     ...windowIcon(),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),

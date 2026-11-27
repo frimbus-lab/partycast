@@ -1,7 +1,7 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
 import type { ClientStatus } from '@partycast/protocol';
-
+import type { CustomFont, FontImport } from './fonts';
 import type { Locale } from './locale';
 import type {
   NotificationRequest,
@@ -17,6 +17,7 @@ import type {
   ServerSummary,
 } from './servers';
 import type { Settings, SettingsUpdate } from './settings';
+import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { WindowChrome } from './window-chrome';
 
 export type * from './servers';
@@ -59,6 +60,29 @@ export interface DesktopApi {
     importLegacy(preferences: unknown): Promise<Settings>;
     /** Calls `listener` with the settings after each change, from any window. */
     onChange(listener: (settings: Settings) => void): () => void;
+  };
+  /**
+   * The built-in themes and those the person imported. Importing and exporting ask the
+   * person for the file in a native dialog; the main process checks every theme.
+   */
+  readonly themes: {
+    list(): Promise<readonly ThemeSummary[]>;
+    /** Asks for a theme file and imports it; contrast problems come back as warnings. */
+    import(): Promise<ThemeImport>;
+    /** Asks where to save `theme` as a file; resolves whether it was saved. */
+    export(theme: Theme): Promise<boolean>;
+    /** Removes an imported theme; built-in ones stay. */
+    remove(id: string): Promise<boolean>;
+    /** Calls `listener` whenever a theme was imported or removed, in any window. */
+    onChange(listener: () => void): () => void;
+  };
+  /** Fonts the person added from local files, served on `app://fonts`. */
+  readonly fonts: {
+    list(): Promise<readonly CustomFont[]>;
+    /** Asks for a WOFF2, TrueType or OpenType file and adds it, after checking it. */
+    import(): Promise<FontImport>;
+    remove(id: string): Promise<boolean>;
+    onChange(listener: () => void): () => void;
   };
   /** The window this page is in. */
   readonly window: {
@@ -143,6 +167,17 @@ export const IpcChannel = {
   /** Main to renderer: the settings changed; carries them all. */
   settingsChanged: 'settings:changed',
   windowSetChrome: 'window:set-chrome',
+  themesList: 'themes:list',
+  themesImport: 'themes:import',
+  themesExport: 'themes:export',
+  themesRemove: 'themes:remove',
+  /** Main to renderer: a theme was imported or removed. */
+  themesChanged: 'themes:changed',
+  fontsList: 'fonts:list',
+  fontsImport: 'fonts:import',
+  fontsRemove: 'fonts:remove',
+  /** Main to renderer: a font was added or removed. */
+  fontsChanged: 'fonts:changed',
   presenceStatus: 'presence:status',
   /** Main to renderer: the presence status changed; carries the new status. */
   presenceChanged: 'presence:changed',

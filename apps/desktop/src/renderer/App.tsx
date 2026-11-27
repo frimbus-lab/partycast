@@ -6,7 +6,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { Root } from './app/Root';
 import { type Services, ServicesContext } from './app/services';
 import { usePresenceReporting } from './app/usePresence';
-import { useTheme } from './app/useTheme';
+import { useAppearance } from './appearance/useAppearance';
 import { StreamCheck } from './dev/StreamCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
@@ -25,7 +25,7 @@ export function App({ services }: { services: Services }) {
   const route = useSyncExternalStore(subscribeToHash, () => window.location.hash);
 
   useLanguage(services, translator);
-  useTheme(services.bridge, settings.theme);
+  useAppearance(services.bridge, services.appearance, settings.appearance);
   useEffect(() => () => services.connections.stopAll(), [services]);
   usePresenceReporting(services);
   useNotifications(services, translator.t);

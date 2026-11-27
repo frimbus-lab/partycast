@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "catppuccin-latte",
+  "name": "Catppuccin Latte",
+  "scheme": "light",
+  "credit": "Colours from Catppuccin, MIT License, Copyright (c) 2021 Catppuccin.",
+  "colors": {
+    "background": {
+      "app": "#dce0e8",
+      "sidebar": "#e6e9ef",
+      "main": "#eff1f5",
+      "raised": "#ffffff",
+      "line": "#bcc0cc"
+    },
+    "text": {
+      "normal": "#4c4f69",
+      "muted": "#5b5e73",
+      "accent": "#7d27e0",
+      "onAccent": "#ffffff"
+    },
+    "accent": {
+      "fill": "#8839ef",
+      "indicator": "#8839ef",
+      "onIndicator": "#ffffff",
+      "focus": "#1e66f5"
+    },
+    "field": {
+      "border": "#808395"
+    },
+    "status": {
+      "online": "#007200",
+      "danger": "#c70030",
+      "dangerSurface": "#ecd6de"
+    },
+    "mention": {
+      "surface": "#ebd8bf",
+      "message": "#eee9e4",
+      "highlight": "#d2def5"
+    },
+    "pill": {
+      "background": "#8839ef",
+      "text": "#ffffff"
+    },
+    "code": {
+      "surface": "#e6e9ef",
+      "keyword": "#8535eb",
+      "string": "#087800",
+      "number": "#c52a00",
+      "comment": "#636677",
+      "title": "#135cea",
+      "type": "#006daa",
+      "attribute": "#ce0436",
+      "meta": "#4c5bcd",
+      "addition": "#087800",
+      "deletion": "#ce0436"
+    },
+    "titleBar": {
+      "background": "#dce0e8",
+      "symbol": "#4c4f69"
+    }
+  }
+}

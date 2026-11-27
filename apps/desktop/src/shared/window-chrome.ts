@@ -2,7 +2,7 @@
 // bar was, and the native window buttons sit over it in the theme's colours. The
 // renderer reports those colours; the main process checks them before applying them.
 
-import type { ThemeChoice } from './settings';
+import type { ThemeColors } from './themes/tokens';
 
 /** Height of the app header and of the native window buttons drawn over it, in pixels. */
 export const TITLE_BAR_HEIGHT = 32;
@@ -36,12 +36,11 @@ export function isWindowChrome(value: unknown): value is WindowChrome {
   );
 }
 
-/**
- * Each theme's colours before the renderer reports them, so the window opens in the
- * right colours. They equal `--color-night`, `--color-titlebar` and
- * `--color-titlebar-symbol` in tokens.css, which a test checks.
- */
-export const INITIAL_CHROME: Readonly<Record<ThemeChoice, WindowChrome>> = {
-  dark: { background: '#120f19', titleBar: '#120f19', symbol: '#f2edfa' },
-  light: { background: '#e3ddef', titleBar: '#e3ddef', symbol: '#1c1727' },
-};
+/** A theme's window colours: its app background, and its title bar. */
+export function chromeOf(colors: ThemeColors): WindowChrome {
+  return {
+    background: colors.background.app,
+    titleBar: colors.titleBar.background,
+    symbol: colors.titleBar.symbol,
+  };
+}

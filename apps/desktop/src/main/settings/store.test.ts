@@ -1,7 +1,10 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+
+const LIGHT = { ...DEFAULT_APPEARANCE, theme: 'partycast-light' };
+
 import { memoryStorage, settings } from '../test-support/settings';
 import { readDocument, serializeDocument } from './document';
 import { SettingsStore } from './store';
@@ -21,10 +24,10 @@ describe('SettingsStore', () => {
     const store = await SettingsStore.load(storage);
     const seen = vi.fn();
     store.subscribe(seen);
-    const first = store.change({ theme: 'light' });
+    const first = store.change({ appearance: LIGHT });
     const second = store.change({ profile: { nickname: 'Ana' } });
     await Promise.all([first, second]);
-    const expected = { ...DEFAULT_SETTINGS, theme: 'light', profile: { nickname: 'Ana' } };
+    const expected = { ...DEFAULT_SETTINGS, appearance: LIGHT, profile: { nickname: 'Ana' } };
     expect(store.get()).toEqual(expected);
     expect(readDocument(state.text).settings).toEqual(expected);
     expect(seen).toHaveBeenCalledTimes(2);
@@ -36,7 +39,12 @@ describe('SettingsStore', () => {
     ['nothing', undefined],
     ['a string', 'light'],
     ['an unknown setting', { volume: 3 }],
-    ['an unknown theme', { theme: 'sepia' }],
+    ['a theme by its old name', { theme: 'light' }],
+    ['an appearance missing a field', { appearance: { theme: 'nord' } }],
+    ['an accent that is not #rrggbb', { appearance: { ...DEFAULT_APPEARANCE, accent: 'red' } }],
+    ['a text size off the scale', { appearance: { ...DEFAULT_APPEARANCE, textSize: 101 } }],
+    ['a font by name', { appearance: { ...DEFAULT_APPEARANCE, uiFont: 'Comic Sans' } }],
+    ['an explicit undefined', { locale: undefined }],
     ['an unnormalized nickname', { profile: { nickname: ' Ana' } }],
     ['a nickname too long', { profile: { nickname: 'a'.repeat(33) } }],
     ['a profile with extra fields', { profile: { nickname: 'Ana', picture: 'x' } }],
@@ -52,11 +60,23 @@ describe('SettingsStore', () => {
     expect(await store.change(value)).toEqual(value);
   });
 
+  it('writes nothing, and tells no one, when a change changes nothing', async () => {
+    const { storage } = memoryStorage();
+    const store = await SettingsStore.load(storage);
+    const seen = vi.fn();
+    store.subscribe(seen);
+    await store.change({ locale: 'en' });
+    await store.change({ locale: 'en' });
+    await store.change({ ...DEFAULT_SETTINGS, locale: 'en' });
+    expect(storage.write).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the settings when a write fails, and goes on', async () => {
     const { storage } = memoryStorage();
     const store = await SettingsStore.load(storage);
     storage.write.mockRejectedValueOnce(new Error('disk full'));
-    await expect(store.change({ theme: 'light' })).rejects.toThrow('disk full');
+    await expect(store.change({ appearance: LIGHT })).rejects.toThrow('disk full');
     expect(store.get()).toEqual(DEFAULT_SETTINGS);
     await store.change({ locale: 'en' });
     expect(store.get().locale).toBe('en');
@@ -87,10 +107,14 @@ describe('SettingsStore', () => {
 
   it('keeps a copy of a file it repairs', async () => {
     quiet();
-    const original = JSON.stringify({ version: SETTINGS_VERSION, theme: 'light', locale: 1 });
+    const original = JSON.stringify({
+      version: SETTINGS_VERSION,
+      appearance: { ...LIGHT, textSize: 3 },
+      locale: 1,
+    });
     const { state, storage } = memoryStorage(original);
     const store = await SettingsStore.load(storage);
-    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, theme: 'light' });
+    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, appearance: LIGHT });
     expect(state.backups).toEqual([original]);
     expect(readDocument(state.text).state).toBe('current');
   });
@@ -111,7 +135,7 @@ describe('SettingsStore', () => {
       const { storage } = memoryStorage();
       const store = await SettingsStore.load(storage);
       const imported = await store.importLegacy({ locale: 'pt-BR', theme: 'light' });
-      expect(imported).toEqual({ ...DEFAULT_SETTINGS, locale: 'pt-BR', theme: 'light' });
+      expect(imported).toEqual({ ...DEFAULT_SETTINGS, locale: 'pt-BR', appearance: LIGHT });
       expect(await store.importLegacy({ locale: 'en', theme: 'dark' })).toEqual(imported);
       expect(storage.write).toHaveBeenCalledTimes(1);
     });
@@ -136,7 +160,7 @@ describe('SettingsStore', () => {
     const store = await SettingsStore.load(memoryStorage().storage);
     const seen = vi.fn();
     store.subscribe(seen)();
-    await store.change({ theme: 'light' });
+    await store.change({ appearance: LIGHT });
     expect(seen).not.toHaveBeenCalled();
   });
 

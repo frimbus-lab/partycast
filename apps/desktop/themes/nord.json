@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "nord",
+  "name": "Nord",
+  "scheme": "dark",
+  "credit": "Colours from Nord, MIT License, Copyright (c) 2016-present Sven Greb.",
+  "colors": {
+    "background": {
+      "app": "#242933",
+      "sidebar": "#2e3440",
+      "main": "#2e3440",
+      "raised": "#3b4252",
+      "line": "#434c5e"
+    },
+    "text": {
+      "normal": "#eceff4",
+      "muted": "#d8dee9",
+      "accent": "#98d0e0",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#88c0d0",
+      "indicator": "#88c0d0",
+      "onIndicator": "#000000",
+      "focus": "#81a1c1"
+    },
+    "field": {
+      "border": "#8491aa"
+    },
+    "status": {
+      "online": "#a3be8c",
+      "danger": "#fa959c",
+      "dangerSurface": "#483c48"
+    },
+    "mention": {
+      "surface": "#54524f",
+      "message": "#3d4046",
+      "highlight": "#3a4352"
+    },
+    "pill": {
+      "background": "#88c0d0",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#3b4252",
+      "keyword": "#caa4c3",
+      "string": "#a3be8c",
+      "number": "#e89d85",
+      "comment": "#a2b0ca",
+      "title": "#93b4d4",
+      "type": "#8fbcbb",
+      "attribute": "#f6929a",
+      "meta": "#caa4c3",
+      "addition": "#a3be8c",
+      "deletion": "#f6929a"
+    },
+    "titleBar": {
+      "background": "#242933",
+      "symbol": "#eceff4"
+    }
+  }
+}

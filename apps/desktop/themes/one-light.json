@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "one-light",
+  "name": "One Light",
+  "scheme": "light",
+  "credit": "Colours from Atom One, MIT License, Copyright (c) 2016 GitHub Inc.",
+  "colors": {
+    "background": {
+      "app": "#dbdbdc",
+      "sidebar": "#eaeaeb",
+      "main": "#fafafa",
+      "raised": "#ffffff",
+      "line": "#dbdbdc"
+    },
+    "text": {
+      "normal": "#383a42",
+      "muted": "#5b5e69",
+      "accent": "#2155cc",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#4078f2",
+      "indicator": "#3a72eb",
+      "onIndicator": "#000000",
+      "focus": "#3a72eb"
+    },
+    "field": {
+      "border": "#828388"
+    },
+    "status": {
+      "online": "#156d1a",
+      "danger": "#b62821",
+      "dangerSurface": "#f7e6e5"
+    },
+    "mention": {
+      "surface": "#eed9bc",
+      "message": "#f6f0e6",
+      "highlight": "#e0e8f9"
+    },
+    "pill": {
+      "background": "#4078f2",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#f0f0f1",
+      "keyword": "#a626a4",
+      "string": "#297c2a",
+      "number": "#a35900",
+      "comment": "#6a6b71",
+      "title": "#2f65dd",
+      "type": "#0072a9",
+      "attribute": "#c4372e",
+      "meta": "#a626a4",
+      "addition": "#297c2a",
+      "deletion": "#c4372e"
+    },
+    "titleBar": {
+      "background": "#dbdbdc",
+      "symbol": "#383a42"
+    }
+  }
+}

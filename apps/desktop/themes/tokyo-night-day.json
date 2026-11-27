@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "tokyo-night-day",
+  "name": "Tokyo Night Day",
+  "scheme": "light",
+  "credit": "Colours from Tokyo Night (folke/tokyonight.nvim), Apache License 2.0.",
+  "colors": {
+    "background": {
+      "app": "#c1c9df",
+      "sidebar": "#d0d5e3",
+      "main": "#e1e2e7",
+      "raised": "#eef0f6",
+      "line": "#b4b5b9"
+    },
+    "text": {
+      "normal": "#274eab",
+      "muted": "#404f8a",
+      "accent": "#004bb3",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#2e7de9",
+      "indicator": "#176ad4",
+      "onIndicator": "#f2f2f2",
+      "focus": "#176bd5"
+    },
+    "field": {
+      "border": "#68709a"
+    },
+    "status": {
+      "online": "#3f5b1f",
+      "danger": "#ab002e",
+      "dangerSurface": "#e3ccd7"
+    },
+    "mention": {
+      "surface": "#ccc5bd",
+      "message": "#dad9d9",
+      "highlight": "#c8d4e7"
+    },
+    "pill": {
+      "background": "#2e7de9",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#d0d5e3",
+      "keyword": "#782ccb",
+      "string": "#476428",
+      "number": "#974400",
+      "comment": "#525982",
+      "title": "#0057c0",
+      "type": "#006288",
+      "attribute": "#b60036",
+      "meta": "#6f3eb3",
+      "addition": "#476428",
+      "deletion": "#b60036"
+    },
+    "titleBar": {
+      "background": "#c1c9df",
+      "symbol": "#3760bf"
+    }
+  }
+}

@@ -3,35 +3,55 @@ import { resolve } from 'node:path';
 
 import { app, protocol, type Session } from 'electron';
 
-import { CONTENT_SECURITY_POLICY, isPermissionGranted, rendererFile } from './policy';
+import { CONTENT_SECURITY_POLICY, fontRequest, isPermissionGranted, rendererFile } from './policy';
+
+/** Finds a custom font's file by its id; only fonts in the library are served. */
+export type FontFiles = (id: string) => string | undefined;
 
 /** Must run before the `ready` event. */
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    {
+      scheme: 'app',
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    },
   ]);
 }
 
-/** Serves the built renderer from `rendererDir` on `app://renderer/`, refusing path traversal. */
-export function serveRenderer(rendererDir: string): void {
+/**
+ * Serves the built renderer from `rendererDir` on `app://renderer/`, refusing path
+ * traversal, and the custom fonts on `app://fonts/`.
+ */
+export function serveRenderer(
+  rendererDir: string,
+  fonts: { readonly file: FontFiles; readonly rendererOrigin: string },
+): void {
   const root = resolve(rendererDir);
   protocol.handle('app', async (request) => {
-    const target = rendererFile(root, request.url);
+    const font = fontRequest(request.url);
+    const fontFile = font && fonts.file(font.id);
+    // A font is loaded cross-origin, from app://fonts by app://renderer, so it needs CORS.
+    const target =
+      font && fontFile
+        ? { file: fontFile, contentType: font.contentType, cors: fonts.rendererOrigin }
+        : rendererFile(root, request.url);
     if (!target) {
       return notFound();
     }
     try {
-      const body = await readFile(target.file);
-      return new Response(body, {
-        headers: {
-          'Content-Type': target.contentType,
-          'Content-Security-Policy': CONTENT_SECURITY_POLICY,
-        },
-      });
+      return new Response(await readFile(target.file), { headers: headersFor(target) });
     } catch {
       return notFound();
     }
   });
+}
+
+function headersFor(target: { contentType: string; cors?: string }): Record<string, string> {
+  return {
+    'Content-Type': target.contentType,
+    'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    ...(target.cors ? { 'Access-Control-Allow-Origin': target.cors } : {}),
+  };
 }
 
 function notFound(): Response {

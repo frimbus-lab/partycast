@@ -4,7 +4,8 @@ PartyCast is a self-hostable, open-source group voice, chat and game-streaming
 app: a Rust server (`apps/server`) plus an Electron client. One server is one
 community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
 [`docs/roadmap.md`](docs/roadmap.md) for what comes next, and
-[`docs/adr`](docs/adr) for decisions already made.
+[`docs/adr`](docs/adr) for decisions already made. To write or change a theme, read
+[`docs/themes.md`](docs/themes.md).
 
 ## Working here
 

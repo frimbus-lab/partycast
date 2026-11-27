@@ -68,6 +68,20 @@ ipcRenderer.on(IpcChannel.settingsChanged, (_event, settings: Settings) => {
   }
 });
 
+/** Listeners for a main-to-renderer event that carries nothing. */
+function signal(channel: string) {
+  const listeners = new Set<() => void>();
+  ipcRenderer.on(channel, () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  });
+  return (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+}
+
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
@@ -86,6 +100,19 @@ const api: DesktopApi = {
       settingsListeners.add(listener);
       return () => settingsListeners.delete(listener);
     },
+  },
+  themes: {
+    list: () => invoke(IpcChannel.themesList),
+    import: () => invoke(IpcChannel.themesImport),
+    export: (theme) => invoke(IpcChannel.themesExport, theme),
+    remove: (id) => invoke(IpcChannel.themesRemove, id),
+    onChange: signal(IpcChannel.themesChanged),
+  },
+  fonts: {
+    list: () => invoke(IpcChannel.fontsList),
+    import: () => invoke(IpcChannel.fontsImport),
+    remove: (id) => invoke(IpcChannel.fontsRemove, id),
+    onChange: signal(IpcChannel.fontsChanged),
   },
   window: {
     setChrome: (chrome) => invoke<void>(IpcChannel.windowSetChrome, chrome),

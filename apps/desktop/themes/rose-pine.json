@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "rose-pine",
+  "name": "Rosé Pine",
+  "scheme": "dark",
+  "credit": "Colours from Rosé Pine, MIT License, Copyright (c) 2023 Rosé Pine.",
+  "colors": {
+    "background": {
+      "app": "#13111d",
+      "sidebar": "#1f1d2e",
+      "main": "#191724",
+      "raised": "#26233a",
+      "line": "#403d52"
+    },
+    "text": {
+      "normal": "#e0def4",
+      "muted": "#9c98b7",
+      "accent": "#ebbcba",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#ebbcba",
+      "indicator": "#ebbcba",
+      "onIndicator": "#000000",
+      "focus": "#9ccfd8"
+    },
+    "field": {
+      "border": "#74708c"
+    },
+    "status": {
+      "online": "#9ccfd8",
+      "danger": "#eb6f92",
+      "dangerSurface": "#3f2738"
+    },
+    "mention": {
+      "surface": "#453935",
+      "message": "#2b252b",
+      "highlight": "#2b313d"
+    },
+    "pill": {
+      "background": "#ebbcba",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#1f1d2e",
+      "keyword": "#c4a7e7",
+      "string": "#9ccfd8",
+      "number": "#f6c177",
+      "comment": "#8884a1",
+      "title": "#9ccfd8",
+      "type": "#ebbcba",
+      "attribute": "#eb6f92",
+      "meta": "#c4a7e7",
+      "addition": "#9ccfd8",
+      "deletion": "#eb6f92"
+    },
+    "titleBar": {
+      "background": "#13111d",
+      "symbol": "#e0def4"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { build } from '@partycast/testing';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_APPEARANCE } from '../shared/settings';
 import { App, STREAM_CHECK_ROUTE } from './App';
 import type { Locale } from './i18n/translate';
 import { LINK, ORIGIN, preview, testServices } from './test-support/render';
@@ -101,10 +102,12 @@ describe('App', () => {
       screen.getByRole('option', { name: 'Same as system (Português (Brasil))' }),
     ).toBeDefined();
     fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'PartyCast Light' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
     expect(bridge.settings.change).toHaveBeenCalledWith({ locale: 'en' });
-    expect(bridge.settings.change).toHaveBeenCalledWith({ theme: 'light' });
+    expect(bridge.settings.change).toHaveBeenCalledWith({
+      appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
     expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
   });
@@ -112,7 +115,12 @@ describe('App', () => {
   it('follows settings changed in another window', async () => {
     const { bridge, services } = start();
     await services.settings.load();
-    act(() => bridge.changeSettings({ ...services.settings.get(), theme: 'light' }));
+    act(() =>
+      bridge.changeSettings({
+        ...services.settings.get(),
+        appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
+      }),
+    );
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 

@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react';
 
 import type { DesktopApi } from '../../shared/api';
+import type { AppearanceClient } from '../appearance/appearance-client';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
 import type { Clock } from '../connection/ports';
@@ -19,6 +20,8 @@ export interface Services {
   readonly connections: ServerConnections;
   /** This device's settings, stored by the main process. */
   readonly settings: SettingsClient;
+  /** The themes and custom fonts this device has. */
+  readonly appearance: AppearanceClient;
   /** The switcher, shortcut sheet or User Settings covering the app, if any. */
   readonly overlays: Overlays;
   /** Time for the views: highlights, typing expiry, throttled read marks. */

@@ -7,10 +7,13 @@ import { z } from 'zod';
 import { LOCALES } from '../../shared/locale';
 import { checkNickname, MAX_NICKNAME_LENGTH } from '../../shared/nickname';
 import {
+  type AppearanceSettings,
+  DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
+  type FontChoice,
   type Settings,
   type SettingsUpdate,
-  THEME_CHOICES,
+  TEXT_SIZES,
 } from '../../shared/settings';
 
 /** A nickname as joining would send it (normalized), or empty for none. */
@@ -23,20 +26,54 @@ const nickname = z
   }, 'not a normalized nickname');
 
 const locale = z.union([z.literal('system'), z.enum(LOCALES)]);
-const theme = z.enum(THEME_CHOICES);
 const profile = z.strictObject({ nickname });
+
+/** A theme id; whether such a theme exists is the renderer's to check, falling back. */
+const themeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/);
+const fontChoice = z
+  .string()
+  .regex(/^(theme|system|custom:[0-9a-f]{64})$/)
+  .transform((value) => value as FontChoice);
+const appearanceFields = {
+  theme: themeId,
+  followSystem: z.boolean(),
+  darkTheme: themeId,
+  lightTheme: themeId,
+  accent: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/)
+    .nullable(),
+  uiFont: fontChoice,
+  codeFont: fontChoice,
+  textSize: z.number().refine((size) => (TEXT_SIZES as readonly number[]).includes(size)),
+  density: z.enum(['theme', 'cozy', 'compact']),
+  reduceMotion: z.enum(['system', 'always']),
+};
+const appearance: z.ZodType<AppearanceSettings> = z.strictObject(appearanceFields);
+
+/** Stored appearance, each field replaced by its default when it does not fit. */
+const storedAppearance = z
+  .object(
+    Object.fromEntries(
+      Object.entries(appearanceFields).map(([key, schema]) => [
+        key,
+        (schema as z.ZodType<unknown>).catch(DEFAULT_APPEARANCE[key as keyof AppearanceSettings]),
+      ]),
+    ),
+  )
+  .catch({ ...DEFAULT_APPEARANCE }) as unknown as z.ZodType<AppearanceSettings>;
 
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
-  theme: theme.exactOptional(),
+  appearance: appearance.exactOptional(),
   profile: profile.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
 export const storedSchema: z.ZodType<Settings> = z.object({
   locale: locale.catch(DEFAULT_SETTINGS.locale),
-  theme: theme.catch(DEFAULT_SETTINGS.theme),
+  appearance: storedAppearance,
   profile: z
     .object({ nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname) })
     .catch(DEFAULT_SETTINGS.profile),

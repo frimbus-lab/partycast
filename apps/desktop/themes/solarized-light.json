@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "solarized-light",
+  "name": "Solarized Light",
+  "scheme": "light",
+  "credit": "Colours from Solarized, MIT License, Copyright (c) 2011 Ethan Schoonover.",
+  "colors": {
+    "background": {
+      "app": "#eee8d5",
+      "sidebar": "#eee8d5",
+      "main": "#fdf6e3",
+      "raised": "#fffbf0",
+      "line": "#d6cfb9"
+    },
+    "text": {
+      "normal": "#52686f",
+      "muted": "#51676e",
+      "accent": "#0063a8",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#268bd2",
+      "indicator": "#268bd2",
+      "onIndicator": "#000000",
+      "focus": "#268bd2"
+    },
+    "field": {
+      "border": "#788686"
+    },
+    "status": {
+      "online": "#5d6e00",
+      "danger": "#ca1a1e",
+      "dangerSurface": "#f9decd"
+    },
+    "mention": {
+      "surface": "#ebdbaa",
+      "message": "#f7edd1",
+      "highlight": "#dfe7e1"
+    },
+    "pill": {
+      "background": "#268bd2",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#eee8d5",
+      "keyword": "#c12173",
+      "string": "#5d6e00",
+      "number": "#ba3a00",
+      "comment": "#5b6868",
+      "title": "#0069ae",
+      "type": "#00736c",
+      "attribute": "#ca1a1e",
+      "meta": "#5b5fb0",
+      "addition": "#5d6e00",
+      "deletion": "#ca1a1e"
+    },
+    "titleBar": {
+      "background": "#eee8d5",
+      "symbol": "#586e75"
+    }
+  }
+}

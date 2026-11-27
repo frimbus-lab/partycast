@@ -1,12 +1,13 @@
-// The sections of the User Settings that fit in a few lines each: appearance, the voice
-// placeholder, keybinds, language and advanced. My Profile and Notifications have their
+// The sections of the User Settings that fit in a few lines each: the voice placeholder,
+// keybinds, language and advanced. My Profile, Appearance and Notifications have their
 // own files.
 
 import { useState } from 'react';
 
-import { SETTINGS_VERSION, THEME_CHOICES } from '../../shared/settings';
+import { SETTINGS_VERSION } from '../../shared/settings';
 import type { SettingsSection } from '../app/overlays';
 import { useServices } from '../app/services';
+import { AppearanceSection } from '../appearance/AppearanceSection';
 import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
@@ -43,32 +44,6 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
 function Lede({ text }: { text: 'settings.voice.later' | 'settings.keybinds.lede' }) {
   const { t } = useI18n();
   return <p className="user-settings__lede">{t(text)}</p>;
-}
-
-function AppearanceSection() {
-  const { t } = useI18n();
-  const { settings, failed, change } = useSettingChange();
-  return (
-    <fieldset className="user-settings__fieldset">
-      <legend className="field-label">{t('settings.appearance.theme')}</legend>
-      <div className="choice-cards">
-        {THEME_CHOICES.map((theme) => (
-          <label key={theme} className="choice-card">
-            <input
-              type="radio"
-              name="theme"
-              value={theme}
-              checked={settings.theme === theme}
-              onChange={() => change({ theme })}
-            />
-            <span className={`choice-card__sample choice-card__sample--${theme}`} />
-            <span>{t(`settings.appearance.${theme}`)}</span>
-          </label>
-        ))}
-      </div>
-      {failed ? <FieldError text={t('settings.appearance.failed')} /> : null}
-    </fieldset>
-  );
 }
 
 function LanguageSection() {

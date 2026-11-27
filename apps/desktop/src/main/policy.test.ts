@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   APP_ORIGIN,
+  CONTENT_SECURITY_POLICY,
+  fontRequest,
   isPermissionGranted,
   isRequestAllowed,
   originOf,
@@ -132,4 +134,31 @@ describe('rendererFile (ADR 0008: local origin)', () => {
       }
     },
   );
+});
+
+describe('custom fonts', () => {
+  const id = 'a'.repeat(64);
+
+  it('are served only as app://fonts/<sha256>.<format>', () => {
+    expect(fontRequest(`app://fonts/${id}.woff2`)).toEqual({
+      id,
+      format: 'woff2',
+      contentType: 'font/woff2',
+    });
+    expect(fontRequest(`app://fonts/${id}.otf`)?.contentType).toBe('font/otf');
+    for (const url of [
+      `app://fonts/${id}.svg`,
+      `app://fonts/${id.slice(1)}.ttf`,
+      `app://fonts/x/${id}.ttf`,
+      `app://fonts/${id}.ttf?x=1`,
+      `app://renderer/${id}.ttf`,
+      `https://fonts.example/${id}.ttf`,
+    ]) {
+      expect(fontRequest(url)).toBeUndefined();
+    }
+  });
+
+  it('load from the app only, never the network', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("font-src 'self' app://fonts");
+  });
 });

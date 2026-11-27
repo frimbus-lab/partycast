@@ -6,7 +6,12 @@
 // is: after a downgrade, this version runs on the defaults and writes nothing, so the
 // newer version finds its settings again.
 
-import { DEFAULT_SETTINGS, SETTINGS_VERSION, type Settings } from '../../shared/settings';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_SETTINGS,
+  SETTINGS_VERSION,
+  type Settings,
+} from '../../shared/settings';
 import { storedSchema } from './schema';
 
 type Document = Readonly<Record<string, unknown>>;
@@ -21,6 +26,14 @@ type Migration = (document: Document) => Document;
  */
 export const MIGRATIONS: readonly Migration[] = [
   ({ locale, theme }) => ({ locale, theme, profile: DEFAULT_SETTINGS.profile }),
+  // Version 2: the dark or light theme became one of many themes, with tweaks.
+  ({ theme, ...rest }) => ({
+    ...rest,
+    appearance: {
+      ...DEFAULT_APPEARANCE,
+      theme: theme === 'light' ? DEFAULT_APPEARANCE.lightTheme : DEFAULT_APPEARANCE.darkTheme,
+    },
+  }),
 ];
 
 // Every version up to this one has a migration.

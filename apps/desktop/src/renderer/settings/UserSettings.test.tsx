@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { describe, expect, it, vi } from 'vitest';
 
 import { MUTE_FOREVER } from '../../shared/notifications';
-import { DEFAULT_SETTINGS } from '../../shared/settings';
+import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
 import { App } from '../App';
 import type { Locale } from '../i18n/translate';
 import { ORIGIN, preview, testServices } from '../test-support/render';
@@ -138,9 +138,9 @@ describe('the other sections', () => {
     const { bridge } = await openSettings();
     bridge.settings.change.mockRejectedValue(new Error('refused'));
     fireEvent.click(tab('Appearance'));
-    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'PartyCast Light' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'The theme was not changed. Try again.',
+      'The appearance was not changed. Try again.',
     );
     fireEvent.click(tab('Language'));
     fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), {
@@ -169,7 +169,7 @@ describe('the other sections', () => {
   it('open the logs folder and show the settings version', async () => {
     const { bridge } = await openSettings();
     fireEvent.click(tab('Advanced'));
-    expect(screen.getByRole('definition').textContent).toBe('1');
+    expect(screen.getByRole('definition').textContent).toBe(String(SETTINGS_VERSION));
     bridge.app.openLogs.mockResolvedValueOnce(false);
     fireEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
     expect((await screen.findByRole('alert')).textContent).toBe(

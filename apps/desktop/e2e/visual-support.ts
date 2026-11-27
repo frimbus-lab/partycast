@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 
 import { expect, type Page } from '@playwright/test';
 
+import { DEFAULT_APPEARANCE } from '../src/shared/settings';
+
 export const SEED = new Uint8Array(32).fill(7);
 
 /**
@@ -39,9 +41,10 @@ export function requireEmojiFont(): void {
   ).toContain('Noto Color Emoji');
 }
 
-/** Applies the scenario's theme and language through the settings, as the app does. */
+/** Applies the scenario's theme (PartyCast Dark or Light) and language through the settings. */
 export async function applyScenario(page: Page, { theme, locale }: VisualScenario): Promise<void> {
-  await page.evaluate((update) => window.partycast.settings.change(update), { theme, locale });
+  const appearance = { ...DEFAULT_APPEARANCE, theme: `partycast-${theme}` };
+  await page.evaluate((update) => window.partycast.settings.change(update), { appearance, locale });
   await page.reload();
 }
 
@@ -50,13 +53,14 @@ export async function applyScenario(page: Page, { theme, locale }: VisualScenari
  * other selectors in `mask`. The pointer rests in a corner first, unless the scenario
  * shows a hover.
  */
-export function screenshotter(page: Page, { theme, locale }: VisualScenario) {
+export function screenshotter(page: Page, scenario?: VisualScenario) {
+  const suffix = scenario ? `-${scenario.theme}-${scenario.locale}` : '';
   return async (name: string, options: { hover?: boolean; mask?: readonly string[] } = {}) => {
     if (!options.hover) {
       await page.mouse.move(0, 0);
     }
     const masked = ['.origin', ...(options.mask ?? [])];
-    await expect(page).toHaveScreenshot(`${name}-${theme}-${locale}.png`, {
+    await expect(page).toHaveScreenshot(`${name}${suffix}.png`, {
       mask: masked.map((selector) => page.locator(selector)),
       maskColor: '#8a80a8',
     });

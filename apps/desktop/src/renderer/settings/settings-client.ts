@@ -11,6 +11,7 @@ export class SettingsClient {
   private readonly listeners = new Listeners();
   private following = false;
   private reported = false;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly bridge: DesktopApi['settings']) {}
 
@@ -37,6 +38,16 @@ export class SettingsClient {
   /** Resolves with the settings as stored; rejects if the main process refused the change. */
   change(update: SettingsUpdate): Promise<Settings> {
     return this.bridge.change(update).then((settings) => this.set(settings));
+  }
+
+  /**
+   * A change computed from the settings as they are once every earlier queued change is
+   * stored, so changes made in quick succession build on each other instead of racing.
+   */
+  changeFrom(update: (current: Settings) => SettingsUpdate): Promise<Settings> {
+    const run = this.queue.then(() => this.change(update(this.settings)));
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   importLegacy(preferences: unknown): Promise<Settings> {

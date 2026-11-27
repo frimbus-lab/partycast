@@ -4,6 +4,7 @@ import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isLocale, type Locale } from '../shared/locale';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
+import type { AppearanceHandlers } from './appearance';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
@@ -27,6 +28,7 @@ export interface IpcServices {
   readonly openLogs: () => Promise<boolean>;
   /** Recolours the window showing `sender` with checked colours. */
   readonly setChrome: (sender: WebContents, chrome: WindowChrome) => void;
+  readonly appearance: AppearanceHandlers;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -34,7 +36,6 @@ type Handle = (channel: string, handler: Handler, withSender?: boolean) => void;
 
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
 export function registerIpc(services: IpcServices, trustedOrigin: string): void {
-  const { identity, servers, setLocale } = services;
   const handle: Handle = (channel, handler, withSender = false) => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       assertTrusted(event, trustedOrigin);
@@ -44,7 +45,13 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerAppIpc(handle, services);
   registerNotificationIpc(handle, services.notifications);
   registerSettingsIpc(handle, services);
+  registerAppearanceIpc(handle, services.appearance);
+  registerIdentityIpc(handle, services);
+  registerServerIpc(handle, services.servers);
+}
 
+/** The language for native dialogs, and this device's identity. */
+function registerIdentityIpc(handle: Handle, { identity, setLocale }: IpcServices): void {
   handle(IpcChannel.appSetLocale, (locale) => {
     if (!isLocale(locale)) {
       throw new TypeError('Unknown locale');
@@ -58,10 +65,9 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
     }
     return identity.memberPublicKey(fingerprint);
   });
-  registerServerIpc(handle, servers);
 }
 
-/** Joined servers and invitations, each argument checked by the handlers. */
+/** Joined servers; the handlers check every argument. */
 function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversList, () => servers.list());
   handle(IpcChannel.serversInspect, (link) => servers.inspect(link));
@@ -105,6 +111,17 @@ function registerNotificationIpc(handle: Handle, notifications: NotificationHand
   handle(IpcChannel.notificationsUpdate, (change) => notifications.update(change));
   handle(IpcChannel.notificationsShow, (request) => notifications.show(request));
   handle(IpcChannel.notificationsBadge, (count) => notifications.setBadge(count));
+}
+
+/** Themes and fonts; files are picked in native dialogs and checked by the handlers. */
+function registerAppearanceIpc(handle: Handle, appearance: AppearanceHandlers): void {
+  handle(IpcChannel.themesList, () => appearance.themes());
+  handle(IpcChannel.themesImport, () => appearance.importTheme());
+  handle(IpcChannel.themesExport, (theme) => appearance.exportTheme(theme));
+  handle(IpcChannel.themesRemove, (id) => appearance.removeTheme(id));
+  handle(IpcChannel.fontsList, () => appearance.fonts());
+  handle(IpcChannel.fontsImport, () => appearance.importFont());
+  handle(IpcChannel.fontsRemove, (id) => appearance.removeFont(id));
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

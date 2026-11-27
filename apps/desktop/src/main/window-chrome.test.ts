@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { INITIAL_CHROME, TITLE_BAR_HEIGHT } from '../shared/window-chrome';
+import { chromeOf, TITLE_BAR_HEIGHT } from '../shared/window-chrome';
+import { BASE_THEMES } from './themes/builtins';
 import { applyChrome, frameOptions, menuTemplate } from './window-chrome';
 
-const chrome = INITIAL_CHROME.dark;
+const chrome = chromeOf(BASE_THEMES.dark.colors);
 
 describe('the window frame', () => {
   it.each(['win32', 'linux'] as const)('draws the native buttons over the header on %s', (os) => {
@@ -25,7 +26,7 @@ describe('the window frame', () => {
 
   it('recolours the window, and the overlay where there is one', () => {
     const target = { setBackgroundColor: vi.fn(), setTitleBarOverlay: vi.fn() };
-    applyChrome(target, 'linux', INITIAL_CHROME.light);
+    applyChrome(target, 'linux', chromeOf(BASE_THEMES.light.colors));
     expect(target.setBackgroundColor).toHaveBeenCalledWith('#e3ddef');
     expect(target.setTitleBarOverlay).toHaveBeenCalledWith({
       color: '#e3ddef',

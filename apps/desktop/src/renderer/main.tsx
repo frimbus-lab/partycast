@@ -18,6 +18,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Overlays } from './app/overlays';
 import type { Services } from './app/services';
+import { AppearanceClient } from './appearance/appearance-client';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
 import { browserClock, browserPorts } from './connection/browser';
@@ -37,6 +38,7 @@ const services: Services = {
   bridge: window.partycast,
   connections: new ServerConnections(browserPorts(window.partycast)),
   settings: new SettingsClient(window.partycast.settings),
+  appearance: new AppearanceClient(window.partycast),
   overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
@@ -47,9 +49,8 @@ const services: Services = {
   systemLanguages: navigator.languages,
 };
 
-// The settings load first, so the app opens in the chosen theme and language.
-services.settings
-  .load()
+// The settings and themes load first, so the app opens in the chosen theme and language.
+Promise.all([services.settings.load(), services.appearance.load()])
   .then(() => importLegacyPreferences(localStorageIfAvailable(), services.settings))
   .catch((error: unknown) => console.error('Could not load the settings', error))
   .finally(() =>

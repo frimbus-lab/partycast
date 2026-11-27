@@ -10,6 +10,7 @@
       "**",
       "!packages/protocol/src/generated",
       "!docs/spec/openapi.json",
+      "!docs/theme.schema.json",
       "!apps/server/web/*.html"
     ]
   },

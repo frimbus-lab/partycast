@@ -219,52 +219,162 @@
 
 /* Appearance */
 
-.choice-cards {
+.appearance-follow {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   gap: var(--space-3);
 }
 
-.choice-card {
+.theme-card {
   display: grid;
-  width: 10rem;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.theme-card__choice {
+  position: relative;
+  display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-2);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-raised);
-  font-weight: 700;
   cursor: pointer;
 }
 
-.choice-card:has(input:checked) {
+.theme-card__choice:has(input:checked) {
   border-color: var(--color-indicator);
   box-shadow: inset 0 0 0 1px var(--color-indicator);
 }
 
-.choice-card:has(input:focus-visible) {
+.theme-card__choice:has(input:focus-visible) {
   box-shadow: var(--focus-ring);
 }
 
-.choice-card input {
+.theme-card__choice input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-/* A sample of each theme: its night, stage and accent, as tokens.css defines them. */
-.choice-card__sample {
-  height: 3rem;
+.theme-card__name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.theme-card__remove {
+  justify-self: start;
+}
+
+/* A theme's preview, drawn from its own colours (set inline from the validated theme). */
+.theme-preview {
+  display: grid;
+  grid-template-columns: 12% 28% 1fr;
+  height: 4rem;
+  overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
 }
 
-.choice-card__sample--dark {
-  background: linear-gradient(90deg, #120f19 0 30%, #211c2d 30% 85%, #f5b841 85%);
+.theme-preview__rail {
+  background: var(--preview-app);
 }
 
-.choice-card__sample--light {
-  background: linear-gradient(90deg, #e3ddef 0 30%, #fcfbfe 30% 85%, #f2b13a 85%);
+.theme-preview__sidebar {
+  background: var(--preview-sidebar);
+}
+
+.theme-preview__main {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  background: var(--preview-main);
+}
+
+.theme-preview__line {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--preview-text);
+}
+
+.theme-preview__line--muted {
+  width: 70%;
+  background: var(--preview-muted);
+}
+
+.theme-preview__accent {
+  width: 40%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--preview-accent);
+}
+
+.appearance-tweaks {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  max-width: 40rem;
+  justify-items: stretch;
+}
+
+.appearance-tweaks .user-settings__subheading {
+  grid-column: 1 / -1;
+}
+
+.appearance-tweaks__field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.appearance-tweaks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.appearance-tweaks__color {
+  width: 3rem;
+  height: 2.25rem;
+  padding: 2px;
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+}
+
+.note--warning {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-indicator);
+  border-radius: var(--radius-sm);
+  background: var(--color-mention-message);
+  color: var(--color-ink);
+}
+
+.theme-file__list {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding-left: var(--space-4);
+  list-style: disc;
+  font-size: var(--text-sm);
+}
+
+.font-list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.font-list__font {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 /* Notifications */

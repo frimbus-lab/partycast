@@ -8,13 +8,13 @@ import { SettingsClient } from './settings-client';
 describe('SettingsClient', () => {
   it('shows the defaults until the stored settings load', async () => {
     const bridge = fakeBridge();
-    bridge.settings.get.mockResolvedValue({ ...DEFAULT_SETTINGS, theme: 'light' });
+    bridge.settings.get.mockResolvedValue({ ...DEFAULT_SETTINGS, locale: 'pt-BR' });
     const client = new SettingsClient(bridge.settings);
     const seen = vi.fn();
     client.subscribe(seen);
     expect(client.get()).toBe(DEFAULT_SETTINGS);
     await client.load();
-    expect(client.get().theme).toBe('light');
+    expect(client.get().locale).toBe('pt-BR');
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
@@ -36,12 +36,33 @@ describe('SettingsClient', () => {
     bridge.settings.get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const client = new SettingsClient(bridge.settings);
     const loading = client.load();
-    bridge.changeSettings({ ...DEFAULT_SETTINGS, theme: 'light' });
+    bridge.changeSettings({ ...DEFAULT_SETTINGS, locale: 'pt-BR' });
     answer(DEFAULT_SETTINGS);
     await loading;
-    expect(client.get().theme).toBe('light');
+    expect(client.get().locale).toBe('pt-BR');
     await client.load();
     expect(bridge.settings.onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SettingsClient.changeFrom', () => {
+  it('builds each change on the settings the one before stored', async () => {
+    const bridge = fakeBridge();
+    const client = new SettingsClient(bridge.settings);
+    const first = client.changeFrom(() => ({ locale: 'pt-BR' }));
+    const second = client.changeFrom((current) => ({
+      profile: { nickname: current.locale === 'pt-BR' ? 'Ana' : 'Wrong' },
+    }));
+    await Promise.all([first, second]);
+    expect(client.get()).toMatchObject({ locale: 'pt-BR', profile: { nickname: 'Ana' } });
+  });
+
+  it('goes on after a change the main process refused', async () => {
+    const bridge = fakeBridge();
+    const client = new SettingsClient(bridge.settings);
+    bridge.settings.change.mockRejectedValueOnce(new TypeError('refused'));
+    await expect(client.changeFrom(() => ({ locale: 'en' }))).rejects.toThrow('refused');
+    expect((await client.changeFrom(() => ({ locale: 'pt-BR' }))).locale).toBe('pt-BR');
   });
 });
 

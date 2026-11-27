@@ -85,7 +85,8 @@ export class SettingsStore {
   private enqueue(next: () => Settings): Promise<Settings> {
     const run = this.queue.then(async () => {
       const settings = next();
-      if (settings !== this.settings) {
+      // Nothing to store when nothing changed, such as the same value set twice.
+      if (serializeDocument(settings) !== serializeDocument(this.settings)) {
         if (this.persist) {
           await this.storage.write(serializeDocument(settings));
         }

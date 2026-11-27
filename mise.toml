@@ -234,3 +234,12 @@ run = "scripts/desktop-server-e2e.sh"
 description = "Run the identity vectors inside Electron's Node.js runtime, which uses BoringSSL"
 env = { ELECTRON_RUN_AS_NODE = "1" }
 run = "pnpm --filter @partycast/desktop exec electron ../../packages/identity/node_modules/vitest/vitest.mjs run --root ../../packages/identity"
+
+[tasks."theme:check"]
+description = "Check a theme file as the app does, including WCAG AA contrast (docs/themes.md)"
+usage = 'arg "<file>" help="The theme JSON file"'
+run = 'node apps/desktop/scripts/theme.mjs check "$usage_file"'
+
+[tasks."theme:schema"]
+description = "Rewrite docs/theme.schema.json from the theme schema in code"
+run = "node apps/desktop/scripts/theme.mjs schema docs/theme.schema.json"

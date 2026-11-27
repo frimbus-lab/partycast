@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
+import { DEFAULT_APPEARANCE, SETTINGS_VERSION } from '../src/shared/settings';
 import { removeProfile, temporaryProfile, withApp } from './support';
 
 let profile: string;
@@ -105,7 +106,11 @@ test.describe('the native window buttons', () => {
           };
         }
       });
-      await page.evaluate(() => window.partycast.settings.change({ theme: 'light' }));
+      const appearance = { ...DEFAULT_APPEARANCE, theme: 'partycast-light' };
+      await page.evaluate(
+        (value) => window.partycast.settings.change({ appearance: value }),
+        appearance,
+      );
       await expect
         .poll(() => app.evaluate(() => (globalThis as { overlayCalls?: unknown[] }).overlayCalls))
         .toContainEqual({ color: '#e3ddef', symbolColor: '#1c1727', height: 32 });
@@ -125,7 +130,7 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved.')).toBeVisible();
     await page.getByRole('tab', { name: 'Appearance' }).click();
-    await page.getByText('Light', { exact: true }).click();
+    await page.getByText('PartyCast Light', { exact: true }).click();
     await page.getByRole('tab', { name: 'Language' }).click();
     await page.getByRole('combobox', { name: 'Language' }).selectOption('pt-BR');
     await expect(page.getByRole('tab', { name: 'Idioma' })).toBeVisible();
@@ -134,9 +139,9 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
   });
   const file = join(profile, 'settings.json');
   expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
-    version: 1,
+    version: SETTINGS_VERSION,
     locale: 'pt-BR',
-    theme: 'light',
+    appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
     profile: { nickname: 'Ana' },
   });
   if (process.platform !== 'win32') {
@@ -165,5 +170,5 @@ test('imports the language and theme earlier versions kept in local storage, onc
     expect(await page.evaluate(() => localStorage.getItem('partycast.preferences'))).toBeNull();
   });
   const stored = JSON.parse(await readFile(join(profile, 'settings.json'), 'utf8'));
-  expect(stored).toMatchObject({ locale: 'pt-BR', theme: 'light' });
+  expect(stored).toMatchObject({ locale: 'pt-BR', appearance: { theme: 'partycast-light' } });
 });

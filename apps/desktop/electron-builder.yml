@@ -30,7 +30,13 @@ linux:
 protocols:
   - name: PartyCast invitation
     schemes: [partycast]
-# The bundled font's license (SIL OFL 1.1) travels with it; see NOTICE.
+# The bundled font's license (SIL OFL 1.1) travels with it; NOTICE carries the
+# copyright notices of the colour schemes the built-in themes adapt, and LICENSE the
+# Apache License 2.0 text, which PartyCast and the Tokyo Night colours are under.
 extraResources:
   - from: node_modules/@fontsource-variable/figtree/LICENSE
     to: licenses/figtree-OFL.txt
+  - from: ../../NOTICE
+    to: licenses/NOTICE.txt
+  - from: ../../LICENSE
+    to: licenses/LICENSE.txt

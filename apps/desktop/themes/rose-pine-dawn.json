@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../docs/theme.schema.json",
+  "format": 1,
+  "id": "rose-pine-dawn",
+  "name": "Rosé Pine Dawn",
+  "scheme": "light",
+  "credit": "Colours from Rosé Pine, MIT License, Copyright (c) 2023 Rosé Pine.",
+  "colors": {
+    "background": {
+      "app": "#f2e9e1",
+      "sidebar": "#fffaf3",
+      "main": "#faf4ed",
+      "raised": "#fffaf3",
+      "line": "#dfdad9"
+    },
+    "text": {
+      "normal": "#464261",
+      "muted": "#65617e",
+      "accent": "#994948",
+      "onAccent": "#000000"
+    },
+    "accent": {
+      "fill": "#d7827e",
+      "indicator": "#c06d69",
+      "onIndicator": "#000000",
+      "focus": "#508e99"
+    },
+    "field": {
+      "border": "#898496"
+    },
+    "status": {
+      "online": "#286983",
+      "danger": "#9d4f66",
+      "dangerSurface": "#f2e3df"
+    },
+    "mention": {
+      "surface": "#f6debf",
+      "message": "#f9edde",
+      "highlight": "#e3e7e2"
+    },
+    "pill": {
+      "background": "#d7827e",
+      "text": "#000000"
+    },
+    "code": {
+      "surface": "#f2e9e1",
+      "keyword": "#75608d",
+      "string": "#286983",
+      "number": "#9e5600",
+      "comment": "#6c6778",
+      "title": "#31707b",
+      "type": "#9f4f4d",
+      "attribute": "#9d4f66",
+      "meta": "#75608d",
+      "addition": "#286983",
+      "deletion": "#9d4f66"
+    },
+    "titleBar": {
+      "background": "#f2e9e1",
+      "symbol": "#464261"
+    }
+  }
+}

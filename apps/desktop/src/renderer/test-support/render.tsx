@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import type { InvitationPreview } from '../../shared/servers';
 import { Overlays } from '../app/overlays';
 import { type Services, ServicesContext } from '../app/services';
+import { AppearanceClient } from '../appearance/appearance-client';
 import { DraftStore } from '../chat/drafts';
 import { OutboxRegistry } from '../chat/outboxes';
 import type { ConnectionPorts, HttpFetch } from '../connection/ports';
@@ -16,7 +17,7 @@ import { Navigation } from '../navigation/navigation';
 import { NotificationSettingsClient } from '../notifications/settings-client';
 import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
-import { type FakeBridge, fakeBridge } from './bridge';
+import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
 import { inProcessHighlighting } from './highlighting';
 import { FakeNetwork } from './network';
@@ -64,6 +65,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     network,
     connections: new ServerConnections(ports),
     settings: new SettingsClient(bridge.settings),
+    appearance: new AppearanceClient(bridge, { themes: BUILT_IN_SUMMARIES, fonts: [] }),
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),

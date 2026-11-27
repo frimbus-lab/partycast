@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 
 import { LOCALES } from '../../shared/locale';
 import { checkNickname } from '../../shared/nickname';
-import { type Settings, THEME_CHOICES } from '../../shared/settings';
+import { type AppearanceSettings, type Settings, TEXT_SIZES } from '../../shared/settings';
 import type { SettingsStorage } from '../settings/store';
 
 /** A nickname as joining sends it, or empty. */
@@ -18,9 +18,28 @@ export const storedNickname = fc.oneof(
     .map((check) => (check.ok ? check.nickname : '')),
 );
 
+const themeId = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,47}$/);
+const fontChoice = fc.oneof(
+  fc.constantFrom('theme' as const, 'system' as const),
+  fc.stringMatching(/^[0-9a-f]{64}$/).map((id) => `custom:${id}` as const),
+);
+
+export const appearance: fc.Arbitrary<AppearanceSettings> = fc.record({
+  theme: themeId,
+  followSystem: fc.boolean(),
+  darkTheme: themeId,
+  lightTheme: themeId,
+  accent: fc.option(fc.stringMatching(/^#[0-9a-f]{6}$/), { nil: null }),
+  uiFont: fontChoice,
+  codeFont: fontChoice,
+  textSize: fc.constantFrom(...TEXT_SIZES),
+  density: fc.constantFrom('theme' as const, 'cozy' as const, 'compact' as const),
+  reduceMotion: fc.constantFrom('system' as const, 'always' as const),
+});
+
 export const settings: fc.Arbitrary<Settings> = fc.record({
   locale: fc.constantFrom('system' as const, ...LOCALES),
-  theme: fc.constantFrom(...THEME_CHOICES),
+  appearance,
   profile: fc.record({ nickname: storedNickname }),
 });
 

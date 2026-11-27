@@ -3,6 +3,8 @@
 
 import { extname, resolve, sep } from 'node:path';
 
+import { FONT_ORIGIN, type FontFormat } from '../shared/fonts';
+
 /** Origin the packaged renderer is served from. See ADR 0008. */
 export const APP_ORIGIN = 'app://renderer';
 
@@ -25,6 +27,8 @@ export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `connect-src ${CONNECT_SOURCES.join(' ')}`,
   "script-src 'self'",
+  // Bundled fonts, and fonts the person added, served from the profile; never the network.
+  `font-src 'self' ${FONT_ORIGIN}`,
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
@@ -105,4 +109,26 @@ export function isPermissionGranted(
 export function isRequestAllowed(url: string, allowedOrigins: ReadonlySet<string>): boolean {
   const { protocol: scheme } = new URL(url);
   return LOCAL_SCHEMES.has(scheme) || allowedOrigins.has(originOf(url));
+}
+
+const FONT_TYPES: Readonly<Record<FontFormat, string>> = {
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+};
+
+/**
+ * The custom font `requestUrl` names, as `app://fonts/<sha256>.<format>`, with its
+ * content type; `undefined` for anything else. The font library decides if it exists.
+ */
+export function fontRequest(
+  requestUrl: string,
+): { id: string; format: FontFormat; contentType: string } | undefined {
+  const url = new URL(requestUrl);
+  const match = /^\/([0-9a-f]{64})\.(woff2|ttf|otf)$/.exec(url.pathname);
+  if (originOf(requestUrl) !== FONT_ORIGIN || !match || url.search || url.hash) {
+    return undefined;
+  }
+  const [, id = '', format] = match;
+  return { id, format: format as FontFormat, contentType: FONT_TYPES[format as FontFormat] };
 }

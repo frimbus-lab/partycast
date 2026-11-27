@@ -11,6 +11,9 @@ import {
   type NotificationTarget,
 } from '../../shared/notifications';
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
+import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
+import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
+import type { ThemeSummary } from '../../shared/themes/theme';
 import { HEALTHY_PROBE } from './network';
 
 type Servers = DesktopApi['servers'];
@@ -19,6 +22,16 @@ type Presence = DesktopApi['presence'];
 type Notifications = DesktopApi['notifications'];
 type SettingsPort = DesktopApi['settings'];
 type WindowPort = DesktopApi['window'];
+type ThemesPort = DesktopApi['themes'];
+type FontsPort = DesktopApi['fonts'];
+
+/** The built-in themes, resolved as the main process resolves them (it validates them too). */
+export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
+  (file) => {
+    const input = file as ThemeInput;
+    return { theme: resolveTheme(input, BASE_THEMES[input.scheme]).theme, builtIn: true };
+  },
+);
 
 export interface FakeBridge extends DesktopApi {
   readonly app: { [K in keyof App]: ReturnType<typeof vi.fn<App[K]>> };
@@ -32,6 +45,8 @@ export interface FakeBridge extends DesktopApi {
   readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
+  readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
+  readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
   /** Delivers an invitation to the `onInvitation` listeners, as the preload does. */
   deliver(link: string): void;
   /** Reports a presence change to the `presence.onChange` listeners, as the preload does. */
@@ -64,6 +79,21 @@ export function fakeBridge(): FakeBridge {
     },
     settings: settings.port,
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
+    themes: {
+      list: vi.fn<ThemesPort['list']>(() => Promise.resolve(BUILT_IN_SUMMARIES)),
+      import: vi.fn<ThemesPort['import']>(() => Promise.resolve({ ok: false, cancelled: true })),
+      export: vi.fn<ThemesPort['export']>(() => Promise.resolve(true)),
+      remove: vi.fn<ThemesPort['remove']>(() => Promise.resolve(true)),
+      onChange: vi.fn<ThemesPort['onChange']>(() => () => undefined),
+    },
+    fonts: {
+      list: vi.fn<FontsPort['list']>(() => Promise.resolve([])),
+      import: vi.fn<FontsPort['import']>(() =>
+        Promise.resolve({ ok: false, problem: 'cancelled' }),
+      ),
+      remove: vi.fn<FontsPort['remove']>(() => Promise.resolve(true)),
+      onChange: vi.fn<FontsPort['onChange']>(() => () => undefined),
+    },
     changeSettings: settings.change,
     presence: presence.port,
     notifications: notifications.port,

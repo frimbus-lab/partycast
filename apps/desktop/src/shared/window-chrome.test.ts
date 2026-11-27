@@ -1,11 +1,13 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { INITIAL_CHROME, isWindowChrome } from './window-chrome';
+import { isWindowChrome } from './window-chrome';
+
+const DARK = { background: '#120f19', titleBar: '#120f19', symbol: '#f2edfa' };
 
 describe('isWindowChrome', () => {
   it('accepts three #rrggbb colours', () => {
-    expect(isWindowChrome(INITIAL_CHROME.dark)).toBe(true);
+    expect(isWindowChrome(DARK)).toBe(true);
     expect(isWindowChrome({ background: '#ABCDEF', titleBar: '#000000', symbol: '#fff000' })).toBe(
       true,
     );
@@ -15,10 +17,10 @@ describe('isWindowChrome', () => {
     ['nothing', undefined],
     ['an array', ['#000000']],
     ['a missing colour', { background: '#000000', titleBar: '#000000' }],
-    ['an extra field', { ...INITIAL_CHROME.dark, height: 40 }],
-    ['a short colour', { ...INITIAL_CHROME.dark, symbol: '#fff' }],
-    ['a named colour', { ...INITIAL_CHROME.dark, symbol: 'red' }],
-    ['CSS', { ...INITIAL_CHROME.dark, symbol: '#000000; x: url(a)' }],
+    ['an extra field', { ...DARK, height: 40 }],
+    ['a short colour', { ...DARK, symbol: '#fff' }],
+    ['a named colour', { ...DARK, symbol: 'red' }],
+    ['CSS', { ...DARK, symbol: '#000000; x: url(a)' }],
   ])('rejects %s', (_, value) => {
     expect(isWindowChrome(value)).toBe(false);
   });
