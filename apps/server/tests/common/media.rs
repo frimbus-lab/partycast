@@ -111,23 +111,25 @@ impl Participant {
         if camera {
             options.push("--publish-demo".to_owned());
         }
-        Self::start(url, key, room, options).await
+        Self::start(url, key, room, options, "connected to room").await
     }
 
-    /// Joins `room` as `identity`, which need not be a member's.
-    pub async fn join_as(url: &str, key: &str, room: &str, identity: &str) -> Self {
+    /// Joins `room` as `identity`, which is no member's, and returns once
+    /// LiveKit has removed it. The server may remove it before the CLI
+    /// reports joining, so this waits for the removal rather than the join.
+    pub async fn join_as_stranger(url: &str, key: &str, room: &str, identity: &str) -> Self {
         let options = vec!["--identity".to_owned(), identity.to_owned()];
-        Self::start(url, key, room, options).await
+        Self::start(url, key, room, options, "server initiated leave").await
     }
 
-    async fn start(url: &str, key: &str, room: &str, options: Vec<String>) -> Self {
+    async fn start(url: &str, key: &str, room: &str, options: Vec<String>, ready: &str) -> Self {
         let Credentials { key, secret } = credentials(key);
         let mut command = vec!["--url".to_owned(), url.to_owned(), "room".to_owned()];
         command.push("join".to_owned());
         command.extend(options);
         command.push(room.to_owned());
         let container = GenericImage::new(CLI_IMAGE.0, CLI_IMAGE.1)
-            .with_wait_for(WaitFor::message_on_either_std("connected to room"))
+            .with_wait_for(WaitFor::message_on_either_std(ready))
             .with_network("host")
             .with_env_var("LIVEKIT_API_KEY", key)
             .with_env_var("LIVEKIT_API_SECRET", secret.expose())

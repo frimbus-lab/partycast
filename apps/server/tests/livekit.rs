@@ -299,7 +299,7 @@ async fn revoking_a_source_ends_its_track() {
 async fn a_stranger_in_a_room_is_removed() {
     let (media, [amigos]) = communities(["amigos"]).await;
     let (rooms, room) = (amigos.rooms(&media), amigos.room());
-    let _guest = Participant::join_as(&amigos.url(), "amigos", &room, "guest").await;
+    let _guest = Participant::join_as_stranger(&amigos.url(), "amigos", &room, "guest").await;
     eventually("the stranger is removed", || async {
         let participants = rooms.list_participants(&room).await.unwrap();
         !participants.iter().any(|p| p.identity == "guest")
