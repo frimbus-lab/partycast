@@ -9,7 +9,7 @@
 mod digest;
 mod export;
 mod import;
-mod layout;
+pub(crate) mod layout;
 mod lock;
 mod manifest;
 mod passphrase;

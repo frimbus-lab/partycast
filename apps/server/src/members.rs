@@ -4,7 +4,8 @@ use partycast_protocol::{Member, Role};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 /// The columns [`from_row`] expects, in order.
-pub(crate) const COLUMNS: &str = "members.id, members.nickname, members.role, members.joined_at";
+pub(crate) const COLUMNS: &str =
+    "members.id, members.nickname, members.role, members.joined_at, members.avatar";
 
 /// The member that `public_key` belongs to, if any.
 ///
@@ -49,6 +50,7 @@ pub fn create(
         nickname: nickname.to_owned(),
         role,
         joined_at: now.unsigned_abs(),
+        avatar: None,
     })
 }
 
@@ -60,6 +62,7 @@ pub(crate) fn from_row(row: &Row<'_>) -> rusqlite::Result<Member> {
         nickname: row.get(1)?,
         role: Role::from_name(&role).unwrap_or(Role::Member),
         joined_at: row.get::<_, i64>(3)?.unsigned_abs(),
+        avatar: row.get(4)?,
     })
 }
 
@@ -91,6 +94,30 @@ pub fn set_role(connection: &Connection, id: u64, role: Role) -> rusqlite::Resul
     connection.execute(
         "UPDATE members SET role = ?2 WHERE id = ?1",
         params![id, role.as_str()],
+    )?;
+    Ok(())
+}
+
+/// Sets member `id`'s nickname, already normalized.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn set_nickname(connection: &Connection, id: u64, nickname: &str) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE members SET nickname = ?2 WHERE id = ?1",
+        params![id, nickname],
+    )?;
+    Ok(())
+}
+
+/// Sets or, with `None`, removes member `id`'s picture: a digest in `blobs`.
+///
+/// # Errors
+/// Fails on a database error, including a digest with no blob record.
+pub fn set_avatar(connection: &Connection, id: u64, avatar: Option<&str>) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE members SET avatar = ?2 WHERE id = ?1",
+        params![id, avatar],
     )?;
     Ok(())
 }

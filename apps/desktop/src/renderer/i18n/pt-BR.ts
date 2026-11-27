@@ -288,8 +288,12 @@ export const ptBR: Dictionary = {
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',
     invalid_message: 'Mensagens precisam ter de 1 a 4000 caracteres e não podem ficar em branco.',
     reaction_limit: 'Esta mensagem já tem o máximo de reações diferentes.',
+    invalid_image:
+      'O servidor não conseguiu usar essa imagem. Use uma imagem PNG, JPEG ou WebP de até 5 MB e 2048 × 2048 pixels.',
+    too_many_uploads:
+      'Você enviou várias fotos que não está usando. Use uma delas, ou espere, antes de enviar outra.',
     rate_limited: 'Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.',
-    busy: 'O servidor está ocupado com outras entradas. Tente de novo daqui a pouco.',
+    busy: 'O servidor está ocupado. Tente de novo daqui a pouco.',
     not_found: 'O servidor não encontrou isso. Talvez tenha sido apagado.',
     internal:
       'O servidor teve um erro inesperado. Tente mais tarde; se continuar, peça a quem hospeda para verificar o log do servidor.',

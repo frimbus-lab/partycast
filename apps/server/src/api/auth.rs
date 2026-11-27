@@ -68,7 +68,6 @@ pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(challenge))
         .routes(routes!(sign_in, sign_out))
-        .routes(routes!(me))
 }
 
 /// Starts a sign-in.
@@ -230,17 +229,6 @@ async fn sign_out(
         .call(move |connection| Ok::<_, ApiError>(sessions::delete(connection, &session.token)?))
         .await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// The signed-in member.
-#[utoipa::path(
-    get, path = "/me",
-    operation_id = "getMe", tag = "auth",
-    security(("session" = [])),
-    responses((status = 200, body = Member)),
-)]
-async fn me(session: Authenticated) -> Json<Member> {
-    Json(session.member)
 }
 
 /// Extracts the member behind `Authorization: Bearer <token>`, or rejects the

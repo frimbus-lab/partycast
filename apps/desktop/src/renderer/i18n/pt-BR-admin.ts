@@ -122,6 +122,7 @@ export const ptBRAdmin: Dictionary['admin'] = {
       channelUpdated: '{actor} renomeou ou moveu #{channel}',
       channelDeleted: '{actor} apagou #{channel}',
       messageDeleted: '{actor} apagou uma mensagem de {author}',
+      memberRenamed: '{actor} mudou o apelido, que era {previous}',
       unknown: '{actor} fez uma alteração que esta versão do PartyCast não conhece',
     },
   },

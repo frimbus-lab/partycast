@@ -1,6 +1,7 @@
 // One audit entry as a sentence (docs/spec/chat.md §4): who did what, to whom or to
-// which channel. `detail` is the new role, the invitation's role, the channel's name or
-// a deleted message's author id; an action a newer server adds reads as unknown.
+// which channel. `detail` is the new role, the invitation's role, the channel's name, a
+// deleted message's author id or a renamed member's former nickname; an action a newer
+// server adds reads as unknown.
 
 import type { AuditEntry } from '@partycast/protocol';
 
@@ -38,6 +39,8 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
     t('admin.audit.action.channelDeleted', { actor, channel: detail }),
   messageDeleted: ({ t, actor, detail, name }) =>
     t('admin.audit.action.messageDeleted', { actor, author: name(Number(detail)) }),
+  memberRenamed: ({ t, actor, detail }) =>
+    t('admin.audit.action.memberRenamed', { actor, previous: detail }),
 };
 
 export function describeEntry(t: Translate, state: ServerState, entry: AuditEntry): string {

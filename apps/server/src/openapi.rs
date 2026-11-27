@@ -35,6 +35,7 @@ use crate::http::{self, AppState};
         (name = "invitations", description = "The page an invitation link opens in a browser"),
         (name = "auth", description = "Sign-in, joining and sessions"),
         (name = "community", description = "Members, invitations and the audit log"),
+        (name = "profile", description = "The signed-in member's nickname and picture"),
         (name = "channels", description = "Channels and read state"),
         (name = "messages", description = "Messages and reactions"),
         (name = "voice", description = "Joining voice channels"),
@@ -50,6 +51,9 @@ use crate::http::{self, AppState};
         InvalidChannelName,
         InvalidMessage,
         FeatureDisabled,
+        InvalidImage,
+        Busy,
+        TooManyUploads,
     )),
 )]
 struct Document;
@@ -92,6 +96,27 @@ pub struct InvalidMessage(pub ErrorBody);
 /// The host turned off the media feature this needs (`feature_disabled`).
 #[derive(Debug, ToResponse)]
 pub struct FeatureDisabled(pub ErrorBody);
+
+/// The upload is not a usable picture (`invalid_image`): too large (413), not
+/// sent as an image or not PNG, JPEG or WebP (415), or unreadable (400).
+#[derive(Debug, ToResponse)]
+pub struct InvalidImage(pub ErrorBody);
+
+/// The server is decoding as many pictures as it can (`busy`); retry after
+/// `Retry-After` seconds.
+#[derive(Debug, ToResponse)]
+#[response(headers(("Retry-After" = u64, description = "Seconds to wait before retrying")))]
+pub struct Busy(pub ErrorBody);
+
+/// The member has uploaded too many pictures they do not show
+/// (`too_many_uploads`); show one before uploading more.
+#[derive(Debug, ToResponse)]
+pub struct TooManyUploads(pub ErrorBody);
+
+/// An image's bytes, as a request or response body.
+#[derive(Debug, utoipa::ToSchema)]
+#[schema(value_type = String, format = Binary)]
+pub struct ImageBytes(pub Vec<u8>);
 
 /// The OpenAPI document for every protocol endpoint.
 pub fn document() -> OpenApi {

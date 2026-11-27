@@ -17,8 +17,10 @@ use utoipa_axum::routes;
 
 use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
+use crate::blobs::{BlobStore, FsBlobStore};
 use crate::challenges::Challenges;
 use crate::db::Database;
+use crate::decodes::Decodes;
 use crate::landing::{self, Landing};
 use crate::limits::{Client, Limit, Limiter};
 use crate::livekit::LiveKit;
@@ -26,6 +28,17 @@ use crate::media::MediaFeatures;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
 use crate::voice::{self, Voice};
+
+/// The blob store, without the temporary files of writes a crash interrupted.
+fn open_blobs(data_dir: &std::path::Path) -> FsBlobStore {
+    let store = FsBlobStore::in_data_dir(data_dir);
+    match store.sweep_temporary() {
+        Ok(0) => {}
+        Ok(count) => tracing::info!(count, "removed unfinished blob writes"),
+        Err(error) => tracing::warn!(%error, "could not look for unfinished blob writes"),
+    }
+    store
+}
 
 /// Shared request state.
 #[derive(Debug, Clone)]
@@ -43,6 +56,9 @@ pub struct AppState {
     pub(crate) landing: Arc<Landing>,
     limits: Arc<Limiter>,
     pub(crate) client_ip_header: Option<HeaderName>,
+    pub(crate) blobs: Arc<dyn BlobStore>,
+    /// Slots for decoding uploaded pictures.
+    pub decodes: Decodes,
 }
 
 impl AppState {
@@ -69,6 +85,8 @@ impl AppState {
             landing: Arc::new(Landing::new(config)),
             limits: Arc::default(),
             client_ip_header: config.client_ip_header(),
+            blobs: Arc::new(open_blobs(&config.data_dir)),
+            decodes: Decodes::default(),
         }
     }
 

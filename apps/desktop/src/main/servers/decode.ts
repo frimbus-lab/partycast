@@ -127,12 +127,15 @@ export function decodeSession(body: unknown): DecodedSession | undefined {
  * ignore unknown enum values rather than fail, and must never assume more rights.
  */
 function decodeMember(value: unknown): Member | undefined {
-  const { id, nickname, role, joinedAt } = isRecord(value) ? value : {};
+  const { id, nickname, role, joinedAt, avatar } = isRecord(value) ? value : {};
   if (!isUnixSeconds(id) || typeof nickname !== 'string' || typeof role !== 'string') {
     return undefined;
   }
   if (!isUnixSeconds(joinedAt)) {
     return undefined;
   }
-  return { id, nickname, role: Object.hasOwn(ROLES, role) ? (role as Role) : 'member', joinedAt };
+  const known = Object.hasOwn(ROLES, role) ? (role as Role) : 'member';
+  // A picture is a SHA-256 digest (profiles.md); anything else is dropped, not trusted.
+  const picture = typeof avatar === 'string' && /^[0-9a-f]{64}$/.test(avatar) ? { avatar } : {};
+  return { id, nickname, role: known, joinedAt, ...picture };
 }

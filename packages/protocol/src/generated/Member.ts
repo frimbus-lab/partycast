@@ -5,4 +5,9 @@ export type Member = { id: number, nickname: string, role: Role,
 /**
  * Unix seconds.
  */
-joinedAt: number, };
+joinedAt: number, 
+/**
+ * SHA-256 of the member's picture, served at `GET /api/v1/avatars/{digest}`.
+ * Absent: no picture; clients show initials.
+ */
+avatar?: string, };

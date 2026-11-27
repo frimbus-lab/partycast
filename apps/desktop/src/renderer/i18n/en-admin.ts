@@ -118,6 +118,7 @@ export const enAdmin = {
       channelUpdated: '{actor} renamed or moved #{channel}',
       channelDeleted: '{actor} deleted #{channel}',
       messageDeleted: '{actor} deleted a message by {author}',
+      memberRenamed: '{actor} changed their nickname from {previous}',
       unknown: '{actor} made a change this version of PartyCast does not know',
     },
   },

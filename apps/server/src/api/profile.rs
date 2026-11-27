@@ -1,0 +1,221 @@
+//! The signed-in member's own profile: nickname and picture (ADR 0011).
+
+use axum::Json;
+use axum::extract::State;
+use partycast_protocol::{AuditAction, Member, ServerFrame, UpdateProfile};
+use rusqlite::{Connection, Transaction};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use super::avatars::is_avatar;
+use super::{ApiError, ApiJson, Authenticated};
+use crate::archive::layout::is_sha256_hex;
+use crate::audit;
+use crate::blobs::records;
+use crate::db::unix_time;
+use crate::http::AppState;
+use crate::limits::{Client, Limit};
+use crate::members;
+use crate::openapi::{BadRequest, NotFound, RateLimited};
+use crate::realtime::Hub;
+use crate::text::normalize_name;
+
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(me, update_me))
+        .routes(routes!(remove_avatar))
+}
+
+/// The signed-in member.
+#[utoipa::path(
+    get, path = "/me",
+    operation_id = "getMe", tag = "profile",
+    security(("session" = [])),
+    responses((status = 200, body = Member)),
+)]
+async fn me(session: Authenticated) -> Json<Member> {
+    Json(session.member)
+}
+
+/// Changes the signed-in member's nickname or picture.
+///
+/// Only what is present and different changes; a request that changes
+/// nothing is answered without telling anyone. The picture is a digest from
+/// `POST /avatars`: an unknown one is `not_found`, and `null` is refused (use
+/// `DELETE /me/avatar`). Every member hears `memberUpdated`.
+#[utoipa::path(
+    patch, path = "/me",
+    operation_id = "updateMe", tag = "profile",
+    security(("session" = [])),
+    request_body = UpdateProfile,
+    responses(
+        (status = 200, body = Member),
+        (status = 400, response = BadRequest),
+        (status = 404, response = NotFound),
+        (status = 429, response = RateLimited),
+    ),
+)]
+async fn update_me(
+    State(state): State<AppState>,
+    session: Authenticated,
+    ApiJson(update): ApiJson<UpdateProfile>,
+) -> Result<Json<Member>, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let nickname = update
+        .nickname
+        .map(|raw| normalize_name(&raw).ok_or_else(ApiError::invalid_nickname))
+        .transpose()?;
+    if update
+        .avatar
+        .as_deref()
+        .is_some_and(|digest| !is_sha256_hex(digest))
+    {
+        return Err(ApiError::bad_request("avatar is not a picture digest"));
+    }
+    let change = Profile {
+        nickname,
+        avatar: update.avatar.map_or(AvatarChange::Keep, AvatarChange::Set),
+    };
+    apply(&state, session.member.id, change).await
+}
+
+/// Removes the signed-in member's picture, so they show initials.
+#[utoipa::path(
+    delete, path = "/me/avatar",
+    operation_id = "removeMyAvatar", tag = "profile",
+    security(("session" = [])),
+    responses(
+        (status = 200, body = Member),
+        (status = 429, response = RateLimited),
+    ),
+)]
+async fn remove_avatar(
+    State(state): State<AppState>,
+    session: Authenticated,
+) -> Result<Json<Member>, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let change = Profile {
+        nickname: None,
+        avatar: AvatarChange::Remove,
+    };
+    apply(&state, session.member.id, change).await
+}
+
+/// Applies `change` to member `id`, answering with the member as stored, and
+/// removes the bytes of a picture that no member shows any more.
+async fn apply(state: &AppState, id: u64, change: Profile) -> Result<Json<Member>, ApiError> {
+    let changed = state
+        .write(move |connection, hub| change_profile(connection, hub, id, &change))
+        .await?;
+    if let Some(digest) = changed.unused {
+        let store = state.blobs.clone();
+        let removed = tokio::task::spawn_blocking(move || store.remove(&digest)).await;
+        if let Err(error) = removed.map_err(anyhow::Error::from).and_then(|r| Ok(r?)) {
+            tracing::warn!(%error, "could not remove a picture no one shows");
+        }
+    }
+    Ok(Json(changed.member))
+}
+
+/// A profile change: a `None` nickname stays as it is.
+#[derive(Debug)]
+struct Profile {
+    nickname: Option<String>,
+    avatar: AvatarChange,
+}
+
+#[derive(Debug)]
+enum AvatarChange {
+    Keep,
+    Set(String),
+    Remove,
+}
+
+/// What a change did: the member as stored, and the picture it replaced if no
+/// member shows it any more, whose bytes can go.
+#[derive(Debug)]
+struct Changed {
+    member: Member,
+    unused: Option<String>,
+}
+
+fn change_profile(
+    connection: &mut Connection,
+    hub: &Hub,
+    id: u64,
+    change: &Profile,
+) -> Result<Changed, ApiError> {
+    let transaction = connection.transaction()?;
+    let before = members::get(&transaction, id)?.ok_or_else(ApiError::unauthorized)?;
+    let nickname = change
+        .nickname
+        .as_ref()
+        .filter(|new| **new != before.nickname);
+    let new_avatar = changes_avatar(&before, &change.avatar);
+    if nickname.is_none() && !new_avatar {
+        return Ok(Changed {
+            member: before,
+            unused: None,
+        });
+    }
+    if let Some(nickname) = nickname {
+        rename(&transaction, &before, nickname)?;
+    }
+    let unused = if new_avatar {
+        set_avatar(&transaction, &before, &change.avatar)?
+    } else {
+        None
+    };
+    let member = members::get(&transaction, id)?.ok_or_else(ApiError::unauthorized)?;
+    transaction.commit()?;
+    let updated = member.clone();
+    hub.broadcast(|seq| ServerFrame::MemberUpdated {
+        seq,
+        member: updated,
+    });
+    Ok(Changed { member, unused })
+}
+
+/// Whether `change` makes a difference to the picture `before` shows.
+fn changes_avatar(before: &Member, change: &AvatarChange) -> bool {
+    match change {
+        AvatarChange::Keep => false,
+        AvatarChange::Set(digest) => before.avatar.as_ref() != Some(digest),
+        AvatarChange::Remove => before.avatar.is_some(),
+    }
+}
+
+/// Renames the member, and records the nickname they had in the audit log.
+fn rename(transaction: &Transaction<'_>, before: &Member, nickname: &str) -> Result<(), ApiError> {
+    members::set_nickname(transaction, before.id, nickname)?;
+    let change = audit::Change {
+        actor: Some(before.id),
+        action: AuditAction::MemberRenamed,
+        target: Some(before.id),
+        detail: Some(&before.nickname),
+    };
+    audit::record(transaction, change, unix_time())?;
+    Ok(())
+}
+
+/// Sets or removes the picture; returns the one it replaced if no one shows it.
+fn set_avatar(
+    transaction: &Transaction<'_>,
+    before: &Member,
+    change: &AvatarChange,
+) -> Result<Option<String>, ApiError> {
+    let avatar = match change {
+        AvatarChange::Set(digest) => Some(digest.as_str()),
+        AvatarChange::Keep | AvatarChange::Remove => None,
+    };
+    if let Some(digest) = avatar
+        && !is_avatar(transaction, digest)?
+    {
+        return Err(ApiError::missing("avatar"));
+    }
+    members::set_avatar(transaction, before.id, avatar)?;
+    match &before.avatar {
+        Some(old) if records::forget_unused_avatar(transaction, old)? => Ok(Some(old.clone())),
+        _ => Ok(None),
+    }
+}

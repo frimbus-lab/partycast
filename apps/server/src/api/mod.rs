@@ -2,11 +2,13 @@
 //! types in `partycast-protocol`.
 
 mod auth;
+mod avatars;
 mod channels;
 mod community;
 mod error;
 mod json;
 mod messages;
+mod profile;
 mod voice;
 
 use axum::Router;
@@ -47,6 +49,8 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
+        .merge(profile::routes())
+        .merge(avatars::routes())
         .merge(voice::routes())
         .merge(crate::realtime::routes())
 }

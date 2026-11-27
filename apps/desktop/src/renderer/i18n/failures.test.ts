@@ -33,6 +33,8 @@ const codes: Record<ErrorCode, true> = {
   invalid_channel_name: true,
   invalid_message: true,
   reaction_limit: true,
+  invalid_image: true,
+  too_many_uploads: true,
   rate_limited: true,
   busy: true,
   not_found: true,

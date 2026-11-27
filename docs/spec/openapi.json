@@ -239,6 +239,168 @@
         ]
       }
     },
+    "/api/v1/avatars": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Uploads a picture for `PATCH /me`.",
+        "description": "The body is the image itself, sent as `image/*`: PNG, JPEG or WebP, at most\n5 MiB and 2048 × 2048 pixels; its format is read from its bytes. The server\nturns it upright, crops it to a square, scales it to at most 512 pixels and\nstores a new PNG without the upload's metadata.",
+        "operationId": "uploadAvatar",
+        "requestBody": {
+          "description": "PNG, JPEG or WebP",
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "An image's bytes, as a request or response body."
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "An image's bytes, as a request or response body."
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "An image's bytes, as a request or response body."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedAvatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidImage"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/TooManyUploads"
+          },
+          "413": {
+            "$ref": "#/components/responses/InvalidImage"
+          },
+          "415": {
+            "$ref": "#/components/responses/InvalidImage"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/avatars/{digest}": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "A member's picture, as a PNG.",
+        "description": "Pictures never change, so the digest is the `ETag` and responses may be\ncached for good. Pictures are small (a 512-pixel PNG), so they are read\nwhole rather than streamed (ADR 0010).",
+        "operationId": "getAvatar",
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "description": "SHA-256 of the picture, in lower-case hex.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`private, max-age=31536000, immutable`"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The digest, quoted"
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "An image's bytes, as a request or response body."
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client has it already",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`private, max-age=31536000, immutable`"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The digest, quoted"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/channels": {
       "get": {
         "tags": [
@@ -882,7 +1044,7 @@
     "/api/v1/me": {
       "get": {
         "tags": [
-          "auth"
+          "profile"
         ],
         "summary": "The signed-in member.",
         "operationId": "getMe",
@@ -899,6 +1061,91 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Changes the signed-in member's nickname or picture.",
+        "description": "Only what is present and different changes; a request that changes\nnothing is answered without telling anyone. The picture is a digest from\n`POST /avatars`: an unknown one is `not_found`, and `null` is refused (use\n`DELETE /me/avatar`). Every member hears `memberUpdated`.",
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/avatar": {
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Removes the signed-in member's picture, so they show initials.",
+        "operationId": "removeMyAvatar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -1429,7 +1676,8 @@
               "channelCreated",
               "channelUpdated",
               "channelDeleted",
-              "messageDeleted"
+              "messageDeleted",
+              "memberRenamed"
             ]
           },
           {
@@ -1716,6 +1964,8 @@
               "invalid_channel_name",
               "invalid_message",
               "reaction_limit",
+              "invalid_image",
+              "too_many_uploads",
               "rate_limited",
               "feature_disabled",
               "busy",
@@ -1881,6 +2131,14 @@
           "joinedAt"
         ],
         "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 of the member's picture, served at `GET /api/v1/avatars/{digest}`.\nAbsent: no picture; clients show initials.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
           "id": {
             "type": "integer",
             "format": "int64",
@@ -2229,6 +2487,47 @@
           }
         }
       },
+      "UpdateProfile": {
+        "type": "object",
+        "description": "`PATCH /api/v1/me`: changes only what is present. `DELETE /api/v1/me/avatar`\nremoves the picture; `\"avatar\": null` is refused, not read as a removal.",
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The digest `POST /api/v1/avatars` returned.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UploadedAvatar": {
+        "type": "object",
+        "description": "`201` from `POST /api/v1/avatars`: the stored picture, ready for\n`PATCH /api/v1/me`.",
+        "required": [
+          "avatar",
+          "size"
+        ],
+        "properties": {
+          "avatar": {
+            "type": "string",
+            "description": "SHA-256 of the stored image, in lower-case hex; also its name in\n`GET /api/v1/avatars/{digest}`.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Width and height in pixels; avatars are square.",
+            "minimum": 1
+          }
+        }
+      },
       "VoiceToken": {
         "type": "object",
         "description": "`POST /api/v1/channels/{id}/voice-token`: what a client connects to the\nchannel's LiveKit room with.",
@@ -2266,6 +2565,26 @@
     "responses": {
       "BadRequest": {
         "description": "The request is malformed (`bad_request`); `message` says how.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Busy": {
+        "description": "The server is decoding as many pictures as it can (`busy`); retry after\n`Retry-After` seconds.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Seconds to wait before retrying"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -2314,6 +2633,16 @@
           }
         }
       },
+      "InvalidImage": {
+        "description": "The upload is not a usable picture (`invalid_image`): too large (413), not\nsent as an image or not PNG, JPEG or WebP (415), or unreadable (400).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
       "InvalidMessage": {
         "description": "The content breaks the message rules (`invalid_message`), or the request is\nmalformed (`bad_request`).",
         "content": {
@@ -2346,6 +2675,16 @@
             "description": "Seconds to wait before retrying"
           }
         },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "TooManyUploads": {
+        "description": "The member has uploaded too many pictures they do not show\n(`too_many_uploads`); show one before uploading more.",
         "content": {
           "application/json": {
             "schema": {
@@ -2389,6 +2728,10 @@
     {
       "name": "community",
       "description": "Members, invitations and the audit log"
+    },
+    {
+      "name": "profile",
+      "description": "The signed-in member's nickname and picture"
     },
     {
       "name": "channels",

@@ -114,15 +114,17 @@ test against it.
 ## 4. Audit log
 
 Role changes, invitations created or revoked, channels created, changed or
-deleted, members joining, and moderators deleting others' messages are
-recorded with who acted, when, and on what. Entries are never edited.
+deleted, members joining or changing their nickname, and moderators deleting
+others' messages are recorded with who acted, when, and on what. Entries are
+never edited.
 
 `GET /audit-log` returns entries newest first: `limit` is 1 to 100, default
 50, and `?before=<id>` continues from an entry. `targetId` is the member,
 invitation, channel or message acted on. `detail` is the new role for
 `roleChanged`, the invitation's role for `invitationCreated` and
-`memberJoined`, the channel's name for channel actions, and the author's id
-for `messageDeleted`.
+`memberJoined`, the channel's name for channel actions, the author's id for
+`messageDeleted`, and the former nickname for `memberRenamed`
+([`profiles.md`](profiles.md) §2).
 
 ## 5. Errors
 

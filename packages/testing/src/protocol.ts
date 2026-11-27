@@ -35,6 +35,8 @@ import type {
   SessionRequest,
   UpdateChannel,
   UpdateMember,
+  UpdateProfile,
+  UploadedAvatar,
   VoiceToken,
 } from '@partycast/protocol';
 
@@ -74,6 +76,8 @@ export interface Protocol {
   SessionRequest: SessionRequest;
   UpdateChannel: UpdateChannel;
   UpdateMember: UpdateMember;
+  UpdateProfile: UpdateProfile;
+  UploadedAvatar: UploadedAvatar;
   VoiceToken: VoiceToken;
 }
 

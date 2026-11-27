@@ -7,14 +7,16 @@
 # other check still runs on those operations:
 # - JSON Schema counts `2.0` as an integer; the protocol's integers have no
 #   fraction, and the server refuses `2.0` with `bad_request`.
-# - Channel names follow the nickname rules, whose invisible characters
-#   include ones outside the Basic Multilingual Plane that a portable pattern
-#   cannot list.
+# - Nicknames, and channel names, which follow the nickname rules, refuse
+#   invisible characters, including ones outside the Basic Multilingual Plane
+#   that a portable pattern cannot list.
 # - `before`, `after` and `around` cannot be combined, and `around` must name
 #   a message of the channel.
 # - A reaction must show as an emoji, a Unicode property a portable pattern
 #   cannot name.
 # - A voice token needs a voice channel; an id names a channel of any kind.
+# - An uploaded picture must decode as the image its magic bytes claim; a
+#   binary schema cannot describe one.
 #
 # Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
 # once, then 1 message and 2 reactions a second; requests are paced to match.
@@ -65,7 +67,11 @@ generation.max-examples = 30
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]
-include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages)$"
+include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages|updateMe)$"
+checks.positive_data_acceptance.enabled = false
+
+[[operations]]
+include-operation-id = "uploadAvatar"
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]

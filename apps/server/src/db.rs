@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0003_audit.sql"),
     include_str!("migrations/0004_message_flags.sql"),
     include_str!("migrations/0005_voice_channels.sql"),
+    include_str!("migrations/0006_profiles.sql"),
 ];
 
 #[derive(Debug, Clone)]
@@ -269,26 +270,29 @@ mod tests {
         assert!(error.to_string().contains("newer"), "{error}");
     }
 
+    /// A database at schema `version`, as an older server left it, with `rows`.
+    fn old_database(dir: &Path, version: usize, rows: &str) {
+        let connection = Connection::open(dir.join(FILE_NAME)).unwrap();
+        configure(&connection).unwrap();
+        for migration in &MIGRATIONS[..version] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection
+            .pragma_update(None, "user_version", version)
+            .unwrap();
+        connection.execute_batch(rows).unwrap();
+    }
+
     /// The voice migration rebuilds `channels`; rows that refer to channels
     /// must survive it, and foreign keys apply again afterwards.
     #[test]
     fn rebuilding_channels_keeps_their_messages() {
         let dir = tempfile::tempdir().unwrap();
-        let connection = Connection::open(dir.path().join(FILE_NAME)).unwrap();
-        configure(&connection).unwrap();
-        for migration in &MIGRATIONS[..4] {
-            connection.execute_batch(migration).unwrap();
-        }
-        connection.pragma_update(None, "user_version", 4).unwrap();
-        connection
-            .execute_batch(
-                "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
-                 INSERT INTO messages (channel_id, author_id, content, created_at)
-                     VALUES (1, 1, 'oi', 1);
-                 INSERT INTO read_states VALUES (1, 1, 1);",
-            )
-            .unwrap();
-        drop(connection);
+        let rows = "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
+                    INSERT INTO messages (channel_id, author_id, content, created_at)
+                        VALUES (1, 1, 'oi', 1);
+                    INSERT INTO read_states VALUES (1, 1, 1);";
+        old_database(dir.path(), 4, rows);
         let db = Database::open(dir.path()).unwrap();
         let connection = db.connection.lock().unwrap();
         let count = |table: &str| -> i64 {
@@ -300,6 +304,38 @@ mod tests {
         connection.execute(voice, []).unwrap();
         let orphan = "INSERT INTO messages (channel_id, content, created_at) VALUES (99, 'x', 1)";
         assert!(connection.execute(orphan, []).is_err());
+    }
+
+    /// Servers upgrade from schema 5 with members and messages; they keep
+    /// them, and members start without a picture.
+    #[test]
+    fn adding_profiles_keeps_members_and_gives_them_no_picture() {
+        let dir = tempfile::tempdir().unwrap();
+        let rows = "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
+                    INSERT INTO members (nickname, role, joined_at) VALUES ('Bia', 'member', 2);
+                    INSERT INTO messages (channel_id, author_id, content, created_at)
+                        VALUES (1, 2, 'oi', 3);";
+        old_database(dir.path(), 5, rows);
+        let db = Database::open(dir.path()).unwrap();
+        let connection = db.connection.lock().unwrap();
+        let avatars: Vec<Option<String>> = connection
+            .prepare("SELECT avatar FROM members ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(avatars, [None, None]);
+        let messages: i64 = connection
+            .query_row("SELECT count(*) FROM messages", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(messages, 1);
+        let digest = "a".repeat(64);
+        let other_kind = "INSERT INTO blobs (digest, kind, media_type, size, created_at) \
+                          VALUES (?1, 'attachment', 'image/png', 1, 1)";
+        assert!(connection.execute(other_kind, [&digest]).is_err());
+        let unknown = "UPDATE members SET avatar = ?1 WHERE id = 1";
+        assert!(connection.execute(unknown, [&digest]).is_err());
     }
 
     /// Opening an up-to-date database only reads it: a row that breaks a

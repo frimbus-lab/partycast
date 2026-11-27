@@ -124,6 +124,16 @@ describe('decodeSession', () => {
 
   test.prop([
     arbitrary('Session'),
+    fc.oneof(fc.string(), fc.integer(), fc.constant('A'.repeat(64))),
+  ])('drops a picture that is not a digest, keeping the member', (body, avatar) => {
+    fc.pre(typeof avatar !== 'string' || !/^[0-9a-f]{64}$/.test(avatar));
+    const decoded = decodeSession({ ...body, member: { ...body.member, avatar } });
+    expect(decoded?.member).not.toHaveProperty('avatar');
+    expect(decoded?.member.id).toBe(body.member.id);
+  });
+
+  test.prop([
+    arbitrary('Session'),
     fc.oneof(
       notUnixSeconds.map((id) => ({ id })),
       notUnixSeconds.map((joinedAt) => ({ joinedAt })),

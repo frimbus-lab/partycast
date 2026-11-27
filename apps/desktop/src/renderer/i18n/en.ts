@@ -285,8 +285,12 @@ export const en = {
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',
     invalid_message: 'Messages need 1 to 4000 characters and cannot be blank.',
     reaction_limit: 'This message already has as many different reactions as it can hold.',
+    invalid_image:
+      'The server could not use that picture. Use a PNG, JPEG or WebP image of at most 5 MB and 2048 × 2048 pixels.',
+    too_many_uploads:
+      'You have uploaded several pictures you do not show. Show one of them, or wait, before uploading another.',
     rate_limited: 'Too many attempts in a short time. Wait a minute, then try again.',
-    busy: 'The server is busy with other sign-ins. Try again in a moment.',
+    busy: 'The server is busy. Try again in a moment.',
     not_found: 'The server could not find that. It may have been deleted.',
     internal:
       'The server hit an unexpected error. Try again later; if it continues, ask the host to check the server log.',

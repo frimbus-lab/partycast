@@ -106,6 +106,31 @@ impl ApiError {
         )
     }
 
+    /// An upload that is not a usable picture (`invalid_image`).
+    pub fn invalid_image(refusal: crate::avatars::Refusal) -> Self {
+        use crate::avatars::Refusal;
+        let (status, message) = match refusal {
+            Refusal::TooLarge => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "pictures are at most 5 MiB and 2048 × 2048 pixels",
+            ),
+            Refusal::Unsupported => (
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "pictures are PNG, JPEG or WebP",
+            ),
+            Refusal::Invalid => (StatusCode::BAD_REQUEST, "the picture could not be read"),
+        };
+        Self::new(status, ErrorCode::InvalidImage, message)
+    }
+
+    pub fn too_many_uploads() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::TooManyUploads,
+            "too many uploaded pictures are not shown; show one before uploading more",
+        )
+    }
+
     /// `what` names the missing resource, such as "channel".
     pub fn missing(what: &'static str) -> Self {
         Self::new(
@@ -142,6 +167,13 @@ impl ApiError {
             ErrorCode::Busy,
             "the server is busy; retry shortly",
         )
+    }
+
+    /// Asks the client to wait `seconds` before retrying, in `Retry-After`.
+    #[must_use]
+    pub const fn retry_after(mut self, seconds: u64) -> Self {
+        self.retry_after = Some(seconds);
+        self
     }
 
     pub fn method_not_allowed() -> Self {

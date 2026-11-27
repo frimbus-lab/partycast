@@ -4,7 +4,9 @@
 #![allow(dead_code, reason = "each test binary uses a different part")]
 
 pub mod archive;
+pub mod avatars;
 mod factories;
+pub mod images;
 pub mod media;
 pub mod realtime;
 pub mod voice;
@@ -183,6 +185,19 @@ impl Server {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    /// Sends `body` as raw bytes, such as an image, and returns the status,
+    /// headers and body bytes.
+    pub async fn call_bytes(
+        &self,
+        request: Request<Body>,
+    ) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+        let router = partycast_server::http::router(self.state.clone());
+        let response = router.oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes().to_vec();
+        (parts.status, parts.headers, bytes)
     }
 
     pub async fn post(&self, path: &str, body: Value) -> Response {

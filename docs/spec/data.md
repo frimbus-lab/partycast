@@ -22,7 +22,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   partycast.db               SQLite database, WAL mode
   partycast.db-wal           SQLite write-ahead log (while open)
   partycast.db-shm           SQLite shared memory (while open)
-  blobs/sha256/ab/cd/<hex>   files, content-addressed (not used yet)
+  blobs/sha256/ab/cd/<hex>   files, content-addressed: member pictures
   backups/                   scheduled backups, by default (§4)
   .partycast.lock            empty; locked by a running server and by import
 ```
@@ -65,7 +65,7 @@ Secrets (session tokens, invitation codes) are stored only as SHA-256
 hashes, so a copy of the database cannot be used to sign in or join.
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 5.
+applied. This document describes schema version 6.
 
 ### `members`
 
@@ -77,6 +77,7 @@ One per person who joined, across all of their devices.
 | `nickname`  | TEXT    | Display name in this community.                         |
 | `role`      | TEXT    | `owner`, `admin`, `moderator` or `member` (chat.md §1). |
 | `joined_at` | INTEGER | When the member joined.                                 |
+| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.  |
 
 ### `member_keys`
 
@@ -174,14 +175,35 @@ Administrative changes (chat.md §4), written in the same transaction as the
 change.
 Rows are never updated.
 
-| Column      | Type    | Meaning                                                                                                                                            |
-| ----------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                         |
-| `at`        | INTEGER | When.                                                                                                                                              |
-| `actor_id`  | INTEGER | Who; NULL for the host's command line, or once that member is deleted.                                                                             |
-| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted` or `messageDeleted`. |
-| `target_id` | INTEGER | The member, invitation, channel or message acted on.                                                                                               |
-| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                       |
+| Column      | Type    | Meaning                                                                                                                                                             |
+| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                          |
+| `at`        | INTEGER | When.                                                                                                                                                               |
+| `actor_id`  | INTEGER | Who; NULL for the host's command line, or once that member is deleted.                                                                                              |
+| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted` or `memberRenamed`. |
+| `target_id` | INTEGER | The member, invitation, channel or message acted on.                                                                                                                |
+| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                        |
+
+### `blobs`
+
+What each file in `blobs/` is (ADR 0010). The bytes are at
+`blobs/sha256/ab/cd/<digest>` in the data directory, and match the digest.
+
+| Column        | Type    | Meaning                                                       |
+| ------------- | ------- | ------------------------------------------------------------- |
+| `digest`      | TEXT    | Lowercase hex SHA-256 of the bytes, key.                      |
+| `kind`        | TEXT    | What the blob is for: `avatar`, a member's picture.           |
+| `media_type`  | TEXT    | What the bytes are, such as `image/png`.                      |
+| `size`        | INTEGER | Bytes.                                                        |
+| `width`       | INTEGER | Pixels, for images; NULL otherwise.                           |
+| `height`      | INTEGER | Pixels, for images; NULL otherwise.                           |
+| `uploaded_by` | INTEGER | The member who uploaded it; NULL once that member is deleted. |
+| `created_at`  | INTEGER | When it was first stored.                                     |
+
+Member pictures are PNG files the server encoded itself, square, at most 512
+pixels a side, without metadata (profiles.md). A picture that no member shows
+any more is deleted when it is replaced or removed; a member's uploads that
+were never shown stay, at most five (ADR 0013).
 
 ## 3. Archives
 

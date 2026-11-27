@@ -87,6 +87,12 @@ pub struct Member {
     /// Unix seconds.
     #[ts(type = "number")]
     pub joined_at: u64,
+    /// SHA-256 of the member's picture, served at `GET /api/v1/avatars/{digest}`.
+    /// Absent: no picture; clients show initials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    #[cfg_attr(feature = "openapi", schema(pattern = "^[0-9a-f]{64}$"))]
+    pub avatar: Option<String>,
 }
 
 /// Built-in roles, from most to least privileged.
@@ -163,6 +169,11 @@ pub enum ErrorCode {
     InvalidMessage,
     /// The message already has the most distinct reactions allowed.
     ReactionLimit,
+    /// Pictures are PNG, JPEG or WebP, at most 5 MiB and 2048 × 2048 pixels.
+    InvalidImage,
+    /// The member has uploaded too many pictures they do not show; show one,
+    /// or wait, before uploading another.
+    TooManyUploads,
     /// Too many requests; retry after the `Retry-After` header's seconds.
     RateLimited,
     /// The host turned off the media feature this needs.

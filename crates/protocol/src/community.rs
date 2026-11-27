@@ -119,6 +119,8 @@ pub enum AuditAction {
     ChannelDeleted,
     /// A moderator deleted someone else's message.
     MessageDeleted,
+    /// A member changed their nickname; `detail` is the one they had before.
+    MemberRenamed,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -126,7 +128,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 8] = [
+    const NAMED: [Self; 9] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -135,6 +137,7 @@ impl AuditAction {
         Self::ChannelUpdated,
         Self::ChannelDeleted,
         Self::MessageDeleted,
+        Self::MemberRenamed,
     ];
 
     /// The name used on the wire and in storage.
@@ -148,6 +151,7 @@ impl AuditAction {
             Self::ChannelUpdated => "channelUpdated",
             Self::ChannelDeleted => "channelDeleted",
             Self::MessageDeleted => "messageDeleted",
+            Self::MemberRenamed => "memberRenamed",
             Self::Unknown => "unknown",
         }
     }

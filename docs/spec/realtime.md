@@ -36,7 +36,7 @@ MUST be `hello`.
 | `messageDeleted`                   | `channelId`, `messageId`                                      |
 | `channelCreated`, `channelUpdated` | `channel`                                                     |
 | `channelDeleted`                   | `channelId`                                                   |
-| `memberJoined`, `memberUpdated`    | `member`                                                      |
+| `memberJoined`, `memberUpdated`    | `member`; `memberUpdated` follows a role or profile change    |
 | `presence`                         | `memberId`, `online`, `status`                                |
 | `typing`                           | `channelId`, `memberId`                                       |
 | `readStateUpdated`                 | `readState`, sent only to its member                          |

@@ -3,11 +3,14 @@
 pub mod api;
 pub mod archive;
 pub mod audit;
+pub mod avatars;
 pub mod backup;
+pub mod blobs;
 pub mod challenges;
 pub mod channels;
 pub mod config;
 pub mod db;
+pub mod decodes;
 pub mod health;
 pub mod http;
 pub mod invitations;

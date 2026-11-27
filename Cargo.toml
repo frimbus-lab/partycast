@@ -17,6 +17,7 @@ age = "0.11.5"
 anyhow = "1.0.104"
 axum = { version = "0.8.9", features = ["macros"] }
 clap = { version = "4.6.9", features = ["derive", "env"] }
+crc32fast = "1.5.5"
 data-encoding = "2.11.1"
 ed25519-dalek = "3.0.0"
 figment = { version = "0.10.19", features = ["toml", "env"] }
@@ -27,6 +28,8 @@ hmac = "0.13.0"
 http-body-util = "0.1.5"
 hyper = { version = "1.12.0", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
+# Avatars only: decode PNG, JPEG and WebP, and re-encode PNG. No other formats.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 proptest = "1.12.0"
 proptest-derive = "0.9.0"
 regex = "1.13.2"

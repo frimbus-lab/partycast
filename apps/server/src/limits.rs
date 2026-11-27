@@ -34,6 +34,8 @@ pub enum Limit {
     Reaction,
     /// Other changes (edits, deletions, channels, roles, invitations), per member.
     Change,
+    /// Uploaded pictures, per member: each is decoded, which is costly.
+    Upload,
 }
 
 impl Limit {
@@ -47,6 +49,7 @@ impl Limit {
             Self::Message => (10, Duration::from_secs(1)),
             Self::Reaction => (30, Duration::from_millis(500)),
             Self::Change => (30, Duration::from_secs(2)),
+            Self::Upload => (5, Duration::from_secs(20)),
         }
     }
 }

@@ -30,6 +30,7 @@ describe('describeEntry (chat.md §4)', () => {
     [{ action: 'channelUpdated', detail: 'replays' }, 'Ana renamed or moved #replays'],
     [{ action: 'channelDeleted', detail: 'old' }, 'Ana deleted #old'],
     [{ action: 'messageDeleted', detail: '2' }, 'Ana deleted a message by Bruno'],
+    [{ action: 'memberRenamed', detail: 'Aninha' }, 'Ana changed their nickname from Aninha'],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });

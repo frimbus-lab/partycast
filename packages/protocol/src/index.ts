@@ -44,6 +44,8 @@ export type { SessionRequest } from './generated/SessionRequest';
 export type { TimeStyle } from './generated/TimeStyle';
 export type { UpdateChannel } from './generated/UpdateChannel';
 export type { UpdateMember } from './generated/UpdateMember';
+export type { UpdateProfile } from './generated/UpdateProfile';
+export type { UploadedAvatar } from './generated/UploadedAvatar';
 export type { VoiceState } from './generated/VoiceState';
 export type { VoiceToken } from './generated/VoiceToken';
 
