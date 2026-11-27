@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -200,17 +200,30 @@ describe('adding a font', () => {
     expect(ports.changed).not.toHaveBeenCalled();
   });
 
-  it('refuses a family name it cannot show, and more fonts than it keeps', async () => {
+  it('refuses a family name it cannot show', async () => {
     const { ports, handlers } = await setup({ 'quote.ttf': sfntFont(nameTable('Evil"; x')) });
     ports.pickFile.mockResolvedValue(join(dir, 'quote.ttf'));
     expect(await handlers.importFont()).toEqual({ ok: false, problem: 'noFamily' });
-    for (let index = 0; index < MAX_FONTS; index += 1) {
-      await ports.fonts.add(sfntFont(nameTable(`Font ${index}`)));
-    }
-    expect(await ports.fonts.add(sfntFont(nameTable('One more')))).toEqual({
-      ok: false,
-      problem: 'tooMany',
+  });
+
+  it('refuses more fonts than it keeps, writing nothing', async () => {
+    // A full list on disk, rather than MAX_FONTS imports: each import writes two files
+    // durably, which is slow enough on Windows to time the test out.
+    const full = Array.from({ length: MAX_FONTS }, (_, index) => ({
+      id: index.toString(16).padStart(64, '0'),
+      family: `Font ${index}`,
+      format: 'ttf',
+    }));
+    await mkdir(join(dir, 'fonts'));
+    const { ports, handlers } = await setup({
+      'fonts/fonts.json': JSON.stringify(full),
+      'more.ttf': sfntFont(nameTable('One more')),
     });
+    expect(ports.fonts.list()).toHaveLength(MAX_FONTS);
+    ports.pickFile.mockResolvedValue(join(dir, 'more.ttf'));
+    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'tooMany' });
+    expect(await readdir(join(dir, 'fonts'))).toEqual(['fonts.json']);
+    expect(ports.changed).not.toHaveBeenCalled();
   });
 
   it('removes a font and its file', async () => {
@@ -226,7 +239,6 @@ describe('adding a font', () => {
 
   it('drops entries of a font list it cannot trust', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { mkdir } = await import('node:fs/promises');
     await mkdir(join(dir, 'fonts'));
     await writeFile(
       join(dir, 'fonts', 'fonts.json'),
