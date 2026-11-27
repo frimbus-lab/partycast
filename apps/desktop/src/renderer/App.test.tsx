@@ -89,20 +89,31 @@ describe('App', () => {
   });
 
   it('follows the system language, and the language and theme the user picks', async () => {
-    start('pt-BR');
+    const { bridge } = start('pt-BR');
     expect(await screen.findByRole('heading', { name: 'Recebeu um convite?' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Preferências' }));
-    fireEvent.change(screen.getByLabelText('Idioma'), { target: { value: 'en' } });
-    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'light' } });
-    expect(document.documentElement.dataset.theme).toBe('light');
+    fireEvent.click(screen.getByRole('button', { name: 'Configurações de usuário' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Idioma' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma' }), {
+      target: { value: 'en' },
+    });
+    expect(await screen.findByRole('tab', { name: 'Language' })).toBeDefined();
     expect(
       screen.getByRole('option', { name: 'Same as system (Português (Brasil))' }),
     ).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Preferences' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+    expect(bridge.settings.change).toHaveBeenCalledWith({ locale: 'en' });
+    expect(bridge.settings.change).toHaveBeenCalledWith({ theme: 'light' });
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+  });
+
+  it('follows settings changed in another window', async () => {
+    const { bridge, services } = start();
+    await services.settings.load();
+    act(() => bridge.changeSettings({ ...services.settings.get(), theme: 'light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 
   it('reports this device’s presence to its servers, now and as it changes', async () => {

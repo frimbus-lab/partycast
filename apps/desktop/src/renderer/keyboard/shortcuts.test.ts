@@ -25,6 +25,14 @@ describe('app shortcuts', () => {
     expect(isMac('Win32')).toBe(false);
   });
 
+  it('open the user settings with Ctrl+comma, or Cmd+comma on macOS', () => {
+    expect(shortcutOf(press(',', { ctrlKey: true }), false)).toBe('settings');
+    expect(shortcutOf(press(',', { metaKey: true }), true)).toBe('settings');
+    expect(shortcutOf(press('б', { code: 'Comma', ctrlKey: true }), false)).toBe('settings');
+    expect(shortcutOf(press(',', { ctrlKey: true, shiftKey: true }), false)).toBeUndefined();
+    expect(shortcutOf(press(',', { ctrlKey: true }), true)).toBeUndefined();
+  });
+
   it('find the key by its place on keyboards whose letters are not Latin', () => {
     expect(shortcutOf(press('л', { code: 'KeyK', ctrlKey: true }), false)).toBe('switcher');
     expect(shortcutOf(press('.', { code: 'Slash', metaKey: true }), true)).toBe('sheet');

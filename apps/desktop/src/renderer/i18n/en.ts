@@ -3,6 +3,7 @@
 
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
+import { enSettings } from './en-settings';
 
 export const en = {
   app: {
@@ -17,16 +18,7 @@ export const en = {
       'No system keyring was found, so your identity is stored unencrypted on this device.',
     failed: 'Your device identity could not be loaded. Restart PartyCast to try again.',
   },
-  preferences: {
-    open: 'Preferences',
-    title: 'Preferences',
-    language: 'Language',
-    languageSystem: 'Same as system ({language})',
-    theme: 'Theme',
-    themeDark: 'Dark',
-    themeLight: 'Light',
-    close: 'Done',
-  },
+  ...enSettings,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',
@@ -228,6 +220,7 @@ export const en = {
     switcher: 'Switch to a channel or server',
     nextUnread: 'Next unread channel',
     previousUnread: 'Previous unread channel',
+    settings: 'Open the User Settings',
     sheet: 'Show these shortcuts',
     markRead: 'Mark the channel read and jump to the present',
     editLast: 'Edit your last message, from an empty composer',

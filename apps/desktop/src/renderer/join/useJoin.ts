@@ -2,14 +2,13 @@
 // which asks the user natively when the link was pasted.
 
 import { type FormEvent, type RefObject, useState } from 'react';
-
+import { checkNickname, type NicknameCheck } from '../../shared/nickname';
 import type { ServerFailure, ServerSession } from '../../shared/servers';
 import { useServices } from '../app/services';
 import { settle } from '../app/settle';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
-import { checkNickname, type NicknameCheck } from './nickname';
 
 export interface JoinEvents {
   joined(session: ServerSession): void;

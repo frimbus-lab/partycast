@@ -1,6 +1,8 @@
 /* What opens over the app: modal dialogs above a backdrop, and menus at the pointer. */
 
 .overlay {
+  /* Over the title bar too: a click on the backdrop closes, it never drags the window. */
+  app-region: no-drag;
   position: fixed;
   z-index: 20;
   display: grid;

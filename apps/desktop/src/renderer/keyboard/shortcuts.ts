@@ -1,9 +1,9 @@
 // The app-wide keyboard shortcuts, from the key event alone. Pure, so the mapping is
-// tested without a window. "Mod" is Cmd on macOS and Ctrl elsewhere. Letters and the
-// slash are also found by their place (`code`), so the shortcuts work on keyboards
-// whose layout has no Latin letters.
+// tested without a window. "Mod" is Cmd on macOS and Ctrl elsewhere. Letters, the slash
+// and the comma are also found by their place (`code`), so the shortcuts work on
+// keyboards whose layout has no Latin letters.
 
-export type Shortcut = 'switcher' | 'sheet' | 'nextUnread' | 'previousUnread';
+export type Shortcut = 'switcher' | 'sheet' | 'settings' | 'nextUnread' | 'previousUnread';
 
 export interface KeyPress {
   readonly key: string;
@@ -30,6 +30,10 @@ export function shortcutOf(
   const k = event.key.toLowerCase() === 'k' || event.code === 'KeyK';
   if (mod && !event.altKey && !event.shiftKey && k) {
     return 'switcher';
+  }
+  const comma = event.key === ',' || event.code === 'Comma';
+  if (mod && !event.altKey && !event.shiftKey && comma) {
+    return 'settings';
   }
   const slash = event.key === '/' || event.key === '?' || event.code === 'Slash';
   if (mod && !event.altKey && slash) {

@@ -1,13 +1,15 @@
 import type { ClientStatus } from '@partycast/protocol';
-import { type IpcMainInvokeEvent, ipcMain } from 'electron';
+import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isLocale, type Locale } from '../shared/locale';
+import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
 import { originOf } from './policy';
 import type { ServerHandlers } from './servers/handlers';
+import type { SettingsStore } from './settings/store';
 
 export interface IpcServices {
   readonly identity: DeviceIdentity;
@@ -19,21 +21,29 @@ export interface IpcServices {
   /** The presence status the idle monitor reports now. */
   readonly presence: () => ClientStatus;
   readonly notifications: NotificationHandlers;
+  /** Validates every change itself. */
+  readonly settings: Pick<SettingsStore, 'get' | 'change' | 'importLegacy'>;
+  /** Opens the logs folder; resolves whether it opened. */
+  readonly openLogs: () => Promise<boolean>;
+  /** Recolours the window showing `sender` with checked colours. */
+  readonly setChrome: (sender: WebContents, chrome: WindowChrome) => void;
 }
 
-type Handle = (channel: string, handler: (...args: unknown[]) => unknown) => void;
+type Handler = (...args: unknown[]) => unknown;
+type Handle = (channel: string, handler: Handler, withSender?: boolean) => void;
 
 /** Answers renderer requests, but only from frames loaded from `trustedOrigin`. */
 export function registerIpc(services: IpcServices, trustedOrigin: string): void {
   const { identity, servers, setLocale } = services;
-  const handle: Handle = (channel, handler) => {
+  const handle: Handle = (channel, handler, withSender = false) => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       assertTrusted(event, trustedOrigin);
-      return handler(...args);
+      return withSender ? handler(event.sender, ...args) : handler(...args);
     });
   };
   registerAppIpc(handle, services);
   registerNotificationIpc(handle, services.notifications);
+  registerSettingsIpc(handle, services);
 
   handle(IpcChannel.appSetLocale, (locale) => {
     if (!isLocale(locale)) {
@@ -65,10 +75,28 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   );
 }
 
-/** Links from messages, and this device's presence. */
-function registerAppIpc(handle: Handle, { links, presence }: IpcServices): void {
+/** Links from messages, the logs folder, and this device's presence. */
+function registerAppIpc(handle: Handle, { links, presence, openLogs }: IpcServices): void {
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
+  handle(IpcChannel.appOpenLogs, () => openLogs());
   handle(IpcChannel.presenceStatus, () => presence());
+}
+
+/** The settings, which check each change, and the window's colours, checked here. */
+function registerSettingsIpc(handle: Handle, { settings, setChrome }: IpcServices): void {
+  handle(IpcChannel.settingsGet, () => settings.get());
+  handle(IpcChannel.settingsChange, (change) => settings.change(change));
+  handle(IpcChannel.settingsImportLegacy, (preferences) => settings.importLegacy(preferences));
+  handle(
+    IpcChannel.windowSetChrome,
+    (sender, chrome) => {
+      if (!isWindowChrome(chrome)) {
+        throw new TypeError('Window colours must be #rrggbb colours');
+      }
+      setChrome(sender as WebContents, chrome);
+    },
+    true,
+  );
 }
 
 /** Notification settings, requests and the badge, each argument checked by the handlers. */

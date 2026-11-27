@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { INITIAL_CHROME } from '../../shared/window-chrome';
+
 // Vitest stubs CSS imports, `?raw` included, so the file is read from disk.
 const tokens = readFileSync(`${import.meta.dirname}/tokens.css`, 'utf8');
 
@@ -66,6 +68,9 @@ const TEXT_PAIRS: [string, string][] = [
     'addition',
     'deletion',
   ].map((token): [string, string] => [`code-${token}`, 'code-surface']),
+  // The app's name in the title bar, and the native window buttons' symbols.
+  ['ink-muted', 'titlebar'],
+  ['titlebar-symbol', 'titlebar'],
 ];
 
 /**
@@ -87,8 +92,16 @@ const NON_TEXT_PAIRS: [string, string][] = [
 describe.each([
   ['dark', ':root[data-theme="dark"]'],
   ['light', ':root[data-theme="light"]'],
-])('the %s theme', (_name, selector) => {
+] as const)('the %s theme', (name, selector) => {
   const colors = theme(selector);
+
+  it('opens the window in the colours the main process starts with', () => {
+    expect(INITIAL_CHROME[name]).toEqual({
+      background: colors.night,
+      titleBar: colors.titlebar,
+      symbol: colors['titlebar-symbol'],
+    });
+  });
 
   it.each(TEXT_PAIRS)('gives %s text on %s at least 4.5:1', (text, background) => {
     expect(contrast(colors[text] ?? '', colors[background] ?? '')).toBeGreaterThanOrEqual(4.5);

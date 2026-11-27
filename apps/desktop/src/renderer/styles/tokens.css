@@ -46,6 +46,9 @@
   /* The "new messages" pill: the marquee amber at night, a quiet tint by day. */
   --color-pill: #f5b841;
   --color-on-pill: #1d1404;
+  /* The app's header, and the native window buttons drawn over it (ADR 0011). */
+  --color-titlebar: #120f19;
+  --color-titlebar-symbol: #f2edfa;
   --glow: rgb(245 184 65 / 12%);
   --shadow-panel: 0 24px 60px -30px rgb(0 0 0 / 55%);
 }
@@ -85,6 +88,8 @@
   --color-code-deletion: #ad2a1f;
   --color-pill: #fbeacb;
   --color-on-pill: #6b4300;
+  --color-titlebar: #e3ddef;
+  --color-titlebar-symbol: #1c1727;
   /* Light keeps crisp edges instead of a glow. */
   --glow: transparent;
   --shadow-panel: 0 1px 0 var(--color-line), 0 18px 36px -24px rgb(40 24 70 / 45%);
@@ -121,6 +126,8 @@
   --radius-md: 10px;
   --radius-lg: 18px;
 
+  /* Equals TITLE_BAR_HEIGHT in shared/window-chrome.ts, the native buttons' height. */
+  --title-bar-height: 32px;
   --rail-width: 76px;
   --sidebar-width: 256px;
   --members-width: 236px;

@@ -4,12 +4,11 @@
 
 import type { Channel } from '@partycast/protocol';
 import { type ChangeEvent, type FormEvent, useId, useState } from 'react';
-
+import { checkNickname, type NicknameCheck } from '../../shared/nickname';
 import { TextField } from '../app/TextField';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
-import { checkNickname, type NicknameCheck } from '../join/nickname';
 import type { ServerConnection } from '../store/server-connection';
 import { Dialog } from '../ui/Dialog';
 import { createChannel, deleteChannel, updateChannel } from './api';

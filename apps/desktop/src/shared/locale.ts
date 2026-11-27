@@ -27,3 +27,10 @@ export function systemLocale(preferred: readonly string[]): Locale {
   }
   return 'en';
 }
+
+/** A saved language choice: a locale, or `system` to follow the operating system. */
+export type LocaleChoice = Locale | 'system';
+
+export function isLocaleChoice(value: unknown): value is LocaleChoice {
+  return value === 'system' || isLocale(value);
+}

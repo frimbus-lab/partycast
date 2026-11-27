@@ -1,9 +1,21 @@
+import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { app, BrowserWindow, clipboard, dialog, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  Menu,
+  session,
+  shell,
+  type WebContents,
+} from 'electron';
 
 import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
+import type { ThemeChoice } from '../shared/settings';
+import { INITIAL_CHROME, type WindowChrome } from '../shared/window-chrome';
 import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
@@ -11,6 +23,7 @@ import { DeviceIdentity } from './identity';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
 import { OpenThrottle } from './links';
+import { MAIN_LOG, teeToLog } from './log-file';
 import { setBadge, systemNotifications } from './notifications/electron';
 import { openNotifications } from './notifications/setup';
 import { APP_ORIGIN, originOf } from './policy';
@@ -20,6 +33,12 @@ import { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
 import { InvitationInbox } from './servers/invitation-inbox';
 import { openServers } from './servers/setup';
+import { openSettings } from './settings/setup';
+import type { SettingsStore } from './settings/store';
+import { applyChrome, frameOptions, menuTemplate } from './window-chrome';
+
+/** The main log starts over past this size (log-file.ts). */
+const MAX_LOG_BYTES = 1024 * 1024;
 
 /** Set by `electron-vite dev`; packaged builds always load the bundled renderer. */
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -38,6 +57,13 @@ const userDataDir = app.commandLine.getSwitchValue('user-data-dir');
 if (userDataDir) {
   app.setPath('userData', resolve(userDataDir));
 }
+// Inside the profile on Windows and Linux, so each profile keeps its own logs.
+app.setAppLogsPath();
+teeToLog(console, {
+  file: join(app.getPath('logs'), MAIN_LOG),
+  maxBytes: MAX_LOG_BYTES,
+  now: () => new Date(),
+});
 
 registerAppScheme();
 hardenWebContents();
@@ -54,32 +80,65 @@ if (!app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   // Native dialogs follow the system until the renderer reports its language.
   let locale: Locale = systemLocale(app.getPreferredSystemLanguages());
+  const setLocale = (value: Locale) => {
+    locale = value;
+  };
   prepareSession();
   const profile = app.getPath('userData');
+  const settings = await startSettings(profile);
+  const { identity, servers } = await startServers(profile, () => locale);
+  const idle = startIdleMonitor();
+  const notifications = await startNotifications(profile, {
+    locale: () => locale,
+    serverName: (origin) => servers.list().find((server) => server.origin === origin)?.name,
+  });
+  const links = externalLinks(() => locale);
+  const presence = () => idle.status;
+  registerIpc(
+    { identity, servers, setLocale, links, presence, notifications, settings, openLogs, setChrome },
+    rendererOrigin,
+  );
+  forwardSystemResume();
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, !app.isPackaged)));
+  createMainWindow(settings.get().theme);
+}
+
+/** The device identity, and the servers it has joined, with their IPC handlers. */
+async function startServers(profile: string, locale: () => Locale) {
   const identity = await DeviceIdentity.load(join(profile, 'device-seed.json'));
   const servers = await openServers({
     profile,
     sign: identity.signAuth.bind(identity),
     allowlist,
-    confirm: nativeConfirmations(() => locale),
+    confirm: nativeConfirmations(locale),
     openedByUser: (link) => inbox.wasOpened(link),
   });
-  const idle = startIdleMonitor();
-  const handlers = serverHandlers(servers, inbox, clipboard);
-  const notifications = await startNotifications(profile, {
-    locale: () => locale,
-    serverName: (origin) => handlers.list().find((server) => server.origin === origin)?.name,
+  return { identity, servers: serverHandlers(servers, inbox, clipboard) };
+}
+
+/** This device's settings; every window hears each change. */
+async function startSettings(profile: string): Promise<SettingsStore> {
+  const settings = await openSettings(profile);
+  settings.subscribe((value) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send(IpcChannel.settingsChanged, value);
+    }
   });
-  const setLocale = (value: Locale) => {
-    locale = value;
-  };
-  const links = externalLinks(() => locale);
-  registerIpc(
-    { identity, servers: handlers, setLocale, links, presence: () => idle.status, notifications },
-    rendererOrigin,
-  );
-  forwardSystemResume();
-  createMainWindow();
+  return settings;
+}
+
+/** Opens the logs folder in the file manager, creating it if nothing was logged yet. */
+async function openLogs(): Promise<boolean> {
+  const folder = app.getPath('logs');
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  return (await shell.openPath(folder)) === '';
+}
+
+function setChrome(sender: WebContents, chrome: WindowChrome): void {
+  const window = BrowserWindow.fromWebContents(sender);
+  if (window && !window.isDestroyed()) {
+    applyChrome(window, process.platform, chrome);
+  }
 }
 
 /** Serves the renderer and locks down what its session may reach and capture. */
@@ -142,7 +201,7 @@ function windowIcon(): { icon?: string } {
   return { icon: app.isPackaged ? packaged : join(import.meta.dirname, '../../build/icon.png') };
 }
 
-function createMainWindow(): void {
+function createMainWindow(theme: ThemeChoice): void {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -150,6 +209,7 @@ function createMainWindow(): void {
     minHeight: 560,
     show: false,
     title: 'PartyCast',
+    ...frameOptions(process.platform, INITIAL_CHROME[theme]),
     ...windowIcon(),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -158,6 +218,8 @@ function createMainWindow(): void {
       nodeIntegration: false,
     },
   });
+  // Its shortcuts still work (window-chrome.ts).
+  window.setMenuBarVisibility(false);
   window.once('ready-to-show', () => window.show());
   // Rejects with ERR_ABORTED if the user quits while loading; nothing to report then.
   window.loadURL(rendererUrl).catch((error: unknown) => {

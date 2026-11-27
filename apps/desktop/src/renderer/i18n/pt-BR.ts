@@ -2,6 +2,7 @@
 
 import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
+import { ptBRSettings } from './pt-BR-settings';
 import type { Dictionary } from './types';
 
 export const ptBR: Dictionary = {
@@ -18,16 +19,7 @@ export const ptBR: Dictionary = {
     failed:
       'Não foi possível carregar a identidade deste dispositivo. Reinicie o PartyCast para tentar de novo.',
   },
-  preferences: {
-    open: 'Preferências',
-    title: 'Preferências',
-    language: 'Idioma',
-    languageSystem: 'Igual ao sistema ({language})',
-    theme: 'Tema',
-    themeDark: 'Escuro',
-    themeLight: 'Claro',
-    close: 'Pronto',
-  },
+  ...ptBRSettings,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',
@@ -230,6 +222,7 @@ export const ptBR: Dictionary = {
     switcher: 'Ir para um canal ou servidor',
     nextUnread: 'Próximo canal não lido',
     previousUnread: 'Canal não lido anterior',
+    settings: 'Abrir as configurações de usuário',
     sheet: 'Mostrar estes atalhos',
     markRead: 'Marcar o canal como lido e ir para o presente',
     editLast: 'Editar sua última mensagem, com o campo vazio',

@@ -15,10 +15,7 @@ interface NameVectors {
 }
 
 const vectors = JSON.parse(
-  readFileSync(
-    `${import.meta.dirname}/../../../../../docs/spec/test-vectors/names-v1.json`,
-    'utf8',
-  ),
+  readFileSync(`${import.meta.dirname}/../../../../docs/spec/test-vectors/names-v1.json`, 'utf8'),
 ) as NameVectors;
 
 const ok = (nickname: string) => ({ ok: true, nickname });

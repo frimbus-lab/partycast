@@ -266,11 +266,6 @@
   line-height: 1.2;
 }
 
-.me .preferences__panel {
-  bottom: 100%;
-  margin-bottom: var(--space-2);
-}
-
 /* Main area: the chosen channel's chat (chat.css). */
 
 .main {

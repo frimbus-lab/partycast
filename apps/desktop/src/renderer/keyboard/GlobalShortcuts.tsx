@@ -1,27 +1,28 @@
 // Shortcuts that work anywhere in the app (shortcuts.ts): the quick switcher, the
-// shortcut sheet, and moving to the next or previous unread channel.
+// shortcut sheet, the User Settings, and moving to the next or previous unread channel.
+// The switcher and the sheet are shown here; the settings by Root.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
+import type { Overlays } from '../app/overlays';
 import { useServices } from '../app/services';
 import { nextUnread, type ServerChannels } from '../navigation/unread-channels';
 import type { ServerConnections } from '../store/server-connections';
 import { isTextChannel, isUnread } from '../store/server-state';
 import { QuickSwitcher } from '../switcher/QuickSwitcher';
 import { ShortcutSheet } from './ShortcutSheet';
-import { isMac, shortcutOf } from './shortcuts';
-
-type Open = 'switcher' | 'sheet' | undefined;
+import { isMac, type Shortcut, shortcutOf } from './shortcuts';
 
 export function GlobalShortcuts({ platform }: { platform: string }) {
-  const [open, setOpen] = useState<Open>();
+  const { overlays } = useServices();
+  const open = useSyncExternalStore(overlays.subscribe, overlays.get);
   const mac = isMac(platform);
-  useShortcutKeys(mac, setOpen);
-  const close = () => setOpen(undefined);
-  if (open === 'switcher') {
+  useShortcutKeys(mac);
+  const close = () => overlays.close();
+  if (open?.kind === 'switcher') {
     return <QuickSwitcher close={close} />;
   }
-  return open === 'sheet' ? <ShortcutSheet close={close} mac={mac} /> : null;
+  return open?.kind === 'sheet' ? <ShortcutSheet close={close} mac={mac} /> : null;
 }
 
 /** Whether `target` takes typed text, where the arrows move and select within it. */
@@ -45,8 +46,18 @@ function unreadMap(connections: ServerConnections): ServerChannels[] {
   });
 }
 
-function useShortcutKeys(mac: boolean, setOpen: (open: Open) => void) {
-  const { connections, navigation } = useServices();
+/** Opens what an overlay shortcut names; true if `shortcut` was one. */
+function openOverlay(overlays: Overlays, shortcut: Shortcut): boolean {
+  if (shortcut === 'settings') {
+    overlays.openSettings();
+  } else if (shortcut === 'switcher' || shortcut === 'sheet') {
+    overlays.open({ kind: shortcut });
+  }
+  return shortcut === 'settings' || shortcut === 'switcher' || shortcut === 'sheet';
+}
+
+function useShortcutKeys(mac: boolean) {
+  const { connections, navigation, overlays } = useServices();
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
       const shortcut = shortcutOf(event, mac, { inTextField: isTextField(event.target) });
@@ -54,17 +65,17 @@ function useShortcutKeys(mac: boolean, setOpen: (open: Open) => void) {
         return;
       }
       event.preventDefault();
-      if (shortcut === 'switcher' || shortcut === 'sheet') {
-        setOpen(shortcut);
+      if (openOverlay(overlays, shortcut)) {
         return;
       }
       const direction = shortcut === 'nextUnread' ? 1 : -1;
       const place = nextUnread(unreadMap(connections), navigation.viewing(), direction);
       if (place) {
+        overlays.close();
         navigation.open(place);
       }
     };
     window.addEventListener('keydown', keyDown);
     return () => window.removeEventListener('keydown', keyDown);
-  }, [connections, navigation, mac, setOpen]);
+  }, [connections, navigation, overlays, mac]);
 }

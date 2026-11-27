@@ -39,12 +39,9 @@ export function requireEmojiFont(): void {
   ).toContain('Noto Color Emoji');
 }
 
-/** Applies the scenario's theme and language, saved as the app saves them. */
+/** Applies the scenario's theme and language through the settings, as the app does. */
 export async function applyScenario(page: Page, { theme, locale }: VisualScenario): Promise<void> {
-  await page.evaluate(
-    (value) => localStorage.setItem('partycast.preferences', JSON.stringify(value)),
-    { theme, locale },
-  );
+  await page.evaluate((update) => window.partycast.settings.change(update), { theme, locale });
   await page.reload();
 }
 

@@ -12,7 +12,7 @@ import { ChannelView } from '../chat/ChannelView';
 import { ChatBoundary } from '../chat/ChatBoundary';
 import { useI18n } from '../i18n/context';
 import { ConnectionBanner } from '../network/ConnectionBanner';
-import { PreferencesMenu } from '../preferences/PreferencesMenu';
+import { SettingsButton } from '../settings/SettingsButton';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
@@ -201,7 +201,7 @@ function Me({ state }: { state: ServerState }) {
           <span className="me__role">{roleLabel(t, state.me.role)}</span>
         </p>
       ) : null}
-      <PreferencesMenu />
+      <SettingsButton />
     </footer>
   );
 }

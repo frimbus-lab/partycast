@@ -7,6 +7,7 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '../shared/notifications';
+import type { Settings } from '../shared/settings';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -59,6 +60,14 @@ ipcRenderer.on(IpcChannel.appResumed, () => {
   }
 });
 
+/** The settings after each change; the main process validated them. */
+const settingsListeners = new Set<(settings: Settings) => void>();
+ipcRenderer.on(IpcChannel.settingsChanged, (_event, settings: Settings) => {
+  for (const listener of settingsListeners) {
+    listener(settings);
+  }
+});
+
 const api: DesktopApi = {
   app: {
     setLocale: (locale) => invoke<void>(IpcChannel.appSetLocale, locale),
@@ -67,6 +76,19 @@ const api: DesktopApi = {
       resumeListeners.add(listener);
       return () => resumeListeners.delete(listener);
     },
+    openLogs: () => invoke<boolean>(IpcChannel.appOpenLogs),
+  },
+  settings: {
+    get: () => invoke<Settings>(IpcChannel.settingsGet),
+    change: (change) => invoke<Settings>(IpcChannel.settingsChange, change),
+    importLegacy: (preferences) => invoke<Settings>(IpcChannel.settingsImportLegacy, preferences),
+    onChange: (listener) => {
+      settingsListeners.add(listener);
+      return () => settingsListeners.delete(listener);
+    },
+  },
+  window: {
+    setChrome: (chrome) => invoke<void>(IpcChannel.windowSetChrome, chrome),
   },
   presence: {
     status: () =>

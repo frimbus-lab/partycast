@@ -1,0 +1,84 @@
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect, it } from 'vitest';
+
+import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import { settings } from '../test-support/settings';
+import { MIGRATIONS, readDocument, serializeDocument, upgrade } from './document';
+
+describe('settings.json', () => {
+  it('uses the defaults when there is no file', () => {
+    expect(readDocument(undefined)).toEqual({ settings: DEFAULT_SETTINGS, state: 'missing' });
+  });
+
+  test.prop([settings])('reads back exactly what it writes', (value) => {
+    const text = serializeDocument(value);
+    expect(JSON.parse(text).version).toBe(SETTINGS_VERSION);
+    expect(readDocument(text)).toEqual({ settings: value, state: 'current' });
+  });
+
+  it.each([
+    ['not JSON', '{"version": 1,'],
+    ['not an object', '[1]'],
+    ['null', 'null'],
+    ['without a version', '{"theme": "light"}'],
+    ['version 0, which only local storage had', JSON.stringify({ version: 0, theme: 'light' })],
+    ['a fractional version', JSON.stringify({ version: 0.5 })],
+  ])('cannot trust a file %s, and uses the defaults', (_, text) => {
+    expect(readDocument(text)).toEqual({ settings: DEFAULT_SETTINGS, state: 'unreadable' });
+  });
+
+  it('leaves a file from a newer version alone, using the defaults', () => {
+    const text = JSON.stringify({ version: SETTINGS_VERSION + 1, theme: 'light' });
+    expect(readDocument(text)).toEqual({ settings: DEFAULT_SETTINGS, state: 'newer' });
+  });
+
+  it('keeps each valid setting and replaces only the ones that do not fit', () => {
+    const text = JSON.stringify({
+      version: SETTINGS_VERSION,
+      locale: 'pt-BR',
+      theme: 'sepia',
+      profile: { nickname: '  Ana  ' },
+      unknown: true,
+    });
+    expect(readDocument(text)).toEqual({
+      settings: { ...DEFAULT_SETTINGS, locale: 'pt-BR' },
+      state: 'rewrite',
+    });
+  });
+
+  it('rewrites a valid file that this version would write differently', () => {
+    const text = JSON.stringify({ version: SETTINGS_VERSION, ...DEFAULT_SETTINGS });
+    expect(readDocument(text)).toEqual({ settings: DEFAULT_SETTINGS, state: 'rewrite' });
+  });
+
+  test.prop([fc.jsonValue().map((value) => JSON.stringify(value))])(
+    'always yields valid settings, whatever the file holds',
+    (text) => {
+      const { settings: read } = readDocument(text);
+      expect(readDocument(serializeDocument(read)).state).toBe('current');
+    },
+  );
+
+  test.prop([
+    fc.record({ version: fc.constant(SETTINGS_VERSION) }),
+    fc.dictionary(fc.string(), fc.jsonValue()),
+  ])('repairs any object of the current version into valid settings', (head, fields) => {
+    const { settings: read } = readDocument(JSON.stringify({ ...fields, ...head }));
+    expect(readDocument(serializeDocument(read)).state).toBe('current');
+  });
+});
+
+describe('migrations', () => {
+  it('has one per version', () => {
+    expect(MIGRATIONS).toHaveLength(SETTINGS_VERSION);
+  });
+
+  it('brings local storage preferences (version 0) forward, keeping what fits', () => {
+    expect(upgrade({ locale: 'pt-BR', theme: 'light' }, 0)).toEqual({
+      locale: 'pt-BR',
+      theme: 'light',
+      profile: { nickname: '' },
+    });
+    expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
+  });
+});

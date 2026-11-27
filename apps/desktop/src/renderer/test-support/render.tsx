@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
 import type { InvitationPreview } from '../../shared/servers';
+import { Overlays } from '../app/overlays';
 import { type Services, ServicesContext } from '../app/services';
 import { DraftStore } from '../chat/drafts';
 import { OutboxRegistry } from '../chat/outboxes';
@@ -13,7 +14,7 @@ import { I18nContext } from '../i18n/context';
 import { createTranslator, type Locale } from '../i18n/translate';
 import { Navigation } from '../navigation/navigation';
 import { NotificationSettingsClient } from '../notifications/settings-client';
-import { PreferencesStore } from '../preferences/preferences';
+import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
 import { type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
@@ -62,7 +63,8 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     clock,
     network,
     connections: new ServerConnections(ports),
-    preferences: new PreferencesStore(undefined),
+    settings: new SettingsClient(bridge.settings),
+    overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),
     navigation: new Navigation(),

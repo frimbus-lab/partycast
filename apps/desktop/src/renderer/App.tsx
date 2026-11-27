@@ -1,40 +1,31 @@
 // The renderer's root: provides the services and the translator, applies the theme and
-// language, and routes to the developer-only stream check.
+// language from the settings, and routes to the developer-only stream check.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { Root } from './app/Root';
 import { type Services, ServicesContext } from './app/services';
 import { usePresenceReporting } from './app/usePresence';
+import { useTheme } from './app/useTheme';
 import { StreamCheck } from './dev/StreamCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
-import { createTranslator } from './i18n/translate';
+import { createTranslator, type Translator } from './i18n/translate';
 import { HighlightingContext } from './markdown/useHighlight';
 import { useBadge, useNotifications } from './notifications/useNotifications';
-import { usePreferences } from './store/hooks';
+import { useSettings } from './store/hooks';
 
 /** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
 export const STREAM_CHECK_ROUTE = '#/dev/stream-check';
 
 export function App({ services }: { services: Services }) {
-  const preferences = usePreferences(services.preferences);
-  const locale = resolveLocale(preferences.locale, services.systemLanguages);
+  const settings = useSettings(services.settings);
+  const locale = resolveLocale(settings.locale, services.systemLanguages);
   const translator = useMemo(() => createTranslator(locale), [locale]);
   const route = useSyncExternalStore(subscribeToHash, () => window.location.hash);
 
-  useEffect(() => {
-    document.documentElement.lang = locale;
-    document.documentElement.dataset.theme = preferences.theme;
-    document.title = translator.t('app.name');
-  }, [locale, preferences.theme, translator]);
-
-  useEffect(() => {
-    services.bridge.app.setLocale(locale).catch((error: unknown) => {
-      console.error('Could not tell the main process the language', error);
-    });
-  }, [services, locale]);
-
+  useLanguage(services, translator);
+  useTheme(services.bridge, settings.theme);
   useEffect(() => () => services.connections.stopAll(), [services]);
   usePresenceReporting(services);
   useNotifications(services, translator.t);
@@ -49,6 +40,20 @@ export function App({ services }: { services: Services }) {
       </I18nContext>
     </ServicesContext>
   );
+}
+
+/** The document's language and title, and the language of the main process's dialogs. */
+function useLanguage(services: Services, translator: Translator) {
+  const { locale } = translator;
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = translator.t('app.name');
+  }, [locale, translator]);
+  useEffect(() => {
+    services.bridge.app.setLocale(locale).catch((error: unknown) => {
+      console.error('Could not tell the main process the language', error);
+    });
+  }, [services, locale]);
 }
 
 function StreamCheckPage() {

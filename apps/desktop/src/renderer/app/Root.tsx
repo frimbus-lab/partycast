@@ -1,27 +1,46 @@
-// The app's frame: the server rail once a server is joined, and the current screen.
+// The app's frame: the title bar, the server rail once a server is joined, the current
+// screen, and the User Settings over them while open.
 
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useSyncExternalStore } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { AddServerScreen } from '../join/AddServerScreen';
 import { JoinFlow } from '../join/JoinFlow';
 import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
-import { PreferencesMenu } from '../preferences/PreferencesMenu';
+import { isMac } from '../keyboard/shortcuts';
+import { SettingsButton } from '../settings/SettingsButton';
+import { UserSettings } from '../settings/UserSettings';
 import { ServerRail } from '../shell/ServerRail';
 import { ServerView } from '../shell/ServerView';
 import { IdentityNotice } from './IdentityNotice';
 import { useServices } from './services';
+import { TitleBar } from './TitleBar';
 import { type AppModel, useAppModel } from './useAppModel';
 import { screenKey, useScreenFocus } from './useScreenFocus';
 
 export function Root() {
+  const { overlays } = useServices();
+  const overlay = useSyncExternalStore(overlays.subscribe, overlays.get);
+  const mac = isMac(navigator.platform);
+  return (
+    <div className="app">
+      <TitleBar mac={mac} inert={overlay?.kind === 'settings'} />
+      <Body inert={overlay?.kind === 'settings'} />
+      {overlay?.kind === 'settings' ? <UserSettings section={overlay.section} mac={mac} /> : null}
+      <GlobalShortcuts platform={navigator.platform} />
+    </div>
+  );
+}
+
+/** Everything under the title bar; inert while the User Settings cover it. */
+function Body({ inert }: { inert: boolean }) {
   const { t } = useI18n();
   const model = useAppModel();
   const { view, servers, actions } = model;
   const body = useRef<HTMLDivElement>(null);
   useScreenFocus(screenKey(view), body);
   return (
-    <div className="app">
+    <div className="app__main" inert={inert}>
       <a className="skip-link" href="#content">
         {t('app.skipToContent')}
       </a>
@@ -36,7 +55,6 @@ export function Root() {
         ) : null}
         <Screen model={model} />
       </div>
-      <GlobalShortcuts platform={navigator.platform} />
     </div>
   );
 }
@@ -81,12 +99,12 @@ function Starting({ failed }: { failed: boolean }) {
   );
 }
 
-/** Screens outside a server keep the preferences in the top corner. */
+/** Screens outside a server keep the settings' gear in the top corner. */
 function Corner({ children }: { children: ReactNode }) {
   return (
     <main id="content" className="screen" tabIndex={-1}>
       <div className="screen__corner">
-        <PreferencesMenu />
+        <SettingsButton />
       </div>
       {children}
     </main>

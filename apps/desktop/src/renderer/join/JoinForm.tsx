@@ -1,12 +1,12 @@
 // The one thing a person types to join: a nickname, on the invitation's ticket.
 
 import { useState } from 'react';
-
+import { MAX_NICKNAME_LENGTH } from '../../shared/nickname';
 import type { InvitationPreview } from '../../shared/servers';
+import { useServices } from '../app/services';
 import { TextField, useAutoFocus } from '../app/TextField';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
-import { MAX_NICKNAME_LENGTH } from './nickname';
 import { Ticket } from './Ticket';
 import { type JoinEvents, type Outcome, useJoin } from './useJoin';
 
@@ -16,9 +16,11 @@ export interface JoinFormProps {
   readonly on: JoinEvents;
 }
 
+/** The nickname starts as the default from My Profile, so joining can be one click. */
 export function JoinForm({ link, preview, on }: JoinFormProps) {
   const { t } = useI18n();
-  const [nickname, setNickname] = useState('');
+  const { settings } = useServices();
+  const [nickname, setNickname] = useState(() => settings.get().profile.nickname);
   const input = useAutoFocus();
   const { fieldError, outcome, submit } = useJoin(link, on, input);
   const joining = outcome.kind === 'joining';

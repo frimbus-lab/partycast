@@ -1,0 +1,246 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { MUTE_FOREVER } from '../../shared/notifications';
+import { DEFAULT_SETTINGS } from '../../shared/settings';
+import { App } from '../App';
+import type { Locale } from '../i18n/translate';
+import { ORIGIN, preview, testServices } from '../test-support/render';
+
+const SERVER = {
+  origin: ORIGIN,
+  fingerprint: preview().fingerprint,
+  name: 'Os Amigos',
+  addedAt: 0,
+};
+
+async function openSettings(locale: Locale = 'en') {
+  const services = testServices(locale);
+  render(<App services={services} />);
+  const gear = await screen.findByRole('button', {
+    name: /^(User Settings|Configurações de usuário)$/,
+  });
+  // The first-run screen focuses its link field in an effect, which React may run after
+  // the gear appears (it did on Windows CI). Let it, so focusing the gear comes last.
+  await waitFor(() => expect(document.activeElement?.id).toBe('invitation-link'));
+  gear.focus();
+  fireEvent.click(gear);
+  const view = await screen.findByRole('dialog');
+  return { services, bridge: services.bridge, view, gear };
+}
+
+const tab = (name: string) => screen.getByRole('tab', { name });
+
+describe('the User Settings', () => {
+  it('open on My Profile with focus on its tab, and Escape returns focus to the gear', async () => {
+    const { view, gear } = await openSettings();
+    expect(view.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(tab('My Profile'));
+    expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeDefined();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(gear));
+  });
+
+  it('open and close with Ctrl+comma, keeping the section shown', async () => {
+    const services = testServices();
+    render(<App services={services} />);
+    await screen.findByRole('heading', { name: 'Got an invitation?' });
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true });
+    fireEvent.click(tab('Keybinds'));
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true });
+    expect(tab('Keybinds').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('move between sections with the arrows, Home and End', async () => {
+    await openSettings();
+    const tabs = screen.getByRole('tablist');
+    fireEvent.keyDown(tabs, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(tab('Appearance'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Appearance').id);
+    fireEvent.keyDown(tabs, { key: 'End' });
+    expect(tab('Advanced').getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tabs, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(tab('My Profile'));
+    fireEvent.keyDown(tabs, { key: 'x' });
+    expect(document.activeElement).toBe(tab('My Profile'));
+  });
+
+  it('keep the rest of the app out of reach while open', async () => {
+    const { view } = await openSettings();
+    const main = document.querySelector('.app__main');
+    const titleBar = screen.getByRole('banner');
+    expect(main?.hasAttribute('inert')).toBe(true);
+    // Tab cannot leave the modal view for the title bar's controls either.
+    expect(titleBar.hasAttribute('inert')).toBe(true);
+    fireEvent.click(within(view).getByRole('button', { name: 'Close settings' }));
+    expect(main?.hasAttribute('inert')).toBe(false);
+    expect(titleBar.hasAttribute('inert')).toBe(false);
+  });
+
+  it('speak Brazilian Portuguese', async () => {
+    await openSettings('pt-BR');
+    expect(screen.getByRole('heading', { level: 1, name: 'Meu perfil' })).toBeDefined();
+    expect(tab('Voz e vídeo')).toBeDefined();
+  });
+});
+
+describe('My Profile', () => {
+  it('saves a default nickname as joining would send it', async () => {
+    const { bridge } = await openSettings();
+    fireEvent.change(screen.getByLabelText('Default nickname'), { target: { value: '  Ana  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved.')).toBeDefined();
+    expect(bridge.settings.change).toHaveBeenCalledWith({ profile: { nickname: 'Ana' } });
+    expect((screen.getByLabelText('Default nickname') as HTMLInputElement).value).toBe('Ana');
+    expect(document.querySelector('.profile-settings__initials')?.textContent).toBe('A');
+  });
+
+  it('explains a nickname it cannot use, and clears the default when emptied', async () => {
+    const { bridge } = await openSettings();
+    const field = screen.getByLabelText('Default nickname');
+    fireEvent.change(field, { target: { value: 'a'.repeat(40) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Use at most 32 characters; this nickname has 40.',
+    );
+    expect(bridge.settings.change).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(bridge.settings.change).toHaveBeenCalledWith({ profile: { nickname: '' } }),
+    );
+  });
+
+  it('says when the nickname was not saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { bridge } = await openSettings();
+    bridge.settings.change.mockRejectedValueOnce(new Error('disk full'));
+    fireEvent.change(screen.getByLabelText('Default nickname'), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The nickname was not saved. Try again.',
+    );
+  });
+
+  it('keeps a place for the picture, without offering one yet', async () => {
+    await openSettings();
+    expect(screen.getByText(/Profile pictures arrive in a later version/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /picture/i })).toBeNull();
+  });
+});
+
+describe('the other sections', () => {
+  it('say when a theme or language change fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { bridge } = await openSettings();
+    bridge.settings.change.mockRejectedValue(new Error('refused'));
+    fireEvent.click(tab('Appearance'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The theme was not changed. Try again.',
+    );
+    fireEvent.click(tab('Language'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), {
+      target: { value: 'pt-BR' },
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The language was not changed. Try again.',
+    );
+  });
+
+  it('wait for voice chat before offering devices', async () => {
+    await openSettings();
+    fireEvent.click(tab('Voice & Video'));
+    expect(screen.getByText(/arrives with voice chat/)).toBeDefined();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('list the keyboard shortcuts, read-only', async () => {
+    await openSettings();
+    fireEvent.click(tab('Keybinds'));
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.textContent).toContain('Open the User SettingsCtrl,');
+    expect(within(panel).queryByRole('textbox')).toBeNull();
+  });
+
+  it('open the logs folder and show the settings version', async () => {
+    const { bridge } = await openSettings();
+    fireEvent.click(tab('Advanced'));
+    expect(screen.getByRole('definition').textContent).toBe('1');
+    bridge.app.openLogs.mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The logs folder could not be opened.',
+    );
+    bridge.app.openLogs.mockRejectedValueOnce(new Error('no file manager'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
+    await waitFor(() => expect(bridge.app.openLogs).toHaveBeenCalledTimes(2));
+    bridge.app.openLogs.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
+describe('Notifications', () => {
+  it('ask for a server to be joined first', async () => {
+    await openSettings();
+    fireEvent.click(tab('Notifications'));
+    expect(screen.getByText('Join a server to choose how it notifies you.')).toBeDefined();
+  });
+
+  it('set each server’s level, and lift its mute', async () => {
+    const services = testServices();
+    const { bridge } = services;
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    bridge.notifications.settings.mockResolvedValue({
+      servers: { [ORIGIN]: { muteUntil: MUTE_FOREVER, channels: {} } },
+    });
+    render(<App services={services} />);
+    await screen.findByRole('heading', { name: 'Os Amigos', level: 1 });
+    await act(() => services.notificationSettings.load());
+    act(() => services.overlays.openSettings('notifications'));
+    const level = screen.getByRole('combobox', { name: 'Notifications for Os Amigos' });
+    expect((level as HTMLSelectElement).value).toBe('mentions');
+    fireEvent.change(level, { target: { value: 'all' } });
+    expect(bridge.notifications.update).toHaveBeenCalledWith({
+      scope: { origin: ORIGIN },
+      level: 'all',
+    });
+    expect(screen.getByText(/Muted until you turn it back on/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    await waitFor(() => expect(screen.queryByText(/Muted until/)).toBeNull());
+  });
+
+  it('show when a timed mute ends', async () => {
+    const services = testServices();
+    const { bridge, clock } = services;
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    bridge.notifications.settings.mockResolvedValue({
+      servers: { [ORIGIN]: { muteUntil: clock.now() + 60_000, channels: {} } },
+    });
+    render(<App services={services} />);
+    await screen.findByRole('heading', { name: 'Os Amigos', level: 1 });
+    await act(() => services.notificationSettings.load());
+    act(() => services.overlays.openSettings('notifications'));
+    expect(screen.getByText(/^Muted until /)).toBeDefined();
+  });
+});
+
+describe('the default nickname', () => {
+  it('pre-fills joining', async () => {
+    const services = testServices();
+    services.bridge.changeSettings({ ...DEFAULT_SETTINGS, profile: { nickname: 'Ana' } });
+    await services.settings.load();
+    services.bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
+    render(<App services={services} />);
+    fireEvent.change(await screen.findByLabelText('Invitation link'), {
+      target: { value: `${ORIGIN}/i/x#${preview().fingerprint}` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const nickname = (await screen.findByLabelText('Your nickname')) as HTMLInputElement;
+    expect(nickname.value).toBe('Ana');
+  });
+});

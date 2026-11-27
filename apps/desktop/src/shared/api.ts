@@ -16,6 +16,8 @@ import type {
   ServerSession,
   ServerSummary,
 } from './servers';
+import type { Settings, SettingsUpdate } from './settings';
+import type { WindowChrome } from './window-chrome';
 
 export type * from './servers';
 
@@ -39,6 +41,29 @@ export interface DesktopApi {
     openExternal(url: string): Promise<boolean>;
     /** Calls `listener` each time the system wakes from sleep, so connections check in. */
     onResume(listener: () => void): () => void;
+    /** Opens the folder with the app's logs in the system file manager; resolves whether it did. */
+    openLogs(): Promise<boolean>;
+  };
+  /**
+   * This device's settings, stored by the main process, which validates every change
+   * and tells every window the settings after it.
+   */
+  readonly settings: {
+    get(): Promise<Settings>;
+    /** Applies a change and resolves with the settings as stored; rejects if it is not valid. */
+    change(update: SettingsUpdate): Promise<Settings>;
+    /**
+     * Hands over the preferences the renderer kept in local storage before settings moved
+     * to the main process. They are imported only into a profile with no settings stored.
+     */
+    importLegacy(preferences: unknown): Promise<Settings>;
+    /** Calls `listener` with the settings after each change, from any window. */
+    onChange(listener: (settings: Settings) => void): () => void;
+  };
+  /** The window this page is in. */
+  readonly window: {
+    /** The theme's colours for the native window buttons and the window background. */
+    setChrome(chrome: WindowChrome): Promise<void>;
   };
   /** Whether the person is at this device: `idle` after inactivity, a lock or sleep. */
   readonly presence: {
@@ -111,6 +136,13 @@ export const IpcChannel = {
   appOpenExternal: 'app:open-external',
   /** Main to renderer: the system woke from sleep. */
   appResumed: 'app:resumed',
+  appOpenLogs: 'app:open-logs',
+  settingsGet: 'settings:get',
+  settingsChange: 'settings:change',
+  settingsImportLegacy: 'settings:import-legacy',
+  /** Main to renderer: the settings changed; carries them all. */
+  settingsChanged: 'settings:changed',
+  windowSetChrome: 'window:set-chrome',
   presenceStatus: 'presence:status',
   /** Main to renderer: the presence status changed; carries the new status. */
   presenceChanged: 'presence:changed',

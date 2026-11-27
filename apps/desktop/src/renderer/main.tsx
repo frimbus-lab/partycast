@@ -9,11 +9,14 @@ import './styles/message.css';
 import './styles/actions.css';
 import './styles/overlays.css';
 import './styles/admin.css';
+import './styles/title-bar.css';
+import './styles/settings.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
+import { Overlays } from './app/overlays';
 import type { Services } from './app/services';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
@@ -21,7 +24,8 @@ import { browserClock, browserPorts } from './connection/browser';
 import { browserHighlighting } from './markdown/browser-highlighting';
 import { Navigation } from './navigation/navigation';
 import { NotificationSettingsClient } from './notifications/settings-client';
-import { PreferencesStore } from './preferences/preferences';
+import { importLegacyPreferences } from './settings/legacy';
+import { SettingsClient } from './settings/settings-client';
 import { ServerConnections } from './store/server-connections';
 
 const root = document.getElementById('root');
@@ -32,7 +36,8 @@ if (!root) {
 const services: Services = {
   bridge: window.partycast,
   connections: new ServerConnections(browserPorts(window.partycast)),
-  preferences: new PreferencesStore(localStorageIfAvailable()),
+  settings: new SettingsClient(window.partycast.settings),
+  overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
   drafts: new DraftStore(),
@@ -42,11 +47,18 @@ const services: Services = {
   systemLanguages: navigator.languages,
 };
 
-createRoot(root).render(
-  <StrictMode>
-    <App services={services} />
-  </StrictMode>,
-);
+// The settings load first, so the app opens in the chosen theme and language.
+services.settings
+  .load()
+  .then(() => importLegacyPreferences(localStorageIfAvailable(), services.settings))
+  .catch((error: unknown) => console.error('Could not load the settings', error))
+  .finally(() =>
+    createRoot(root).render(
+      <StrictMode>
+        <App services={services} />
+      </StrictMode>,
+    ),
+  );
 
 function localStorageIfAvailable(): Storage | undefined {
   try {

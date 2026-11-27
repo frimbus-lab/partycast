@@ -10,12 +10,15 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '../../shared/notifications';
+import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
 import { HEALTHY_PROBE } from './network';
 
 type Servers = DesktopApi['servers'];
 type App = DesktopApi['app'];
 type Presence = DesktopApi['presence'];
 type Notifications = DesktopApi['notifications'];
+type SettingsPort = DesktopApi['settings'];
+type WindowPort = DesktopApi['window'];
 
 export interface FakeBridge extends DesktopApi {
   readonly app: { [K in keyof App]: ReturnType<typeof vi.fn<App[K]>> };
@@ -27,6 +30,8 @@ export interface FakeBridge extends DesktopApi {
     [K in keyof DesktopApi['identity']]: ReturnType<typeof vi.fn<DesktopApi['identity'][K]>>;
   };
   readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
+  readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
+  readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   /** Delivers an invitation to the `onInvitation` listeners, as the preload does. */
   deliver(link: string): void;
   /** Reports a presence change to the `presence.onChange` listeners, as the preload does. */
@@ -35,6 +40,8 @@ export interface FakeBridge extends DesktopApi {
   clickNotification(target: NotificationTarget): void;
   /** Reports a wake from sleep to the `app.onResume` listeners. */
   resume(): void;
+  /** Reports settings changed elsewhere to the `settings.onChange` listeners. */
+  changeSettings(settings: Settings): void;
 }
 
 const unused = () => Promise.reject(new Error('not stubbed'));
@@ -44,6 +51,7 @@ export function fakeBridge(): FakeBridge {
   const servers = fakeServers();
   const notifications = fakeNotifications();
   const resumeListeners = new Set<() => void>();
+  const settings = fakeSettings();
   return {
     app: {
       setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
@@ -52,7 +60,11 @@ export function fakeBridge(): FakeBridge {
         resumeListeners.add(listener);
         return () => resumeListeners.delete(listener);
       }),
+      openLogs: vi.fn<App['openLogs']>(() => Promise.resolve(true)),
     },
+    settings: settings.port,
+    window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
+    changeSettings: settings.change,
     presence: presence.port,
     notifications: notifications.port,
     identity: {
@@ -68,6 +80,33 @@ export function fakeBridge(): FakeBridge {
         listener();
       }
     },
+  };
+}
+
+/** The settings port: changes stored and reported as the main process would. */
+function fakeSettings() {
+  let settings: Settings = DEFAULT_SETTINGS;
+  const listeners = new Set<(settings: Settings) => void>();
+  const change = (next: Settings) => {
+    settings = next;
+    for (const listener of listeners) {
+      listener(settings);
+    }
+  };
+  return {
+    port: {
+      get: vi.fn<SettingsPort['get']>(() => Promise.resolve(settings)),
+      change: vi.fn<SettingsPort['change']>((update) => {
+        change({ ...settings, ...update });
+        return Promise.resolve(settings);
+      }),
+      importLegacy: vi.fn<SettingsPort['importLegacy']>(() => Promise.resolve(settings)),
+      onChange: vi.fn<SettingsPort['onChange']>((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+    },
+    change,
   };
 }
 

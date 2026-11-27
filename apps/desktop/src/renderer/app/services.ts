@@ -10,13 +10,17 @@ import type { Clock } from '../connection/ports';
 import type { Highlighting } from '../markdown/useHighlight';
 import type { Navigation } from '../navigation/navigation';
 import type { NotificationSettingsClient } from '../notifications/settings-client';
-import type { PreferencesStore } from '../preferences/preferences';
+import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnections } from '../store/server-connections';
+import type { Overlays } from './overlays';
 
 export interface Services {
   readonly bridge: DesktopApi;
   readonly connections: ServerConnections;
-  readonly preferences: PreferencesStore;
+  /** This device's settings, stored by the main process. */
+  readonly settings: SettingsClient;
+  /** The switcher, shortcut sheet or User Settings covering the app, if any. */
+  readonly overlays: Overlays;
   /** Time for the views: highlights, typing expiry, throttled read marks. */
   readonly clock: Clock;
   /** Messages being sent, and failed ones, by server and channel. */
