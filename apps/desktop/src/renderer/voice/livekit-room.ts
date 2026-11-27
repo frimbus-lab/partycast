@@ -19,6 +19,7 @@ import {
   Track,
 } from 'livekit-client';
 
+import { LiveKitShares } from './livekit-shares';
 import type { Quality, RoomDevices, RoomEnd, RoomEvents, VoiceRoom } from './room';
 import { VoiceMeter } from './stats';
 
@@ -66,6 +67,7 @@ function roomOptions(devices: RoomDevices): RoomOptions {
 export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom {
   const room = new Room(roomOptions(devices));
   const playback = new Playback(room);
+  const shares = new LiveKitShares(room, events);
   const meter = new VoiceMeter();
   let leaving = false;
   listen(room, events, playback, () => leaving);
@@ -73,6 +75,7 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     connect: async (url, token) => {
       await room.connect(url, token, { autoSubscribe: false });
       subscribeMicrophones(room);
+      shares.report();
     },
     disconnect: async () => {
       leaving = true;
@@ -87,6 +90,7 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     setVolume: (identity, volume) => playback.setVolume(identity, volume),
     setDeafened: (deafened) => playback.setDeafened(deafened),
     stats: () => collectStats(room, meter),
+    ...shares.port(),
   };
 }
 
@@ -147,8 +151,11 @@ class Playback {
     this.playing.clear();
   }
 
+  /** Their microphone at its volume, their screen share's audio as it comes; none deafened. */
   private apply(participant: RemoteParticipant): void {
-    participant.setVolume(this.deafened ? 0 : (this.volumes.get(participant.identity) ?? 1));
+    const volume = this.volumes.get(participant.identity) ?? 1;
+    participant.setVolume(this.deafened ? 0 : volume, Track.Source.Microphone);
+    participant.setVolume(this.deafened ? 0 : 1, Track.Source.ScreenShareAudio);
   }
 }
 

@@ -14,6 +14,7 @@ export const voiceEn = {
     deafened: 'Deafened',
     speaking: '{name}, speaking',
     volume: 'Volume for {name}',
+    sharing: 'Sharing their screen',
   },
   volume: {
     title: 'Volume for {name}',
@@ -46,7 +47,45 @@ export const voiceEn = {
     microphone:
       'Your microphone could not be opened, so you are muted. Check it in Settings > Voice & Video.',
     feature_disabled: 'This server doesn’t offer voice anymore.',
+    share: 'Your screen could not be shared.',
+    nothingToShare: 'There is no screen or window to share.',
     refused: 'Couldn’t join voice. {reason}',
+  },
+  share: {
+    start: 'Share your screen',
+    stop: 'Stop sharing',
+    starting: 'Starting your share…',
+    titleBar: 'Sharing your screen',
+    sharing: 'You are sharing your screen',
+    sharingAudio: 'You are sharing your screen and audio',
+    full: 'Four people are already sharing in this channel',
+    quality: 'Quality',
+    qualities: {
+      standard: 'Standard, 8 Mbps',
+      high: 'High, 12 Mbps',
+      highest: 'Highest, 20 Mbps',
+    },
+  },
+  picker: {
+    title: 'Share your screen',
+    screens: 'Screens',
+    windows: 'Windows',
+    audio: 'Share your computer’s audio',
+    audioHint:
+      'Everything your computer plays is shared, voice chat included, so others may hear themselves.',
+    audioNotAllowed: 'This server doesn’t let you share audio.',
+    audioUnsupported: 'Sharing your computer’s audio isn’t available on this system yet.',
+    cancel: 'Cancel',
+    share: 'Share',
+  },
+  watch: {
+    title: 'Screen shares',
+    watch: 'Watch {name}’s screen',
+    stop: 'Stop watching {name}',
+    focus: 'Focus on {name}’s screen',
+    all: 'Show all screens',
+    close: 'Back to chat',
+    waiting: 'Waiting for the picture…',
   },
   stats: {
     title: 'Voice',

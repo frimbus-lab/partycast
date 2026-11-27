@@ -120,6 +120,10 @@ const api: DesktopApi = {
     remove: (id) => invoke(IpcChannel.fontsRemove, id),
     onChange: signal(IpcChannel.fontsChanged),
   },
+  capture: {
+    pick: (options) => invoke(IpcChannel.capturePick, options),
+    cancel: () => invoke<void>(IpcChannel.captureCancel),
+  },
   window: {
     setChrome: (chrome) => invoke<void>(IpcChannel.windowSetChrome, chrome),
   },

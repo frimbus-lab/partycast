@@ -2,9 +2,11 @@ import type { ClientStatus } from '@partycast/protocol';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
+import { isPickOptions } from '../shared/capture';
 import { isLocale, type Locale } from '../shared/locale';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { AppearanceHandlers } from './appearance';
+import type { ScreenPicker } from './capture/picker';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
@@ -31,6 +33,8 @@ export interface IpcServices {
   readonly setChrome: (sender: WebContents, chrome: WindowChrome) => void;
   readonly appearance: AppearanceHandlers;
   readonly profile: ProfileHandlers;
+  /** Shows the share picker, one at a time. */
+  readonly capture: Pick<ScreenPicker, 'pick' | 'cancel'>;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -84,11 +88,19 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   );
 }
 
-/** Links from messages, the logs folder, and this device's presence. */
-function registerAppIpc(handle: Handle, { links, presence, openLogs }: IpcServices): void {
+/** Links from messages, the logs folder, this device's presence, and the share picker. */
+function registerAppIpc(handle: Handle, services: IpcServices): void {
+  const { links, presence, openLogs, capture } = services;
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
   handle(IpcChannel.appOpenLogs, () => openLogs());
   handle(IpcChannel.presenceStatus, () => presence());
+  handle(IpcChannel.capturePick, (options) => {
+    if (!isPickOptions(options)) {
+      throw new TypeError('Share options must say whether audio is allowed');
+    }
+    return capture.pick(options);
+  });
+  handle(IpcChannel.captureCancel, () => capture.cancel());
 }
 
 /** The settings, which check each change, and the window's colours, checked here. */

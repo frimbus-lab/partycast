@@ -53,7 +53,10 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 /** Schemes that never leave the machine. */
 const LOCAL_SCHEMES = new Set(['app:', 'data:', 'blob:', 'devtools:']);
 
-/** Permissions the app's own pages may use; every other permission is denied. */
+/**
+ * Permissions the app's own pages may use; every other permission is denied, and screen
+ * capture (`display-capture`) is granted only through the capture gate (capture/gate.ts).
+ */
 const APP_PERMISSIONS = new Set(['display-capture', 'media']);
 
 /**
@@ -102,23 +105,32 @@ function decodePath(pathname: string): string | undefined {
   }
 }
 
+/** A permission request or check, as the session handlers see it. */
+export interface PermissionAsk {
+  readonly permission: string;
+  readonly url: string | undefined;
+  readonly appOrigin: string;
+  /** What `media` or `display-capture` would capture: `audio`, `video`. */
+  readonly mediaTypes?: readonly string[];
+  /** Whether the person chose a source to share, for these media. */
+  readonly capture?: (mediaTypes: readonly string[]) => boolean;
+}
+
 /**
  * Whether a page at `url` may use `permission`: only `APP_PERMISSIONS`, only for
- * `appOrigin`, and `media` only for the microphone and camera (`mediaTypes`).
+ * `appOrigin`, `media` only for the microphone and camera (`mediaTypes`), and
+ * `display-capture` only when `capture` says the person chose a source to share.
  */
-export function isPermissionGranted(
-  permission: string,
-  url: string | undefined,
-  appOrigin: string,
-  mediaTypes: readonly string[] = [],
-): boolean {
+export function isPermissionGranted(ask: PermissionAsk): boolean {
+  const { permission, url, appOrigin, mediaTypes = [] } = ask;
+  if (!APP_PERMISSIONS.has(permission) || url === undefined || originOf(url) !== appOrigin) {
+    return false;
+  }
+  if (permission === 'display-capture') {
+    return ask.capture?.(mediaTypes) ?? false;
+  }
   // `media` names what it captures; a request that names nothing is not granted.
-  const media =
-    permission !== 'media' ||
-    (mediaTypes.length > 0 && mediaTypes.every((type) => MEDIA_TYPES.has(type)));
-  return (
-    APP_PERMISSIONS.has(permission) && media && url !== undefined && originOf(url) === appOrigin
-  );
+  return mediaTypes.length > 0 && mediaTypes.every((type) => MEDIA_TYPES.has(type));
 }
 
 /** Whether a network request to `url` may proceed: local schemes and allowlisted origins only. */

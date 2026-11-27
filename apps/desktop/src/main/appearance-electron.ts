@@ -8,6 +8,7 @@ import { BrowserWindow, dialog, nativeTheme } from 'electron';
 import { IpcChannel } from '../shared/api';
 import type { AppearanceSettings } from '../shared/settings';
 import { chosenTheme } from '../shared/themes/appearance';
+import type { Theme } from '../shared/themes/theme';
 import { chromeOf, type WindowChrome } from '../shared/window-chrome';
 import { type AppearanceHandlers, type AppearancePorts, appearanceHandlers } from './appearance';
 import { readBounded } from './bounded-file';
@@ -37,6 +38,8 @@ export interface Appearance {
   fontFile(id: string): string | undefined;
   /** The window colours of the theme `appearance` shows now. */
   chrome(appearance: AppearanceSettings): WindowChrome;
+  /** The theme `appearance` shows now, for windows the main process opens itself. */
+  theme(appearance: AppearanceSettings): Theme;
 }
 
 export async function startAppearance(profile: string): Promise<Appearance> {
@@ -55,12 +58,12 @@ export async function startAppearance(profile: string): Promise<Appearance> {
       }
     },
   });
-  const chrome = (appearance: AppearanceSettings) => {
+  const theme = (appearance: AppearanceSettings) => {
     const list = themes.list().map((entry) => entry.theme);
-    const theme = chosenTheme(list, appearance, nativeTheme.shouldUseDarkColors);
-    return chromeOf((theme ?? BASE_THEMES.dark).colors);
+    return chosenTheme(list, appearance, nativeTheme.shouldUseDarkColors) ?? BASE_THEMES.dark;
   };
-  return { handlers, chrome, fontFile: (id) => fonts.file(id)?.path };
+  const chrome = (appearance: AppearanceSettings) => chromeOf(theme(appearance).colors);
+  return { handlers, chrome, theme, fontFile: (id) => fonts.file(id)?.path };
 }
 
 /** Native open and save dialogs, over the focused window when there is one. */

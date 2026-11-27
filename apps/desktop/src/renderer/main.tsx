@@ -59,7 +59,12 @@ const services: Services = {
   settings,
   appearance: new AppearanceClient(window.partycast),
   media,
-  voice: new VoiceSession({ createRoom: livekitRoom, media, settings }),
+  voice: new VoiceSession({
+    createRoom: livekitRoom,
+    media,
+    settings,
+    capture: window.partycast.capture,
+  }),
   overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),

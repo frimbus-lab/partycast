@@ -2,6 +2,8 @@
 // livekit-client to it, and tests pass a double, so the session's logic runs without
 // WebRTC. Participants are named by identity, the member id in decimal (voice.md §2).
 
+import type { MediaSource } from '@partycast/protocol';
+
 /** Where the room stands. LiveKit reconnects by itself, through `reconnecting`. */
 export type RoomState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -26,6 +28,19 @@ export interface RoomEvents {
   /** Identities of the participants speaking now, the member's own included. */
   speakers(identities: readonly string[]): void;
   quality(quality: Quality): void;
+  /** The member's own screen share started or stopped, as when the shared window closed. */
+  sharing(sharing: boolean): void;
+  /** Identities of the other participants sharing a screen. */
+  shares(identities: readonly string[]): void;
+  /** What the member may publish now, when the server changes it (voice.md §6). */
+  sources(sources: readonly MediaSource[]): void;
+}
+
+/** A screen share to publish: the source chosen in the picker, with its audio or not. */
+export interface ScreenShare {
+  readonly audio: boolean;
+  /** Bits per second, one of the media policy's presets. */
+  readonly bitrate: number;
 }
 
 /** What the voice statistics section of the network panel shows. */
@@ -53,6 +68,19 @@ export interface VoiceRoom {
   /** Silences or restores everyone the member hears. */
   setDeafened(deafened: boolean): void;
   stats(): Promise<VoiceStats>;
+  /**
+   * Shares the source the person just chose in the picker, or stops sharing; rejects when
+   * the share cannot start.
+   */
+  setScreenShare(share: ScreenShare | undefined): Promise<void>;
+  /** Changes the bitrate of the live screen share. */
+  setShareBitrate(bitrate: number): Promise<void>;
+  /**
+   * Shows a participant's screen share in `video`, subscribing to it and its audio while
+   * any element shows it (media policy: viewers subscribe explicitly). Returns the
+   * function that stops showing it there.
+   */
+  watchShare(identity: string, video: HTMLVideoElement): () => void;
 }
 
 /** The devices a room starts with: device ids, `default` for the system's. */

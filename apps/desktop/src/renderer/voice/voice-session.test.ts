@@ -6,6 +6,7 @@ import { Listeners } from '../app/listeners';
 import type { RestResult } from '../connection/rest';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
+import type { CapturePort } from './share-control';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
 const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
@@ -54,8 +55,12 @@ function setup() {
   const rooms = new FakeRooms();
   const media = new FakeMedia();
   const settings = new FakeSettings();
-  const session = new VoiceSession({ createRoom: rooms.create, media, settings });
-  return { rooms, media, settings, session, server: fakeServer() };
+  const capture = {
+    pick: vi.fn<CapturePort['pick']>(() => Promise.resolve({ ok: true, audio: true })),
+    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
+  };
+  const session = new VoiceSession({ createRoom: rooms.create, media, settings, capture });
+  return { rooms, media, settings, session, capture, server: fakeServer() };
 }
 
 async function joined() {

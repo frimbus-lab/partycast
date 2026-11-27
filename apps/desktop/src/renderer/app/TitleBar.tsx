@@ -3,8 +3,10 @@
 // end on Windows and Linux (titleBarOverlay), and the traffic lights at its start on
 // macOS, so it leaves room for both. While the User Settings are open (a modal view),
 // its controls are inert, so Tab stays in the settings; the window still drags by it.
+// Stopping a screen share is the one exception: it stays reachable everywhere.
 
 import { useI18n } from '../i18n/context';
+import { TitleBarShare } from '../voice/TitleBarShare';
 import { useServices } from './services';
 
 export function TitleBar({ mac, inert }: { mac: boolean; inert: boolean }) {
@@ -12,10 +14,12 @@ export function TitleBar({ mac, inert }: { mac: boolean; inert: boolean }) {
   const { overlays } = useServices();
   const shortcuts = t('titleBar.shortcuts');
   return (
-    <header className={mac ? 'title-bar title-bar--mac' : 'title-bar'} inert={inert}>
+    <header className={mac ? 'title-bar title-bar--mac' : 'title-bar'}>
       <span className="title-bar__name">{t('app.name')}</span>
+      <TitleBarShare />
       <button
         type="button"
+        inert={inert}
         className="title-bar__button"
         aria-label={shortcuts}
         title={shortcuts}

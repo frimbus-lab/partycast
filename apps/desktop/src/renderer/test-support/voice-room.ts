@@ -9,7 +9,11 @@ export class FakeRoom implements VoiceRoom {
   /** What `connect` does: resolve, or reject as an unreachable server does. */
   connectResult: Promise<void> = Promise.resolve();
   microphoneResult: () => Promise<void> = () => Promise.resolve();
+  /** What publishing a screen share does: resolve, or reject as a failed capture does. */
+  shareResult: () => Promise<void> = () => Promise.resolve();
   statsResult: VoiceStats = {};
+  /** The video element each identity's share is shown in. */
+  readonly shown = new Map<string, HTMLVideoElement>();
 
   constructor(
     readonly events: RoomEvents,
@@ -23,6 +27,14 @@ export class FakeRoom implements VoiceRoom {
   readonly setVolume = vi.fn<VoiceRoom['setVolume']>();
   readonly setDeafened = vi.fn<VoiceRoom['setDeafened']>();
   readonly stats = vi.fn<VoiceRoom['stats']>(() => Promise.resolve(this.statsResult));
+  readonly setScreenShare = vi.fn<VoiceRoom['setScreenShare']>((share) =>
+    share ? this.shareResult() : Promise.resolve(),
+  );
+  readonly setShareBitrate = vi.fn<VoiceRoom['setShareBitrate']>(() => Promise.resolve());
+  readonly watchShare = vi.fn<VoiceRoom['watchShare']>((identity, video) => {
+    this.shown.set(identity, video);
+    return () => this.shown.delete(identity);
+  });
 
   /** The microphone's latest state, as the session last set it. */
   get microphoneOpen(): boolean | undefined {

@@ -1,0 +1,85 @@
+// Screen sharing between the main process, the app's window and the share picker
+// (ADR 0008: capture only on the person's explicit choice). The app asks to share; the
+// main process shows its own picker window, and only a source chosen there may be
+// captured, once, shortly after.
+
+import type { Locale } from './locale';
+import type { AppearanceSettings } from './settings';
+import type { Theme } from './themes/theme';
+
+export type CaptureKind = 'screen' | 'window';
+
+/** A screen or window that can be shared, as the picker shows it. */
+export interface CaptureSource {
+  /** Electron's `desktopCapturer` id, such as `screen:0:0` or `window:1234:0`. */
+  readonly id: string;
+  readonly name: string;
+  readonly kind: CaptureKind;
+  /** A small picture of it, as a `data:image/png` URL; empty when the system gave none. */
+  readonly thumbnail: string;
+}
+
+/**
+ * Whether the picker offers to share the computer's audio with the screen: `available`;
+ * `notAllowed` when the server does not let the member share audio; `unsupported` where
+ * the system cannot capture it (Electron captures system audio on Windows only).
+ */
+export type CaptureAudio = 'available' | 'notAllowed' | 'unsupported';
+
+/** What the picker window shows, in the app's language and look. */
+export interface PickerRequest {
+  readonly locale: Locale;
+  readonly theme: Theme;
+  readonly appearance: AppearanceSettings;
+  readonly sources: readonly CaptureSource[];
+  readonly audio: CaptureAudio;
+}
+
+/** The source the person chose in the picker, and whether to share audio with it. */
+export interface PickerChoice {
+  readonly sourceId: string;
+  readonly audio: boolean;
+}
+
+/**
+ * The picker window's IPC channels, answered for that window alone. Kept here, not with
+ * the app's channels, so the picker's preload bundles nothing of the app's.
+ */
+export const PickerChannel = {
+  request: 'picker:request',
+  choose: 'picker:choose',
+} as const;
+
+/** The picker window's bridge, exposed as `window.picker`. */
+export interface PickerApi {
+  request(): Promise<PickerRequest>;
+  /** The person's choice, or `null` to share nothing; the window closes. */
+  choose(choice: PickerChoice | null): Promise<void>;
+}
+
+/** What asking to share came to: a choice, with or without audio, or none. */
+export type PickResult =
+  | { readonly ok: true; readonly audio: boolean }
+  /** `busy`: a picker is already open; `unavailable`: there is nothing to share. */
+  | { readonly ok: false; readonly reason: 'cancelled' | 'busy' | 'unavailable' };
+
+/** What the app asks for: whether the server lets the member share audio. */
+export interface PickOptions {
+  readonly audio: boolean;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function isPickerChoice(value: unknown): value is PickerChoice {
+  return (
+    isRecord(value) &&
+    typeof value.sourceId === 'string' &&
+    value.sourceId.length <= 256 &&
+    typeof value.audio === 'boolean'
+  );
+}
+
+export function isPickOptions(value: unknown): value is PickOptions {
+  return isRecord(value) && typeof value.audio === 'boolean';
+}

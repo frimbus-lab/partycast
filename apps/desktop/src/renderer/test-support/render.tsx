@@ -82,7 +82,12 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     settings,
     appearance: new AppearanceClient(bridge, { themes: BUILT_IN_SUMMARIES, fonts: [] }),
     media,
-    voice: new VoiceSession({ createRoom: rooms.create, media, settings }),
+    voice: new VoiceSession({
+      createRoom: rooms.create,
+      media,
+      settings,
+      capture: bridge.capture,
+    }),
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),

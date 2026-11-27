@@ -46,6 +46,10 @@ export interface FakeBridge extends DesktopApi {
   readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
+  readonly capture: {
+    pick: ReturnType<typeof vi.fn<DesktopApi['capture']['pick']>>;
+    cancel: ReturnType<typeof vi.fn<DesktopApi['capture']['cancel']>>;
+  };
   readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
   readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
   readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
@@ -82,6 +86,10 @@ export function fakeBridge(): FakeBridge {
     settings: settings.port,
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
     profile: fakeProfile(settings),
+    capture: {
+      pick: vi.fn<DesktopApi['capture']['pick']>(() => Promise.resolve({ ok: true, audio: false })),
+      cancel: vi.fn<DesktopApi['capture']['cancel']>(() => Promise.resolve()),
+    },
     themes: {
       list: vi.fn<ThemesPort['list']>(() => Promise.resolve(BUILT_IN_SUMMARIES)),
       import: vi.fn<ThemesPort['import']>(() => Promise.resolve({ ok: false, cancelled: true })),

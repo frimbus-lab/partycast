@@ -1,0 +1,85 @@
+// What the voice session is and shows: its ports, its phases and problems, and the view
+// the voice panel, the channel list and the screen shares read (voice-session.ts).
+
+import type { VoiceToken } from '@partycast/protocol';
+
+import type { ServerFailure } from '../../shared/servers';
+import type { Settings } from '../../shared/settings';
+import type { RestResult } from '../connection/rest';
+import type { VoiceSwitches } from '../connection/standing';
+import type { MediaPort } from '../devices/media';
+import type { Quality, RoomEnd, RoomFactory } from './room';
+import type { CapturePort } from './share-control';
+import { NO_SHARE, NO_WATCH, type ShareView, type WatchView } from './shares';
+
+/** What a voice session needs from a server's connection. */
+export interface VoiceServer {
+  readonly server: { readonly origin: string; readonly fingerprint: string };
+  /** Where the room is reached: the server's LiveKit URL, or its origin. */
+  readonly mediaUrl: string;
+  voiceToken(channelId: number): Promise<RestResult<Pick<VoiceToken, 'token' | 'sources'>>>;
+  setVoice(switches: VoiceSwitches | undefined): void;
+  /** The server refused with `feature_disabled`. */
+  voiceWithdrawn(): void;
+}
+
+/** The settings, as the settings client offers them. */
+export interface VoiceSettingsSource {
+  get(): Settings;
+  subscribe(listener: () => void): () => void;
+}
+
+export interface VoiceDeps {
+  readonly createRoom: RoomFactory;
+  readonly media: MediaPort;
+  readonly settings: VoiceSettingsSource;
+  /** The main process's share picker. */
+  readonly capture: CapturePort;
+}
+
+export type VoicePhase = 'idle' | 'joining' | 'connected' | 'reconnecting';
+
+/** Why voice stopped or the microphone is off; shown until dismissed. */
+export type VoiceProblem =
+  | RoomEnd
+  /** The media server could not be reached. */
+  | 'media_unreachable'
+  /** The screen share did not start, or there was nothing to share. */
+  | 'share'
+  | 'nothingToShare'
+  /** The microphone could not be opened: refused, or missing. */
+  | 'microphone'
+  /** The server refused the token, or could not be asked for one. */
+  | { readonly refused: ServerFailure };
+
+export interface VoiceView {
+  readonly phase: VoicePhase;
+  /** The channel joined or being joined. */
+  readonly channel: { readonly origin: string; readonly channelId: number } | undefined;
+  readonly selfMute: boolean;
+  readonly selfDeaf: boolean;
+  /** The token does not let the member publish their microphone: they only listen. */
+  readonly listenOnly: boolean;
+  /** The push-to-talk key is held. */
+  readonly talking: boolean;
+  /** Member ids speaking now in the channel, the member's own included. */
+  readonly speaking: ReadonlySet<number>;
+  readonly quality: Quality;
+  readonly problem: VoiceProblem | undefined;
+  readonly share: ShareView;
+  readonly watch: WatchView;
+}
+
+export const IDLE: VoiceView = {
+  phase: 'idle',
+  channel: undefined,
+  selfMute: false,
+  selfDeaf: false,
+  listenOnly: false,
+  talking: false,
+  speaking: new Set(),
+  quality: 'unknown',
+  problem: undefined,
+  share: NO_SHARE,
+  watch: NO_WATCH,
+};

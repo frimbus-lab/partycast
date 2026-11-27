@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { PickResult } from '../../shared/capture';
 import { type StreamCheck as Check, type StreamStats, startStreamCheck } from './stream-check';
 
 /** Screen-share quality presets, in megabits per second. */
 const PRESETS = [8, 12, 20] as const;
 
-export function StreamCheck() {
+/** `pick` asks the main process's share picker for the screen to capture (ADR 0008). */
+export function StreamCheck({ pick }: { pick: () => Promise<PickResult> }) {
   const [mbps, setMbps] = useState<number>(PRESETS[1]);
   const [stats, setStats] = useState<StreamStats>();
   const [error, setError] = useState<string>();
@@ -32,6 +34,10 @@ export function StreamCheck() {
     setStats(undefined);
     setPhase('starting');
     try {
+      if (!(await pick()).ok) {
+        setPhase('idle');
+        return;
+      }
       const started = await startStreamCheck(mbps * 1_000_000, setStats);
       if (!mounted.current) {
         started.stop();

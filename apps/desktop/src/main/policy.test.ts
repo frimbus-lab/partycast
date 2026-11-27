@@ -31,6 +31,23 @@ const pathSegment = fc.oneof(
   fc.webSegment(),
 );
 
+/** `isPermissionGranted`, asked the way the session handlers ask it. */
+function granted(
+  permission: string,
+  url: string | undefined,
+  appOrigin: string,
+  mediaTypes: readonly string[] = [],
+  capture?: () => boolean,
+): boolean {
+  return isPermissionGranted({
+    permission,
+    url,
+    appOrigin,
+    mediaTypes,
+    ...(capture ? { capture } : {}),
+  });
+}
+
 describe('originOf', () => {
   test.prop([httpUrl])('matches URL.origin for web URLs', (url) => {
     expect(originOf(url)).toBe(new URL(url).origin);
@@ -69,48 +86,50 @@ describe('isRequestAllowed (ADR 0008: default deny)', () => {
 });
 
 describe('isPermissionGranted (ADR 0008: narrow capture permission)', () => {
-  it('grants screen capture to the app itself', () => {
-    expect(isPermissionGranted('display-capture', `${APP_ORIGIN}/index.html`, APP_ORIGIN)).toBe(
-      true,
-    );
-    expect(isPermissionGranted('display-capture', APP_ORIGIN, APP_ORIGIN)).toBe(true);
+  it('grants screen capture to the app itself, only once the person chose a source', () => {
+    const chosen = () => true;
+    const url = `${APP_ORIGIN}/index.html`;
+    expect(granted('display-capture', url, APP_ORIGIN, ['video'], chosen)).toBe(true);
+    expect(granted('display-capture', APP_ORIGIN, APP_ORIGIN, [], chosen)).toBe(true);
+    expect(granted('display-capture', url, APP_ORIGIN, ['video'])).toBe(false);
+    expect(granted('display-capture', url, APP_ORIGIN, [], () => false)).toBe(false);
   });
 
   it('grants the microphone and camera to the app itself, and nothing else as media', () => {
-    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['audio'])).toBe(true);
-    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['audio', 'video'])).toBe(true);
-    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['unknown'])).toBe(false);
-    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, [])).toBe(false);
-    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN)).toBe(false);
-    expect(isPermissionGranted('media', 'https://evil.example', APP_ORIGIN, ['audio'])).toBe(false);
+    expect(granted('media', APP_ORIGIN, APP_ORIGIN, ['audio'])).toBe(true);
+    expect(granted('media', APP_ORIGIN, APP_ORIGIN, ['audio', 'video'])).toBe(true);
+    expect(granted('media', APP_ORIGIN, APP_ORIGIN, ['unknown'])).toBe(false);
+    expect(granted('media', APP_ORIGIN, APP_ORIGIN, [])).toBe(false);
+    expect(granted('media', APP_ORIGIN, APP_ORIGIN)).toBe(false);
+    expect(granted('media', 'https://evil.example', APP_ORIGIN, ['audio'])).toBe(false);
   });
 
   test.prop([
     fc.string().filter((permission) => permission !== 'display-capture' && permission !== 'media'),
   ])('denies every other permission', (permission) => {
-    expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+    expect(granted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
   });
 
   test.prop([httpUrl, fc.subarray(['audio', 'video'], { minLength: 1 })])(
     'denies the microphone and camera to any other origin',
     (url, types) => {
-      expect(isPermissionGranted('media', url, APP_ORIGIN, types)).toBe(false);
+      expect(granted('media', url, APP_ORIGIN, types)).toBe(false);
     },
   );
 
   test.prop([httpUrl])('denies screen capture to any other origin', (url) => {
-    expect(isPermissionGranted('display-capture', url, APP_ORIGIN)).toBe(false);
+    expect(granted('display-capture', url, APP_ORIGIN, [], () => true)).toBe(false);
   });
 
   it.each(['clipboard-read', 'clipboard-sanitized-write'])(
     'denies %s even to the app: the main process copies invitation links itself',
     (permission) => {
-      expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+      expect(granted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
     },
   );
 
   it('denies a request without a requesting URL', () => {
-    expect(isPermissionGranted('display-capture', undefined, APP_ORIGIN)).toBe(false);
+    expect(granted('display-capture', undefined, APP_ORIGIN)).toBe(false);
   });
 });
 

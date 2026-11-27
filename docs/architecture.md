@@ -87,8 +87,13 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 - The renderer is sandboxed, context-isolated and has no Node.js access. It is
   served from `app://renderer` with a strict Content Security Policy and no
   remote code.
-- The main process denies every permission except screen capture for the
-  app's own pages, and every navigation, pop-up and webview,
+- The main process denies every permission except the microphone and camera
+  for the app's own pages, and one screen capture just after the person
+  chooses a source in the main process's own picker window, which the app's
+  pages can open but never answer. (Electron's permission request does not
+  name its source, so a compromised page could spend that one capture on
+  another source, with audio only if audio was chosen; the person's own share
+  then fails.) It denies every navigation, pop-up and webview,
   and blocks every network request outside an allowlist of the app itself and
   the servers the user has joined.
 - IPC handlers accept calls only from the app's own origin and validate every
@@ -114,6 +119,9 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   quality follows tile size. Because screen shares have a single layer,
   adaptive stream can only pause one that is hidden, never lower its quality.
 - **Voice:** Opus with DTX, noise suppression and push-to-talk.
+- **Screen-share audio:** the system mix where Electron can capture it, which
+  is Windows only and includes the call itself; macOS and Linux share video
+  only for now.
 - **Per-application audio:** captured by a sidecar process and published as
   screen-share audio. If process capture fails, the client says so and falls
   back to the system mix or video only; it never widens capture silently.

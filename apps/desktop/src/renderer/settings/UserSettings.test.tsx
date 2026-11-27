@@ -89,13 +89,15 @@ describe('the User Settings', () => {
   it('keep the rest of the app out of reach while open', async () => {
     const { view } = await openSettings();
     const main = document.querySelector('.app__main');
-    const titleBar = screen.getByRole('banner');
+    const shortcuts = within(screen.getByRole('banner')).getByRole('button', {
+      name: 'Keyboard shortcuts',
+    });
     expect(main?.hasAttribute('inert')).toBe(true);
     // Tab cannot leave the modal view for the title bar's controls either.
-    expect(titleBar.hasAttribute('inert')).toBe(true);
+    expect(shortcuts.hasAttribute('inert')).toBe(true);
     fireEvent.click(within(view).getByRole('button', { name: 'Close settings' }));
     expect(main?.hasAttribute('inert')).toBe(false);
-    expect(titleBar.hasAttribute('inert')).toBe(false);
+    expect(shortcuts.hasAttribute('inert')).toBe(false);
   });
 
   it('speak Brazilian Portuguese', async () => {

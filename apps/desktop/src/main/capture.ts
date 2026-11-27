@@ -1,21 +1,183 @@
-import { desktopCapturer, type Session } from 'electron';
+// Screen sharing through Electron (ADR 0008, issue #45): the picker is a window of the
+// main process's own, modal over the app; only what the person chooses there is captured,
+// and system audio only on Windows, where Electron can capture it. Covered by the e2e suite.
 
+import { join } from 'node:path';
+
+import {
+  BrowserWindow,
+  desktopCapturer,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  type Session,
+} from 'electron';
+
+import { type CaptureSource, PickerChannel, type PickerRequest } from '../shared/capture';
+import { CaptureGate } from './capture/gate';
+import { type PickerPorts, ScreenPicker } from './capture/picker';
 import { originOf } from './policy';
 
-/**
- * Answers `getDisplayMedia()` from the app's own origin, after a user gesture, with
- * the primary screen. This is the narrow capture permission ADR 0008 requires; the
- * share picker replaces the fixed choice of screen.
- */
-export function allowScreenCapture(session: Session, trustedOrigin: string): void {
-  session.setDisplayMediaRequestHandler((request, callback) => {
-    if (originOf(request.securityOrigin) !== trustedOrigin || !request.userGesture) {
+const THUMBNAIL = { width: 320, height: 180 };
+/** A picker whose page never says it is ready is shown anyway after this long. */
+const SHOW_TIMEOUT_MS = 5_000;
+/** Listing can stall when the system cannot capture (seen on X servers); then nothing is offered. */
+const LIST_TIMEOUT_MS = 10_000;
+
+export interface ScreenCaptureOptions {
+  readonly session: Session;
+  readonly trustedOrigin: string;
+  /** The picker page, next to the app's own. */
+  readonly pickerUrl: string;
+  /** The window the picker is modal over. */
+  readonly parent: () => BrowserWindow | undefined;
+  readonly look: PickerPorts['look'];
+}
+
+/** Starts answering screen capture requests; returns the gate and the picker. */
+export function startScreenCapture(options: ScreenCaptureOptions) {
+  const gate = new CaptureGate(() => Date.now());
+  const window = new PickerWindow(options);
+  const picker = new ScreenPicker(
+    {
+      sources: listSources,
+      look: options.look,
+      systemAudio: process.platform === 'win32',
+      show: (request) => window.show(request),
+      close: () => window.close(),
+    },
+    gate,
+  );
+  options.session.setDisplayMediaRequestHandler((request, callback) => {
+    const choice = originOf(request.securityOrigin) === options.trustedOrigin && gate.take();
+    if (!choice) {
       callback(null);
       return;
     }
-    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(
-      ([screen]) => callback(screen ? { video: screen } : null),
-      () => callback(null),
-    );
+    callback({ video: choice.source, ...(choice.audio ? { audio: 'loopback' as const } : {}) });
   });
+  return { gate, picker };
+}
+
+/** The screens and windows to share, PartyCast's own windows left out; none in time, none. */
+async function listSources(): Promise<CaptureSource[]> {
+  const own = new Set(BrowserWindow.getAllWindows().map((window) => window.getMediaSourceId()));
+  let timer: NodeJS.Timeout | undefined;
+  const stalled = new Promise<[]>((resolve) => {
+    timer = setTimeout(() => {
+      console.error('Listing the screens and windows to share timed out');
+      resolve([]);
+    }, LIST_TIMEOUT_MS);
+  });
+  const listed = desktopCapturer.getSources({
+    types: ['screen', 'window'],
+    thumbnailSize: THUMBNAIL,
+    fetchWindowIcons: false,
+  });
+  const sources = await Promise.race([listed, stalled]).finally(() => clearTimeout(timer));
+  return sources
+    .filter((source) => !own.has(source.id))
+    .map((source) => ({
+      id: source.id,
+      name: source.name,
+      kind: source.id.startsWith('screen:') ? 'screen' : 'window',
+      thumbnail: source.thumbnail.isEmpty() ? '' : source.thumbnail.toDataURL(),
+    }));
+}
+
+/** The picker window; its IPC answers that window alone, never the app's. */
+class PickerWindow {
+  private current:
+    | { window: BrowserWindow; request: PickerRequest; answer: (choice: unknown) => void }
+    | undefined;
+
+  constructor(private readonly options: ScreenCaptureOptions) {
+    ipcMain.handle(PickerChannel.request, (event) => this.own(event).request);
+    ipcMain.handle(PickerChannel.choose, (event, choice: unknown) => {
+      const current = this.own(event);
+      current.answer(choice);
+      current.window.close();
+    });
+  }
+
+  /** Closes the open picker, which answers `null`. */
+  close(): void {
+    const window = this.current?.window;
+    if (window && !window.isDestroyed()) {
+      window.close();
+    }
+  }
+
+  show(request: PickerRequest): Promise<unknown> {
+    return new Promise((resolve) => {
+      const window = this.open(request);
+      let answered = false;
+      const answer = (choice: unknown) => {
+        if (!answered) {
+          answered = true;
+          this.current = undefined;
+          resolve(choice);
+        }
+      };
+      this.current = { window, request, answer };
+      window.once('closed', () => answer(null));
+    });
+  }
+
+  private open(request: PickerRequest): BrowserWindow {
+    const parent = this.options.parent();
+    const window = new BrowserWindow({
+      ...(parent ? { parent, modal: true } : {}),
+      width: 760,
+      height: 560,
+      minWidth: 560,
+      minHeight: 420,
+      show: false,
+      minimizable: false,
+      maximizable: false,
+      backgroundColor: request.theme.colors.background.app,
+      webPreferences: {
+        preload: join(import.meta.dirname, '../preload/picker.cjs'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    window.setMenuBarVisibility(false);
+    showWhenReady(window);
+    window.loadURL(this.options.pickerUrl).catch((error: unknown) => {
+      if (!window.isDestroyed()) {
+        console.error('Failed to load the share picker', error);
+        window.close();
+      }
+    });
+    return window;
+  }
+
+  private own(event: IpcMainInvokeEvent) {
+    const { current } = this;
+    const url = event.senderFrame?.url;
+    if (
+      !current ||
+      event.sender !== current.window.webContents ||
+      !url ||
+      originOf(url) !== this.options.trustedOrigin
+    ) {
+      throw new Error('Not the share picker');
+    }
+    return current;
+  }
+}
+
+/**
+ * Shows the picker once its page is ready, or after `SHOW_TIMEOUT_MS` if it never says so;
+ * one whose page crashed can never answer, so it closes, which answers `null`.
+ */
+function showWhenReady(window: BrowserWindow): void {
+  const shown = setTimeout(() => !window.isDestroyed() && window.show(), SHOW_TIMEOUT_MS);
+  window.once('ready-to-show', () => {
+    clearTimeout(shown);
+    window.show();
+  });
+  window.once('closed', () => clearTimeout(shown));
+  window.webContents.once('render-process-gone', () => window.close());
 }

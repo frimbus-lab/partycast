@@ -261,7 +261,7 @@ description = "Join a release partycast-server from the desktop app's production
 run = "scripts/desktop-server-e2e.sh"
 
 [tasks."test:desktop-voice"]
-description = "Join a voice channel from the desktop app's production build, against a release server and LiveKit in a container (Linux, needs Docker and a display)"
+description = "Join a voice channel and share a screen from the desktop app's production build, against a release server and LiveKit in a container (Linux, needs Docker and a display)"
 run = "scripts/desktop-voice-e2e.sh"
 
 [tasks."test:electron-crypto"]

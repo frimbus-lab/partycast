@@ -1,6 +1,7 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
 import type { ClientStatus } from '@partycast/protocol';
+import type { PickOptions, PickResult } from './capture';
 import type { CustomFont, FontImport } from './fonts';
 import type { Locale } from './locale';
 import type {
@@ -97,6 +98,16 @@ export interface DesktopApi {
     removePicture(): Promise<Settings>;
     /** The default picture's PNG, or `null`. */
     picture(): Promise<Uint8Array | null>;
+  };
+  /**
+   * Screen sharing. The main process shows its own picker window; only what the person
+   * chooses there can be captured, by the `getDisplayMedia()` call that follows.
+   */
+  readonly capture: {
+    /** Asks the person what to share; `audio` says whether the server lets them share audio. */
+    pick(options: PickOptions): Promise<PickResult>;
+    /** The share is no longer wanted: closes the picker and forgets a choice made in it. */
+    cancel(): Promise<void>;
   };
   /** The window this page is in. */
   readonly window: {
@@ -215,6 +226,8 @@ export const IpcChannel = {
   serversForget: 'servers:forget',
   invitationTake: 'invitation:take',
   serversCopyInvitation: 'servers:copy-invitation',
+  capturePick: 'capture:pick',
+  captureCancel: 'capture:cancel',
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;

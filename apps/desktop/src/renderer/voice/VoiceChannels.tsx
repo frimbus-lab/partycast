@@ -16,7 +16,13 @@ import { offersVoice, presenceOf } from '../store/server-state';
 import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
-import { HeadphonesOffIcon, MicrophoneOffIcon, SpeakerIcon } from '../ui/voice-icons';
+import {
+  HeadphonesOffIcon,
+  MicrophoneOffIcon,
+  ScreenShareIcon,
+  SpeakerIcon,
+  WatchIcon,
+} from '../ui/voice-icons';
 import { useVoiceView } from './hooks';
 import { VolumeDialog } from './VolumeDialog';
 import type { VoiceView } from './voice-session';
@@ -146,12 +152,12 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
   const { voice } = useServices();
   const { connection, state } = context.server;
   const name = state.members.get(person.memberId)?.nickname ?? t('admin.someone');
-  const speaking =
-    voice.isIn(connection.server.origin, person.channelId) &&
-    context.view.speaking.has(person.memberId);
+  const here = voice.isIn(connection.server.origin, person.channelId);
+  const speaking = here && context.view.speaking.has(person.memberId);
   const classes = `voice-member${speaking ? ' voice-member--speaking' : ''}`;
-  const volume =
-    person.memberId === state.me?.id ? undefined : () => context.volume(person.memberId);
+  const me = person.memberId === state.me?.id;
+  const volume = me ? undefined : () => context.volume(person.memberId);
+  const watchable = !me && here && context.view.watch.sharing.has(person.memberId);
   return (
     <li className={classes} data-voice-member={person.memberId}>
       <MemberRow title={t('voice.member.volume', { name })} volume={volume}>
@@ -161,6 +167,9 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
         </span>
         <Switches person={person} />
       </MemberRow>
+      {watchable ? (
+        <WatchButton memberId={person.memberId} name={name} view={context.view} />
+      ) : null}
     </li>
   );
 }
@@ -185,11 +194,38 @@ function MemberRow({
   );
 }
 
-/** The person's switches, as icons with text for screen readers. */
+/** Watches or stops watching someone's screen share, on the stage. */
+function WatchButton(props: { memberId: number; name: string; view: VoiceView }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const { memberId, name } = props;
+  const watching = props.view.watch.watching.includes(memberId);
+  const label = t(watching ? 'voice.watch.stop' : 'voice.watch.watch', { name });
+  return (
+    <button
+      type="button"
+      className="icon-button voice-member__watch"
+      aria-pressed={watching}
+      aria-label={label}
+      title={label}
+      onClick={() => voice.watch(memberId, !watching)}
+    >
+      <WatchIcon />
+    </button>
+  );
+}
+
+/** The person's switches and screen share, as icons with text for screen readers. */
 function Switches({ person }: { person: VoiceState }) {
   const { t } = useI18n();
   return (
     <>
+      {person.screen ? (
+        <span className="voice-member__switch voice-member__live" title={t('voice.member.sharing')}>
+          <ScreenShareIcon />
+          <span className="visually-hidden">{t('voice.member.sharing')}</span>
+        </span>
+      ) : null}
       {person.selfMute && !person.selfDeaf ? (
         <span className="voice-member__switch" title={t('voice.member.muted')}>
           <MicrophoneOffIcon />

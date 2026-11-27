@@ -15,6 +15,7 @@ export const voicePtBR: Dictionary['voice'] = {
     deafened: 'Áudio desligado',
     speaking: '{name}, falando',
     volume: 'Volume de {name}',
+    sharing: 'Compartilhando a tela',
   },
   volume: {
     title: 'Volume de {name}',
@@ -48,7 +49,45 @@ export const voicePtBR: Dictionary['voice'] = {
     microphone:
       'Não foi possível abrir seu microfone, então ele ficou desligado. Confira em Configurações > Voz e vídeo.',
     feature_disabled: 'Este servidor não oferece mais voz.',
+    share: 'Não foi possível compartilhar a tela.',
+    nothingToShare: 'Não há tela nem janela para compartilhar.',
     refused: 'Não foi possível entrar na voz. {reason}',
+  },
+  share: {
+    start: 'Compartilhar a tela',
+    stop: 'Parar de compartilhar',
+    starting: 'Iniciando o compartilhamento…',
+    titleBar: 'Compartilhando a tela',
+    sharing: 'Você está compartilhando a tela',
+    sharingAudio: 'Você está compartilhando a tela e o áudio',
+    full: 'Quatro pessoas já estão compartilhando neste canal',
+    quality: 'Qualidade',
+    qualities: {
+      standard: 'Padrão, 8 Mbps',
+      high: 'Alta, 12 Mbps',
+      highest: 'Máxima, 20 Mbps',
+    },
+  },
+  picker: {
+    title: 'Compartilhar a tela',
+    screens: 'Telas',
+    windows: 'Janelas',
+    audio: 'Compartilhar o áudio do computador',
+    audioHint:
+      'Tudo o que o computador toca é compartilhado, inclusive a voz da chamada, e os outros podem se ouvir.',
+    audioNotAllowed: 'Este servidor não permite compartilhar áudio.',
+    audioUnsupported: 'Compartilhar o áudio do computador ainda não está disponível neste sistema.',
+    cancel: 'Cancelar',
+    share: 'Compartilhar',
+  },
+  watch: {
+    title: 'Telas compartilhadas',
+    watch: 'Assistir à tela de {name}',
+    stop: 'Parar de assistir {name}',
+    focus: 'Destacar a tela de {name}',
+    all: 'Mostrar todas as telas',
+    close: 'Voltar ao chat',
+    waiting: 'Aguardando a imagem…',
   },
   stats: {
     title: 'Voz',

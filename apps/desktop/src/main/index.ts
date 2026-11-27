@@ -16,9 +16,10 @@ import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
 import type { WindowChrome } from '../shared/window-chrome';
 import type { AppearanceHandlers } from './appearance';
-import { pickOpenFile, startAppearance } from './appearance-electron';
+import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
-import { allowScreenCapture } from './capture';
+import { startScreenCapture } from './capture';
+import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
 import { DeviceIdentity } from './identity';
@@ -103,8 +104,9 @@ async function start(): Promise<void> {
   };
   const profile = app.getPath('userData');
   const appearance = await startAppearance(profile);
-  secureRenderer(appearance.fontFile);
   const settings = await startSettings(profile);
+  const capture = startCapture(() => locale, settings, appearance);
+  secureRenderer(appearance.fontFile, capture.gate);
   const { identity, servers } = await startServers(profile, () => locale);
   const idle = startIdleMonitor();
   const notifications = await startNotifications(profile, {
@@ -114,8 +116,9 @@ async function start(): Promise<void> {
   const links = externalLinks(() => locale);
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
+  const media = { capture: capture.picker };
   registerIpc(
-    { identity, servers, setLocale, links, presence, notifications, ...window },
+    { identity, servers, setLocale, links, presence, notifications, ...window, ...media },
     rendererOrigin,
   );
   forwardSystemResume();
@@ -123,11 +126,24 @@ async function start(): Promise<void> {
   createMainWindow(appearance.chrome(settings.get().appearance));
 }
 
+/** Screen sharing through the main process's picker, in the app's language and look. */
+function startCapture(locale: () => Locale, settings: SettingsStore, appearance: Appearance) {
+  return startScreenCapture({
+    session: session.defaultSession,
+    trustedOrigin: rendererOrigin,
+    pickerUrl: new URL('picker.html', rendererUrl).href,
+    parent: mainWindow,
+    look: () => {
+      const chosen = settings.get().appearance;
+      return { locale: locale(), theme: appearance.theme(chosen), appearance: chosen };
+    },
+  });
+}
+
 /** Serves the renderer and the custom fonts, under the security policy of ADR 0008. */
-function secureRenderer(fontFile: (id: string) => string | undefined): void {
+function secureRenderer(fontFile: (id: string) => string | undefined, capture: CaptureGate): void {
   serveRenderer(join(import.meta.dirname, '../renderer'), { file: fontFile, rendererOrigin });
-  hardenSession(session.defaultSession, rendererOrigin, allowlist);
-  allowScreenCapture(session.defaultSession, rendererOrigin);
+  hardenSession(session.defaultSession, rendererOrigin, allowlist, capture);
 }
 
 /** The device identity, and the servers it has joined, with their IPC handlers. */

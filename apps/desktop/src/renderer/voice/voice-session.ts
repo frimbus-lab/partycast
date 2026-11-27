@@ -6,85 +6,30 @@
 import type { VoiceToken } from '@partycast/protocol';
 
 import type { ServerFailure } from '../../shared/servers';
-import type { Settings } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
-import type { RestResult } from '../connection/rest';
 import type { VoiceSwitches } from '../connection/standing';
-import type { MediaPort } from '../devices/media';
 import { roomDevices } from './devices';
-import type {
-  Quality,
-  RoomDevices,
-  RoomEnd,
-  RoomEvents,
-  RoomFactory,
-  VoiceRoom,
-  VoiceStats,
-} from './room';
+import { memberIds } from './identities';
+import type { RoomDevices, RoomEvents, VoiceRoom, VoiceStats } from './room';
+import { ShareControl } from './share-control';
+import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
+import {
+  IDLE,
+  type VoiceDeps,
+  type VoiceProblem,
+  type VoiceServer,
+  type VoiceView,
+} from './voice-view';
 import { gainsOn } from './volumes';
 
-/** What a voice session needs from a server's connection. */
-export interface VoiceServer {
-  readonly server: { readonly origin: string; readonly fingerprint: string };
-  /** Where the room is reached: the server's LiveKit URL, or its origin. */
-  readonly mediaUrl: string;
-  voiceToken(channelId: number): Promise<RestResult<Pick<VoiceToken, 'token' | 'sources'>>>;
-  setVoice(switches: VoiceSwitches | undefined): void;
-  /** The server refused with `feature_disabled`. */
-  voiceWithdrawn(): void;
-}
-
-/** The settings, as the settings client offers them. */
-export interface VoiceSettingsSource {
-  get(): Settings;
-  subscribe(listener: () => void): () => void;
-}
-
-export interface VoiceDeps {
-  readonly createRoom: RoomFactory;
-  readonly media: MediaPort;
-  readonly settings: VoiceSettingsSource;
-}
-
-export type VoicePhase = 'idle' | 'joining' | 'connected' | 'reconnecting';
-
-/** Why voice stopped or the microphone is off; shown until dismissed. */
-export type VoiceProblem =
-  | RoomEnd
-  /** The media server could not be reached. */
-  | 'media_unreachable'
-  /** The microphone could not be opened: refused, or missing. */
-  | 'microphone'
-  /** The server refused the token, or could not be asked for one. */
-  | { readonly refused: ServerFailure };
-
-export interface VoiceView {
-  readonly phase: VoicePhase;
-  /** The channel joined or being joined. */
-  readonly channel: { readonly origin: string; readonly channelId: number } | undefined;
-  readonly selfMute: boolean;
-  readonly selfDeaf: boolean;
-  /** The token does not let the member publish their microphone: they only listen. */
-  readonly listenOnly: boolean;
-  /** The push-to-talk key is held. */
-  readonly talking: boolean;
-  /** Member ids speaking now in the channel, the member's own included. */
-  readonly speaking: ReadonlySet<number>;
-  readonly quality: Quality;
-  readonly problem: VoiceProblem | undefined;
-}
-
-const IDLE: VoiceView = {
-  phase: 'idle',
-  channel: undefined,
-  selfMute: false,
-  selfDeaf: false,
-  listenOnly: false,
-  talking: false,
-  speaking: new Set(),
-  quality: 'unknown',
-  problem: undefined,
-};
+export type {
+  VoiceDeps,
+  VoicePhase,
+  VoiceProblem,
+  VoiceServer,
+  VoiceSettingsSource,
+  VoiceView,
+} from './voice-view';
 
 export class VoiceSession {
   private view: VoiceView = IDLE;
@@ -96,8 +41,20 @@ export class VoiceSession {
   private microphone: Promise<void> = Promise.resolve();
   /** Each join and leave starts a new generation; later answers for an older one are dropped. */
   private generation = 0;
+  private readonly shares: ShareControl;
 
   constructor(private readonly deps: VoiceDeps) {
+    this.shares = new ShareControl(
+      {
+        room: () => this.room,
+        share: () => this.view.share,
+        watch: () => this.view.watch,
+        setShare: (change) => this.set({ share: { ...this.view.share, ...change } }),
+        setWatch: (watch) => this.set({ watch }),
+        problem: (problem) => this.set({ problem }),
+      },
+      deps.capture,
+    );
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
   }
@@ -136,7 +93,10 @@ export class VoiceSession {
       this.refused(server, failure);
       return;
     }
-    this.set({ listenOnly: !mayPublishMicrophone(token.value) });
+    this.set({
+      listenOnly: !mayPublishMicrophone(token.value),
+      share: { ...this.view.share, ...shareAllowed(token.value) },
+    });
     await this.connect(server, token.value.token, generation);
   }
 
@@ -157,12 +117,15 @@ export class VoiceSession {
    * switches, with `problem` to show if there is one. Returns the room, to disconnect.
    */
   private finish(problem: VoiceProblem | undefined): VoiceRoom | undefined {
+    this.shares.abandon();
     const { room, server, view } = this;
     this.room = undefined;
     this.server = undefined;
     this.devices = undefined;
     server?.setVoice(undefined);
-    this.view = { ...IDLE, selfMute: view.selfMute, selfDeaf: view.selfDeaf, problem };
+    const { selfMute, selfDeaf } = view;
+    const share = { ...NO_SHARE, quality: view.share.quality };
+    this.view = { ...IDLE, selfMute, selfDeaf, problem, share };
     this.listeners.emit();
     return room;
   }
@@ -186,6 +149,40 @@ export class VoiceSession {
 
   dismiss(): void {
     this.set({ problem: undefined });
+  }
+
+  /** Asks what to share in the main process's picker, and shares it, once connected. */
+  share(): Promise<void> {
+    return this.view.phase === 'connected' ? this.shares.start() : Promise.resolve();
+  }
+
+  stopSharing(): Promise<void> {
+    return this.shares.stop();
+  }
+
+  /** The share's quality preset, kept for later shares, applied at once to a live one. */
+  setShareQuality(quality: ShareQuality): void {
+    this.shares.setQuality(quality);
+  }
+
+  /** Starts or stops watching `memberId`'s screen share. */
+  watch(memberId: number, on: boolean): void {
+    this.shares.watch(memberId, on);
+  }
+
+  /** Stops watching every share, back to the chat. */
+  stopWatching(): void {
+    this.shares.stopWatching();
+  }
+
+  /** Shows one watched share large, or all as tiles with `undefined`. */
+  focus(memberId: number | undefined): void {
+    this.shares.focus(memberId);
+  }
+
+  /** Shows `memberId`'s screen share in `video`; returns how to stop. */
+  showShare(memberId: number, video: HTMLVideoElement): () => void {
+    return this.shares.show(memberId, video);
   }
 
   /** The voice statistics, while connected. */
@@ -251,6 +248,9 @@ export class VoiceSession {
       },
       speakers: (identities) => current() && this.set({ speaking: memberIds(identities) }),
       quality: (quality) => current() && this.set({ quality }),
+      sharing: (sharing) => current() && this.shares.events.sharing(sharing),
+      shares: (identities) => current() && this.shares.events.shares(identities),
+      sources: (sources) => current() && this.shares.events.sources(sources),
     };
   }
 
@@ -350,12 +350,6 @@ export class VoiceSession {
     this.view = { ...this.view, ...change };
     this.listeners.emit();
   }
-}
-
-/** Participant identities as member ids; anything else is not a member. */
-function memberIds(identities: readonly string[]): Set<number> {
-  const ids = identities.filter((identity) => /^[1-9][0-9]{0,15}$/.test(identity)).map(Number);
-  return new Set(ids.filter(Number.isSafeInteger));
 }
 
 /** Whether a token lets the member publish their microphone (voice.md §2, sources). */

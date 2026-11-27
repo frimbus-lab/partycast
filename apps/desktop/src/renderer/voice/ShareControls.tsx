@@ -1,0 +1,109 @@
+// Sharing a screen from the voice panel: the button that opens the main process's picker
+// or stops the share, and, while sharing, a note that says so with the quality and Stop.
+
+import { useId, useSyncExternalStore } from 'react';
+
+import { useServices } from '../app/services';
+import { useI18n } from '../i18n/context';
+import { inChannel } from '../store/voice-state';
+import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
+import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
+import type { VoiceView } from './voice-session';
+
+/** Share, or stop sharing; off while the channel already shows the most shares (voice.md §5). */
+export function ShareButton({ view }: { view: VoiceView }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const full = useChannelFull(view);
+  const { state } = view.share;
+  if (!view.share.allowed) {
+    return null;
+  }
+  const sharing = state !== 'off';
+  const label = sharing ? t('voice.share.stop') : t('voice.share.start');
+  const run = sharing ? () => voice.stopSharing() : () => voice.share();
+  return (
+    <button
+      type="button"
+      className="icon-button voice-panel__button"
+      aria-pressed={sharing}
+      aria-label={t('voice.share.start')}
+      title={full && !sharing ? t('voice.share.full') : label}
+      disabled={(full && !sharing) || view.phase !== 'connected'}
+      onClick={() => {
+        run().catch((error: unknown) => console.error('Could not share the screen', error));
+      }}
+    >
+      {sharing ? <ScreenShareOffIcon /> : <ScreenShareIcon />}
+    </button>
+  );
+}
+
+/** "You are sharing your screen", its quality, and Stop. */
+export function SharingNote({ view }: { view: VoiceView }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const { state, audio, quality } = view.share;
+  if (state === 'off') {
+    return null;
+  }
+  if (state === 'starting') {
+    return <p className="voice-panel__sharing">{t('voice.share.starting')}</p>;
+  }
+  return (
+    <div className="voice-panel__sharing" role="status">
+      <p>{t(audio ? 'voice.share.sharingAudio' : 'voice.share.sharing')}</p>
+      <div className="voice-panel__sharing-row">
+        <QualitySelect quality={quality} />
+        <button
+          type="button"
+          className="button button--small button--danger"
+          onClick={() => void voice.stopSharing()}
+        >
+          {t('voice.share.stop')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The share's quality preset, changed live. */
+function QualitySelect({ quality }: { quality: ShareQuality }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} className="visually-hidden">
+        {t('voice.share.quality')}
+      </label>
+      <select
+        id={id}
+        className="field voice-panel__quality"
+        value={quality}
+        onChange={({ target }) =>
+          isShareQuality(target.value) && voice.setShareQuality(target.value)
+        }
+      >
+        {SHARE_QUALITIES.map((option) => (
+          <option key={option} value={option}>
+            {t(`voice.share.qualities.${option}`)}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+/** Whether the voice channel joined already shows the most screen shares. */
+function useChannelFull(view: VoiceView): boolean {
+  const { connections } = useServices();
+  return useSyncExternalStore(connections.subscribe, () => {
+    const connection = view.channel && connections.get(view.channel.origin);
+    if (!connection || !view.channel) {
+      return false;
+    }
+    const states = inChannel(connection.getState().voice, view.channel.channelId);
+    return states.filter((state) => state.screen).length >= MAX_SCREEN_SHARES;
+  });
+}

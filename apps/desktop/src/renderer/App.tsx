@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { Root } from './app/Root';
-import { type Services, ServicesContext } from './app/services';
+import { type Services, ServicesContext, useServices } from './app/services';
 import { usePresenceReporting } from './app/usePresence';
 import { useAppearance } from './appearance/useAppearance';
 import { StreamCheck } from './dev/StreamCheck';
@@ -66,10 +66,11 @@ function useProfileSync(services: Services) {
 }
 
 function StreamCheckPage() {
+  const { bridge } = useServices();
   return (
     <main className="dev-page">
       <h1>Developer tools</h1>
-      <StreamCheck />
+      <StreamCheck pick={() => bridge.capture.pick({ audio: false })} />
     </main>
   );
 }

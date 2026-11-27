@@ -19,6 +19,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
+import { ShareStage, useWatchingOn } from '../voice/ShareStage';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { Avatar } from './Avatar';
@@ -178,10 +179,14 @@ function useViewing(origin: string, channelId: number | undefined) {
   }, [navigation, origin, channelId]);
 }
 
-/** The chosen channel's chat, or a prompt to choose one. */
+/** The screen shares watched, the chosen channel's chat, or a prompt to choose one. */
 function MainArea(props: { connection: ServerConnection; state: ServerState; channel?: Channel }) {
   const { t } = useI18n();
   const { connection, state, channel } = props;
+  const watching = useWatchingOn(connection.server.origin);
+  if (watching) {
+    return <ShareStage state={state} />;
+  }
   if (!channel) {
     return (
       <main id="content" className="main connection-anchor" tabIndex={-1}>

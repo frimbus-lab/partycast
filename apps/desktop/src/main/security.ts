@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { app, protocol, type Session } from 'electron';
 
+import type { CaptureGate } from './capture/gate';
 import { CONTENT_SECURITY_POLICY, fontRequest, isPermissionGranted, rendererFile } from './policy';
 
 /** Finds a custom font's file by its id; only fonts in the library are served. */
@@ -61,25 +62,26 @@ function notFound(): Response {
 /**
  * Denies every permission `isPermissionGranted` does not allow for `appOrigin`, and every
  * network request the allowlist does not allow. Joined servers are added to the allowlist
- * as the client learns them.
+ * as the client learns them. Screen capture takes the person's choice from `capture`: a
+ * request uses it up, a check only looks.
  */
 export function hardenSession(
   session: Session,
   appOrigin: string,
   allowlist: { allows(url: string): boolean },
+  capture: Pick<CaptureGate, 'grant' | 'waiting'>,
 ): void {
   session.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
-    callback(isPermissionGranted(permission, details.requestingUrl, appOrigin, media));
+    const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+    const url = details.requestingUrl;
+    const grant = (media: readonly string[]) => capture.grant(media);
+    callback(isPermissionGranted({ permission, url, appOrigin, mediaTypes, capture: grant }));
   });
-  session.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) =>
-    isPermissionGranted(
-      permission,
-      requestingOrigin,
-      appOrigin,
-      details.mediaType ? [details.mediaType] : [],
-    ),
-  );
+  session.setPermissionCheckHandler((_contents, permission, url, details) => {
+    const mediaTypes = details.mediaType ? [details.mediaType] : [];
+    const capture_ = () => capture.waiting();
+    return isPermissionGranted({ permission, url, appOrigin, mediaTypes, capture: capture_ });
+  });
   session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !allowlist.allows(details.url) });
   });

@@ -1,5 +1,6 @@
 // Line icons for voice, on the grid of icons.tsx: a speaker for voice channels, the
-// microphone and headphones with their crossed-out forms, and leaving a call.
+// microphone and headphones with their crossed-out forms, leaving a call, and a screen to
+// share or watch.
 
 import { Icon } from './icons';
 
@@ -49,6 +50,34 @@ export function LeaveIcon() {
   return (
     <Icon>
       <path d="M2 9.5c3.5-3 8.5-3 12 0l-1.5 2-2.5-1V9a7 7 0 0 0-4 0v1.5l-2.5 1z" />
+    </Icon>
+  );
+}
+
+/** A screen with an arrow out of it: share it. */
+export function ScreenShareIcon() {
+  return (
+    <Icon>
+      <path d="M2 3.5h12v8H2zM5.5 14h5M8 11.5V14M8 9.5V5.5M6 7.5l2-2 2 2" />
+    </Icon>
+  );
+}
+
+/** A screen, crossed out: stop sharing it. */
+export function ScreenShareOffIcon() {
+  return (
+    <Icon>
+      <path d="M2 3.5h12v8H2zM5.5 14h5M8 11.5V14M6 5.5l4 4M10 5.5l-4 4" />
+    </Icon>
+  );
+}
+
+/** An eye: watch someone's screen. */
+export function WatchIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
     </Icon>
   );
 }

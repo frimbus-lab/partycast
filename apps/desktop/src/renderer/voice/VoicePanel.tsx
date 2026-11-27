@@ -1,6 +1,6 @@
 // The voice panel at the foot of the sidebar while the member is in voice, on any server:
-// where they are, how it is going, mute, deafen and leave, and push-to-talk. A problem
-// that ended voice or muted the microphone stays until dismissed.
+// where they are, how it is going, mute, deafen, share the screen and leave, and
+// push-to-talk. A problem that ended voice or muted the microphone stays until dismissed.
 
 import { useSyncExternalStore } from 'react';
 
@@ -18,6 +18,7 @@ import {
 } from '../ui/voice-icons';
 import { useVoiceView } from './hooks';
 import { keyLabel } from './keys';
+import { ShareButton, SharingNote } from './ShareControls';
 import type { VoiceProblem, VoiceView } from './voice-session';
 
 export function VoicePanel() {
@@ -36,6 +37,7 @@ export function VoicePanel() {
         {where ? <p className="voice-panel__where">{where}</p> : null}
         <PushToTalkHint view={view} />
       </div>
+      <SharingNote view={view} />
       <Controls view={view} />
       {view.problem ? <ProblemNote problem={view.problem} /> : null}
     </section>
@@ -82,6 +84,7 @@ function Controls({ view }: { view: VoiceView }) {
     <div className="voice-panel__controls">
       <MuteButton view={view} />
       <DeafenButton deafened={view.selfDeaf} />
+      <ShareButton view={view} />
       <LeaveButton />
     </div>
   );
