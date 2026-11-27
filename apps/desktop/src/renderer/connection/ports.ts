@@ -22,7 +22,8 @@ export type HttpFetch = (url: string, init: HttpRequest) => Promise<HttpResponse
 export interface HttpRequest {
   readonly method: string;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body?: string;
+  /** JSON text, or raw bytes such as a picture. */
+  readonly body?: string | Blob;
   /** Aborts the request, e.g. on a timeout. */
   readonly signal?: AbortSignal;
 }
@@ -31,6 +32,10 @@ export interface HttpResponse {
   readonly status: number;
   readonly headers: { get(name: string): string | null };
   text(): Promise<string>;
+  /** The body as bytes, for pictures; `fetch` has it, test doubles may not. */
+  blob?(): Promise<Blob>;
+  /** The body as it arrives, so a reader can stop past a limit; `fetch` has it. */
+  readonly body?: ReadableStream<Uint8Array> | null;
 }
 
 /** What a socket reports; called at most once each for `open` and `close`. */

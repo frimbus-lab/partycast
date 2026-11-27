@@ -27,6 +27,9 @@ import { browserMedia } from './devices/media';
 import { browserHighlighting } from './markdown/browser-highlighting';
 import { Navigation } from './navigation/navigation';
 import { NotificationSettingsClient } from './notifications/settings-client';
+import { cropToSquare } from './profile/crop';
+import { PictureCache } from './profile/pictures';
+import { ProfileSync } from './profile/sync';
 import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
 import { ServerConnections } from './store/server-connections';
@@ -40,10 +43,19 @@ if (!root) {
 
 const settings = new SettingsClient(window.partycast.settings);
 const media = browserMedia(navigator.mediaDevices, navigator.permissions);
+const connections = new ServerConnections(browserPorts(window.partycast));
 
 const services: Services = {
   bridge: window.partycast,
-  connections: new ServerConnections(browserPorts(window.partycast)),
+  connections,
+  pictures: new PictureCache(connections),
+  profileSync: new ProfileSync({
+    connections,
+    settings,
+    clock: browserClock,
+    picture: () => window.partycast.profile.picture(),
+  }),
+  crop: cropToSquare,
   settings,
   appearance: new AppearanceClient(window.partycast),
   media,

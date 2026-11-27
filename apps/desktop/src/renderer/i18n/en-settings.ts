@@ -1,4 +1,5 @@
-// English messages of the window's title bar and the User Settings (ADR 0011).
+// English messages of the window's title bar, the User Settings and one's profile on a
+// server (ADR 0011).
 
 export const enSettings = {
   titleBar: {
@@ -27,8 +28,16 @@ export const enSettings = {
       saved: 'Saved.',
       saveFailed: 'The nickname was not saved. Try again.',
       picture: 'Profile picture',
-      pictureLater:
-        'Profile pictures arrive in a later version. Until then, people see your initials.',
+      pictureHint:
+        'Servers that follow your default profile show it. PartyCast keeps the centre square, 512 pixels wide.',
+      choosePicture: 'Choose a picture…',
+      removePicture: 'Remove picture',
+      pictureProblem: {
+        tooLarge: 'That picture is too large: use one of at most 5 MB and 4096 × 4096 pixels.',
+        notPicture: 'That file is not a PNG, JPEG or WebP picture.',
+        unreadable: 'That picture could not be read. It may be damaged.',
+        failed: 'The picture was not changed. Try again.',
+      },
     },
     appearance: {
       theme: 'Theme',
@@ -124,5 +133,20 @@ export const enSettings = {
       about: 'About this device’s settings',
       version: 'Settings version',
     },
+  },
+  profile: {
+    open: 'Your profile here…',
+    title: 'Your profile on {server}',
+    choice: 'Which profile this server shows',
+    followDefault: 'My default profile',
+    ownProfile: 'A profile only for this server',
+    followsHint:
+      'This server shows your default nickname and picture from the User Settings, and gets their changes.',
+    nickname: 'Nickname on this server',
+    nicknameHint: 'Up to 32 characters. Only this server sees it.',
+    saved: 'Saved.',
+    failed: 'Your profile here was not changed. Try again.',
+    syncFailed: 'Your default profile could not be sent to this server. {reason}',
+    done: 'Done',
   },
 } as const;

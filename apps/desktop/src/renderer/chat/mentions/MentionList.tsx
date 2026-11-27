@@ -63,7 +63,11 @@ function MentionOption({ member, option }: { member: Member; option: OptionPlace
         model.choose(member);
       }}
     >
-      <Avatar name={member.nickname} presence={presenceOf(state, member.id)} />
+      <Avatar
+        name={member.nickname}
+        presence={presenceOf(state, member.id)}
+        picture={member.avatar}
+      />
       <span className="mentions__name">{member.nickname}</span>
       {shared ? <span className="mentions__hint">#{member.id}</span> : null}
     </div>

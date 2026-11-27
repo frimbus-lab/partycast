@@ -1,8 +1,9 @@
-// Brazilian Portuguese messages of the title bar and the User Settings.
+// Brazilian Portuguese messages of the title bar, the User Settings and one's profile on a
+// server.
 
 import type { Dictionary } from './types';
 
-export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings'> = {
+export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'> = {
   titleBar: {
     shortcuts: 'Atalhos de teclado',
   },
@@ -29,8 +30,16 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings'> = {
       saved: 'Salvo.',
       saveFailed: 'O apelido não foi salvo. Tente de novo.',
       picture: 'Foto de perfil',
-      pictureLater:
-        'Fotos de perfil chegam numa versão futura. Até lá, as pessoas veem suas iniciais.',
+      pictureHint:
+        'Os servidores que seguem seu perfil padrão mostram esta foto. O PartyCast guarda o quadrado central, com 512 pixels de largura.',
+      choosePicture: 'Escolher uma foto…',
+      removePicture: 'Remover foto',
+      pictureProblem: {
+        tooLarge: 'Essa foto é grande demais: use uma de até 5 MB e 4096 × 4096 pixels.',
+        notPicture: 'Esse arquivo não é uma foto PNG, JPEG ou WebP.',
+        unreadable: 'Não foi possível ler essa foto. Ela pode estar danificada.',
+        failed: 'A foto não foi alterada. Tente de novo.',
+      },
     },
     appearance: {
       theme: 'Tema',
@@ -127,5 +136,20 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings'> = {
       about: 'Sobre as configurações deste dispositivo',
       version: 'Versão das configurações',
     },
+  },
+  profile: {
+    open: 'Seu perfil aqui…',
+    title: 'Seu perfil em {server}',
+    choice: 'Qual perfil este servidor mostra',
+    followDefault: 'Meu perfil padrão',
+    ownProfile: 'Um perfil só para este servidor',
+    followsHint:
+      'Este servidor mostra o apelido e a foto padrão das Configurações do usuário, e recebe as mudanças deles.',
+    nickname: 'Apelido neste servidor',
+    nicknameHint: 'Até 32 caracteres. Só este servidor vê.',
+    saved: 'Salvo.',
+    failed: 'Seu perfil aqui não foi alterado. Tente de novo.',
+    syncFailed: 'Não foi possível enviar seu perfil padrão a este servidor. {reason}',
+    done: 'Concluir',
   },
 };

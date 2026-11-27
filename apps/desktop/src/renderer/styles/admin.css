@@ -171,3 +171,41 @@
   gap: var(--space-3);
   align-items: center;
 }
+
+/* One's profile on a server */
+
+.server-profile {
+  width: min(28rem, 100%);
+}
+
+.server-profile__choice {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.server-profile__choice label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.server-profile__own {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.server-profile__picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.server-profile__picture .chip {
+  width: 3rem;
+  height: 3rem;
+}

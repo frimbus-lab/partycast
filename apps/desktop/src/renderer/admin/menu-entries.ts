@@ -1,6 +1,7 @@
 // The administration part of the channel and server menus, offered only to roles that may
 // use it (chat.md §1): rename, move and delete a channel; invite people and open the
-// server settings. Pure: the menus pass in the member and what each entry does.
+// server settings; and, for every member, one's profile on the server. Pure: the menus pass
+// in the member and what each entry does.
 
 import type { Channel, Member } from '@partycast/protocol';
 
@@ -53,6 +54,18 @@ export function serverAdminEntries(t: Translate, admin: Administration): MenuEnt
     entries.push({ kind: 'item', key: 'settings', label: t('admin.settings.open'), select: open });
   }
   return entries.length === 0 ? [] : [...entries, { kind: 'separator', key: 'admin-separator' }];
+}
+
+/** One's profile on this server, for every member (ADR 0011), then a separator. */
+export function profileEntries(t: Translate, admin: Administration): MenuEntry[] {
+  if (!admin.me) {
+    return [];
+  }
+  const open = () => admin.open({ kind: 'profile' });
+  return [
+    { kind: 'item', key: 'profile', label: t('profile.open'), select: open },
+    { kind: 'separator', key: 'profile-separator' },
+  ];
 }
 
 /** Move up and Move down, each only where the channel can go. */

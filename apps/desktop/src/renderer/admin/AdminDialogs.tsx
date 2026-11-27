@@ -9,6 +9,7 @@ import { type RefObject, useEffect, useState } from 'react';
 import type { RestClient, RestResult } from '../connection/rest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { ServerProfileDialog } from '../profile/ServerProfileDialog';
 import type { ServerState } from '../store/server-state';
 import { type FocusTarget, useFocusLater } from '../ui/useFocusLater';
 import { updateChannel } from './api';
@@ -26,7 +27,8 @@ export type AdminDialog =
   | { readonly kind: 'renameChannel'; readonly channel: Channel }
   | { readonly kind: 'deleteChannel'; readonly channel: Channel }
   | { readonly kind: 'invite' }
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'profile' };
 
 /** Finds, inside the server's sidebar, what to focus once a dialog has closed. */
 export type FocusAfter = (sidebar: HTMLElement) => HTMLElement | null;
@@ -104,7 +106,9 @@ export function AdminDialogs({ server, dialog, on }: AdminDialogsProps) {
   useEffect(() => {
     if (!allowed) {
       on.close(
-        dialog?.kind === 'invite' || dialog?.kind === 'settings' ? serverTitle : channelsTitle,
+        dialog?.kind === 'invite' || dialog?.kind === 'settings' || dialog?.kind === 'profile'
+          ? serverTitle
+          : channelsTitle,
       );
     }
   });
@@ -116,6 +120,8 @@ export function AdminDialogs({ server, dialog, on }: AdminDialogsProps) {
       return <InviteDialog connection={connection} me={state.me} close={() => on.close()} />;
     case 'settings':
       return <ServerSettings server={server} close={() => on.close()} />;
+    case 'profile':
+      return <ServerProfileDialog connection={connection} close={() => on.close()} />;
     default:
       return <ChannelDialog server={server} dialog={dialog} on={on} />;
   }
@@ -128,6 +134,8 @@ function isAllowed(dialog: AdminDialog, state: ServerState): boolean {
       return invitableRoles(state.me).length > 0;
     case 'settings':
       return canManageServer(state.me);
+    case 'profile':
+      return state.me !== undefined;
     case 'createChannel':
       return canManageChannels(state.me);
     default:
@@ -140,7 +148,7 @@ function current(state: ServerState, channel: Channel): Channel | undefined {
 }
 
 type ChannelDialogProps = Omit<AdminDialogsProps, 'dialog'> & {
-  readonly dialog: Exclude<AdminDialog, { kind: 'invite' | 'settings' }>;
+  readonly dialog: Exclude<AdminDialog, { kind: 'invite' | 'settings' | 'profile' }>;
 };
 
 /** Creating a channel, or renaming or deleting one that still exists. */

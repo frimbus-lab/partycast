@@ -12,6 +12,7 @@ import { ChannelView } from '../chat/ChannelView';
 import { ChatBoundary } from '../chat/ChatBoundary';
 import { useI18n } from '../i18n/context';
 import { ConnectionBanner } from '../network/ConnectionBanner';
+import { PictureOrigin } from '../profile/usePicture';
 import { SettingsButton } from '../settings/SettingsButton';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
@@ -32,11 +33,13 @@ export function ServerView({ connection }: { connection: ServerConnection }) {
   const channel = state.channels.find((c) => c.id === chosen) ?? state.channels[0];
   useViewing(connection.server.origin, channel?.id);
   return (
-    <div className="server">
-      <Sidebar server={{ connection, state }} selected={channel?.id} select={select} />
-      <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
-      <MemberList state={state} />
-    </div>
+    <PictureOrigin value={connection.server.origin}>
+      <div className="server">
+        <Sidebar server={{ connection, state }} selected={channel?.id} select={select} />
+        <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
+        <MemberList state={state} />
+      </div>
+    </PictureOrigin>
   );
 }
 
@@ -200,7 +203,11 @@ function Me({ state }: { state: ServerState }) {
     <footer className="me">
       {state.me ? (
         <p className="me__card">
-          <Avatar name={state.me.nickname} presence={presenceOf(state, state.me.id)} />
+          <Avatar
+            name={state.me.nickname}
+            presence={presenceOf(state, state.me.id)}
+            picture={state.me.avatar}
+          />
           <span className="me__name">{state.me.nickname}</span>
           <span className="me__role">{roleLabel(t, state.me.role)}</span>
         </p>

@@ -28,6 +28,7 @@ export function App({ services }: { services: Services }) {
   useLanguage(services, translator);
   useAppearance(services.bridge, services.appearance, settings.appearance);
   useEffect(() => () => services.connections.stopAll(), [services]);
+  useProfileSync(services);
   usePresenceReporting(services);
   useNotifications(services, translator.t);
   useBadge(services);
@@ -57,6 +58,11 @@ function useLanguage(services: Services, translator: Translator) {
       console.error('Could not tell the main process the language', error);
     });
   }, [services, locale]);
+}
+
+/** Keeps the servers that follow the default profile up to date with it. */
+function useProfileSync(services: Services) {
+  useEffect(() => services.profileSync.start(), [services]);
 }
 
 function StreamCheckPage() {

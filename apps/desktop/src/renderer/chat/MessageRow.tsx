@@ -95,7 +95,13 @@ function Author({ author }: { author: AuthorProps }) {
   const presence = author.authorId === undefined ? 'offline' : presenceOf(state, author.authorId);
   return (
     <>
-      <Avatar name={author.name} presence={presence} />
+      <Avatar
+        name={author.name}
+        presence={presence}
+        picture={
+          author.authorId === undefined ? undefined : state.members.get(author.authorId)?.avatar
+        }
+      />
       <p className="message__header">
         <span className="message__author" id={`${ids}-author`}>
           {author.name}

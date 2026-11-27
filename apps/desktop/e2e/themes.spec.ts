@@ -6,9 +6,9 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-import { removeProfile, temporaryProfile, withApp } from './support';
+import { pickFile, removeProfile, temporaryProfile, withApp } from './support';
 
 let profile: string;
 
@@ -19,16 +19,6 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
   await removeProfile(profile);
 });
-
-/** Answers the next open-file dialogs with `path`. */
-function pickFile(app: ElectronApplication, path: string) {
-  return app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [path],
-    })) as typeof dialog.showOpenDialog;
-  }, path);
-}
 
 async function openAppearance(page: Page) {
   await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();

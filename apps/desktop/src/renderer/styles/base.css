@@ -320,6 +320,11 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   font-weight: 700;
 }
 
+/* A member's picture in place of their initials: the same box, filled. */
+.chip--picture {
+  object-fit: cover;
+}
+
 /* The developer-only stream check (#/dev/stream-check). */
 
 .dev-page {

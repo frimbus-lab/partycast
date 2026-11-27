@@ -13,6 +13,7 @@ import type {
 
 import type { DeliveredFrame, ServerEvent } from '../connection/frames';
 import type { RealtimeStatus } from '../connection/realtime-status';
+import { cleanMember } from './snapshot';
 import {
   NO_VOICE,
   type VoiceStates,
@@ -78,7 +79,7 @@ export function withStatus(state: ServerState, status: RealtimeStatus): ServerSt
 
 /** Replaces what HTTP returned; presence and typing come only from realtime. */
 export function applySnapshot(state: ServerState, snapshot: Snapshot): ServerState {
-  const members = new Map(snapshot.members.map((member) => [member.id, member]));
+  const members = new Map(snapshot.members.map((member) => [member.id, cleanMember(member)]));
   if (state.me && !members.has(state.me.id)) {
     members.set(state.me.id, state.me);
   }
@@ -112,14 +113,15 @@ export function deletionChangesCounts(
 /** Applies one frame; `now` (milliseconds) stamps typing indicators. */
 export function applyFrame(state: ServerState, frame: DeliveredFrame, now: number): ServerState {
   if (frame.type === 'ready') {
-    const members = upsert(state.members, frame.member.id, frame.member);
+    const me = cleanMember(frame.member);
+    const members = upsert(state.members, me.id, me);
     // Servers that predate idle presence send no `presences`: everyone listed is online.
     const idle = (frame.presences ?? [])
       .filter((presence) => (presence.status as string) === 'idle')
       .map((presence) => presence.memberId);
     const online = new Set(frame.online);
     const voice = voiceFromReady(frame.voice);
-    return { ...state, me: frame.member, members, online, idle: new Set(idle), voice };
+    return { ...state, me, members, online, idle: new Set(idle), voice };
   }
   return applyEvent(state, frame, now);
 }
@@ -155,7 +157,8 @@ function applyEvent(state: ServerState, event: ServerEvent, now: number): Server
   }
 }
 
-function withMember(state: ServerState, member: Member): ServerState {
+function withMember(state: ServerState, received: Member): ServerState {
+  const member = cleanMember(received);
   const me = state.me?.id === member.id ? member : state.me;
   return { ...state, me, members: upsert(state.members, member.id, member) };
 }

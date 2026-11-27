@@ -15,7 +15,9 @@ import {
 import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
 import type { WindowChrome } from '../shared/window-chrome';
-import { startAppearance } from './appearance-electron';
+import type { AppearanceHandlers } from './appearance';
+import { pickOpenFile, startAppearance } from './appearance-electron';
+import { readBounded } from './bounded-file';
 import { allowScreenCapture } from './capture';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
@@ -28,6 +30,8 @@ import { setBadge, systemNotifications } from './notifications/electron';
 import { openNotifications } from './notifications/setup';
 import { APP_ORIGIN, originOf } from './policy';
 import { onSystemResume, systemIdleSource } from './power';
+import { profileHandlers, tidyPictures } from './profile/handlers';
+import { pictureFiles } from './profile/pictures';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
@@ -77,6 +81,20 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(start).catch(fail);
 }
 
+/**
+ * What the window's own controls use: the settings, logs and chrome, the appearance, and
+ * the default profile picture, picked with the system dialog and kept in `profile`.
+ */
+function windowServices(profile: string, settings: SettingsStore, appearance: AppearanceHandlers) {
+  const files = pictureFiles(profile);
+  tidyPictures({ files, settings }).catch((error: unknown) => {
+    console.warn('Could not tidy the profile pictures', error);
+  });
+  const pickFile = () => pickOpenFile('picture');
+  const pictures = profileHandlers({ files, settings, pickFile, readFile: readBounded });
+  return { settings, openLogs, setChrome, appearance, profile: pictures };
+}
+
 async function start(): Promise<void> {
   // Native dialogs follow the system until the renderer reports its language.
   let locale: Locale = systemLocale(app.getPreferredSystemLanguages());
@@ -95,7 +113,7 @@ async function start(): Promise<void> {
   });
   const links = externalLinks(() => locale);
   const presence = () => idle.status;
-  const window = { settings, openLogs, setChrome, appearance: appearance.handlers };
+  const window = windowServices(profile, settings, appearance.handlers);
   registerIpc(
     { identity, servers, setLocale, links, presence, notifications, ...window },
     rendererOrigin,

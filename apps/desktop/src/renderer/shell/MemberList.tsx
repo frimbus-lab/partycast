@@ -72,7 +72,7 @@ function MemberItem({ member, mark }: { member: Member; mark: MemberMark }) {
   const { t, formatDate } = useI18n();
   return (
     <li className="member" title={t('shell.memberSince', { date: formatDate(member.joinedAt) })}>
-      <Avatar name={member.nickname} presence={mark.presence} />
+      <Avatar name={member.nickname} presence={mark.presence} picture={member.avatar} />
       <span className="member__name">
         {mark.me ? t('shell.you', { name: member.nickname }) : member.nickname}
       </span>

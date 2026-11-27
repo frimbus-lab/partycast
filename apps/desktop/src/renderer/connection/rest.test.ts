@@ -177,6 +177,100 @@ describe('RestClient behind a proxy, and with a deadline', () => {
   });
 });
 
+describe('RestClient with binary bodies', () => {
+  const binary = (status: number, blob: Blob): HttpResponse => ({
+    ...response(status),
+    blob: () => Promise.resolve(blob),
+  });
+
+  it('uploads a blob with its own type and decodes the JSON answer', async () => {
+    const png = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const { client, requests } = setup([response(201, { avatar: 'a' })]);
+    expect(await client.upload('/avatars', png)).toEqual({ ok: true, value: { avatar: 'a' } });
+    expect(requests[0]?.[1]).toEqual({
+      method: 'POST',
+      headers: { authorization: 'Bearer token-0', 'content-type': 'image/png' },
+      body: png,
+    });
+  });
+
+  it('labels an untyped blob as plain bytes', async () => {
+    const { client, requests } = setup([response(201, {})]);
+    await client.upload('/avatars', new Blob(['x']));
+    expect(requests[0]?.[1].headers['content-type']).toBe('application/octet-stream');
+  });
+
+  it('reads a binary answer within its size limit', async () => {
+    const blob = new Blob([new Uint8Array(8)], { type: 'image/png' });
+    expect(await setup([binary(200, blob)]).client.getBlob('/avatars/x', 8, 1_000)).toEqual({
+      ok: true,
+      value: blob,
+    });
+    expect(await setup([binary(200, blob)]).client.getBlob('/avatars/x', 7, 1_000)).toEqual({
+      ok: false,
+      reason: 'unexpected',
+    });
+  });
+
+  /** A 200 whose body arrives in `chunks`, with `headers`; records whether it was cancelled. */
+  function streamed(chunks: number[], headers: Record<string, string> = {}) {
+    const state = { cancelled: false };
+    const sizes = [...chunks];
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const size = sizes.shift();
+        if (size === undefined) {
+          controller.close();
+        } else {
+          controller.enqueue(new Uint8Array(size));
+        }
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    });
+    return { answer: { ...response(200, '', headers), body }, state };
+  }
+
+  it('reads a streamed body within the limit, typed as the server says, before a deadline', async () => {
+    const { answer } = streamed([3, 4], { 'content-type': 'image/png' });
+    const { client, requests } = setup([answer]);
+    const result = await client.getBlob('/avatars/x', 8, 1_000);
+    expect(result.ok && [result.value.size, result.value.type]).toEqual([7, 'image/png']);
+    expect(requests[0]?.[1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('stops reading as soon as a body is known to be too large', async () => {
+    const declared = streamed([4], { 'content-length': '9' });
+    expect(await setup([declared.answer]).client.getBlob('/x', 8, 1_000)).toEqual({
+      ok: false,
+      reason: 'unexpected',
+    });
+    expect(declared.state.cancelled).toBe(true);
+    const endless = streamed([4, 4, 4, 4, 4]);
+    expect(await setup([endless.answer]).client.getBlob('/x', 8, 1_000)).toMatchObject({
+      reason: 'unexpected',
+    });
+    expect(endless.state.cancelled).toBe(true);
+  });
+
+  it('reads an error answer as its error code, and a lost body as unreachable', async () => {
+    const missing = response(404, build('ApiError', { error: 'not_found' }));
+    expect(await setup([missing]).client.getBlob('/avatars/x', 8, 1_000)).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
+    expect(await setup([response(200, '')]).client.getBlob('/x', 8, 1_000)).toMatchObject({
+      reason: 'unexpected',
+    });
+    const lost = { ...response(200), blob: () => Promise.reject(new TypeError('aborted')) };
+    expect(await setup([lost]).client.getBlob('/x', 8, 1_000)).toEqual({
+      ok: false,
+      reason: 'unreachable',
+    });
+  });
+});
+
 describe('retryAfterMs', () => {
   test.prop([fc.integer({ min: 0, max: 999_999 })])('reads whole seconds', (seconds) => {
     expect(retryAfterMs(` ${seconds} `)).toBe(seconds * 1000);

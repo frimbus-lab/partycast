@@ -9,6 +9,7 @@ import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
 import { originOf } from './policy';
+import type { ProfileHandlers } from './profile/handlers';
 import type { ServerHandlers } from './servers/handlers';
 import type { SettingsStore } from './settings/store';
 
@@ -29,6 +30,7 @@ export interface IpcServices {
   /** Recolours the window showing `sender` with checked colours. */
   readonly setChrome: (sender: WebContents, chrome: WindowChrome) => void;
   readonly appearance: AppearanceHandlers;
+  readonly profile: ProfileHandlers;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -46,6 +48,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerNotificationIpc(handle, services.notifications);
   registerSettingsIpc(handle, services);
   registerAppearanceIpc(handle, services.appearance);
+  registerProfileIpc(handle, services.profile);
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
 }
@@ -122,6 +125,14 @@ function registerAppearanceIpc(handle: Handle, appearance: AppearanceHandlers): 
   handle(IpcChannel.fontsList, () => appearance.fonts());
   handle(IpcChannel.fontsImport, () => appearance.importFont());
   handle(IpcChannel.fontsRemove, (id) => appearance.removeFont(id));
+}
+
+/** The default picture; files come from native dialogs and pictures are checked. */
+function registerProfileIpc(handle: Handle, profile: ProfileHandlers): void {
+  handle(IpcChannel.profilePickPicture, () => profile.pickPicture());
+  handle(IpcChannel.profileSetPicture, (png) => profile.setPicture(png));
+  handle(IpcChannel.profileRemovePicture, () => profile.removePicture());
+  handle(IpcChannel.profilePicture, () => profile.picture());
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

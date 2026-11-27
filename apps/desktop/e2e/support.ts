@@ -85,3 +85,16 @@ export function probeSocket(page: Page, url: string) {
     url,
   );
 }
+
+/** Answers the next open-file dialogs with `path`, as if the person picked that file. */
+export function pickFile(app: ElectronApplication, path: string): Promise<void> {
+  return app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [path],
+    })) as typeof dialog.showOpenDialog;
+  }, path);
+}
+
+/** A picture made for the tests (`e2e/fixtures/pictures`). */
+export const picturePath = (name: string) => join(import.meta.dirname, 'fixtures/pictures', name);

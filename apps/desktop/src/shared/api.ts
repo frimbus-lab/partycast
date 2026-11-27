@@ -9,6 +9,7 @@ import type {
   NotificationTarget,
   SettingsChange,
 } from './notifications';
+import type { PicturePick } from './profile';
 import type {
   InvitationPreview,
   Result,
@@ -83,6 +84,19 @@ export interface DesktopApi {
     import(): Promise<FontImport>;
     remove(id: string): Promise<boolean>;
     onChange(listener: () => void): () => void;
+  };
+  /**
+   * The default profile picture (ADR 0011): the main process asks for the file and
+   * checks its header, the renderer crops it, and the main process keeps the result.
+   */
+  readonly profile: {
+    /** Asks for a picture file; resolves with its bytes for the renderer to crop. */
+    pickPicture(): Promise<PicturePick>;
+    /** Keeps a cropped 512-pixel PNG as the default picture; rejects anything else. */
+    setPicture(png: Uint8Array): Promise<Settings>;
+    removePicture(): Promise<Settings>;
+    /** The default picture's PNG, or `null`. */
+    picture(): Promise<Uint8Array | null>;
   };
   /** The window this page is in. */
   readonly window: {
@@ -167,6 +181,10 @@ export const IpcChannel = {
   /** Main to renderer: the settings changed; carries them all. */
   settingsChanged: 'settings:changed',
   windowSetChrome: 'window:set-chrome',
+  profilePickPicture: 'profile:pick-picture',
+  profileSetPicture: 'profile:set-picture',
+  profileRemovePicture: 'profile:remove-picture',
+  profilePicture: 'profile:picture',
   themesList: 'themes:list',
   themesImport: 'themes:import',
   themesExport: 'themes:export',

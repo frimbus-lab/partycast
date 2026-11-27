@@ -23,10 +23,12 @@ import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
 import { ServerConnections } from '../store/server-connections';
 import { useVoiceFollowsServers } from '../voice/hooks';
-import { ORIGIN, renderWith, testServices } from './render';
+import { ORIGIN, profileServices, renderWith, type TestServices, testServices } from './render';
 import type { FakeSocket } from './sockets';
 
-export const ME = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
+const { avatar: _, ...ana } = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
+/** The signed-in member of most tests: Ana, an owner, without a picture. */
+export const ME: Member = ana;
 
 export interface ChatFixture {
   /** The signed-in member, `ME` unless a test needs another role. */
@@ -47,6 +49,8 @@ export interface ChatFixture {
 }
 
 export interface Request {
+  /** The server asked, such as `https://amigos.example.com`. */
+  readonly origin: string;
   readonly method: string;
   readonly path: string;
   readonly query: URLSearchParams;
@@ -70,10 +74,11 @@ export function fakeApi(fixture: Fixture, initial?: Override) {
     const parsed = new URL(url);
     const path = parsed.pathname.replace('/api/v1', '');
     const request = {
+      origin: parsed.origin,
       method: init.method,
       path,
       query: parsed.searchParams,
-      body: init.body === undefined ? undefined : JSON.parse(init.body),
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body,
     };
     requests.push(request);
     const answer = override?.(request) ?? route(fixture, request);
@@ -93,6 +98,8 @@ function respond({ status, body }: Answer): HttpResponse {
     status,
     headers: { get: () => null },
     text: () => Promise.resolve(body === undefined ? '' : JSON.stringify(body)),
+    // A `Blob` answer is binary, such as a picture.
+    blob: () => Promise.resolve(body instanceof Blob ? body : new Blob([JSON.stringify(body)])),
   };
 }
 
@@ -160,7 +167,8 @@ export async function connectChat(fixture: ChatFixture = {}) {
     probe: base.bridge.servers.probe,
     network: base.network,
   };
-  const services = { ...base, connections: new ServerConnections(ports) };
+  const connections = new ServerConnections(ports);
+  const services = { ...base, connections, ...profileServices(connections, base.settings, base) };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
   const member = fixture.me ?? ME;
   const session = { server, token: 't', expiresAt: 2 ** 40, member, media: fixture.media ?? [] };
@@ -178,7 +186,6 @@ export async function connectChat(fixture: ChatFixture = {}) {
   return { ...view, services, connection, socket, api, push: pusher(socket) };
 }
 
-/** The server accepts the connection and sends `ready`. */
 /** Answers the client's latest ping, as partycast-server does (realtime.md §5). */
 export function answerPing(socket: FakeSocket): void {
   const ping = socket.sent.findLast((frame) => frame.type === 'ping');
@@ -187,7 +194,8 @@ export function answerPing(socket: FakeSocket): void {
   }
 }
 
-async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSocket> {
+/** The server accepts `socket` and sends `ready`, as the fixture's member. */
+export async function accept(socket: FakeSocket, fixture: ChatFixture): Promise<FakeSocket> {
   const ready: ServerFrame = {
     type: 'ready',
     member: fixture.me ?? ME,
@@ -298,4 +306,19 @@ export function scrollList(scrollTop: number): void {
       list.dispatchEvent(new Event('scroll'));
     });
   }
+}
+
+/** Joins a second server at `origin` as `me`, served by the same fake API, and connects it. */
+export async function connectAnother(services: TestServices, origin: string, me: Member) {
+  const server = { origin, fingerprint: 'pc1-y', name: 'Outro', addedAt: 0 };
+  const connection = services.connections.add({
+    server,
+    token: 't2',
+    expiresAt: 2 ** 40,
+    member: me,
+    media: [],
+  });
+  await settle();
+  await accept(services.sockets.last, { me });
+  return connection;
 }

@@ -60,7 +60,11 @@ function MemberRow({ server, member }: TabProps & { member: Member }) {
   return (
     <li className="admin-list__item">
       <div className="admin-list__row">
-        <Avatar name={member.nickname} presence={presenceOf(state, member.id)} />
+        <Avatar
+          name={member.nickname}
+          presence={presenceOf(state, member.id)}
+          picture={member.avatar}
+        />
         <span className="admin-list__name">
           {me ? t('shell.you', { name: member.nickname }) : member.nickname}
         </span>

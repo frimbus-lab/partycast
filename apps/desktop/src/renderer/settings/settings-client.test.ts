@@ -51,7 +51,7 @@ describe('SettingsClient.changeFrom', () => {
     const client = new SettingsClient(bridge.settings);
     const first = client.changeFrom(() => ({ locale: 'pt-BR' }));
     const second = client.changeFrom((current) => ({
-      profile: { nickname: current.locale === 'pt-BR' ? 'Ana' : 'Wrong' },
+      profile: { ...current.profile, nickname: current.locale === 'pt-BR' ? 'Ana' : 'Wrong' },
     }));
     await Promise.all([first, second]);
     expect(client.get()).toMatchObject({ locale: 'pt-BR', profile: { nickname: 'Ana' } });

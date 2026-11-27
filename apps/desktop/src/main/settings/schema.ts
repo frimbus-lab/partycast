@@ -13,6 +13,7 @@ import {
 } from '../../shared/devices';
 import { LOCALES } from '../../shared/locale';
 import { checkNickname, MAX_NICKNAME_LENGTH } from '../../shared/nickname';
+import { isDigest } from '../../shared/profile';
 import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE,
@@ -20,9 +21,12 @@ import {
   DEFAULT_VOICE,
   type FontChoice,
   isBindableKey,
+  MAX_PROFILE_SERVERS,
   MAX_VOLUME,
   MAX_VOLUMES,
   MIN_VOLUME,
+  type ProfileSettings,
+  type ServerProfile,
   type Settings,
   type SettingsUpdate,
   TEXT_SIZES,
@@ -39,7 +43,36 @@ const nickname = z
   }, 'not a normalized nickname');
 
 const locale = z.union([z.literal('system'), z.enum(LOCALES)]);
-const profile = z.strictObject({ nickname });
+const digest = z.string().refine(isDigest, 'not a digest');
+const origin = z
+  .string()
+  .max(2048)
+  .regex(/^https?:\/\/[^/]+$/);
+const sent = z.strictObject({ nickname, picture: digest.nullable() });
+const serverProfile = z.discriminatedUnion('follows', [
+  z.strictObject({ follows: z.literal(false) }),
+  z.strictObject({ follows: z.literal(true), sent: sent.nullable() }),
+]);
+const servers = (entry: z.ZodType<ServerProfile>) =>
+  z.record(origin, entry).refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS);
+const profile: z.ZodType<ProfileSettings> = z.strictObject({
+  nickname,
+  picture: digest.nullable(),
+  servers: servers(serverProfile),
+});
+
+/**
+ * Stored profile, each field replaced by its default when it does not fit. A server
+ * whose entry does not fit keeps its own profile: damaged settings never make a server
+ * follow the default (profiles.md §4).
+ */
+const storedProfile = z
+  .object({
+    nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname),
+    picture: digest.nullable().catch(null),
+    servers: servers(serverProfile.catch({ follows: false })).catch({}),
+  })
+  .catch({ ...DEFAULT_SETTINGS.profile }) as unknown as z.ZodType<ProfileSettings>;
 
 /** A theme id; whether such a theme exists is the renderer's to check, falling back. */
 const themeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/);
@@ -133,9 +166,7 @@ export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
 export const storedSchema: z.ZodType<Settings> = z.object({
   locale: locale.catch(DEFAULT_SETTINGS.locale),
   appearance: storedAppearance,
-  profile: z
-    .object({ nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname) })
-    .catch(DEFAULT_SETTINGS.profile),
+  profile: storedProfile,
   devices: storedDevices,
   voice: storedVoice,
 });

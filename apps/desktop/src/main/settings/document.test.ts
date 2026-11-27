@@ -52,6 +52,26 @@ describe('settings.json', () => {
     });
   });
 
+  it('never makes a server follow the default profile because the file is damaged', () => {
+    const read = (servers: unknown) =>
+      readDocument(JSON.stringify({ version: SETTINGS_VERSION, profile: { servers } })).settings
+        .profile.servers;
+    const sent = { nickname: '', picture: null };
+    expect(
+      read({
+        'https://a.example': { follows: true, sent },
+        'https://b.example': { follows: 'yes' },
+        'https://c.example': { follows: true, sent: { nickname: 7 } },
+      }),
+    ).toEqual({
+      'https://a.example': { follows: true, sent },
+      'https://b.example': { follows: false },
+      'https://c.example': { follows: false },
+    });
+    expect(read({ 'not an origin': { follows: true, sent: null } })).toEqual({});
+    expect(read([])).toEqual({});
+  });
+
   it('rewrites a valid file that this version would write differently', () => {
     const text = JSON.stringify({ version: SETTINGS_VERSION, ...DEFAULT_SETTINGS });
     expect(readDocument(text)).toEqual({ settings: DEFAULT_SETTINGS, state: 'rewrite' });
@@ -119,7 +139,7 @@ describe('migrations', () => {
       settings: {
         locale: 'en',
         appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
-        profile: { nickname: 'Ana' },
+        profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
         devices: DEFAULT_DEVICES,
         voice: DEFAULT_VOICE,
       },
@@ -136,7 +156,7 @@ describe('migrations', () => {
     expect(upgrade({ locale: 'pt-BR', theme: 'light' }, 0)).toEqual({
       locale: 'pt-BR',
       appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
-      profile: { nickname: '' },
+      profile: DEFAULT_SETTINGS.profile,
       devices: DEFAULT_DEVICES,
       voice: DEFAULT_VOICE,
     });

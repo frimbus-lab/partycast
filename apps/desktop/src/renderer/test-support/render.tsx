@@ -15,6 +15,8 @@ import { I18nContext } from '../i18n/context';
 import { createTranslator, type Locale } from '../i18n/translate';
 import { Navigation } from '../navigation/navigation';
 import { NotificationSettingsClient } from '../notifications/settings-client';
+import { PictureCache } from '../profile/pictures';
+import { ProfileSync } from '../profile/sync';
 import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
 import { VoiceSession } from '../voice/voice-session';
@@ -66,13 +68,17 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
   const settings = new SettingsClient(bridge.settings);
   const media = new FakeMedia();
   const rooms = new FakeRooms();
+  const connections = new ServerConnections(ports);
   return {
     bridge,
     sockets,
     clock,
     network,
     rooms,
-    connections: new ServerConnections(ports),
+    connections,
+    ...profileServices(connections, settings, { bridge, clock }),
+    // A test's crop keeps the bytes: what they hold is the test's to choose.
+    crop: vi.fn((bytes: Uint8Array) => Promise.resolve(bytes)),
     settings,
     appearance: new AppearanceClient(bridge, { themes: BUILT_IN_SUMMARIES, fonts: [] }),
     media,
@@ -84,6 +90,29 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     notificationSettings: new NotificationSettingsClient(bridge.notifications),
     highlighting: inProcessHighlighting(),
     systemLanguages: [locale],
+  };
+}
+
+/** Object URLs a test can see: `blob:picture`, and which were revoked. */
+export const testUrls = () => ({
+  create: () => 'blob:picture',
+  revoke: () => undefined,
+});
+
+/** The picture cache and profile sync over `connections`, as main.tsx builds them. */
+export function profileServices(
+  connections: ServerConnections,
+  settings: SettingsClient,
+  { bridge, clock }: { bridge: FakeBridge; clock: FakeClock },
+) {
+  return {
+    pictures: new PictureCache(connections, testUrls()),
+    profileSync: new ProfileSync({
+      connections,
+      settings,
+      clock,
+      picture: () => bridge.profile.picture(),
+    }),
   };
 }
 

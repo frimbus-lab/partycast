@@ -9,6 +9,7 @@ import { useState, useSyncExternalStore } from 'react';
 import {
   type Administration,
   channelAdminEntries,
+  profileEntries,
   serverAdminEntries,
 } from '../admin/menu-entries';
 import { useServices } from '../app/services';
@@ -142,6 +143,7 @@ function useServerMenu(connection: ServerConnection, admin: Administration) {
   const options = open && {
     label: t('notifications.serverMenu'),
     entries: [
+      ...profileEntries(t, admin),
       ...serverAdminEntries(t, admin),
       ...notificationEntries(context, { origin: connection.server.origin }),
     ],

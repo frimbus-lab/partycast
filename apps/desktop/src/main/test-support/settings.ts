@@ -8,6 +8,7 @@ import { checkNickname } from '../../shared/nickname';
 import {
   type AppearanceSettings,
   MAX_VOLUME,
+  type ServerProfile,
   type Settings,
   TEXT_SIZES,
   type VoiceSettings,
@@ -63,10 +64,30 @@ export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
   ),
 });
 
+const sentProfile = fc.record({
+  nickname: storedNickname,
+  picture: fc.option(fc.stringMatching(/^[0-9a-f]{64}$/), { nil: null }),
+});
+
+const serverProfile: fc.Arbitrary<ServerProfile> = fc.oneof(
+  fc.constant({ follows: false } as const),
+  fc.record({ follows: fc.constant(true as const), sent: fc.option(sentProfile, { nil: null }) }),
+);
+
+const origin = fc.constantFrom(
+  'https://amigos.example',
+  'https://b.example:8443',
+  'http://localhost:8480',
+);
+
 export const settings: fc.Arbitrary<Settings> = fc.record({
   locale: fc.constantFrom('system' as const, ...LOCALES),
   appearance,
-  profile: fc.record({ nickname: storedNickname }),
+  profile: fc.record({
+    nickname: storedNickname,
+    picture: fc.option(fc.stringMatching(/^[0-9a-f]{64}$/), { nil: null }),
+    servers: fc.dictionary(origin, serverProfile, { maxKeys: 3 }),
+  }),
   devices: fc.record({ microphone: device, speaker: device, camera: device }),
   voice,
 });

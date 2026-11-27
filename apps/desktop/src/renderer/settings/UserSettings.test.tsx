@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { MUTE_FOREVER } from '../../shared/notifications';
 import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
@@ -30,6 +30,24 @@ async function openSettings(locale: Locale = 'en') {
 }
 
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+/**
+ * Gives the test `URL.createObjectURL`, which jsdom lacks, until the test ends; returns
+ * the spy that revokes them.
+ */
+function stubObjectUrls() {
+  const revoke = vi.fn();
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: () => 'blob:default',
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: revoke, configurable: true });
+  onTestFinished(() => {
+    Reflect.deleteProperty(URL, 'createObjectURL');
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  });
+  return revoke;
+}
 
 describe('the User Settings', () => {
   it('open on My Profile with focus on its tab, and Escape returns focus to the gear', async () => {
@@ -93,7 +111,9 @@ describe('My Profile', () => {
     fireEvent.change(screen.getByLabelText('Default nickname'), { target: { value: '  Ana  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeDefined();
-    expect(bridge.settings.change).toHaveBeenCalledWith({ profile: { nickname: 'Ana' } });
+    expect(bridge.settings.change).toHaveBeenCalledWith({
+      profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
+    });
     expect((screen.getByLabelText('Default nickname') as HTMLInputElement).value).toBe('Ana');
     expect(document.querySelector('.profile-settings__initials')?.textContent).toBe('A');
   });
@@ -110,7 +130,7 @@ describe('My Profile', () => {
     fireEvent.change(field, { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(bridge.settings.change).toHaveBeenCalledWith({ profile: { nickname: '' } }),
+      expect(bridge.settings.change).toHaveBeenCalledWith({ profile: DEFAULT_SETTINGS.profile }),
     );
   });
 
@@ -125,10 +145,44 @@ describe('My Profile', () => {
     );
   });
 
-  it('keeps a place for the picture, without offering one yet', async () => {
-    await openSettings();
-    expect(screen.getByText(/Profile pictures arrive in a later version/)).toBeDefined();
-    expect(screen.queryByRole('button', { name: /picture/i })).toBeNull();
+  it('sets the default picture from a file, cropped, and removes it', async () => {
+    const revoke = stubObjectUrls();
+    const { bridge, services } = await openSettings();
+    // As main.tsx does: the picture changes arrive from the main process.
+    await act(() => services.settings.load());
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    bridge.profile.pickPicture.mockResolvedValue({ ok: true, bytes: png, type: 'image/png' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
+    const preview = await screen.findByRole('img', { name: 'Profile picture' });
+    expect(preview.getAttribute('src')).toBe('blob:default');
+    expect(services.crop).toHaveBeenCalledWith(png, 'image/png');
+    expect(bridge.profile.setPicture).toHaveBeenCalledWith(png);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove picture' }));
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Profile picture' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull();
+    expect(revoke).toHaveBeenCalledWith('blob:default');
+  });
+
+  it('says a picture is too large when the crop finds it so', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { bridge, services } = await openSettings();
+    bridge.profile.pickPicture.mockResolvedValue({ ok: true, bytes: new Uint8Array(1), type: 'x' });
+    vi.mocked(services.crop).mockRejectedValue(new RangeError('The picture is too large'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^That picture is too large/);
+  });
+
+  it('says why a picture file was not used', async () => {
+    const { bridge } = await openSettings();
+    bridge.profile.pickPicture.mockResolvedValue({ ok: false, problem: 'notPicture' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'That file is not a PNG, JPEG or WebP picture.',
+    );
+    bridge.profile.pickPicture.mockResolvedValue({ ok: false, problem: 'cancelled' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(bridge.profile.setPicture).not.toHaveBeenCalled();
   });
 });
 
@@ -225,7 +279,10 @@ describe('Notifications', () => {
 describe('the default nickname', () => {
   it('pre-fills joining', async () => {
     const services = testServices();
-    services.bridge.changeSettings({ ...DEFAULT_SETTINGS, profile: { nickname: 'Ana' } });
+    services.bridge.changeSettings({
+      ...DEFAULT_SETTINGS,
+      profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
+    });
     await services.settings.load();
     services.bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
     render(<App services={services} />);

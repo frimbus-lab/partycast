@@ -15,10 +15,21 @@ import { FontLibrary } from './fonts/library';
 import { BASE_THEMES } from './themes/builtins';
 import { ThemeLibrary } from './themes/library';
 
-const FILTERS: Readonly<Record<'theme' | 'font', FileFilter[]>> = {
+const FILTERS: Readonly<Record<'theme' | 'font' | 'picture', FileFilter[]>> = {
   theme: [{ name: 'PartyCast theme', extensions: ['json'] }],
   font: [{ name: 'Font', extensions: ['woff2', 'ttf', 'otf'] }],
+  picture: [{ name: 'Picture', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
 };
+
+/** A file the person picks in a native dialog over the focused window, if any. */
+export async function pickOpenFile(kind: keyof typeof FILTERS): Promise<string | undefined> {
+  const options = { properties: ['openFile' as const], filters: FILTERS[kind] };
+  const parent = BrowserWindow.getFocusedWindow();
+  const result = await (parent
+    ? dialog.showOpenDialog(parent, options)
+    : dialog.showOpenDialog(options));
+  return result.canceled ? undefined : result.filePaths[0];
+}
 
 export interface Appearance {
   readonly handlers: AppearanceHandlers;
@@ -56,14 +67,7 @@ export async function startAppearance(profile: string): Promise<Appearance> {
 function fileDialogs(): Pick<AppearancePorts, 'pickFile' | 'pickSaveFile'> {
   const window = () => BrowserWindow.getFocusedWindow();
   return {
-    pickFile: async (kind) => {
-      const options = { properties: ['openFile' as const], filters: FILTERS[kind] };
-      const parent = window();
-      const result = await (parent
-        ? dialog.showOpenDialog(parent, options)
-        : dialog.showOpenDialog(options));
-      return result.canceled ? undefined : result.filePaths[0];
-    },
+    pickFile: pickOpenFile,
     pickSaveFile: async (name) => {
       const options = { defaultPath: name, filters: FILTERS.theme };
       const parent = window();

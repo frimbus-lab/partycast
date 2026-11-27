@@ -89,8 +89,17 @@ without the picture, or with a member that has none, shows initials.
 ## 4. Clients
 
 - The client stores a default nickname and a default picture, cropped to a
-  square and scaled to 512 pixels, and offers them when joining a server.
-- A server follows the default unless the person gives it its own nickname
-  or picture.
+  square and scaled to 512 pixels, and offers the nickname when joining a
+  server.
+- A server follows the default profile only when the person chooses so, or
+  when, the first time the client sees it signed in, it already shows the
+  default nickname. Every other server, servers joined before the client kept
+  a default profile included, keeps its own nickname and picture and is sent
+  nothing. A client MUST fail closed: when what was decided for a server is
+  lost or damaged, the server keeps its own profile.
+- A following server is sent each change of the default once, one change at
+  a time, and only while it still follows. A client retries `busy` and
+  `rate_limited` after a delay, and tells the person when a change could not
+  be sent.
 - Clients MUST treat pictures as untrusted: decode them only as images, and
   never render them as anything else.

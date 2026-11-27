@@ -5,6 +5,7 @@
 
 import type { Channel, Member, ReadState } from '@partycast/protocol';
 
+import { isDigest } from '../../shared/profile';
 import type { RestClient, RestResult } from '../connection/rest';
 import type { Counts, Snapshot } from './server-state';
 
@@ -24,6 +25,15 @@ export const isMember = (value: unknown): value is Member =>
   typeof value.nickname === 'string' &&
   typeof value.role === 'string' &&
   Number.isFinite(value.joinedAt);
+
+/** `member` without an `avatar` that is not a picture digest, which shows initials instead. */
+export function cleanMember(member: Member): Member {
+  if (member.avatar === undefined || isDigest(member.avatar)) {
+    return member;
+  }
+  const { avatar: _, ...rest } = member;
+  return rest;
+}
 
 export const isChannel = (value: unknown): value is Channel =>
   isRecord(value) &&

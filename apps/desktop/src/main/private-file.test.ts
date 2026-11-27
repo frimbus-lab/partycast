@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readOptionalFile, writePrivateFile } from './private-file';
+import { readOptionalBytes, readOptionalFile, writePrivateFile } from './private-file';
 
 const posix = process.platform !== 'win32';
 let dir: string;
@@ -27,6 +27,14 @@ describe('readOptionalFile', () => {
 
   it('throws other errors, such as reading a directory', async () => {
     await expect(readOptionalFile(dir)).rejects.toThrow();
+    await expect(readOptionalBytes(dir)).rejects.toThrow();
+  });
+
+  it('reads bytes too', async () => {
+    const file = join(dir, 'a.png');
+    expect(await readOptionalBytes(file)).toBeUndefined();
+    await writeFile(file, new Uint8Array([1, 2]));
+    expect(await readOptionalBytes(file)).toEqual(new Uint8Array([1, 2]));
   });
 });
 

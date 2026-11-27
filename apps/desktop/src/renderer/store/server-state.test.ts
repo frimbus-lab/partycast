@@ -68,6 +68,21 @@ describe('applyFrame', () => {
     },
   );
 
+  it('keeps a member whose picture is not a digest, showing initials instead', () => {
+    const odd = { ...build('Member', { id: 2 }), avatar: '../../etc/passwd' };
+    const fine = { ...build('Member', { id: 3 }), avatar: 'f'.repeat(64) };
+    const state = applySnapshot(initialState, {
+      members: [odd, fine],
+      channels: [],
+      readStates: [],
+    });
+    expect(state.members.get(2)).toEqual({ ...odd, avatar: undefined });
+    expect(state.members.get(2)).not.toHaveProperty('avatar');
+    expect(state.members.get(3)?.avatar).toBe('f'.repeat(64));
+    const updated = applyFrame(state, { type: 'memberUpdated', seq: 1, member: odd }, NOW);
+    expect(updated.members.get(2)).not.toHaveProperty('avatar');
+  });
+
   test.prop([ready(), eventStream, fc.integer({ min: 1, max: 6 })])(
     'marks a member online as their newest presence says',
     (hello, events, id) => {

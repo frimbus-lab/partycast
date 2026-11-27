@@ -101,6 +101,12 @@ const api: DesktopApi = {
       return () => settingsListeners.delete(listener);
     },
   },
+  profile: {
+    pickPicture: () => invoke(IpcChannel.profilePickPicture),
+    setPicture: (png) => invoke(IpcChannel.profileSetPicture, png),
+    removePicture: () => invoke(IpcChannel.profileRemovePicture),
+    picture: () => invoke(IpcChannel.profilePicture),
+  },
   themes: {
     list: () => invoke(IpcChannel.themesList),
     import: () => invoke(IpcChannel.themesImport),

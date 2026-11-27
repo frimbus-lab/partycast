@@ -32,9 +32,38 @@ export interface AppearanceSettings {
   readonly reduceMotion: 'system' | 'always';
 }
 
+/** The default profile as last sent to one server that follows it. */
+export interface SentProfile {
+  readonly nickname: string;
+  /** The default picture's digest then; `null`: none. */
+  readonly picture: string | null;
+}
+
+/**
+ * Which profile one server shows (ADR 0011): its own, or the default one, with what it
+ * was last sent of it (`null`: nothing yet, so everything is due).
+ */
+export type ServerProfile =
+  | { readonly follows: false }
+  | { readonly follows: true; readonly sent: SentProfile | null };
+
+/** Servers whose profile is decided, at most. */
+export const MAX_PROFILE_SERVERS = 500;
+
 export interface ProfileSettings {
   /** The nickname that pre-fills joining a server; empty when there is none. */
   readonly nickname: string;
+  /**
+   * The default picture: the SHA-256 of a 512-pixel PNG the main process keeps in the
+   * profile folder. `null`: none, so servers show initials.
+   */
+  readonly picture: string | null;
+  /**
+   * Each server's profile, by origin. A server not listed is undecided: the first time
+   * it is seen connected, it follows the default only if it already shows the default
+   * nickname, and keeps its own profile otherwise (profiles.md §4).
+   */
+  readonly servers: Readonly<Record<string, ServerProfile>>;
 }
 
 /** How the microphone opens in voice: whenever the person speaks, or while a key is held. */
@@ -107,7 +136,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'system',
   appearance: DEFAULT_APPEARANCE,
-  profile: { nickname: '' },
+  profile: { nickname: '', picture: null, servers: {} },
   devices: DEFAULT_DEVICES,
   voice: DEFAULT_VOICE,
 };

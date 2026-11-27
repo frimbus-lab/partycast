@@ -30,9 +30,13 @@ describe('SettingsStore', () => {
     const seen = vi.fn();
     store.subscribe(seen);
     const first = store.change({ appearance: LIGHT });
-    const second = store.change({ profile: { nickname: 'Ana' } });
+    const second = store.change({ profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' } });
     await Promise.all([first, second]);
-    const expected = { ...DEFAULT_SETTINGS, appearance: LIGHT, profile: { nickname: 'Ana' } };
+    const expected = {
+      ...DEFAULT_SETTINGS,
+      appearance: LIGHT,
+      profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
+    };
     expect(store.get()).toEqual(expected);
     expect(readDocument(state.text).settings).toEqual(expected);
     expect(seen).toHaveBeenCalledTimes(2);
@@ -59,9 +63,9 @@ describe('SettingsStore', () => {
       { devices: { microphone: { id: 'a', label: 'x\u0007' }, speaker: null, camera: null } },
     ],
     ['an explicit undefined', { locale: undefined }],
-    ['an unnormalized nickname', { profile: { nickname: ' Ana' } }],
-    ['a nickname too long', { profile: { nickname: 'a'.repeat(33) } }],
-    ['a profile with extra fields', { profile: { nickname: 'Ana', picture: 'x' } }],
+    ['an unnormalized nickname', { profile: { ...DEFAULT_SETTINGS.profile, nickname: ' Ana' } }],
+    ['a nickname too long', { profile: { ...DEFAULT_SETTINGS.profile, nickname: 'a'.repeat(33) } }],
+    ['a profile with extra fields', { profile: { ...DEFAULT_SETTINGS.profile, picture: 'x' } }],
     ['Enter as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Enter' } }],
     ['Tab as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Tab' } }],
   ])('rejects %s as a change, writing nothing', async (_, change) => {
@@ -71,10 +75,14 @@ describe('SettingsStore', () => {
     expect(storage.write).not.toHaveBeenCalled();
   });
 
-  test.prop([settings])('accepts any valid settings as a change', async (value) => {
-    const store = await SettingsStore.load(memoryStorage().storage);
-    expect(await store.change(value)).toEqual(value);
-  });
+  test.prop([settings])(
+    'accepts any valid settings as a change, but the picture',
+    async (value) => {
+      const store = await SettingsStore.load(memoryStorage().storage);
+      const kept = { ...value.profile, picture: DEFAULT_SETTINGS.profile.picture };
+      expect(await store.change(value)).toEqual({ ...value, profile: kept });
+    },
+  );
 
   it('writes nothing, and tells no one, when a change changes nothing', async () => {
     const { storage } = memoryStorage();
@@ -178,6 +186,27 @@ describe('SettingsStore', () => {
     store.subscribe(seen)();
     await store.change({ appearance: LIGHT });
     expect(seen).not.toHaveBeenCalled();
+  });
+
+  it('keeps the default picture the main process set, whatever the renderer sends', async () => {
+    const store = await SettingsStore.load(memoryStorage().storage);
+    const picture = 'c'.repeat(64);
+    await store.changeWith(({ profile }) => ({ profile: { ...profile, picture } }));
+    const renamed = { profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana', picture: null } };
+    expect((await store.change(renamed)).profile).toMatchObject({ nickname: 'Ana', picture });
+  });
+
+  it('computes a change from the settings as stored, refusing one that is not valid', async () => {
+    const store = await SettingsStore.load(memoryStorage().storage);
+    const rename = (suffix: string) =>
+      store.changeWith((current) => ({
+        profile: { ...current.profile, nickname: `${current.profile.nickname}${suffix}` },
+      }));
+    await Promise.all([rename('An'), rename('a')]);
+    expect(store.get().profile.nickname).toBe('Ana');
+    const invalid = { profile: { nickname: '\u200b' } } as never;
+    await expect(store.changeWith(() => invalid)).rejects.toThrow(TypeError);
+    expect(store.get().profile.nickname).toBe('Ana');
   });
 
   test.prop([fc.jsonValue()])('never accepts a change that is not valid', async (change) => {

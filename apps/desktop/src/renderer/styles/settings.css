@@ -215,6 +215,7 @@
   background: var(--color-raised);
   font-size: var(--text-xl);
   font-weight: 800;
+  object-fit: cover;
 }
 
 /* Appearance */

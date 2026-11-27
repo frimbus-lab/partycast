@@ -142,7 +142,7 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     version: SETTINGS_VERSION,
     locale: 'pt-BR',
     appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
-    profile: { nickname: 'Ana' },
+    profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
     devices: DEFAULT_SETTINGS.devices,
     voice: DEFAULT_SETTINGS.voice,
   });

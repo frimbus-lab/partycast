@@ -23,6 +23,7 @@ type Notifications = DesktopApi['notifications'];
 type SettingsPort = DesktopApi['settings'];
 type WindowPort = DesktopApi['window'];
 type ThemesPort = DesktopApi['themes'];
+type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
@@ -46,6 +47,7 @@ export interface FakeBridge extends DesktopApi {
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
+  readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
   readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
   /** Delivers an invitation to the `onInvitation` listeners, as the preload does. */
   deliver(link: string): void;
@@ -79,6 +81,7 @@ export function fakeBridge(): FakeBridge {
     },
     settings: settings.port,
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
+    profile: fakeProfile(settings),
     themes: {
       list: vi.fn<ThemesPort['list']>(() => Promise.resolve(BUILT_IN_SUMMARIES)),
       import: vi.fn<ThemesPort['import']>(() => Promise.resolve({ ok: false, cancelled: true })),
@@ -137,6 +140,26 @@ function fakeSettings() {
       }),
     },
     change,
+    current: () => settings,
+  };
+}
+
+/** The profile port: a kept picture is any PNG, its digest a fixed one, as a test needs. */
+function fakeProfile(settings: ReturnType<typeof fakeSettings>) {
+  let picture: Uint8Array | null = null;
+  const setPicture = (png: Uint8Array | null) => {
+    picture = png;
+    const profile = { ...settings.current().profile, picture: png ? 'd'.repeat(64) : null };
+    settings.change({ ...settings.current(), profile });
+    return Promise.resolve(settings.current());
+  };
+  return {
+    pickPicture: vi.fn<ProfilePort['pickPicture']>(() =>
+      Promise.resolve({ ok: false, problem: 'cancelled' }),
+    ),
+    setPicture: vi.fn<ProfilePort['setPicture']>((png) => setPicture(png)),
+    removePicture: vi.fn<ProfilePort['removePicture']>(() => setPicture(null)),
+    picture: vi.fn<ProfilePort['picture']>(() => Promise.resolve(picture)),
   };
 }
 

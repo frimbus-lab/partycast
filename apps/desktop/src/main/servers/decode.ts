@@ -3,7 +3,7 @@
 // servers that add fields keep working (docs/spec/discovery.md, compatibility rules).
 
 import type { Challenge, MediaFeature, Member, ProtocolRange, Role } from '@partycast/protocol';
-
+import { isDigest } from '../../shared/profile';
 import { isLoopbackHost } from './invitation';
 
 export { decodeErrorCode } from '../../shared/error-code';
@@ -136,6 +136,6 @@ function decodeMember(value: unknown): Member | undefined {
   }
   const known = Object.hasOwn(ROLES, role) ? (role as Role) : 'member';
   // A picture is a SHA-256 digest (profiles.md); anything else is dropped, not trusted.
-  const picture = typeof avatar === 'string' && /^[0-9a-f]{64}$/.test(avatar) ? { avatar } : {};
+  const picture = isDigest(avatar) ? { avatar } : {};
   return { id, nickname, role: known, joinedAt, ...picture };
 }

@@ -2,7 +2,7 @@
 // a time, in order, each validated and written before it takes effect, and tells every
 // subscriber (each window) the settings after each change.
 
-import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
+import { DEFAULT_SETTINGS, type Settings, type SettingsUpdate } from '../../shared/settings';
 import { readDocument, serializeDocument, upgrade } from './document';
 import { changeSchema } from './schema';
 
@@ -60,13 +60,39 @@ export class SettingsStore {
     return () => this.listeners.delete(listener);
   }
 
-  /** Applies a change once it is stored; rejects with a TypeError if it is not valid. */
+  /**
+   * Applies a change from the renderer once it is stored; rejects with a TypeError if it
+   * is not valid. The default picture is the main process's to set (ADR 0011), so the
+   * stored one is kept whatever the change says.
+   */
   change(change: unknown): Promise<Settings> {
     const parsed = changeSchema.safeParse(change);
     if (!parsed.success) {
       return Promise.reject(new TypeError('Invalid settings change'));
     }
-    return this.enqueue(() => ({ ...this.settings, ...parsed.data }));
+    return this.enqueue(() => {
+      const { profile } = parsed.data;
+      const kept = profile && { profile: { ...profile, picture: this.settings.profile.picture } };
+      return { ...this.settings, ...parsed.data, ...kept };
+    });
+  }
+
+  /**
+   * Applies the change `update` computes from the settings as they are when its turn
+   * comes, so it builds on every change before it; for the main process's own changes,
+   * which may do their own work, such as writing a file, in that turn. Throws a
+   * TypeError, and stores nothing, if the change is not valid.
+   */
+  changeWith(
+    update: (current: Settings) => SettingsUpdate | Promise<SettingsUpdate>,
+  ): Promise<Settings> {
+    return this.enqueue(async () => {
+      const parsed = changeSchema.safeParse(await update(this.settings));
+      if (!parsed.success) {
+        throw new TypeError('Invalid settings change');
+      }
+      return { ...this.settings, ...parsed.data };
+    });
   }
 
   /**
@@ -82,9 +108,9 @@ export class SettingsStore {
     return this.enqueue(() => (this.fresh ? upgrade(document, 0) : this.settings));
   }
 
-  private enqueue(next: () => Settings): Promise<Settings> {
+  private enqueue(next: () => Settings | Promise<Settings>): Promise<Settings> {
     const run = this.queue.then(async () => {
-      const settings = next();
+      const settings = await next();
       // Nothing to store when nothing changed, such as the same value set twice.
       if (serializeDocument(settings) !== serializeDocument(this.settings)) {
         if (this.persist) {

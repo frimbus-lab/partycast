@@ -12,6 +12,8 @@ import type { MediaPort } from '../devices/media';
 import type { Highlighting } from '../markdown/useHighlight';
 import type { Navigation } from '../navigation/navigation';
 import type { NotificationSettingsClient } from '../notifications/settings-client';
+import type { PictureCache } from '../profile/pictures';
+import type { ProfileSync } from '../profile/sync';
 import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnections } from '../store/server-connections';
 import type { VoiceSession } from '../voice/voice-session';
@@ -22,6 +24,12 @@ export interface Services {
   readonly connections: ServerConnections;
   /** This device's settings, stored by the main process. */
   readonly settings: SettingsClient;
+  /** Members' pictures, fetched from their servers once each. */
+  readonly pictures: PictureCache;
+  /** Sends the default profile to the servers that follow it. */
+  readonly profileSync: ProfileSync;
+  /** Crops a picked picture into the 512-pixel PNG profiles keep. */
+  readonly crop: (bytes: Uint8Array, type: string) => Promise<Uint8Array>;
   /** The themes and custom fonts this device has. */
   readonly appearance: AppearanceClient;
   /** The system's microphones, speakers and cameras. */

@@ -37,8 +37,12 @@ export interface RequestOptions {
 interface Call extends RequestOptions {
   readonly method: string;
   readonly path: string;
+  /** Sent as JSON, unless it is a `Blob`, which is sent as it is. */
   readonly body: unknown;
 }
+
+/** Reads a successful response; failures are decoded the same for every call. */
+type Decoder<T> = (response: HttpResponse) => Promise<RestResult<T>>;
 
 type Attempt =
   | { readonly ok: true; readonly response: HttpResponse }
@@ -51,13 +55,31 @@ export class RestClient {
     return this.request<T>('GET', path);
   }
 
-  async request<T>(
+  request<T>(
     method: string,
     path: string,
     body?: unknown,
     options: RequestOptions = {},
   ): Promise<RestResult<T>> {
-    const call: Call = { method, path, body, ...options };
+    return this.call({ method, path, body, ...options }, decode<T>);
+  }
+
+  /** Sends raw bytes, such as a picture for `POST /avatars`. */
+  upload<T>(path: string, bytes: Blob, options: RequestOptions = {}): Promise<RestResult<T>> {
+    return this.call({ method: 'POST', path, body: bytes, ...options }, decode<T>);
+  }
+
+  /**
+   * Reads a binary resource, such as a picture, of at most `maxBytes`, within
+   * `timeoutMs`. A larger one is refused as soon as it is known to be larger.
+   */
+  getBlob(path: string, maxBytes: number, timeoutMs: number): Promise<RestResult<Blob>> {
+    return this.call({ method: 'GET', path, body: undefined, timeoutMs }, (response) =>
+      decodeBlob(response, maxBytes),
+    );
+  }
+
+  private async call<T>(call: Call, decoder: Decoder<T>): Promise<RestResult<T>> {
     let token = await this.options.session.token();
     let refreshed = false;
     for (let waits = 0; ; ) {
@@ -78,20 +100,23 @@ export class RestClient {
         }
         waits += 1;
       } else {
-        return decode<T>(response);
+        return decoder(response);
       }
     }
   }
 
   private async send({ method, path, body, timeoutMs }: Call, token: string): Promise<Attempt> {
     const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+    const binary = body instanceof Blob;
     if (body !== undefined) {
-      headers['content-type'] = 'application/json';
+      headers['content-type'] = binary
+        ? body.type || 'application/octet-stream'
+        : 'application/json';
     }
     const init = {
       method,
       headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: binary ? body : JSON.stringify(body) }),
       ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs) }),
     };
     try {
@@ -137,4 +162,45 @@ async function decode<T>(response: HttpResponse): Promise<RestResult<T>> {
     return { ok: true, value: body as T };
   }
   return { ok: false, reason: decodeErrorCode(body) ?? unanswered };
+}
+
+/** A successful binary response within `maxBytes`, or the failure the body says. */
+async function decodeBlob(response: HttpResponse, maxBytes: number): Promise<RestResult<Blob>> {
+  if (response.status < 200 || response.status >= 300) {
+    return decode<Blob>(response).then((result) =>
+      result.ok ? { ok: false, reason: 'unexpected' } : result,
+    );
+  }
+  const declared = Number(response.headers.get('content-length') ?? Number.NaN);
+  if (declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    return { ok: false, reason: 'unexpected' };
+  }
+  try {
+    const blob = await readBlob(response, maxBytes);
+    return blob ? { ok: true, value: blob } : { ok: false, reason: 'unexpected' };
+  } catch {
+    return { ok: false, reason: 'unreachable' };
+  }
+}
+
+/** The body, or `undefined` as soon as it is longer than `maxBytes`. */
+async function readBlob(response: HttpResponse, maxBytes: number): Promise<Blob | undefined> {
+  const type = response.headers.get('content-type') ?? '';
+  if (!response.body) {
+    const blob = await response.blob?.();
+    return blob && blob.size <= maxBytes ? blob : undefined;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    size += read.value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(read.value);
+  }
+  return new Blob(chunks as BlobPart[], { type });
 }
