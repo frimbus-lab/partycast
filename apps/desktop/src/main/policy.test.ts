@@ -76,10 +76,25 @@ describe('isPermissionGranted (ADR 0008: narrow capture permission)', () => {
     expect(isPermissionGranted('display-capture', APP_ORIGIN, APP_ORIGIN)).toBe(true);
   });
 
-  test.prop([fc.string().filter((permission) => permission !== 'display-capture')])(
-    'denies every other permission',
-    (permission) => {
-      expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+  it('grants the microphone and camera to the app itself, and nothing else as media', () => {
+    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['audio'])).toBe(true);
+    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['audio', 'video'])).toBe(true);
+    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, ['unknown'])).toBe(false);
+    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN, [])).toBe(false);
+    expect(isPermissionGranted('media', APP_ORIGIN, APP_ORIGIN)).toBe(false);
+    expect(isPermissionGranted('media', 'https://evil.example', APP_ORIGIN, ['audio'])).toBe(false);
+  });
+
+  test.prop([
+    fc.string().filter((permission) => permission !== 'display-capture' && permission !== 'media'),
+  ])('denies every other permission', (permission) => {
+    expect(isPermissionGranted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
+  });
+
+  test.prop([httpUrl, fc.subarray(['audio', 'video'], { minLength: 1 })])(
+    'denies the microphone and camera to any other origin',
+    (url, types) => {
+      expect(isPermissionGranted('media', url, APP_ORIGIN, types)).toBe(false);
     },
   );
 

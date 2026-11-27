@@ -18,6 +18,13 @@ mac:
   category: public.app-category.social-networking
   # Ad-hoc signature so Apple Silicon will run it; replaced by Developer ID later.
   identity: "-"
+  # The hardened runtime needs the device entitlements, or macOS refuses capture silently.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # macOS asks for the microphone and camera with these reasons (Voice & Video settings).
+  extendInfo:
+    NSMicrophoneUsageDescription: PartyCast uses your microphone for voice chat.
+    NSCameraUsageDescription: PartyCast uses your camera for video in voice chat.
 linux:
   target: AppImage
   category: Network

@@ -83,8 +83,25 @@ export const enSettings = {
       },
     },
     voice: {
-      later:
-        'Choosing your microphone, speakers and camera arrives with voice chat. PartyCast asks for the microphone and camera only then.',
+      lede: 'The microphone, speakers and camera PartyCast uses in voice chat. “System default” follows your operating system.',
+      microphone: 'Microphone',
+      speaker: 'Speakers',
+      camera: 'Camera',
+      systemDefault: 'System default',
+      unnamed: 'Device {number}',
+      notConnected: '{label} (not connected)',
+      missing: '{label} is not connected, so PartyCast uses the system default until it is.',
+      denied: {
+        microphone:
+          'PartyCast may not use your microphone, so it cannot name your microphones. Allow it in your system’s privacy settings, then open this section again.',
+        speaker:
+          'Speakers are named only once PartyCast may use your microphone. Allow it in your system’s privacy settings, then open this section again.',
+        camera:
+          'PartyCast may not use your camera, so it cannot name your cameras. Allow it in your system’s privacy settings, then open this section again.',
+      },
+      unknown: 'Unnamed device',
+      loading: 'Looking for your devices…',
+      failed: 'The device was not changed. Try again.',
     },
     notifications: {
       lede: 'How each server notifies you on this device. A channel can follow its server or choose its own level from its menu.',

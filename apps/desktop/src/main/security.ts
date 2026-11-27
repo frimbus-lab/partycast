@@ -68,11 +68,17 @@ export function hardenSession(
   appOrigin: string,
   allowlist: { allows(url: string): boolean },
 ): void {
-  session.setPermissionRequestHandler((_contents, permission, callback, details) =>
-    callback(isPermissionGranted(permission, details.requestingUrl, appOrigin)),
-  );
-  session.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
-    isPermissionGranted(permission, requestingOrigin, appOrigin),
+  session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const media = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+    callback(isPermissionGranted(permission, details.requestingUrl, appOrigin, media));
+  });
+  session.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) =>
+    isPermissionGranted(
+      permission,
+      requestingOrigin,
+      appOrigin,
+      details.mediaType ? [details.mediaType] : [],
+    ),
   );
   session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !allowlist.allows(details.url) });

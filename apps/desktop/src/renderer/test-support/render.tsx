@@ -20,6 +20,7 @@ import { ServerConnections } from '../store/server-connections';
 import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
 import { inProcessHighlighting } from './highlighting';
+import { FakeMedia } from './media';
 import { FakeNetwork } from './network';
 import { FakeSockets } from './sockets';
 
@@ -42,6 +43,7 @@ export interface TestServices extends Services {
   readonly bridge: FakeBridge;
   readonly sockets: FakeSockets;
   readonly clock: FakeClock;
+  readonly media: FakeMedia;
   readonly network: FakeNetwork;
 }
 
@@ -66,6 +68,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     connections: new ServerConnections(ports),
     settings: new SettingsClient(bridge.settings),
     appearance: new AppearanceClient(bridge, { themes: BUILT_IN_SUMMARIES, fonts: [] }),
+    media: new FakeMedia(),
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),

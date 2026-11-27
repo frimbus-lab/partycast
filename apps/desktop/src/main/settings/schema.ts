@@ -4,6 +4,13 @@
 
 import { z } from 'zod';
 
+import {
+  DEFAULT_DEVICES,
+  DEVICE_KINDS,
+  type DeviceSettings,
+  MAX_DEVICE_ID,
+  MAX_DEVICE_LABEL,
+} from '../../shared/devices';
 import { LOCALES } from '../../shared/locale';
 import { checkNickname, MAX_NICKNAME_LENGTH } from '../../shared/nickname';
 import {
@@ -63,11 +70,33 @@ const storedAppearance = z
   )
   .catch({ ...DEFAULT_APPEARANCE }) as unknown as z.ZodType<AppearanceSettings>;
 
+/** A remembered device: an opaque id and its label, or `null` for "System default". */
+const device = z
+  .strictObject({
+    id: z.string().min(1).max(MAX_DEVICE_ID),
+    label: z
+      .string()
+      .max(MAX_DEVICE_LABEL)
+      .regex(/^[^\p{Cc}\p{Cf}]*$/u),
+  })
+  .nullable();
+const devices: z.ZodType<DeviceSettings> = z.strictObject(
+  Object.fromEntries(DEVICE_KINDS.map((kind) => [kind, device])) as Record<
+    (typeof DEVICE_KINDS)[number],
+    typeof device
+  >,
+);
+/** Stored devices, each "System default" when it does not fit. */
+const storedDevices = z
+  .object(Object.fromEntries(DEVICE_KINDS.map((kind) => [kind, device.catch(null)])))
+  .catch({ ...DEFAULT_DEVICES }) as unknown as z.ZodType<DeviceSettings>;
+
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
   appearance: appearance.exactOptional(),
   profile: profile.exactOptional(),
+  devices: devices.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
@@ -77,4 +106,5 @@ export const storedSchema: z.ZodType<Settings> = z.object({
   profile: z
     .object({ nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname) })
     .catch(DEFAULT_SETTINGS.profile),
+  devices: storedDevices,
 });

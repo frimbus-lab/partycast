@@ -54,7 +54,13 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 const LOCAL_SCHEMES = new Set(['app:', 'data:', 'blob:', 'devtools:']);
 
 /** Permissions the app's own pages may use; every other permission is denied. */
-const APP_PERMISSIONS = new Set(['display-capture']);
+const APP_PERMISSIONS = new Set(['display-capture', 'media']);
+
+/**
+ * What `media` may capture: the microphone and the camera, which the voice settings ask
+ * for when the person opens them (ADR 0011), never at start.
+ */
+const MEDIA_TYPES = new Set(['audio', 'video']);
 
 /**
  * `scheme://host[:port]` of `url`. Unlike `URL.origin`, this also works for custom
@@ -96,13 +102,23 @@ function decodePath(pathname: string): string | undefined {
   }
 }
 
-/** Whether a page at `url` may use `permission`: only `APP_PERMISSIONS`, only for `appOrigin`. */
+/**
+ * Whether a page at `url` may use `permission`: only `APP_PERMISSIONS`, only for
+ * `appOrigin`, and `media` only for the microphone and camera (`mediaTypes`).
+ */
 export function isPermissionGranted(
   permission: string,
   url: string | undefined,
   appOrigin: string,
+  mediaTypes: readonly string[] = [],
 ): boolean {
-  return APP_PERMISSIONS.has(permission) && url !== undefined && originOf(url) === appOrigin;
+  // `media` names what it captures; a request that names nothing is not granted.
+  const media =
+    permission !== 'media' ||
+    (mediaTypes.length > 0 && mediaTypes.every((type) => MEDIA_TYPES.has(type)));
+  return (
+    APP_PERMISSIONS.has(permission) && media && url !== undefined && originOf(url) === appOrigin
+  );
 }
 
 /** Whether a network request to `url` may proceed: local schemes and allowlisted origins only. */

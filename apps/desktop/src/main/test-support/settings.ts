@@ -37,10 +37,19 @@ export const appearance: fc.Arbitrary<AppearanceSettings> = fc.record({
   reduceMotion: fc.constantFrom('system' as const, 'always' as const),
 });
 
+const device = fc.option(
+  fc.record({
+    id: fc.string({ minLength: 1, maxLength: 64 }),
+    label: fc.string({ maxLength: 40 }).filter((label) => !/[\p{Cc}\p{Cf}]/u.test(label)),
+  }),
+  { nil: null },
+);
+
 export const settings: fc.Arbitrary<Settings> = fc.record({
   locale: fc.constantFrom('system' as const, ...LOCALES),
   appearance,
   profile: fc.record({ nickname: storedNickname }),
+  devices: fc.record({ microphone: device, speaker: device, camera: device }),
 });
 
 /** A settings storage in memory, recording writes and backups. */

@@ -2,11 +2,12 @@
 // validates every change; the renderer reads and changes them through the bridge. Plain
 // types and defaults only, so the renderer can import them without the schema.
 
+import { DEFAULT_DEVICES, type DeviceSettings } from './devices';
 import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -40,6 +41,8 @@ export interface Settings {
   readonly locale: LocaleChoice;
   readonly appearance: AppearanceSettings;
   readonly profile: ProfileSettings;
+  /** The microphone, speakers and camera; each "System default" unless one is chosen. */
+  readonly devices: DeviceSettings;
 }
 
 /** A change to the settings: each key given replaces that setting whole. */
@@ -62,4 +65,5 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: 'system',
   appearance: DEFAULT_APPEARANCE,
   profile: { nickname: '' },
+  devices: DEFAULT_DEVICES,
 };

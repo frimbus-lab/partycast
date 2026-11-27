@@ -22,6 +22,7 @@ import { AppearanceClient } from './appearance/appearance-client';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
 import { browserClock, browserPorts } from './connection/browser';
+import { browserMedia } from './devices/media';
 import { browserHighlighting } from './markdown/browser-highlighting';
 import { Navigation } from './navigation/navigation';
 import { NotificationSettingsClient } from './notifications/settings-client';
@@ -39,6 +40,7 @@ const services: Services = {
   connections: new ServerConnections(browserPorts(window.partycast)),
   settings: new SettingsClient(window.partycast.settings),
   appearance: new AppearanceClient(window.partycast),
+  media: browserMedia(navigator.mediaDevices, navigator.permissions),
   overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),

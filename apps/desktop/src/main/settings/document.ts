@@ -6,6 +6,7 @@
 // is: after a downgrade, this version runs on the defaults and writes nothing, so the
 // newer version finds its settings again.
 
+import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
@@ -34,6 +35,8 @@ export const MIGRATIONS: readonly Migration[] = [
       theme: theme === 'light' ? DEFAULT_APPEARANCE.lightTheme : DEFAULT_APPEARANCE.darkTheme,
     },
   }),
+  // Version 3: the microphone, speakers and camera, each "System default".
+  (document) => ({ ...document, devices: DEFAULT_DEVICES }),
 ];
 
 // Every version up to this one has a migration.

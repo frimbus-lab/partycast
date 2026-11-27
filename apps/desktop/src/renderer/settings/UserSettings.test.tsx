@@ -151,13 +151,6 @@ describe('the other sections', () => {
     );
   });
 
-  it('wait for voice chat before offering devices', async () => {
-    await openSettings();
-    fireEvent.click(tab('Voice & Video'));
-    expect(screen.getByText(/arrives with voice chat/)).toBeDefined();
-    expect(screen.queryByRole('combobox')).toBeNull();
-  });
-
   it('list the keyboard shortcuts, read-only', async () => {
     await openSettings();
     fireEvent.click(tab('Keybinds'));

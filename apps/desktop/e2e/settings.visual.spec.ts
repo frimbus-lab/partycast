@@ -1,6 +1,7 @@
 // Visual scenarios of the User Settings, in both themes and both languages, against the
-// test community: My Profile with a default nickname, Appearance, and the joined
-// server's notifications. Rendering is fixed as in visual.spec.ts.
+// test community: My Profile with a default nickname, Appearance, the joined server's
+// notifications, and Voice & Video with Chromium's fake devices. Rendering is fixed as
+// in visual.spec.ts.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -48,6 +49,8 @@ const labels = {
     saved: 'Saved.',
     appearance: 'Appearance',
     notifications: 'Notifications',
+    voice: 'Voice & Video',
+    microphone: 'Microphone',
   },
   'pt-BR': {
     continue: 'Continuar',
@@ -59,6 +62,8 @@ const labels = {
     saved: 'Salvo.',
     appearance: 'Aparência',
     notifications: 'Notificações',
+    voice: 'Voz e vídeo',
+    microphone: 'Microfone',
   },
 } as const;
 
@@ -80,7 +85,8 @@ for (const scenario of scenarios) {
         await expect(page.locator('.message')).toHaveCount(11);
         await settings(page, ui, screenshotter(page, scenario));
       },
-      RENDERING,
+      // Chromium's fake microphone and camera, so the device names are the same anywhere.
+      [...RENDERING, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
     );
   });
 }
@@ -103,6 +109,11 @@ async function settings(page: Page, ui: Labels, shot: ReturnType<typeof screensh
   await page.getByRole('tab', { name: ui.notifications }).click();
   await expect(page.getByRole('combobox')).toBeVisible();
   await shot('user-settings-notifications');
+  await page.getByRole('tab', { name: ui.voice }).click();
+  await expect(
+    page.getByRole('combobox', { name: ui.microphone }).locator('option'),
+  ).not.toHaveCount(1);
+  await shot('user-settings-voice');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 }

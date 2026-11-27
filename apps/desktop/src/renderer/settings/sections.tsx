@@ -1,5 +1,5 @@
-// The sections of the User Settings that fit in a few lines each: the voice placeholder,
-// keybinds, language and advanced. My Profile, Appearance and Notifications have their
+// The sections of the User Settings that fit in a few lines each: keybinds, language
+// and advanced. My Profile, Appearance and Notifications have their
 // own files.
 
 import { useState } from 'react';
@@ -8,6 +8,7 @@ import { SETTINGS_VERSION } from '../../shared/settings';
 import type { SettingsSection } from '../app/overlays';
 import { useServices } from '../app/services';
 import { AppearanceSection } from '../appearance/AppearanceSection';
+import { VoiceSection } from '../devices/VoiceSection';
 import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
@@ -24,7 +25,7 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
     case 'appearance':
       return <AppearanceSection />;
     case 'voice':
-      return <Lede text="settings.voice.later" />;
+      return <VoiceSection />;
     case 'notifications':
       return <NotificationsSection />;
     case 'keybinds':
@@ -41,7 +42,7 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
   }
 }
 
-function Lede({ text }: { text: 'settings.voice.later' | 'settings.keybinds.lede' }) {
+function Lede({ text }: { text: 'settings.keybinds.lede' }) {
   const { t } = useI18n();
   return <p className="user-settings__lede">{t(text)}</p>;
 }

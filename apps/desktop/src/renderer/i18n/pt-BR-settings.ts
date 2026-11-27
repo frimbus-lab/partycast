@@ -85,8 +85,26 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings'> = {
       },
     },
     voice: {
-      later:
-        'A escolha de microfone, alto-falantes e câmera chega com o chat de voz. Só então o PartyCast pede acesso ao microfone e à câmera.',
+      lede: 'O microfone, os alto-falantes e a câmera que o PartyCast usa no chat de voz. “Padrão do sistema” segue as configurações do seu computador.',
+      microphone: 'Microfone',
+      speaker: 'Alto-falantes',
+      camera: 'Câmera',
+      systemDefault: 'Padrão do sistema',
+      unnamed: 'Dispositivo {number}',
+      notConnected: '{label} (desconectado)',
+      missing:
+        '{label} está desconectado, então o PartyCast usa o padrão do sistema até ele voltar.',
+      denied: {
+        microphone:
+          'O PartyCast não tem permissão para usar seu microfone, então não consegue mostrar os nomes dos microfones. Permita nas configurações de privacidade do sistema e abra esta seção de novo.',
+        speaker:
+          'Os alto-falantes só aparecem com nome quando o PartyCast pode usar seu microfone. Permita nas configurações de privacidade do sistema e abra esta seção de novo.',
+        camera:
+          'O PartyCast não tem permissão para usar sua câmera, então não consegue mostrar os nomes das câmeras. Permita nas configurações de privacidade do sistema e abra esta seção de novo.',
+      },
+      unknown: 'Dispositivo sem nome',
+      loading: 'Procurando seus dispositivos…',
+      failed: 'O dispositivo não foi alterado. Tente de novo.',
     },
     notifications: {
       lede: 'Como cada servidor notifica você neste dispositivo. Um canal pode seguir o servidor ou escolher o próprio nível no menu dele.',

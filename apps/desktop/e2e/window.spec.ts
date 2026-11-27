@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import { DEFAULT_APPEARANCE, SETTINGS_VERSION } from '../src/shared/settings';
+import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/shared/settings';
 import { removeProfile, temporaryProfile, withApp } from './support';
 
 let profile: string;
@@ -143,6 +143,7 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     locale: 'pt-BR',
     appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
     profile: { nickname: 'Ana' },
+    devices: DEFAULT_SETTINGS.devices,
   });
   if (process.platform !== 'win32') {
     expect((await stat(file)).mode & 0o777).toBe(0o600);

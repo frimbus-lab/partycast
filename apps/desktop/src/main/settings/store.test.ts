@@ -44,6 +44,15 @@ describe('SettingsStore', () => {
     ['an accent that is not #rrggbb', { appearance: { ...DEFAULT_APPEARANCE, accent: 'red' } }],
     ['a text size off the scale', { appearance: { ...DEFAULT_APPEARANCE, textSize: 101 } }],
     ['a font by name', { appearance: { ...DEFAULT_APPEARANCE, uiFont: 'Comic Sans' } }],
+    ['a device without its kinds', { devices: { microphone: null } }],
+    [
+      'a device with an empty id',
+      { devices: { microphone: { id: '', label: 'x' }, speaker: null, camera: null } },
+    ],
+    [
+      'a device label with control characters',
+      { devices: { microphone: { id: 'a', label: 'x\u0007' }, speaker: null, camera: null } },
+    ],
     ['an explicit undefined', { locale: undefined }],
     ['an unnormalized nickname', { profile: { nickname: ' Ana' } }],
     ['a nickname too long', { profile: { nickname: 'a'.repeat(33) } }],

@@ -1,6 +1,7 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_DEVICES } from '../../shared/devices';
 import { DEFAULT_APPEARANCE, DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
 import { settings } from '../test-support/settings';
 import { MIGRATIONS, readDocument, serializeDocument, upgrade } from './document';
@@ -69,6 +70,30 @@ describe('settings.json', () => {
 });
 
 describe('migrations', () => {
+  it('adds the devices in version 3, each "System default"', () => {
+    const v2 = {
+      version: 2,
+      locale: 'en',
+      appearance: DEFAULT_APPEARANCE,
+      profile: { nickname: '' },
+    };
+    expect(readDocument(JSON.stringify(v2)).settings.devices).toEqual(DEFAULT_DEVICES);
+  });
+
+  it('keeps each remembered device, and forgets one that does not fit', () => {
+    const devices = {
+      microphone: { id: 'a1', label: 'USB Headset' },
+      speaker: { id: '' },
+      camera: 7,
+    };
+    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: SETTINGS_VERSION, devices });
+    expect(readDocument(text).settings.devices).toEqual({
+      microphone: { id: 'a1', label: 'USB Headset' },
+      speaker: null,
+      camera: null,
+    });
+  });
+
   it('turns version 1’s dark or light theme into the PartyCast theme of that scheme', () => {
     const v1 = { version: 1, locale: 'en', theme: 'light', profile: { nickname: 'Ana' } };
     expect(readDocument(JSON.stringify(v1))).toEqual({
@@ -76,6 +101,7 @@ describe('migrations', () => {
         locale: 'en',
         appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
         profile: { nickname: 'Ana' },
+        devices: DEFAULT_DEVICES,
       },
       state: 'rewrite',
     });
@@ -91,6 +117,7 @@ describe('migrations', () => {
       locale: 'pt-BR',
       appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
       profile: { nickname: '' },
+      devices: DEFAULT_DEVICES,
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
   });

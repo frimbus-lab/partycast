@@ -8,6 +8,7 @@ import type { AppearanceClient } from '../appearance/appearance-client';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
 import type { Clock } from '../connection/ports';
+import type { MediaPort } from '../devices/media';
 import type { Highlighting } from '../markdown/useHighlight';
 import type { Navigation } from '../navigation/navigation';
 import type { NotificationSettingsClient } from '../notifications/settings-client';
@@ -22,6 +23,8 @@ export interface Services {
   readonly settings: SettingsClient;
   /** The themes and custom fonts this device has. */
   readonly appearance: AppearanceClient;
+  /** The system's microphones, speakers and cameras. */
+  readonly media: MediaPort;
   /** The switcher, shortcut sheet or User Settings covering the app, if any. */
   readonly overlays: Overlays;
   /** Time for the views: highlights, typing expiry, throttled read marks. */
