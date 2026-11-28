@@ -45,6 +45,27 @@ describe('SettingsClient', () => {
   });
 });
 
+describe('SettingsClient and a change it made', () => {
+  it('tells its listeners once, though the change comes back as answer and broadcast', async () => {
+    const bridge = fakeBridge();
+    // Over IPC, the answer and the broadcast are equal settings but not the same object.
+    bridge.settings.change.mockImplementation((update) => {
+      const stored = { ...DEFAULT_SETTINGS, ...update };
+      bridge.changeSettings(structuredClone(stored));
+      return Promise.resolve(structuredClone(stored));
+    });
+    const client = new SettingsClient(bridge.settings);
+    await client.load();
+    const seen = vi.fn();
+    client.subscribe(seen);
+    await client.change({ locale: 'pt-BR' });
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(client.get().locale).toBe('pt-BR');
+    bridge.changeSettings({ ...DEFAULT_SETTINGS, locale: 'en' });
+    expect(seen).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('SettingsClient.changeFrom', () => {
   it('builds each change on the settings the one before stored', async () => {
     const bridge = fakeBridge();

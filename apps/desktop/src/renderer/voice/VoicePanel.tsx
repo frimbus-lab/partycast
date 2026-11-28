@@ -16,6 +16,7 @@ import {
   MicrophoneIcon,
   MicrophoneOffIcon,
 } from '../ui/voice-icons';
+import { CameraButton, CameraPreview } from './CameraControls';
 import { useVoiceView } from './hooks';
 import { keyLabel } from './keys';
 import { ShareButton, SharingNote } from './ShareControls';
@@ -38,6 +39,7 @@ export function VoicePanel() {
         <PushToTalkHint view={view} />
       </div>
       <SharingNote view={view} />
+      <CameraPreview view={view} />
       <Controls view={view} />
       {view.problem ? <ProblemNote problem={view.problem} /> : null}
     </section>
@@ -85,6 +87,7 @@ function Controls({ view }: { view: VoiceView }) {
       <MuteButton view={view} />
       <DeafenButton deafened={view.selfDeaf} />
       <ShareButton view={view} />
+      <CameraButton view={view} />
       <LeaveButton />
     </div>
   );

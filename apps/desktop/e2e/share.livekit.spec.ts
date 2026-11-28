@@ -1,23 +1,17 @@
 // Screen sharing against a real partycast-server and a real LiveKit, with two apps: Ana
 // shares the virtual display, chosen in the main process's picker; the server marks her
 // sharing; Bruno watches her share on the stage; when she stops, his stage closes and her
-// capture ends; and when Bruno leaves voice while sharing, his capture ends too. `mise run test:desktop-voice` starts LiveKit and the server.
+// capture ends; and when Bruno leaves voice while sharing, his capture ends too.
+// `mise run test:desktop-voice` starts LiveKit and the server.
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import { displayMedia, nextPicker, shareFirstScreen, steadySources } from './picker';
+import { displayMedia, nextPicker, shareFirstScreen } from './picker';
 import { joinAsMember } from './rest-member';
-import { removeProfile, temporaryProfile, withApp } from './support';
+import { removeProfile, temporaryProfile } from './support';
+import { inVoiceChannel, MEDIA_TIMEOUT, member, stage, voicePanel } from './voice-app';
 
 const invitation = process.env.PARTYCAST_E2E_SHARE_INVITATION ?? '';
-/** Joining waits on LiveKit and its webhook to the server; a share waits on its first frame. */
-const MEDIA_TIMEOUT = 20_000;
-/**
- * Chromium's fake microphone. Not `--use-fake-ui-for-media-stream`: Chromium then answers
- * `getDisplayMedia()` itself, around the capture gate, and the first step checks that the
- * gate holds without a choice.
- */
-const FAKE_MEDIA = ['--use-fake-device-for-media-stream'];
 
 let profiles: string[];
 
@@ -32,36 +26,12 @@ test.afterAll(async () => {
   await Promise.all(profiles.map(removeProfile));
 });
 
-const voicePanel = (page: Page) => page.getByRole('region', { name: 'Voice', exact: true });
-const stage = (page: Page) => page.getByRole('main', { name: 'Screen shares' });
-const member = (page: Page, name: string) =>
-  page.getByRole('region', { name: 'Voice channels' }).locator('[data-voice-member]', {
-    hasText: name,
-  });
-
-/** Opens the app on `profile`, joined to the server as `nickname`, in voice in Stage. */
-function inStage<T>(
+/** Opens the app on `profile`, joined as `nickname`, in voice in Stage. */
+const inStage = <T>(
   profile: string,
   nickname: string,
   run: (page: Page, app: ElectronApplication) => Promise<T>,
-) {
-  const link = invitation.replace(/^http:/, 'partycast:');
-  return withApp(
-    profile,
-    async (page, app) => {
-      await steadySources(app);
-      await page.getByLabel('Your nickname').fill(nickname);
-      await page.getByRole('button', { name: 'Join server' }).click();
-      await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
-      await page.getByRole('button', { name: /^Join Stage/ }).click();
-      await expect(voicePanel(page).getByRole('status').first()).toHaveText('Voice connected', {
-        timeout: MEDIA_TIMEOUT,
-      });
-      return run(page, app);
-    },
-    [link, ...FAKE_MEDIA],
-  );
-}
+) => inVoiceChannel({ profile, nickname, invitation, channel: 'Stage' }, run);
 
 declare global {
   interface Window {

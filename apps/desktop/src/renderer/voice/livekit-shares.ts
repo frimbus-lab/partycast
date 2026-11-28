@@ -1,20 +1,16 @@
-// Screen shares over livekit-client (docs/architecture.md, media policy): the member's own
-// share as H.264 in one layer, motion content, frame rate kept over resolution, at a
-// preset bitrate changeable while live; others' shares subscribed only while a video
-// element shows them, with their audio. Covered by the voice end-to-end tests.
+// The member's own screen share over livekit-client (docs/architecture.md, media policy):
+// H.264 in one layer, motion content, frame rate kept over resolution, at a preset bitrate
+// changeable while live; and what the server lets the member publish. Others' shares are
+// livekit-videos.ts's. Covered by the voice end-to-end tests.
 
 import type { MediaSource } from '@partycast/protocol';
 import {
   type LocalTrackPublication,
   type Participant,
-  type RemoteParticipant,
-  type RemoteTrack,
-  type RemoteTrackPublication,
   type Room,
   RoomEvent,
   type ScreenShareCaptureOptions,
   Track,
-  type TrackPublication,
   type TrackPublishOptions,
 } from 'livekit-client';
 
@@ -60,29 +56,14 @@ function sourcesOf(permissions: Participant['permissions']): MediaSource[] {
     : listed.flatMap((source: number) => SOURCES[source] ?? []);
 }
 
-const isScreen = (publication: TrackPublication) =>
-  publication.source === Track.Source.ScreenShare ||
-  publication.source === Track.Source.ScreenShareAudio;
-
 export class LiveKitShares {
-  /** The video elements showing each participant's share. */
-  private readonly viewers = new Map<string, Set<HTMLVideoElement>>();
-
   constructor(
     private readonly room: Room,
-    private readonly events: Pick<RoomEvents, 'sharing' | 'shares' | 'sources'>,
+    private readonly events: Pick<RoomEvents, 'sharing' | 'sources'>,
   ) {
     room
       .on(RoomEvent.LocalTrackPublished, (publication) => this.published(publication))
       .on(RoomEvent.LocalTrackUnpublished, (publication) => this.unpublished(publication))
-      .on(RoomEvent.TrackPublished, (publication, participant) =>
-        this.arrived(publication, participant),
-      )
-      .on(RoomEvent.TrackUnpublished, () => this.report())
-      .on(RoomEvent.ParticipantDisconnected, () => this.report())
-      .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
-        this.show(track, participant),
-      )
       .on(RoomEvent.ParticipantPermissionsChanged, (_previous, participant) => {
         if (participant.isLocal) {
           this.events.sources(sourcesOf(participant.permissions));
@@ -91,20 +72,11 @@ export class LiveKitShares {
   }
 
   /** The room's screen-share methods. */
-  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate' | 'watchShare'> {
+  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate'> {
     return {
       setScreenShare: (share) => this.set(share),
       setShareBitrate: (bitrate) => this.setBitrate(bitrate),
-      watchShare: (identity, video) => this.watch(identity, video),
     };
-  }
-
-  /** Tells who shares; called once connected, then on every change. */
-  report(): void {
-    const sharing = [...this.room.remoteParticipants.values()].filter((participant) =>
-      participant.getTrackPublication(Track.Source.ScreenShare),
-    );
-    this.events.shares(sharing.map((participant) => participant.identity));
   }
 
   async set(share: ScreenShare | undefined): Promise<void> {
@@ -133,39 +105,6 @@ export class LiveKitShares {
     await sender.setParameters(parameters);
   }
 
-  watch(identity: string, video: HTMLVideoElement): () => void {
-    const viewers = this.viewers.get(identity) ?? new Set();
-    viewers.add(video);
-    this.viewers.set(identity, viewers);
-    for (const publication of this.screenOf(identity)) {
-      publication.setSubscribed(true);
-      if (publication.kind === Track.Kind.Video) {
-        publication.track?.attach(video);
-      }
-    }
-    return () => this.unwatch(identity, video);
-  }
-
-  private unwatch(identity: string, video: HTMLVideoElement): void {
-    const viewers = this.viewers.get(identity);
-    viewers?.delete(video);
-    const watched = viewers !== undefined && viewers.size > 0;
-    if (!watched) {
-      this.viewers.delete(identity);
-    }
-    for (const publication of this.screenOf(identity)) {
-      publication.track?.detach(video);
-      if (!watched) {
-        publication.setSubscribed(false);
-      }
-    }
-  }
-
-  private screenOf(identity: string): RemoteTrackPublication[] {
-    const participant = this.room.remoteParticipants.get(identity);
-    return [...(participant?.trackPublications.values() ?? [])].filter(isScreen);
-  }
-
   private published(publication: LocalTrackPublication): void {
     if (publication.source === Track.Source.ScreenShare) {
       this.events.sharing(true);
@@ -190,21 +129,5 @@ export class LiveKitShares {
       });
     }
     this.events.sharing(false);
-  }
-
-  private arrived(publication: RemoteTrackPublication, participant: RemoteParticipant): void {
-    if (isScreen(publication) && this.viewers.has(participant.identity)) {
-      publication.setSubscribed(true);
-    }
-    this.report();
-  }
-
-  private show(track: RemoteTrack, participant: RemoteParticipant): void {
-    if (track.source !== Track.Source.ScreenShare) {
-      return;
-    }
-    for (const video of this.viewers.get(participant.identity) ?? []) {
-      track.attach(video);
-    }
   }
 }

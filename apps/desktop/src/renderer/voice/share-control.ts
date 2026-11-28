@@ -1,28 +1,16 @@
 // The screen-share part of the voice session: sharing what the person chooses in the main
-// process's picker (ADR 0008), its quality while live, and watching others' shares.
+// process's picker (ADR 0008), and its quality while live.
 
 import type { DesktopApi } from '../../shared/api';
-import { memberIds } from './identities';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
-import {
-  SHARE_BITRATES,
-  type ShareQuality,
-  type ShareView,
-  shareAllowed,
-  type WatchView,
-  withFocus,
-  withSharing,
-  withWatching,
-} from './shares';
+import { SHARE_BITRATES, type ShareQuality, type ShareView, shareAllowed } from './shares';
 
 /** What the share control reads and changes of its voice session. */
 export interface ShareHost {
   /** The session's room, if any. */
   room(): VoiceRoom | undefined;
   share(): ShareView;
-  watch(): WatchView;
   setShare(change: Partial<ShareView>): void;
-  setWatch(watch: WatchView): void;
   /** Shows why the share did not start. */
   problem(problem: 'share' | 'nothingToShare'): void;
 }
@@ -92,28 +80,9 @@ export class ShareControl {
     }
   }
 
-  watch(memberId: number, on: boolean): void {
-    this.host.setWatch(withWatching(this.host.watch(), memberId, on));
-  }
-
-  stopWatching(): void {
-    this.host.setWatch({ ...this.host.watch(), watching: [], focused: undefined });
-  }
-
-  focus(memberId: number | undefined): void {
-    this.host.setWatch(withFocus(this.host.watch(), memberId));
-  }
-
-  /** Shows `memberId`'s share in `video` while watched; returns how to stop. */
-  show(memberId: number, video: HTMLVideoElement): () => void {
-    return this.host.room()?.watchShare(String(memberId), video) ?? (() => undefined);
-  }
-
   /** What LiveKit reports, for the room's events: the view follows the share as it is. */
-  readonly events: Pick<RoomEvents, 'sharing' | 'shares' | 'sources'> = {
+  readonly events: Pick<RoomEvents, 'sharing' | 'sources'> = {
     sharing: (sharing) => (sharing ? this.host.setShare({ state: 'on' }) : this.off()),
-    shares: (identities) =>
-      this.host.setWatch(withSharing(this.host.watch(), memberIds(identities))),
     sources: (sources) => this.host.setShare(shareAllowed({ sources: [...sources] })),
   };
 

@@ -113,7 +113,12 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 - **Screen sharing:** H.264, one layer, dynacast, `contentHint = "motion"`,
   `degradationPreference = "maintain-framerate"`, presets of 8, 12 and 20 Mbps
   changeable while live. Viewers subscribe explicitly, up to four streams.
-- **Cameras:** simulcast with three layers and quality chosen by tile size.
+- **Cameras:** captured at up to 720p and 30 frames a second, simulcast in
+  three layers (720p, 360p, 180p), quality chosen by tile size. A camera is on
+  only after the member turns it on. Off stops the device, never just mutes
+  it, and so do leaving, a full reconnect (not a resume, which keeps media
+  flowing), a revoked permission and the camera going away; it is never
+  replaced by another camera without the member.
 - **Subscriptions:** the client connects with `autoSubscribe: false` and
   `adaptiveStream: true`. Viewers subscribe to screen shares explicitly; camera
   quality follows tile size. Because screen shares have a single layer,

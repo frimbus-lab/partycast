@@ -8,9 +8,11 @@ import type { Settings } from '../../shared/settings';
 import type { RestResult } from '../connection/rest';
 import type { VoiceSwitches } from '../connection/standing';
 import type { MediaPort } from '../devices/media';
+import { type CameraProblem, type CameraView, NO_CAMERA } from './camera-control';
 import type { Quality, RoomEnd, RoomFactory } from './room';
 import type { CapturePort } from './share-control';
-import { NO_SHARE, NO_WATCH, type ShareView, type WatchView } from './shares';
+import { NO_SHARE, type ShareView } from './shares';
+import { NO_WATCH, type WatchView } from './videos';
 
 /** What a voice session needs from a server's connection. */
 export interface VoiceServer {
@@ -47,6 +49,7 @@ export type VoiceProblem =
   /** The screen share did not start, or there was nothing to share. */
   | 'share'
   | 'nothingToShare'
+  | CameraProblem
   /** The microphone could not be opened: refused, or missing. */
   | 'microphone'
   /** The server refused the token, or could not be asked for one. */
@@ -67,6 +70,7 @@ export interface VoiceView {
   readonly quality: Quality;
   readonly problem: VoiceProblem | undefined;
   readonly share: ShareView;
+  readonly camera: CameraView;
   readonly watch: WatchView;
 }
 
@@ -81,5 +85,6 @@ export const IDLE: VoiceView = {
   quality: 'unknown',
   problem: undefined,
   share: NO_SHARE,
+  camera: NO_CAMERA,
   watch: NO_WATCH,
 };

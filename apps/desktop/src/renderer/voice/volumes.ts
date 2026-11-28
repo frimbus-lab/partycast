@@ -8,6 +8,7 @@ import {
   type VoiceSettings,
   volumeKey,
 } from '../../shared/settings';
+import type { VoiceRoom } from './room';
 
 export const DEFAULT_VOLUME = 100;
 
@@ -37,4 +38,25 @@ export function gainsOn(voice: VoiceSettings, fingerprint: string): [string, num
   return Object.entries(voice.volumes)
     .filter(([key]) => key.startsWith(prefix))
     .map(([key, percent]) => [key.slice(prefix.length), percent / 100]);
+}
+
+/**
+ * Plays each member at the volume `gains` gives, and those in `before` but no longer in
+ * `gains` at 100%; returns the identities with a volume now.
+ */
+export function applyGains(
+  room: Pick<VoiceRoom, 'setVolume'>,
+  gains: readonly [string, number][],
+  before: ReadonlySet<string>,
+): Set<string> {
+  const now = new Set(gains.map(([identity]) => identity));
+  for (const identity of before) {
+    if (!now.has(identity)) {
+      room.setVolume(identity, 1);
+    }
+  }
+  for (const [identity, gain] of gains) {
+    room.setVolume(identity, gain);
+  }
+  return now;
 }

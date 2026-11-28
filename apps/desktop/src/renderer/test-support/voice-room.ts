@@ -11,9 +11,13 @@ export class FakeRoom implements VoiceRoom {
   microphoneResult: () => Promise<void> = () => Promise.resolve();
   /** What publishing a screen share does: resolve, or reject as a failed capture does. */
   shareResult: () => Promise<void> = () => Promise.resolve();
+  /** What turning the camera on does: resolve, or reject as a refused camera does. */
+  cameraResult: () => Promise<void> = () => Promise.resolve();
   statsResult: VoiceStats = {};
-  /** The video element each identity's share is shown in. */
+  /** The video element each video is shown in, by `<kind>:<identity>`. */
   readonly shown = new Map<string, HTMLVideoElement>();
+  /** The elements showing the member's own camera. */
+  readonly previews = new Set<HTMLVideoElement>();
 
   constructor(
     readonly events: RoomEvents,
@@ -31,10 +35,22 @@ export class FakeRoom implements VoiceRoom {
     share ? this.shareResult() : Promise.resolve(),
   );
   readonly setShareBitrate = vi.fn<VoiceRoom['setShareBitrate']>(() => Promise.resolve());
-  readonly watchShare = vi.fn<VoiceRoom['watchShare']>((identity, video) => {
-    this.shown.set(identity, video);
-    return () => this.shown.delete(identity);
+  readonly setCamera = vi.fn<VoiceRoom['setCamera']>((deviceId) =>
+    deviceId === undefined ? Promise.resolve() : this.cameraResult(),
+  );
+  readonly previewCamera = vi.fn<VoiceRoom['previewCamera']>((video) => {
+    this.previews.add(video);
+    return () => this.previews.delete(video);
   });
+  readonly watchVideo = vi.fn<VoiceRoom['watchVideo']>((identity, kind, video) => {
+    this.shown.set(`${kind}:${identity}`, video);
+    return () => this.shown.delete(`${kind}:${identity}`);
+  });
+
+  /** The device the camera was last turned on with, or `undefined` once off. */
+  get camera(): string | undefined {
+    return this.setCamera.mock.lastCall?.[0];
+  }
 
   /** The microphone's latest state, as the session last set it. */
   get microphoneOpen(): boolean | undefined {

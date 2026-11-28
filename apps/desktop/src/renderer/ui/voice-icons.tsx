@@ -81,3 +81,21 @@ export function WatchIcon() {
     </Icon>
   );
 }
+
+/** A video camera: turn it on, or someone's camera is on. */
+export function CameraIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5" />
+    </Icon>
+  );
+}
+
+/** A video camera, crossed out: turn it off. */
+export function CameraOffIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5M1.5 2l13 12" />
+    </Icon>
+  );
+}

@@ -187,22 +187,28 @@ describe('a share and its picker, as things change', () => {
   });
 });
 
-describe('watching shares', () => {
-  it('watches who shares, focuses one, and shows a share in a video element', async () => {
+describe('watching videos', () => {
+  it('watches screens and cameras, focuses one, and shows each in a video element', async () => {
     const { session, room } = await inVoice();
     room.events.shares(['2', '3', 'agent']);
-    expect([...session.getView().watch.sharing]).toEqual([2, 3]);
-    session.watch(2, true);
-    session.focus(3);
-    expect(session.getView().watch).toMatchObject({ watching: [2, 3], focused: 3 });
+    room.events.cameras(['3']);
+    expect([...session.getView().watch.available]).toEqual(['screen:2', 'screen:3', 'camera:3']);
+    session.videos.watch('screen:2', true);
+    session.videos.focus('camera:3');
+    expect(session.getView().watch).toMatchObject({
+      watching: ['screen:2', 'camera:3'],
+      focused: 'camera:3',
+    });
     const video = document.createElement('video');
-    const stop = session.showShare(3, video);
-    expect(room.shown.get('3')).toBe(video);
+    const stop = session.videos.show('camera:3', video);
+    expect(room.shown.get('camera:3')).toBe(video);
     stop();
-    expect(room.shown.has('3')).toBe(false);
-    session.stopWatching();
-    expect(session.getView().watch).toMatchObject({ watching: [], focused: undefined });
+    expect(room.shown.has('camera:3')).toBe(false);
+    room.events.cameras([]);
+    expect(session.getView().watch).toMatchObject({ watching: ['screen:2'], focused: undefined });
+    session.videos.stopWatching();
+    expect(session.getView().watch.watching).toEqual([]);
     await session.leave();
-    expect(session.showShare(2, video)).toBeTypeOf('function');
+    expect(session.videos.show('screen:2', video)).toBeTypeOf('function');
   });
 });

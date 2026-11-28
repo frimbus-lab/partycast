@@ -19,8 +19,10 @@ import {
   Track,
 } from 'livekit-client';
 
+import { LiveKitCamera } from './livekit-camera';
 import { LiveKitShares } from './livekit-shares';
-import type { Quality, RoomDevices, RoomEnd, RoomEvents, VoiceRoom } from './room';
+import { LiveKitVideos } from './livekit-videos';
+import type { AudioDevice, Quality, RoomDevices, RoomEnd, RoomEvents, VoiceRoom } from './room';
 import { VoiceMeter } from './stats';
 
 const QUALITY: Readonly<Record<ConnectionQuality, Quality>> = {
@@ -67,7 +69,9 @@ function roomOptions(devices: RoomDevices): RoomOptions {
 export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom {
   const room = new Room(roomOptions(devices));
   const playback = new Playback(room);
-  const shares = new LiveKitShares(room, events);
+  const videos = new LiveKitVideos(room, events);
+  const camera = cameraOf(room, events);
+  const media = { ...new LiveKitShares(room, events).port(), ...videos.port(), ...camera };
   const meter = new VoiceMeter();
   let leaving = false;
   listen(room, events, playback, () => leaving);
@@ -75,23 +79,38 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     connect: async (url, token) => {
       await room.connect(url, token, { autoSubscribe: false });
       subscribeMicrophones(room);
-      shares.report();
+      videos.report();
     },
     disconnect: async () => {
       leaving = true;
+      void camera.setCamera(undefined);
       await room.disconnect();
     },
-    setMicrophone: async (enabled) => {
-      await room.localParticipant.setMicrophoneEnabled(enabled);
-    },
-    switchDevice: async (kind, deviceId) => {
-      await room.switchActiveDevice(kind === 'microphone' ? 'audioinput' : 'audiooutput', deviceId);
-    },
+    setMicrophone: (enabled) =>
+      room.localParticipant.setMicrophoneEnabled(enabled).then(() => undefined),
+    switchDevice: (kind, deviceId) =>
+      room.switchActiveDevice(kindOf(kind), deviceId).then(() => undefined),
     setVolume: (identity, volume) => playback.setVolume(identity, volume),
     setDeafened: (deafened) => playback.setDeafened(deafened),
     stats: () => collectStats(room, meter),
-    ...shares.port(),
+    ...media,
   };
+}
+
+const kindOf = (kind: AudioDevice) => (kind === 'microphone' ? 'audioinput' : 'audiooutput');
+
+/** The member's camera, published through the room's local participant. */
+function cameraOf(room: Room, events: RoomEvents) {
+  const local = room.localParticipant;
+  const camera = new LiveKitCamera(
+    {
+      publishTrack: (track, options) => local.publishTrack(track, options),
+      unpublishTrack: (track, stop) => local.unpublishTrack(track, stop),
+      getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+    },
+    events,
+  );
+  return camera.port();
 }
 
 /** The stats reports of the microphone sent and of every microphone heard. */
@@ -185,8 +204,12 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
     .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track));
 }
 
-function stateOf(state: ConnectionState): 'connecting' | 'reconnecting' {
-  return state === ConnectionState.Connecting ? 'connecting' : 'reconnecting';
+/** A resume restores the signal connection only; a reconnect starts over (room.ts). */
+function stateOf(state: ConnectionState): 'connecting' | 'resuming' | 'reconnecting' {
+  if (state === ConnectionState.Connecting) {
+    return 'connecting';
+  }
+  return state === ConnectionState.SignalReconnecting ? 'resuming' : 'reconnecting';
 }
 
 function subscribeIfMicrophone(publication: RemoteTrackPublication): void {

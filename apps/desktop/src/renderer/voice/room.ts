@@ -4,8 +4,14 @@
 
 import type { MediaSource } from '@partycast/protocol';
 
-/** Where the room stands. LiveKit reconnects by itself, through `reconnecting`. */
-export type RoomState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+import type { VideoKind } from './videos';
+
+/**
+ * Where the room stands. LiveKit reconnects by itself: `resuming` restores the signal
+ * connection while media keeps flowing; `reconnecting` starts the connection over, and
+ * publishes the member's tracks again.
+ */
+export type RoomState = 'connecting' | 'connected' | 'resuming' | 'reconnecting' | 'disconnected';
 
 /** Why LiveKit ended a session the member did not leave. */
 export type RoomEnd =
@@ -32,6 +38,10 @@ export interface RoomEvents {
   sharing(sharing: boolean): void;
   /** Identities of the other participants sharing a screen. */
   shares(identities: readonly string[]): void;
+  /** The member's own camera stopped by itself: unplugged, or taken by the system. */
+  cameraLost(): void;
+  /** Identities of the other participants with their camera on. */
+  cameras(identities: readonly string[]): void;
   /** What the member may publish now, when the server changes it (voice.md §6). */
   sources(sources: readonly MediaSource[]): void;
 }
@@ -76,11 +86,19 @@ export interface VoiceRoom {
   /** Changes the bitrate of the live screen share. */
   setShareBitrate(bitrate: number): Promise<void>;
   /**
-   * Shows a participant's screen share in `video`, subscribing to it and its audio while
-   * any element shows it (media policy: viewers subscribe explicitly). Returns the
+   * Turns the camera on with `deviceId` (`default` for the system's), replacing one
+   * already on, or off with `undefined`: off stops the device, never just mutes it.
+   * Rejects when the camera cannot be opened or published.
+   */
+  setCamera(deviceId: string | undefined): Promise<void>;
+  /** Shows the member's own camera in `video` while it is on; returns how to stop. */
+  previewCamera(video: HTMLVideoElement): () => void;
+  /**
+   * Shows a participant's screen share, with its audio, or camera in `video`, subscribing
+   * while any element shows it (media policy: viewers subscribe explicitly). Returns the
    * function that stops showing it there.
    */
-  watchShare(identity: string, video: HTMLVideoElement): () => void;
+  watchVideo(identity: string, kind: VideoKind, video: HTMLVideoElement): () => void;
 }
 
 /** The devices a room starts with: device ids, `default` for the system's. */

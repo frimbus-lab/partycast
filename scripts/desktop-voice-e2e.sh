@@ -2,7 +2,8 @@
 # Runs the desktop voice end-to-end tests (`e2e/*livekit.spec.ts`) against a real LiveKit:
 # starts LiveKit in a container on free loopback ports with a throwaway key, a release
 # build of partycast-server with voice on in external mode, and the app, which joins a
-# voice channel with a fake microphone and shares the virtual display. Linux only: the containers share the host's
+# voice channel with a fake microphone, shares the virtual display, and turns on a fake
+# camera. Linux only: the containers share the host's
 # network. Needs Docker and a display (e.g. xvfb-run). Extra arguments go to
 # `playwright test`.
 set -euo pipefail
@@ -55,12 +56,13 @@ start_release_server "${server_port}"
 trap 'stop_release_server; stop_livekit' EXIT
 
 # An owner invitation for the app, and one for the test's own member, who seeds the
-# voice channel; and one used three times by the screen-share test, for its own seeding
-# member and its two apps. Given to Playwright alone, never printed.
+# voice channel; and one each used three times by the screen-share and camera tests, for
+# their own seeding member and their two apps. Given to Playwright alone, never printed.
 owner="$("${server}" invite create --role owner)"
 seeder="$("${server}" invite create --role owner)"
 share="$("${server}" invite create --role owner --uses 3)"
+camera="$("${server}" invite create --role owner --uses 3)"
 PARTYCAST_E2E_INVITATION="${owner}" PARTYCAST_E2E_UI_INVITATION="${seeder}" \
-  PARTYCAST_E2E_SHARE_INVITATION="${share}" \
+  PARTYCAST_E2E_SHARE_INVITATION="${share}" PARTYCAST_E2E_CAMERA_INVITATION="${camera}" \
   pnpm --filter @partycast/desktop exec playwright test --project=voice "$@" ||
   { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; exit 1; }

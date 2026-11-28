@@ -3,16 +3,16 @@
 // and push-to-talk, everyone's volume, and who is speaking. Joining another channel, on
 // any server, leaves the current one. Views read it through `useSyncExternalStore`.
 
-import type { VoiceToken } from '@partycast/protocol';
-
 import type { ServerFailure } from '../../shared/servers';
 import { Listeners } from '../app/listeners';
 import type { VoiceSwitches } from '../connection/standing';
-import { roomDevices } from './devices';
+import { CameraControl, cameraAllowed, NO_CAMERA } from './camera-control';
+import { cameraDevice, roomDevices } from './devices';
 import { memberIds } from './identities';
-import type { RoomDevices, RoomEvents, VoiceRoom, VoiceStats } from './room';
+import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats } from './room';
 import { ShareControl } from './share-control';
 import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
+import { mayPublish } from './sources';
 import {
   IDLE,
   type VoiceDeps,
@@ -20,7 +20,8 @@ import {
   type VoiceServer,
   type VoiceView,
 } from './voice-view';
-import { gainsOn } from './volumes';
+import { applyGains, gainsOn } from './volumes';
+import { WatchControl } from './watch-control';
 
 export type {
   VoiceDeps,
@@ -42,19 +43,34 @@ export class VoiceSession {
   /** Each join and leave starts a new generation; later answers for an older one are dropped. */
   private generation = 0;
   private readonly shares: ShareControl;
+  private readonly camera: CameraControl;
+  /** Others' screen shares and cameras, and those the member watches. */
+  readonly videos: WatchControl;
 
   constructor(private readonly deps: VoiceDeps) {
+    const room = () => this.room;
+    const problem = (problem: VoiceProblem) => this.set({ problem });
     this.shares = new ShareControl(
       {
-        room: () => this.room,
+        room,
         share: () => this.view.share,
-        watch: () => this.view.watch,
         setShare: (change) => this.set({ share: { ...this.view.share, ...change } }),
-        setWatch: (watch) => this.set({ watch }),
-        problem: (problem) => this.set({ problem }),
+        problem,
       },
       deps.capture,
     );
+    this.camera = new CameraControl({
+      room,
+      camera: () => this.view.camera,
+      setCamera: (change) => this.set({ camera: { ...this.view.camera, ...change } }),
+      problem,
+      opened: () => void this.followDevices(),
+    });
+    this.videos = new WatchControl({
+      room,
+      watch: () => this.view.watch,
+      setWatch: (watch) => this.set({ watch }),
+    });
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
   }
@@ -94,8 +110,9 @@ export class VoiceSession {
       return;
     }
     this.set({
-      listenOnly: !mayPublishMicrophone(token.value),
+      listenOnly: !mayPublish(token.value, 'microphone'),
       share: { ...this.view.share, ...shareAllowed(token.value) },
+      camera: { ...NO_CAMERA, allowed: cameraAllowed(token.value) },
     });
     await this.connect(server, token.value.token, generation);
   }
@@ -118,6 +135,7 @@ export class VoiceSession {
    */
   private finish(problem: VoiceProblem | undefined): VoiceRoom | undefined {
     this.shares.abandon();
+    this.camera.abandon();
     const { room, server, view } = this;
     this.room = undefined;
     this.server = undefined;
@@ -165,24 +183,22 @@ export class VoiceSession {
     this.shares.setQuality(quality);
   }
 
-  /** Starts or stops watching `memberId`'s screen share. */
-  watch(memberId: number, on: boolean): void {
-    this.shares.watch(memberId, on);
+  /** Turns the camera on with the one the settings choose, once connected. */
+  async cameraOn(): Promise<void> {
+    const { generation } = this;
+    const listed = (await this.listDevices()) ?? [];
+    if (generation === this.generation && this.view.phase === 'connected') {
+      await this.camera.start(cameraDevice(this.deps.settings.get(), listed));
+    }
   }
 
-  /** Stops watching every share, back to the chat. */
-  stopWatching(): void {
-    this.shares.stopWatching();
+  cameraOff(): Promise<void> {
+    return this.camera.stop();
   }
 
-  /** Shows one watched share large, or all as tiles with `undefined`. */
-  focus(memberId: number | undefined): void {
-    this.shares.focus(memberId);
-  }
-
-  /** Shows `memberId`'s screen share in `video`; returns how to stop. */
-  showShare(memberId: number, video: HTMLVideoElement): () => void {
-    return this.shares.show(memberId, video);
+  /** Shows the member's own camera in `video`; returns how to stop. */
+  previewCamera(video: HTMLVideoElement): () => void {
+    return this.room?.previewCamera(video) ?? (() => undefined);
   }
 
   /** The voice statistics, while connected. */
@@ -195,7 +211,7 @@ export class VoiceSession {
    * overtakes it while the room connects disconnects the room: by then it is `this.room`.
    */
   private async connect(server: VoiceServer, token: string, generation: number): Promise<void> {
-    const listed = await this.listDevices();
+    const listed = (await this.listDevices()) ?? [];
     if (generation !== this.generation) {
       return;
     }
@@ -236,22 +252,42 @@ export class VoiceSession {
   private roomEvents(generation: number): RoomEvents {
     const current = () => generation === this.generation;
     return {
-      state: (state, end) => {
-        if (!current()) {
-          return;
-        }
-        if (state === 'disconnected') {
-          this.finish(end);
-        } else if (state !== 'connecting' && this.view.phase !== 'joining') {
-          this.set({ phase: state });
-        }
-      },
+      state: (state, end) => current() && this.stateChanged(state, end),
       speakers: (identities) => current() && this.set({ speaking: memberIds(identities) }),
       quality: (quality) => current() && this.set({ quality }),
       sharing: (sharing) => current() && this.shares.events.sharing(sharing),
-      shares: (identities) => current() && this.shares.events.shares(identities),
-      sources: (sources) => current() && this.shares.events.sources(sources),
+      shares: (identities) => current() && this.videos.events.shares(identities),
+      cameraLost: () => current() && this.camera.events.cameraLost(),
+      cameras: (identities) => current() && this.videos.events.cameras(identities),
+      sources: (sources) => {
+        if (current()) {
+          this.shares.events.sources(sources);
+          this.camera.events.sources(sources);
+        }
+      },
     };
+  }
+
+  /**
+   * Follows the room: a resume or reconnect shows as reconnecting; a reconnect, which
+   * starts over, also turns the camera off until the member turns it on again.
+   */
+  private stateChanged(state: RoomState, end: RoomEnd | undefined): void {
+    if (state === 'disconnected') {
+      // A camera still opening when the room ends is stopped, not left to open.
+      void this.finish(end)
+        ?.setCamera(undefined)
+        .catch((error: unknown) => {
+          console.error('Could not turn off the camera', error);
+        });
+      return;
+    }
+    if (state !== 'connecting' && this.view.phase !== 'joining') {
+      this.set({ phase: state === 'resuming' ? 'reconnecting' : state });
+    }
+    if (state === 'reconnecting') {
+      void this.camera.stop('cameraPaused');
+    }
   }
 
   private switch(change: Partial<Pick<VoiceView, 'selfMute' | 'selfDeaf'>>): void {
@@ -302,16 +338,7 @@ export class VoiceSession {
       return;
     }
     const gains = gainsOn(this.deps.settings.get().voice, server.server.fingerprint);
-    const now = new Set(gains.map(([identity]) => identity));
-    for (const identity of this.gains) {
-      if (!now.has(identity)) {
-        room.setVolume(identity, 1);
-      }
-    }
-    for (const [identity, gain] of gains) {
-      room.setVolume(identity, gain);
-    }
-    this.gains = now;
+    this.gains = applyGains(room, gains, this.gains);
   }
 
   private settingsChanged(): void {
@@ -326,7 +353,17 @@ export class VoiceSession {
     if (!room || !this.devices) {
       return;
     }
-    const next = roomDevices(this.deps.settings.get(), await this.listDevices());
+    const known = await this.listDevices();
+    const settings = this.deps.settings.get();
+    const next = roomDevices(settings, known ?? []);
+    // A listing that failed says nothing about the camera: it is not unplugged.
+    if (room === this.room && known) {
+      const cameras = known.filter((device) => device.kind === 'camera');
+      this.camera.follow(
+        cameraDevice(settings, known),
+        cameras.map((d) => d.deviceId),
+      );
+    }
     for (const kind of ['microphone', 'speaker'] as const) {
       if (room === this.room && this.devices && next[kind] !== this.devices[kind]) {
         this.devices = { ...this.devices, [kind]: next[kind] };
@@ -337,12 +374,13 @@ export class VoiceSession {
     }
   }
 
+  /** The devices connected, or `undefined` when they could not be listed. */
   private async listDevices() {
     try {
       return await this.deps.media.list();
     } catch (error) {
       console.error('Could not list the media devices', error);
-      return [];
+      return undefined;
     }
   }
 
@@ -353,10 +391,6 @@ export class VoiceSession {
 }
 
 /** Whether a token lets the member publish their microphone (voice.md §2, sources). */
-function mayPublishMicrophone({ sources }: Pick<VoiceToken, 'sources'>): boolean {
-  return Array.isArray(sources) && sources.includes('microphone');
-}
-
 /** Disconnects a room that is done with, if any. */
 async function disconnect(room: VoiceRoom | undefined): Promise<void> {
   await room?.disconnect().catch((error: unknown) => console.error('Could not leave voice', error));

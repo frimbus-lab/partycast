@@ -54,11 +54,16 @@ export class SettingsClient {
     return this.bridge.importLegacy(preferences).then((settings) => this.set(settings));
   }
 
+  /**
+   * Takes settings the main process reported. A change comes back twice, as the answer to
+   * `change` and in the broadcast to every window; equal settings change nothing, so
+   * listeners hear each change once.
+   */
   private set(settings: Settings): Settings {
-    if (settings !== this.settings) {
+    if (JSON.stringify(settings) !== JSON.stringify(this.settings)) {
       this.settings = settings;
       this.listeners.emit();
     }
-    return settings;
+    return this.settings;
   }
 }

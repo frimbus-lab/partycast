@@ -17,6 +17,7 @@ import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
 import {
+  CameraIcon,
   HeadphonesOffIcon,
   MicrophoneOffIcon,
   ScreenShareIcon,
@@ -24,7 +25,9 @@ import {
   WatchIcon,
 } from '../ui/voice-icons';
 import { useVoiceView } from './hooks';
+import { videoLabel } from './VideoStage';
 import { VolumeDialog } from './VolumeDialog';
+import { VIDEO_KINDS, type VideoKind, videoKey } from './videos';
 import type { VoiceView } from './voice-session';
 
 export interface VoiceChannelsProps {
@@ -157,7 +160,7 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
   const classes = `voice-member${speaking ? ' voice-member--speaking' : ''}`;
   const me = person.memberId === state.me?.id;
   const volume = me ? undefined : () => context.volume(person.memberId);
-  const watchable = !me && here && context.view.watch.sharing.has(person.memberId);
+  const watchable = me || !here ? [] : videosOf(context.view, person.memberId);
   return (
     <li className={classes} data-voice-member={person.memberId}>
       <MemberRow title={t('voice.member.volume', { name })} volume={volume}>
@@ -167,9 +170,13 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
         </span>
         <Switches person={person} />
       </MemberRow>
-      {watchable ? (
-        <WatchButton memberId={person.memberId} name={name} view={context.view} />
-      ) : null}
+      {watchable.map((kind) => (
+        <WatchButton
+          key={kind}
+          video={{ key: videoKey(kind, person.memberId), label: videoLabel(t, kind, name) }}
+          view={context.view}
+        />
+      ))}
     </li>
   );
 }
@@ -194,13 +201,18 @@ function MemberRow({
   );
 }
 
-/** Watches or stops watching someone's screen share, on the stage. */
-function WatchButton(props: { memberId: number; name: string; view: VoiceView }) {
+/** The kinds of video `memberId` publishes now, as LiveKit reports them. */
+function videosOf(view: VoiceView, memberId: number): VideoKind[] {
+  return VIDEO_KINDS.filter((kind) => view.watch.available.has(videoKey(kind, memberId)));
+}
+
+/** Watches or stops watching someone's screen share or camera, on the stage. */
+function WatchButton(props: { video: { key: string; label: string }; view: VoiceView }) {
   const { t } = useI18n();
   const { voice } = useServices();
-  const { memberId, name } = props;
-  const watching = props.view.watch.watching.includes(memberId);
-  const label = t(watching ? 'voice.watch.stop' : 'voice.watch.watch', { name });
+  const { key, label: video } = props.video;
+  const watching = props.view.watch.watching.includes(key);
+  const label = t(watching ? 'voice.watch.stop' : 'voice.watch.watch', { video });
   return (
     <button
       type="button"
@@ -208,36 +220,40 @@ function WatchButton(props: { memberId: number; name: string; view: VoiceView })
       aria-pressed={watching}
       aria-label={label}
       title={label}
-      onClick={() => voice.watch(memberId, !watching)}
+      onClick={() => voice.videos.watch(key, !watching)}
     >
       <WatchIcon />
     </button>
   );
 }
 
-/** The person's switches and screen share, as icons with text for screen readers. */
+/** The person's camera, screen share and switches, as icons with text for screen readers. */
 function Switches({ person }: { person: VoiceState }) {
   const { t } = useI18n();
+  const marks = [
+    { on: person.video, text: t('voice.member.camera'), icon: <CameraIcon />, live: true },
+    { on: person.screen, text: t('voice.member.sharing'), icon: <ScreenShareIcon />, live: true },
+    {
+      on: person.selfMute && !person.selfDeaf,
+      text: t('voice.member.muted'),
+      icon: <MicrophoneOffIcon />,
+    },
+    { on: person.selfDeaf, text: t('voice.member.deafened'), icon: <HeadphonesOffIcon /> },
+  ];
   return (
     <>
-      {person.screen ? (
-        <span className="voice-member__switch voice-member__live" title={t('voice.member.sharing')}>
-          <ScreenShareIcon />
-          <span className="visually-hidden">{t('voice.member.sharing')}</span>
-        </span>
-      ) : null}
-      {person.selfMute && !person.selfDeaf ? (
-        <span className="voice-member__switch" title={t('voice.member.muted')}>
-          <MicrophoneOffIcon />
-          <span className="visually-hidden">{t('voice.member.muted')}</span>
-        </span>
-      ) : null}
-      {person.selfDeaf ? (
-        <span className="voice-member__switch" title={t('voice.member.deafened')}>
-          <HeadphonesOffIcon />
-          <span className="visually-hidden">{t('voice.member.deafened')}</span>
-        </span>
-      ) : null}
+      {marks
+        .filter((mark) => mark.on)
+        .map(({ text, icon, live }) => (
+          <span
+            key={text}
+            className={`voice-member__switch${live ? ' voice-member__live' : ''}`}
+            title={text}
+          >
+            {icon}
+            <span className="visually-hidden">{text}</span>
+          </span>
+        ))}
     </>
   );
 }

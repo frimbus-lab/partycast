@@ -19,7 +19,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
-import { ShareStage, useWatchingOn } from '../voice/ShareStage';
+import { useWatchingOn, VideoStage } from '../voice/VideoStage';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { Avatar } from './Avatar';
@@ -185,7 +185,7 @@ function MainArea(props: { connection: ServerConnection; state: ServerState; cha
   const { connection, state, channel } = props;
   const watching = useWatchingOn(connection.server.origin);
   if (watching) {
-    return <ShareStage state={state} />;
+    return <VideoStage state={state} />;
   }
   if (!channel) {
     return (
