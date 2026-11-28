@@ -17,9 +17,8 @@ name: Release server
 # this pipeline), everything is built and tested, and nothing is pushed or
 # attested.
 #
-# Runners come from repository variables: RUNNER_LINUX_HEAVY for the x86_64
-# build and the image, RUNNER_LINUX_ARM for the aarch64 build (GitHub's arm64
-# runner by default), and RUNNER_LINUX.
+# Every job runs on GitHub-hosted runners; the aarch64 build uses the arm64
+# Linux runner.
 on:
   workflow_call:
     inputs:
@@ -58,7 +57,7 @@ env:
 jobs:
   version:
     name: Version
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -89,10 +88,7 @@ jobs:
         arch: [x86_64, aarch64]
     # Each architecture builds natively, so SQLite and ring compile with the
     # runner's own musl-gcc.
-    runs-on: >-
-      ${{ matrix.arch == 'x86_64'
-        && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04')
-        || (vars.RUNNER_LINUX_ARM || 'ubuntu-24.04-arm') }}
+    runs-on: ${{ matrix.arch == 'x86_64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 45
     env:
       ARCH: ${{ matrix.arch }}
@@ -143,7 +139,7 @@ jobs:
   assets:
     name: Checksums and SBOM
     needs: [version, binaries]
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -182,7 +178,7 @@ jobs:
     name: Attest the binaries
     needs: [version, assets]
     if: inputs.publish
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       id-token: write # sign the attestations with Sigstore
@@ -206,7 +202,7 @@ jobs:
   image:
     name: Image
     needs: [version, binaries]
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read

@@ -35,7 +35,7 @@ env:
 jobs:
   tag:
     name: Tag and attest the image
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read # list the published releases
