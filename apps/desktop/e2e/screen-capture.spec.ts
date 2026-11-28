@@ -1,5 +1,5 @@
-// Screen capture needs the person's choice in the main process's own picker (ADR 0008,
-// issue #45): without one, neither `getDisplayMedia()` nor the legacy desktop capture of
+// Screen capture needs the person's choice in the main process's own picker (ADR 0008):
+// without one, neither `getDisplayMedia()` nor the legacy desktop capture of
 // `getUserMedia({ chromeMediaSource: 'desktop' })` gets a stream, even with a user gesture
 // (Playwright evaluates with one); a choice allows exactly one capture.
 

@@ -1,4 +1,4 @@
-// The capture gate of ADR 0008 (issue #45): screen capture needs the person's choice in
+// The capture gate of ADR 0008: screen capture needs the person's choice in
 // the main process's own picker. Electron asks for `display-capture` both for
 // `getDisplayMedia()`, before its display-media handler runs, and for the legacy
 // `getUserMedia({ chromeMediaSource: 'desktop' })`, which names a source itself. So a
