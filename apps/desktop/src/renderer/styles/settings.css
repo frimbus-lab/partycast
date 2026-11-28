@@ -185,6 +185,16 @@
   gap: var(--space-6);
 }
 
+.profile-settings__unconfirmed {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+}
+
+.profile-settings__unconfirmed p {
+  margin: 0;
+}
+
 .profile-settings__save {
   align-items: center;
   margin-top: var(--space-2);

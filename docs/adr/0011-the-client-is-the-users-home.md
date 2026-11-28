@@ -1,6 +1,8 @@
 # 11. The client is the user's home
 
-- **Status:** Accepted
+- **Status:** Accepted; the clauses "Joining a server pre-fills the nickname" and
+  "Each server either follows the default or has its own nickname and picture" are
+  superseded by [ADR 0016](0016-profile-fields-fall-back-to-the-default-one-by-one.md)
 - **Date:** 2026-11-26
 
 ## Context

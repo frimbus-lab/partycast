@@ -18,7 +18,7 @@ import type {
   ServerSession,
   ServerSummary,
 } from './servers';
-import type { Settings, SettingsUpdate } from './settings';
+import type { ProfileField, Settings, SettingsUpdate } from './settings';
 import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
@@ -117,17 +117,25 @@ export interface DesktopApi {
     onChange(listener: () => void): () => void;
   };
   /**
-   * The default profile picture (ADR 0011): the main process asks for the file and
-   * checks its header, the renderer crops it, and the main process keeps the result.
+   * The default profile (ADR 0011): the main process asks for a picture file and checks
+   * its header, the renderer crops it, and the main process keeps the result. Setting a
+   * field confirms it if it was lost (ADR 0016).
    */
   readonly profile: {
+    /** Sets the default nickname, normalized as joining would; empty for none. */
+    setNickname(nickname: string): Promise<Settings>;
     /** Asks for a picture file; resolves with its bytes for the renderer to crop. */
     pickPicture(): Promise<PicturePick>;
     /** Keeps a cropped 512-pixel PNG as the default picture; rejects anything else. */
     setPicture(png: Uint8Array): Promise<Settings>;
     removePicture(): Promise<Settings>;
-    /** The default picture's PNG, or `null`. */
-    picture(): Promise<Uint8Array | null>;
+    /** Keeps the lost default fields named as they are now, and uses them again. */
+    confirm(fields: readonly ProfileField[]): Promise<Settings>;
+    /**
+     * The default picture's PNG, or `null` if there is none; given a digest, only while
+     * that picture is the default.
+     */
+    picture(digest?: string): Promise<Uint8Array | null>;
   };
   /**
    * Screen sharing. The main process shows its own picker window; only what the person
@@ -234,10 +242,12 @@ export const IpcChannel = {
   /** Main to renderer: the settings changed; carries them all. */
   settingsChanged: 'settings:changed',
   windowSetChrome: 'window:set-chrome',
+  profileSetNickname: 'profile:set-nickname',
   profilePickPicture: 'profile:pick-picture',
   profileSetPicture: 'profile:set-picture',
   profileRemovePicture: 'profile:remove-picture',
   profilePicture: 'profile:picture',
+  profileConfirm: 'profile:confirm',
   themesList: 'themes:list',
   themesImport: 'themes:import',
   themesExport: 'themes:export',

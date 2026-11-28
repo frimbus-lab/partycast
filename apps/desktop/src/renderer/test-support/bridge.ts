@@ -10,7 +10,7 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '../../shared/notifications';
-import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
+import { DEFAULT_SETTINGS, type ProfileField, type Settings } from '../../shared/settings';
 import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
@@ -142,20 +142,30 @@ export function fakeBridge(): FakeBridge {
 }
 
 /** The settings port: changes stored and reported as the main process would. */
+/**
+ * The settings port as the main process answers it: a change is validated, stored, and
+ * then both answered and broadcast to every window, the broadcast arriving on its own;
+ * the default picture is the main process's to set, so a change keeps the stored one.
+ */
 function fakeSettings() {
   let settings: Settings = DEFAULT_SETTINGS;
   const listeners = new Set<(settings: Settings) => void>();
   const change = (next: Settings) => {
     settings = next;
-    for (const listener of listeners) {
-      listener(settings);
-    }
+    const broadcast = settings;
+    queueMicrotask(() => {
+      for (const listener of listeners) {
+        listener(broadcast);
+      }
+    });
   };
   return {
     port: {
       get: vi.fn<SettingsPort['get']>(() => Promise.resolve(settings)),
       change: vi.fn<SettingsPort['change']>((update) => {
-        change({ ...settings, ...update });
+        const { nickname, picture, unconfirmed } = settings.profile;
+        const profile = update.profile && { ...update.profile, nickname, picture, unconfirmed };
+        change({ ...settings, ...update, ...(profile ? { profile } : {}) });
         return Promise.resolve(settings);
       }),
       importLegacy: vi.fn<SettingsPort['importLegacy']>(() => Promise.resolve(settings)),
@@ -169,22 +179,34 @@ function fakeSettings() {
   };
 }
 
-/** The profile port: a kept picture is any PNG, its digest a fixed one, as a test needs. */
+/**
+ * The default profile as the main process keeps it: a kept picture is any PNG, its digest
+ * a fixed one, as a test needs; setting a field confirms it.
+ */
 function fakeProfile(settings: ReturnType<typeof fakeSettings>) {
   let picture: Uint8Array | null = null;
-  const setPicture = (png: Uint8Array | null) => {
-    picture = png;
-    const profile = { ...settings.current().profile, picture: png ? 'd'.repeat(64) : null };
-    settings.change({ ...settings.current(), profile });
+  const set = (fields: Partial<Settings['profile']>, confirmed: readonly ProfileField[]) => {
+    const current = settings.current().profile;
+    const unconfirmed = current.unconfirmed.filter((field) => !confirmed.includes(field));
+    settings.change({ ...settings.current(), profile: { ...current, ...fields, unconfirmed } });
     return Promise.resolve(settings.current());
   };
+  const setPicture = (png: Uint8Array | null) => {
+    picture = png;
+    return set({ picture: png ? 'd'.repeat(64) : null }, ['picture']);
+  };
   return {
+    setNickname: vi.fn<ProfilePort['setNickname']>((nickname) => set({ nickname }, ['nickname'])),
+    confirm: vi.fn<ProfilePort['confirm']>((fields) => set({}, fields)),
     pickPicture: vi.fn<ProfilePort['pickPicture']>(() =>
       Promise.resolve({ ok: false, problem: 'cancelled' }),
     ),
     setPicture: vi.fn<ProfilePort['setPicture']>((png) => setPicture(png)),
     removePicture: vi.fn<ProfilePort['removePicture']>(() => setPicture(null)),
-    picture: vi.fn<ProfilePort['picture']>(() => Promise.resolve(picture)),
+    picture: vi.fn<ProfilePort['picture']>((digest) => {
+      const current = settings.current().profile.picture;
+      return Promise.resolve(digest === undefined || digest === current ? picture : null);
+    }),
   };
 }
 

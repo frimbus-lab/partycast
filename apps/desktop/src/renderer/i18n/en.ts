@@ -46,6 +46,19 @@ export const en = {
     fingerprint: 'Fingerprint',
     nicknameLabel: 'Your nickname',
     nicknameHint: 'How the group sees you. Up to 32 characters.',
+    nicknameDefaultHint:
+      'Leave it empty to use your default nickname, {nickname}, which follows your changes. Up to 32 characters.',
+    nicknameNeeded: 'Type a nickname. You have no default nickname to use instead.',
+    makeDefault: 'Also use it as my default nickname',
+    pictureLabel: 'Your picture',
+    pictureDefaultHint: 'Leave it to use your default picture, which follows your changes.',
+    pictureHint: 'Optional. Without one, the group sees your initials.',
+    nicknamePausedHint:
+      'Your default nickname is paused until you keep it in My Profile, so type one. Up to 32 characters.',
+    picturePausedHint:
+      'Your default picture is paused until you keep it in My Profile; this server gets it then. Until then, the group sees your initials.',
+    choosePicture: 'Choose a picture…',
+    useDefaultPicture: 'Use my default picture',
     submit: 'Join server',
     joining: 'Joining…',
     noAccount: 'No account or password. PartyCast keeps a key for this server on this device.',

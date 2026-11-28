@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ServerSession, ServerSummary } from '../../shared/servers';
+import { type JoinChoices, rememberJoin } from '../profile/custom';
 import { useServices } from './services';
 
 export type View =
@@ -18,7 +19,7 @@ export interface AppActions {
   openServer(origin: string): void;
   addServer(): void;
   openLink(link: string): void;
-  joined(session: ServerSession): void;
+  joined(session: ServerSession, choices: JoinChoices): void;
   /** Leaves the add or join screen for the first server, or the add screen. */
   leave(): void;
   /** Reloads the server list after one was forgotten. */
@@ -62,21 +63,33 @@ interface ActionContext {
 }
 
 function useActions({ servers, load, setView }: ActionContext): AppActions {
-  const { connections } = useServices();
+  const { bridge, connections, settings, profileSync } = useServices();
   return useMemo<AppActions>(
     () => ({
       openServer: (origin) => setView({ kind: 'server', origin }),
       addServer: () => setView({ kind: 'add' }),
       openLink: (link) => setView({ kind: 'join', link }),
-      joined: (session) => {
-        connections.add(session);
-        setView({ kind: 'server', origin: session.server.origin });
-        load().catch(reportLoadFailure);
+      // The server's profile is recorded before it connects, so the default never
+      // replaces what the person chose for it (ADR 0016).
+      joined: (session, choices) => {
+        const { origin } = session.server;
+        const open = () => {
+          connections.add(session);
+          setView({ kind: 'server', origin });
+          load().catch(reportLoadFailure);
+          if (choices.picture) {
+            void profileSync.sendJoinPicture(origin, choices.picture);
+          }
+        };
+        rememberJoin({ settings, profile: bridge.profile }, session, choices)
+          .catch((error: unknown) => console.error('Could not record the server’s profile', error))
+          .finally(open)
+          .catch((error: unknown) => console.error('Could not open the server joined', error));
       },
       leave: () => setView(home(servers)),
       refresh: () => load().then(() => undefined, reportLoadFailure),
     }),
-    [connections, load, servers, setView],
+    [bridge, connections, settings, profileSync, load, servers, setView],
   );
 }
 

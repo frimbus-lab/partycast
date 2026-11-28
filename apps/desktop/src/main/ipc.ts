@@ -168,10 +168,12 @@ function registerAppearanceIpc(handle: Handle, appearance: AppearanceHandlers): 
 
 /** The default picture; files come from native dialogs and pictures are checked. */
 function registerProfileIpc(handle: Handle, profile: ProfileHandlers): void {
+  handle(IpcChannel.profileSetNickname, (nickname) => profile.setNickname(nickname));
   handle(IpcChannel.profilePickPicture, () => profile.pickPicture());
   handle(IpcChannel.profileSetPicture, (png) => profile.setPicture(png));
   handle(IpcChannel.profileRemovePicture, () => profile.removePicture());
-  handle(IpcChannel.profilePicture, () => profile.picture());
+  handle(IpcChannel.profilePicture, (digest) => profile.picture(digest));
+  handle(IpcChannel.profileConfirm, (fields) => profile.confirm(fields));
 }
 
 function assertTrusted(event: IpcMainInvokeEvent, trustedOrigin: string): void {

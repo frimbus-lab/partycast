@@ -7,7 +7,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -32,26 +32,40 @@ export interface AppearanceSettings {
   readonly reduceMotion: 'system' | 'always';
 }
 
-/** The default profile as last sent to one server that follows it. */
+/** The fields of a profile; each one a server shows follows the default unless set for it. */
+export const PROFILE_FIELDS = ['nickname', 'picture'] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+
+/** The default's value of each field, as last sent to one server; absent: not sent yet. */
 export interface SentProfile {
-  readonly nickname: string;
+  readonly nickname?: string;
   /** The default picture's digest then; `null`: none. */
-  readonly picture: string | null;
+  readonly picture?: string | null;
 }
 
 /**
- * Which profile one server shows (ADR 0011): its own, or the default one, with what it
- * was last sent of it (`null`: nothing yet, so everything is due).
+ * One server's profile (ADR 0016): the fields set for it alone, whose values the server
+ * keeps, and what of the default the other fields were last sent.
  */
-export type ServerProfile =
-  | { readonly follows: false }
-  | { readonly follows: true; readonly sent: SentProfile | null };
+export interface ServerProfile {
+  readonly custom: readonly ProfileField[];
+  readonly sent: SentProfile;
+}
 
-/** Servers whose profile is decided, at most. */
+/**
+ * A server whose record is missing or damaged: every field is its own, kept as it is, and
+ * nothing of the default is sent to it.
+ */
+export const OWN_FIELDS: ServerProfile = { custom: [...PROFILE_FIELDS], sent: {} };
+
+/** Servers with a profile record, at most. */
 export const MAX_PROFILE_SERVERS = 500;
 
 export interface ProfileSettings {
-  /** The nickname that pre-fills joining a server; empty when there is none. */
+  /**
+   * The default nickname: every server shows it unless the person set another for that
+   * server, and joining uses it when the nickname is left empty. Empty when there is none.
+   */
   readonly nickname: string;
   /**
    * The default picture: the SHA-256 of a 512-pixel PNG the main process keeps in the
@@ -59,12 +73,22 @@ export interface ProfileSettings {
    */
   readonly picture: string | null;
   /**
-   * Each server's profile, by origin. A server not listed is undecided: the first time
-   * it is seen connected, it follows the default only if it already shows the default
-   * nickname, and keeps its own profile otherwise (profiles.md §4).
+   * Each server's profile, by origin. Joining records one; a server without one, joined
+   * before fields had defaults, gets one the first time it is seen (profiles.md §4).
    */
   readonly servers: Readonly<Record<string, ServerProfile>>;
+  /**
+   * The default fields that were lost or damaged (an unreadable or damaged file, or one
+   * from a newer version) and that the person has neither set nor kept since: the default
+   * of each is sent to no server until they do (ADR 0016). Only the main process changes
+   * it.
+   */
+  readonly unconfirmed: readonly ProfileField[];
 }
+
+/** Whether the default of `field` may be used: it was not lost, or was set or kept since. */
+export const isConfirmed = (profile: ProfileSettings, field: ProfileField): boolean =>
+  !profile.unconfirmed.includes(field);
 
 /** How the microphone opens in voice: whenever the person speaks, or while a key is held. */
 export type InputMode = 'voiceActivity' | 'pushToTalk';
@@ -159,7 +183,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'system',
   appearance: DEFAULT_APPEARANCE,
-  profile: { nickname: '', picture: null, servers: {} },
+  profile: { nickname: '', picture: null, servers: {}, unconfirmed: [] },
   devices: DEFAULT_DEVICES,
   voice: DEFAULT_VOICE,
   updates: DEFAULT_UPDATES,

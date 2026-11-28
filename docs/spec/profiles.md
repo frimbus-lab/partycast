@@ -88,18 +88,51 @@ without the picture, or with a member that has none, shows initials.
 
 ## 4. Clients
 
+Each profile field (the nickname, the picture, and any added later) is, for
+each server, either custom or the client's default
+([ADR 0016](../adr/0016-profile-fields-fall-back-to-the-default-one-by-one.md),
+chosen by the owner on 2026-11-27).
+
 - The client stores a default nickname and a default picture, cropped to a
-  square and scaled to 512 pixels, and offers the nickname when joining a
-  server.
-- A server follows the default profile only when the person chooses so, or
-  when, the first time the client sees it signed in, it already shows the
-  default nickname. Every other server, servers joined before the client kept
-  a default profile included, keeps its own nickname and picture and is sent
-  nothing. A client MUST fail closed: when what was decided for a server is
-  lost or damaged, the server keeps its own profile.
-- A following server is sent each change of the default once, one change at
-  a time, and only while it still follows. A client retries `busy` and
-  `rate_limited` after a delay, and tells the person when a change could not
-  be sent.
+  square and scaled to 512 pixels.
+- Fields resolve independently. A custom field shows what the person set for
+  that server; every other field shows the default, and each change of the
+  default is sent to every server where that field is not custom, once, one
+  change at a time, and only while the field is still not custom when its
+  request is sent.
+- Joining asks for each field, each optional. A field left empty uses the
+  default, which the form shows in its place; one filled in is custom for
+  that server. Without a default nickname the person MUST type one, as the
+  server needs it (joining §2), and may keep it as the default. A typed
+  nickname equal to the default follows the default. A picture chosen when
+  joining is checked and cropped as the default is, and sent once the
+  server is joined; it is tried again while the server is busy or out of
+  reach, a few times. If the server refuses it, the picture follows the
+  default; if it still could not be sent, it stays the server's own. Either
+  way the person is told.
+- A server's profile can be changed field by field: a field can be made
+  custom, or reset to follow the default again.
+- A server joined before fields had defaults has no record of which were
+  custom. Its nickname, typed when joining, is custom if it is not empty and
+  differs from the default; its picture, if it has one, is custom. Every
+  other field follows the default. A client MUST NOT replace or remove what
+  a server shows because it has no record of it.
+- When the client's record of a server is damaged, every field of that
+  server is custom.
+- A client MUST NOT send the default of a field while it cannot be trusted:
+  every field, when its settings could not be read or come from a newer
+  version; one field, when that field was damaged or is missing from a
+  version that always wrote it. A damaged server record makes no field
+  untrusted; losing every server's record at once makes both untrusted. The client keeps that state for each field until the person
+  saves the field or keeps it as it is, says which fields are in it, and
+  sends their defaults to no server, including servers joined or first seen
+  meanwhile. A picture the person chose for a server when joining it is
+  still sent, unless a picture chosen in the server's profile dialog
+  replaces it first.
+- What a client sends to one server, the default or a change from its
+  profile dialog, goes one request at a time, so the last one the person
+  made is the one the server keeps.
+- A client retries `busy` and `rate_limited` after a delay, and tells the
+  person when a change of the default could not be sent.
 - Clients MUST treat pictures as untrusted: decode them only as images, and
   never render them as anything else.

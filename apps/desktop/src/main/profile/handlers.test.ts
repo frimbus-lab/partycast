@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_PICTURE_BYTES, MAX_SOURCE_BYTES } from '../../shared/profile';
+import { SETTINGS_VERSION } from '../../shared/settings';
 import { readBounded } from '../bounded-file';
 import { SettingsStore } from '../settings/store';
 import { jpegHeader, pngHeader } from '../test-support/pictures';
@@ -58,8 +59,12 @@ describe('the default picture', () => {
     if (process.platform !== 'win32') {
       expect((await stat(join(dir, 'profile', `${digest}.png`))).mode & 0o777).toBe(0o600);
     }
+    expect(await handlers.picture(digest)).toEqual(pngHeader(512, 512));
     await handlers.setPicture(pngHeader(512, 512, 7));
     expect(await readdir(join(dir, 'profile'))).toHaveLength(1);
+    // Asked for by its digest, a picture replaced since is not the default any more.
+    expect(await handlers.picture(digest)).toBeNull();
+    expect(await handlers.picture()).toEqual(pngHeader(512, 512, 7));
     expect(settings.get().profile.picture).not.toBe(digest);
     expect((await handlers.removePicture()).profile.picture).toBeNull();
     expect(await readdir(join(dir, 'profile'))).toEqual([]);
@@ -76,6 +81,42 @@ describe('the default picture', () => {
     const { settings, handlers } = await setup();
     await expect(handlers.setPicture(bytes)).rejects.toThrow(TypeError);
     expect(settings.get().profile.picture).toBeNull();
+  });
+});
+
+describe('the default nickname', () => {
+  it('is set normalized, or emptied, and refused when it breaks the rules', async () => {
+    const { settings, handlers } = await setup();
+    expect((await handlers.setNickname('  Ana  ')).profile.nickname).toBe('Ana');
+    expect((await handlers.setNickname('   ')).profile.nickname).toBe('');
+    await expect(handlers.setNickname('a'.repeat(33))).rejects.toThrow(TypeError);
+    await expect(handlers.setNickname(7)).rejects.toThrow(TypeError);
+    expect(settings.get().profile.nickname).toBe('');
+  });
+
+  it('confirms only the field set, or the fields kept as they are', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const lost = await SettingsStore.load(memoryStorage('garbage').storage);
+    const ports = {
+      files: pictureFiles(dir),
+      settings: lost,
+      pickFile: vi.fn(),
+      readFile: readBounded,
+    };
+    const handlers = profileHandlers(ports);
+    expect(lost.get().profile.unconfirmed).toEqual(['nickname', 'picture']);
+    expect((await handlers.setNickname('Ana')).profile.unconfirmed).toEqual(['picture']);
+    const again = await SettingsStore.load(memoryStorage('garbage').storage);
+    const picture = profileHandlers({ ...ports, settings: again });
+    expect((await picture.setPicture(pngHeader(512, 512))).profile.unconfirmed).toEqual([
+      'nickname',
+    ]);
+    await expect(picture.confirm(['mood'])).rejects.toThrow(TypeError);
+    await expect(picture.confirm('nickname')).rejects.toThrow(TypeError);
+    expect((await picture.confirm(['nickname'])).profile).toMatchObject({
+      nickname: '',
+      unconfirmed: [],
+    });
   });
 });
 
@@ -98,6 +139,18 @@ describe('the picture files', () => {
     await writeFile(join(dir, 'profile', `${'e'.repeat(64)}.png`), pngHeader(512, 512));
     await writeFile(join(dir, 'profile', `${kept}.tmp`), 'half');
     await tidyPictures({ files: pictureFiles(dir), settings });
+    expect(await readdir(join(dir, 'profile'))).toEqual([kept]);
+  });
+
+  it('removes nothing at start while the default picture waits to be confirmed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const kept = `${'e'.repeat(64)}.png`;
+    await mkdir(join(dir, 'profile'), { recursive: true });
+    await writeFile(join(dir, 'profile', kept), pngHeader(512, 512));
+    // As after a file from a newer version: the defaults, every field lost.
+    const newer = JSON.stringify({ version: SETTINGS_VERSION + 1 });
+    const lost = await SettingsStore.load(memoryStorage(newer).storage);
+    await tidyPictures({ files: pictureFiles(dir), settings: lost });
     expect(await readdir(join(dir, 'profile'))).toEqual([kept]);
   });
 

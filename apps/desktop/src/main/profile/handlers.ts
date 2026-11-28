@@ -3,9 +3,16 @@
 // header before the sandboxed renderer decodes and crops it. The cropped picture comes
 // back as bytes and is kept only if it is a 512-pixel square PNG.
 
+import { checkNickname } from '../../shared/nickname';
 import type { PicturePick } from '../../shared/profile';
 import { MAX_SOURCE_BYTES } from '../../shared/profile';
-import type { Settings } from '../../shared/settings';
+import {
+  isConfirmed,
+  type ProfileField,
+  type ProfileSettings,
+  type Settings,
+} from '../../shared/settings';
+import { fieldList } from '../settings/schema';
 import type { SettingsStore } from '../settings/store';
 import { checkSource, type PictureFiles } from './pictures';
 
@@ -19,16 +26,24 @@ export interface ProfilePorts {
 }
 
 export interface ProfileHandlers {
+  /** Sets the default nickname, normalized; a TypeError for one that breaks the rules. */
+  setNickname(nickname: unknown): Promise<Settings>;
   pickPicture(): Promise<PicturePick>;
   /** Keeps a cropped picture as the default; a TypeError for anything else. */
   setPicture(bytes: unknown): Promise<Settings>;
   removePicture(): Promise<Settings>;
-  /** The default picture's bytes, or `null` if there is none. */
-  picture(): Promise<Uint8Array | null>;
+  /** Keeps the default fields named as they are, to be used again; a TypeError for others. */
+  confirm(fields: unknown): Promise<Settings>;
+  /**
+   * The default picture's bytes, or `null` if there is none; given a digest, only while
+   * that picture is the default, so the caller gets the one it named.
+   */
+  picture(digest?: unknown): Promise<Uint8Array | null>;
 }
 
 export function profileHandlers(ports: ProfilePorts): ProfileHandlers {
   return {
+    setNickname: (nickname) => setNickname(ports, nickname),
     pickPicture: () => pickPicture(ports),
     setPicture: (bytes) => {
       if (!(bytes instanceof Uint8Array)) {
@@ -37,11 +52,49 @@ export function profileHandlers(ports: ProfilePorts): ProfileHandlers {
       return replacePicture(ports, () => ports.files.keep(bytes));
     },
     removePicture: () => replacePicture(ports, () => Promise.resolve(null)),
-    picture: async () => {
+    confirm: (fields) => confirm(ports, fields),
+    picture: async (digest) => {
       const { picture } = ports.settings.get().profile;
-      return picture === null ? null : ((await ports.files.read(picture)) ?? null);
+      if (picture === null || (digest !== undefined && digest !== picture)) {
+        return null;
+      }
+      return (await ports.files.read(picture)) ?? null;
     },
   };
+}
+
+/**
+ * The person setting their default nickname: empty for none. Setting it confirms the
+ * nickname if it was lost (ADR 0016).
+ */
+function setNickname(ports: ProfilePorts, nickname: unknown): Promise<Settings> {
+  if (typeof nickname !== 'string') {
+    return Promise.reject(new TypeError('A nickname is text'));
+  }
+  const check = checkNickname(nickname);
+  if (nickname.trim() !== '' && !check.ok) {
+    return Promise.reject(new TypeError('A nickname breaks the rules'));
+  }
+  const normalized = check.ok ? check.nickname : '';
+  return ports.settings.changeWith((current) => ({
+    profile: confirmed({ ...current.profile, nickname: normalized }, ['nickname']),
+  }));
+}
+
+/** The person keeping the default fields named, as they are now (ADR 0016). */
+function confirm(ports: ProfilePorts, fields: unknown): Promise<Settings> {
+  const parsed = fieldList.safeParse(fields);
+  if (!parsed.success) {
+    return Promise.reject(new TypeError('Not profile fields'));
+  }
+  return ports.settings.changeWith((current) => ({
+    profile: confirmed(current.profile, parsed.data),
+  }));
+}
+
+/** `profile` with `fields` confirmed: their default may be sent again. */
+function confirmed(profile: ProfileSettings, fields: readonly ProfileField[]): ProfileSettings {
+  return { ...profile, unconfirmed: profile.unconfirmed.filter((name) => !fields.includes(name)) };
 }
 
 async function pickPicture(ports: ProfilePorts): Promise<PicturePick> {
@@ -67,7 +120,7 @@ async function replacePicture(
   keep: () => Promise<string | null>,
 ): Promise<Settings> {
   const settings = await ports.settings.changeWith(async (current) => ({
-    profile: { ...current.profile, picture: await keep() },
+    profile: confirmed({ ...current.profile, picture: await keep() }, ['picture']),
   }));
   await tidyPictures(ports).catch((error: unknown) => {
     console.warn('Could not remove the replaced profile picture', error);
@@ -77,11 +130,15 @@ async function replacePicture(
 
 /**
  * Removes the picture files the settings do not name: a replaced picture, or one a
- * crash left behind. Runs in the settings queue; called at start too.
+ * crash left behind. Runs in the settings queue; called at start too. While the default
+ * picture was lost and not confirmed since, nothing is removed: the settings that named
+ * the file may come back, as after a downgrade or a file that could not be read once.
  */
 export async function tidyPictures(ports: Pick<ProfilePorts, 'files' | 'settings'>) {
-  await ports.settings.changeWith(async (current) => {
-    await ports.files.prune(current.profile.picture);
+  await ports.settings.changeWith(async ({ profile }) => {
+    if (isConfirmed(profile, 'picture')) {
+      await ports.files.prune(profile.picture);
+    }
     return {};
   });
 }

@@ -25,6 +25,9 @@ import {
   MAX_VOLUME,
   MAX_VOLUMES,
   MIN_VOLUME,
+  OWN_FIELDS,
+  PROFILE_FIELDS,
+  type ProfileField,
   type ProfileSettings,
   type ServerProfile,
   type Settings,
@@ -50,31 +53,106 @@ const origin = z
   .string()
   .max(2048)
   .regex(/^https?:\/\/[^/]+$/);
-const sent = z.strictObject({ nickname, picture: digest.nullable() });
-const serverProfile = z.discriminatedUnion('follows', [
-  z.strictObject({ follows: z.literal(false) }),
-  z.strictObject({ follows: z.literal(true), sent: sent.nullable() }),
-]);
-const servers = (entry: z.ZodType<ServerProfile>) =>
-  z.record(origin, entry).refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS);
+const sent = z.strictObject({
+  nickname: nickname.exactOptional(),
+  picture: digest.nullable().exactOptional(),
+});
+/** Profile fields, each listed once. */
+export const fieldList = z
+  .array(z.enum(PROFILE_FIELDS))
+  .refine((fields) => new Set(fields).size === fields.length, 'a field listed twice');
+const serverProfile = z.strictObject({ custom: fieldList, sent }) as z.ZodType<ServerProfile>;
+const servers = z
+  .record(origin, serverProfile)
+  .refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS);
 const profile: z.ZodType<ProfileSettings> = z.strictObject({
   nickname,
   picture: digest.nullable(),
-  servers: servers(serverProfile),
+  servers,
+  unconfirmed: fieldList,
 });
 
+/** A server's record as version 5 kept it: following the default, or its own profile. */
+export const v5ServerProfile = z.discriminatedUnion('follows', [
+  z.strictObject({ follows: z.literal(false) }),
+  z.strictObject({
+    follows: z.literal(true),
+    sent: z.strictObject({ nickname, picture: digest.nullable() }).nullable(),
+  }),
+]);
+
 /**
- * Stored profile, each field replaced by its default when it does not fit. A server
- * whose entry does not fit keeps its own profile: damaged settings never make a server
- * follow the default (profiles.md §4).
+ * How each default field is stored, and the version from which a file missing it is taken
+ * to have lost it. The picture came within version 4, so a version 4 file from before it
+ * is taken to have lost one; it had none, so keeping it changes nothing.
+ */
+const DEFAULT_FIELDS = {
+  nickname: { schema: nickname, since: 1 },
+  picture: { schema: digest.nullable(), since: 4 },
+} as const;
+
+/** The servers' records as a whole, which also came within version 4; each record apart. */
+const SERVERS = {
+  schema: z
+    .record(origin, z.unknown())
+    .refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS),
+  since: 4,
+} as const;
+
+/**
+ * The default fields a stored profile of `version` lost (ADR 0016): each one there that
+ * does not fit, or missing from a version that has it. Losing the servers' records as a
+ * whole loses every field, as a server whose picture was its own could then be taken
+ * for one that follows the default. One damaged record loses none: that server keeps
+ * every field its own.
+ */
+export function damagedFields(stored: unknown, version: number): ProfileField[] {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return [...PROFILE_FIELDS];
+  }
+  const fields = stored as Readonly<Record<string, unknown>>;
+  const lost = (key: string, { schema, since }: { schema: z.ZodType; since: number }) =>
+    key in fields ? !schema.safeParse(fields[key]).success : version >= since;
+  if (lost('servers', SERVERS)) {
+    return [...PROFILE_FIELDS];
+  }
+  return PROFILE_FIELDS.filter((field) => lost(field, DEFAULT_FIELDS[field]));
+}
+
+/**
+ * Stored servers, one at a time: an entry whose origin does not fit is dropped alone, and
+ * one whose record does not fit keeps every field its own (profiles.md §4). Past the
+ * limit, the rest are dropped.
+ */
+const storedServers = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((entries) =>
+    Object.fromEntries(
+      Object.entries(entries)
+        .filter(([key]) => origin.safeParse(key).success)
+        .slice(0, MAX_PROFILE_SERVERS)
+        .map(([key, record]) => [key, serverProfile.catch(OWN_FIELDS).parse(record)]),
+    ),
+  );
+
+/**
+ * Stored profile, each field replaced by its default when it does not fit. A mark that
+ * does not fit leaves every default field waiting to be confirmed (ADR 0016).
  */
 const storedProfile = z
   .object({
     nickname: nickname.catch(DEFAULT_SETTINGS.profile.nickname),
     picture: digest.nullable().catch(null),
-    servers: servers(serverProfile.catch({ follows: false })).catch({}),
+    servers: storedServers,
+    unconfirmed: fieldList.catch([...PROFILE_FIELDS]),
   })
-  .catch({ ...DEFAULT_SETTINGS.profile }) as unknown as z.ZodType<ProfileSettings>;
+  .catch(() => ({
+    nickname: '',
+    picture: null,
+    servers: {},
+    unconfirmed: [...PROFILE_FIELDS],
+  })) as unknown as z.ZodType<ProfileSettings>;
 
 /** A theme id; whether such a theme exists is the renderer's to check, falling back. */
 const themeId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/);

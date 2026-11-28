@@ -8,6 +8,7 @@ import { checkNickname } from '../../shared/nickname';
 import {
   type AppearanceSettings,
   MAX_VOLUME,
+  PROFILE_FIELDS,
   type ServerProfile,
   type Settings,
   TEXT_SIZES,
@@ -64,15 +65,18 @@ export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
   ),
 });
 
-const sentProfile = fc.record({
-  nickname: storedNickname,
-  picture: fc.option(fc.stringMatching(/^[0-9a-f]{64}$/), { nil: null }),
-});
-
-const serverProfile: fc.Arbitrary<ServerProfile> = fc.oneof(
-  fc.constant({ follows: false } as const),
-  fc.record({ follows: fc.constant(true as const), sent: fc.option(sentProfile, { nil: null }) }),
+const sentProfile = fc.record(
+  {
+    nickname: storedNickname,
+    picture: fc.option(fc.stringMatching(/^[0-9a-f]{64}$/), { nil: null }),
+  },
+  { requiredKeys: [] },
 );
+
+const serverProfile: fc.Arbitrary<ServerProfile> = fc.record({
+  custom: fc.subarray([...PROFILE_FIELDS]),
+  sent: sentProfile,
+});
 
 const origin = fc.constantFrom(
   'https://amigos.example',
@@ -87,6 +91,7 @@ export const settings: fc.Arbitrary<Settings> = fc.record({
     nickname: storedNickname,
     picture: fc.option(fc.stringMatching(/^[0-9a-f]{64}$/), { nil: null }),
     servers: fc.dictionary(origin, serverProfile, { maxKeys: 3 }),
+    unconfirmed: fc.subarray([...PROFILE_FIELDS]),
   }),
   devices: fc.record({ microphone: device, speaker: device, camera: device }),
   voice,

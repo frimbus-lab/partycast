@@ -25,15 +25,32 @@ export const enSettings = {
     profile: {
       nickname: 'Default nickname',
       nicknameHint:
-        'Fills in your nickname when you join a server. Leave it empty to type one each time.',
+        'Every server shows it unless you set another nickname for that server. Leave it empty to type one each time you join.',
       save: 'Save',
       saved: 'Saved.',
       saveFailed: 'The nickname was not saved. Try again.',
       picture: 'Profile picture',
       pictureHint:
-        'Servers that follow your default profile show it. PartyCast keeps the centre square, 512 pixels wide.',
+        'Every server shows it unless you choose another picture for that server. PartyCast keeps the centre square, 512 pixels wide.',
       choosePicture: 'Choose a picture…',
       removePicture: 'Remove picture',
+      unconfirmed: {
+        nickname:
+          'PartyCast could not read your default nickname, so it is not sending it to your servers.',
+        picture:
+          'PartyCast could not read your default picture, so it is not sending it to your servers.',
+        both: 'PartyCast could not read your default nickname and picture, so it is not sending them to your servers.',
+        noNickname:
+          'You have no default nickname now. Set one, or keep none: servers keep the nickname they show, and joining asks you for one.',
+        noPicture:
+          'You have no default picture now. Choose one, or keep none: servers that use your default picture will stop showing a picture.',
+        hasNickname: 'Your default nickname is now {nickname}. Keep it, or change it.',
+        hasPicture: 'Keep the default picture shown here, or choose another.',
+        keepOne: 'Keep it and use it everywhere',
+        keepBoth: 'Keep these and use them everywhere',
+        editNickname: 'Change nickname',
+        failed: 'Your default profile was not kept. Try again.',
+      },
       pictureProblem: {
         tooLarge: 'That picture is too large: use one of at most 5 MB and 4096 × 4096 pixels.',
         notPicture: 'That file is not a PNG, JPEG or WebP picture.',
@@ -139,13 +156,31 @@ export const enSettings = {
   profile: {
     open: 'Your profile here…',
     title: 'Your profile on {server}',
-    choice: 'Which profile this server shows',
-    followDefault: 'My default profile',
-    ownProfile: 'A profile only for this server',
-    followsHint:
-      'This server shows your default nickname and picture from the User Settings, and gets their changes.',
-    nickname: 'Nickname on this server',
+    nickname: 'Nickname',
+    nicknameFollows: 'Your default nickname, {nickname}.',
+    nicknameNoDefault: '{nickname}. You have no default nickname to use instead.',
+    setNickname: 'Set a nickname for this server',
+    nicknameLabel: 'Nickname on this server',
     nicknameHint: 'Up to 32 characters. Only this server sees it.',
+    picture: 'Picture',
+    pictureFollows: 'Your default picture.',
+    pictureNoDefault: 'Your default picture. You have none, so this server shows your initials.',
+    choosePicture: 'Choose a picture for this server…',
+    useDefault: 'Use my default',
+    useDefaultNone: 'Use my default (no picture)',
+    nicknamePaused:
+      'Your default nickname is paused until you keep it in My Profile, so this server keeps {nickname}.',
+    picturePaused:
+      'Your default picture is paused until you keep it in My Profile, so this server keeps the picture it has.',
+    defaultPaused: 'Using your default again is paused until you keep it in My Profile.',
+    pictureRefused:
+      '{server} did not take the picture you chose when joining, so it shows your default picture.',
+    pictureRefusedNone:
+      '{server} did not take the picture you chose when joining. You have no default picture, so it shows your initials.',
+    pictureRefusedPaused:
+      '{server} did not take the picture you chose when joining. It gets your default picture once you keep one in My Profile.',
+    pictureNotSent:
+      'The picture you chose when joining could not be sent to {server}. Choose it again in Your profile here.',
     saved: 'Saved.',
     failed: 'Your profile here was not changed. Try again.',
     syncFailed: 'Your default profile could not be sent to this server. {reason}',

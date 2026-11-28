@@ -3,7 +3,26 @@
 
 import type { Member } from '@partycast/protocol';
 
+import type { ProfileField, Settings } from '../../shared/settings';
 import { ME, type Override, type Request } from './chat';
+
+/**
+ * `settings` as the main process reports them once the default `fields` were lost: each
+ * lost field empty, as the defaults that stand in for it are.
+ */
+export function withLost(settings: Settings, fields: readonly ProfileField[]): Settings {
+  const { profile } = settings;
+  const lost = (field: ProfileField) => fields.includes(field);
+  return {
+    ...settings,
+    profile: {
+      ...profile,
+      nickname: lost('nickname') ? '' : profile.nickname,
+      picture: lost('picture') ? null : profile.picture,
+      unconfirmed: fields,
+    },
+  };
+}
 
 /** The digest every upload is stored under. */
 export const DIGEST = 'a'.repeat(64);

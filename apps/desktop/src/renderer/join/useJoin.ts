@@ -1,5 +1,6 @@
 // Joining with a nickname: checked locally first, then sent through the main process,
-// which asks the user natively when the link was pasted.
+// which asks the user natively when the link was pasted. Each profile field left empty
+// uses the default (ADR 0016); a field filled in is this server's own.
 
 import { type FormEvent, type RefObject, useState } from 'react';
 import { checkNickname, type NicknameCheck } from '../../shared/nickname';
@@ -9,9 +10,10 @@ import { settle } from '../app/settle';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
+import { type JoinChoices, usableNickname } from '../profile/custom';
 
 export interface JoinEvents {
-  joined(session: ServerSession): void;
+  joined(session: ServerSession, choices: JoinChoices): void;
   /** The origin is pinned to another fingerprint: show the conflict instead. */
   conflict(): void;
 }
@@ -22,24 +24,33 @@ export type Outcome =
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'failed'; readonly failure: ServerFailure };
 
+/** What the join form holds: what the person typed and chose, each possibly empty. */
+export interface JoinInput {
+  readonly nickname: string;
+  /** The cropped picture chosen for this server; none uses the default. */
+  readonly picture: Uint8Array | undefined;
+  /** Keep a nickname typed without a default as the default too. */
+  readonly makeDefault: boolean;
+}
+
 export function useJoin(link: string, on: JoinEvents, input: RefObject<HTMLInputElement | null>) {
   const { t } = useI18n();
-  const { bridge } = useServices();
+  const { bridge, settings } = useServices();
   const [fieldError, setFieldError] = useState<string>();
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
-  const submit = async (event: FormEvent, nickname: string) => {
+  const submit = async (event: FormEvent, form: JoinInput) => {
     event.preventDefault();
-    const check = checkNickname(nickname);
-    setFieldError(check.ok ? undefined : nicknameMessage(t, check));
-    if (!check.ok) {
+    const resolved = resolveNickname(form.nickname, usableNickname(settings.get().profile));
+    setFieldError(resolved.ok ? undefined : resolved.message(t));
+    if (!resolved.ok) {
       input.current?.focus();
       return;
     }
     setOutcome({ kind: 'joining' });
-    const result = await settle(bridge.servers.join(link, check.nickname), 'join the server');
+    const result = await settle(bridge.servers.join(link, resolved.nickname), 'join the server');
     if (result.ok) {
-      on.joined(result.value);
+      on.joined(result.value, choicesFor(form, resolved));
     } else {
       const next = afterFailure(result, on);
       setOutcome(next.outcome);
@@ -47,6 +58,34 @@ export function useJoin(link: string, on: JoinEvents, input: RefObject<HTMLInput
     }
   };
   return { fieldError, outcome, submit };
+}
+
+type Resolved =
+  | { readonly ok: true; readonly nickname: string; readonly typed: boolean }
+  | { readonly ok: false; message(t: Translate): string };
+
+/** The nickname to join with: the one typed, or else the default; joining needs one. */
+export function resolveNickname(typed: string, fallback: string): Resolved {
+  if (typed.trim() === '' && fallback === '') {
+    return { ok: false, message: (t) => t('join.nicknameNeeded') };
+  }
+  const own = typed.trim() !== '';
+  const check = checkNickname(own ? typed : fallback);
+  return check.ok
+    ? { ok: true, nickname: check.nickname, typed: own }
+    : { ok: false, message: (t) => nicknameMessage(t, check) };
+}
+
+/**
+ * What the person chose: whether they typed the nickname, which is the server's own
+ * unless it is the default, and the picture, which is.
+ */
+function choicesFor(form: JoinInput, resolved: Resolved & { ok: true }): JoinChoices {
+  return {
+    typedNickname: resolved.typed,
+    makeDefault: form.makeDefault,
+    ...(form.picture ? { picture: form.picture } : {}),
+  };
 }
 
 /** What the form shows after a failed join; a pin conflict hands over to the conflict view. */

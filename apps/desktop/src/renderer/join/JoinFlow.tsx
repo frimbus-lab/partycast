@@ -12,12 +12,14 @@ import type {
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import type { JoinChoices } from '../profile/custom';
 import { ConflictPanel } from './ConflictPanel';
 import { JoinForm } from './JoinForm';
 import { hasPinConflict, useInvitation } from './useInvitation';
 
 export interface JoinFlowEvents {
-  joined(session: ServerSession): void;
+  /** Joined, with what the person chose for the server's profile. */
+  joined(session: ServerSession, choices: JoinChoices): void;
   /** The device is already a member: show the server. */
   open(origin: string): void;
   leave(): void;

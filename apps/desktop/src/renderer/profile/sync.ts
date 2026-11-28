@@ -1,83 +1,102 @@
-// Keeps the servers that follow the default profile up to date with it (ADR 0011,
-// profiles.md §4). A server is decided once, the first time it is seen connected
-// (custom.ts `firstSight`); nothing is sent to it before. When the default changes, each
-// following server gets the change, at once if connected and otherwise once it connects.
-// Each server has one lane: one change in flight at a time, the latest default winning,
-// and what was sent recorded in the settings, so each change is sent once. Before each
-// request the server must still follow the default.
+// Keeps each server's profile fields that follow the default up to date with it (ADR
+// 0016, profiles.md §4). Each field resolves on its own: one set for a server is the
+// server's, and is never sent; every other field gets the default, at once if the server
+// is connected and otherwise once it connects. A server joined before fields had
+// defaults is given a record the first time it is seen (custom.ts `firstSight`), and is
+// sent nothing before. Nothing is recorded or sent before the settings load, and the
+// default of a field that was lost is sent nowhere until the person confirms it (due.ts).
+// Each server has a lane (lanes.ts): one change at a time, the latest default winning,
+// and what was sent recorded in the settings field by field, so each change is sent once.
 
 import type { Member } from '@partycast/protocol';
 
 import type { ServerFailure } from '../../shared/servers';
-import type { ProfileSettings, SentProfile } from '../../shared/settings';
+import { isConfirmed, type ProfileField, type SentProfile } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
-import type { Clock, TimerHandle } from '../connection/ports';
-import type { RestResult } from '../connection/rest';
+import type { PendingWork } from '../app/pending-work';
+import type { Clock } from '../connection/ports';
 import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnection } from '../store/server-connection';
 import type { ServerConnections } from '../store/server-connections';
-import { pngBlob, removeMyPicture, updateMe, uploadPicture } from './api';
-import { firstSight } from './custom';
+import { firstSight, forgetServers, setCustom } from './custom';
+import { type Due, due, isEmpty, withSent } from './due';
+import { MAX_PICTURE_TRIES, sendChosenPicture } from './join-picture';
+import { type Chosen, type Lane, Lanes } from './lanes';
+import { sendDefault } from './send-default';
 
 export interface SyncPorts {
   readonly connections: Pick<ServerConnections, 'list' | 'subscribe'>;
-  readonly settings: Pick<SettingsClient, 'get' | 'subscribe' | 'changeFrom'>;
+  readonly settings: Pick<SettingsClient, 'get' | 'subscribe' | 'changeFrom' | 'isLoaded'>;
   readonly clock: Pick<Clock, 'setTimeout' | 'clearTimeout'>;
-  /** The default picture's PNG, or `null`. */
-  picture(): Promise<Uint8Array | null>;
+  /** Held while a picture chosen when joining waits, so a restart does not lose it. */
+  readonly pendingWork: Pick<PendingWork, 'hold'>;
+  /** The PNG of the default picture `digest`, or `null` if that is no longer the default. */
+  picture(digest: string): Promise<Uint8Array | null>;
 }
-
-/** What a following server must be sent now, if anything. */
-export interface Due {
-  readonly nickname?: string;
-  /** A new default picture, or `null` to remove the picture. */
-  readonly picture?: string | null;
-}
-
-/** The changes due, given what was last sent (`null`: nothing yet, so everything). */
-export function due(profile: ProfileSettings, sent: SentProfile | null): Due {
-  const nickname = profile.nickname !== '' && sent?.nickname !== profile.nickname;
-  return {
-    ...(nickname ? { nickname: profile.nickname } : {}),
-    ...(sent?.picture !== profile.picture || sent === null ? { picture: profile.picture } : {}),
-  };
-}
-
-const isEmpty = (target: Due) => target.nickname === undefined && target.picture === undefined;
 
 /** Failures the server asks to retry shortly (profiles.md §1). */
 const RETRIED = new Set(['busy', 'rate_limited']);
-const FIRST_RETRY_MS = 2_000;
-const MAX_RETRY_MS = 60_000;
 
-/** What sending came to: the server's answer, or `stopped` when it stopped following. */
-type Outcome = RestResult<unknown> | 'stopped';
-const SENT: Outcome = { ok: true, value: null };
-
-interface Lane {
-  running: boolean;
-  /** Something changed while a change was in flight: look again after it. */
-  again: boolean;
-  /** The change last tried, so a refused one is not sent in a loop. */
-  tried: string | undefined;
-  retryMs: number;
-  timer: TimerHandle | undefined;
-}
+/** What the person is told about the picture they chose when joining a server. */
+export type ProfileNotice = 'pictureRefused' | 'pictureNotSent';
 
 export class ProfileSync {
-  private readonly lanes = new Map<string, Lane>();
+  private readonly lanes: Lanes;
   private readonly deciding = new Set<string>();
   private readonly failures = new Map<string, ServerFailure>();
+  private readonly notices = new Map<string, ProfileNotice>();
   private readonly listeners = new Listeners();
   private seen = new Set<string>();
 
-  constructor(private readonly ports: SyncPorts) {}
+  constructor(private readonly ports: SyncPorts) {
+    this.lanes = new Lanes(ports.clock, () => this.check());
+  }
 
   readonly subscribe = this.listeners.add;
 
   /** Why the default profile last failed to reach `origin`, until it next does. */
   failure(origin: string): ServerFailure | undefined {
     return this.failures.get(origin);
+  }
+
+  /** What the person should know about the picture chosen when joining `origin`. */
+  notice(origin: string): ProfileNotice | undefined {
+    return this.notices.get(origin);
+  }
+
+  dismiss(origin: string): void {
+    if (this.notices.delete(origin)) {
+      this.listeners.emit();
+    }
+  }
+
+  /**
+   * Runs `work`, a change to the profile of the server at `origin`, in the server's
+   * lane: after the change in flight there, and before any that follows.
+   */
+  withServer<T>(origin: string, work: () => Promise<T>): Promise<T> {
+    return this.lanes.serially(origin, work);
+  }
+
+  /**
+   * Sends the picture chosen when joining `origin` once the server is connected, in its
+   * lane. The picture is the server's own from now on.
+   */
+  sendJoinPicture(origin: string, png: Uint8Array): Promise<void> {
+    const lane = this.lanes.get(origin);
+    this.lanes.drop(lane);
+    lane.chosen = { png, tries: 0, release: this.ports.pendingWork.hold() };
+    return setCustom(this.ports.settings, origin, 'picture', true)
+      .catch((error: unknown) => console.error('Could not keep the picture chosen', error))
+      .then(() => this.check());
+  }
+
+  /**
+   * The person changed or removed the picture of `origin` from its profile dialog, or
+   * let it follow the default: the picture chosen when joining is no longer sent.
+   */
+  dropJoinPicture(origin: string): void {
+    this.lanes.drop(this.lanes.get(origin));
   }
 
   /** Checks every server now, and whenever a connection or the settings change. */
@@ -89,65 +108,51 @@ export class ProfileSync {
       for (const stop of stops) {
         stop();
       }
-      for (const lane of this.lanes.values()) {
-        this.cancelRetry(lane);
-      }
+      this.lanes.cancelAll();
     };
   }
 
+  /**
+   * Goes through every connected server. Until the settings load, only a picture chosen
+   * when joining is sent; no server is recorded or sent the default.
+   */
   private check(): void {
     const connections = this.ports.connections.list();
-    this.forgetGone(connections);
+    const loaded = this.ports.settings.isLoaded();
+    // Before the settings load, there is no record to forget.
+    if (loaded) {
+      this.forgetGone(connections);
+    }
     const { profile } = this.ports.settings.get();
     for (const connection of connections) {
       const { origin } = connection.server;
       const { status, me } = connection.getState();
-      const lane = this.lane(origin);
+      const lane = this.lanes.get(origin);
       if (status.state !== 'connected' || !me) {
         lane.tried = undefined;
-        continue;
-      }
-      const entry = profile.servers[origin];
-      if (entry === undefined) {
+      } else if (!loaded) {
+        if (lane.chosen) {
+          this.kick(connection, lane);
+        }
+      } else if (profile.servers[origin] === undefined) {
         this.decide(origin, me);
-      } else if (entry.follows) {
+      } else {
         this.kick(connection, lane);
       }
     }
   }
 
-  private lane(origin: string): Lane {
-    let lane = this.lanes.get(origin);
-    if (!lane) {
-      lane = {
-        running: false,
-        again: false,
-        tried: undefined,
-        retryMs: FIRST_RETRY_MS,
-        timer: undefined,
-      };
-      this.lanes.set(origin, lane);
-    }
-    return lane;
-  }
-
-  /** Records, once, whether a server seen for the first time follows the default. */
+  /** Records, once, which fields of a server seen for the first time are its own. */
   private decide(origin: string, me: Member): void {
     if (this.deciding.has(origin)) {
       return;
     }
     this.deciding.add(origin);
     this.ports.settings
-      .changeFrom(({ profile }) =>
-        profile.servers[origin]
-          ? {}
-          : {
-              profile: {
-                ...profile,
-                servers: { ...profile.servers, [origin]: firstSight(profile, me) },
-              },
-            },
-      )
+      .changeFrom(({ profile }) => {
+        const entry = profile.servers[origin] ?? firstSight(profile, me);
+        return { profile: { ...profile, servers: { ...profile.servers, [origin]: entry } } };
+      })
       .catch((error: unknown) => console.error('Could not decide a server’s profile', error))
       .finally(() => this.deciding.delete(origin));
   }
@@ -161,32 +166,24 @@ export class ProfileSync {
       return;
     }
     for (const origin of gone) {
-      const lane = this.lanes.get(origin);
-      if (lane) {
-        this.cancelRetry(lane);
-      }
-      this.lanes.delete(origin);
+      this.lanes.forget(origin);
       this.failures.delete(origin);
     }
     this.listeners.emit();
-    this.ports.settings
-      .changeFrom(({ profile }) => {
-        const servers = Object.fromEntries(
-          Object.entries(profile.servers).filter(([origin]) => !gone.includes(origin)),
-        );
-        return { profile: { ...profile, servers } };
-      })
-      .catch((error: unknown) => console.error('Could not forget a server’s profile', error));
+    forgetServers(this.ports.settings, gone).catch((error: unknown) =>
+      console.error('Could not forget a server’s profile', error),
+    );
   }
 
-  /** Runs the server's lane, or asks the running one to look again. */
+  /** Runs the sync in the server's lane, or asks the run there to look again. */
   private kick(connection: ServerConnection, lane: Lane): void {
     if (lane.running) {
       lane.again = true;
       return;
     }
     lane.running = true;
-    this.run(connection, lane)
+    this.lanes
+      .serially(connection.server.origin, () => this.run(connection, lane))
       .catch((error: unknown) => console.error('Could not send the default profile', error))
       .finally(() => {
         lane.running = false;
@@ -200,92 +197,74 @@ export class ProfileSync {
     } while (lane.again);
   }
 
-  /** Sends what is due now, if the server still follows the default, and records it. */
+  /** Sends what is due now: a picture chosen when joining, then the default. */
   private async step(connection: ServerConnection, lane: Lane): Promise<void> {
+    const { origin } = connection.server;
+    const known = this.ports.settings.get().profile.servers[origin] !== undefined;
+    // A lane waiting to retry waits for its turn, whatever else changes meanwhile.
+    if (!known || lane.timer !== undefined || connection.getState().status.state !== 'connected') {
+      return;
+    }
+    if (lane.chosen && !(await this.sendChosen(connection, lane, lane.chosen))) {
+      return;
+    }
+    if (this.ports.settings.isLoaded()) {
+      await this.sendDue(connection, lane);
+    }
+  }
+
+  /** Sends what is due of the default, as the settings are now, and records what was sent. */
+  private async sendDue(connection: ServerConnection, lane: Lane): Promise<void> {
     const { origin } = connection.server;
     const { profile } = this.ports.settings.get();
     const entry = profile.servers[origin];
-    if (!entry?.follows || connection.getState().status.state !== 'connected') {
+    const target = entry && due(profile, entry);
+    if (!entry || !target || isEmpty(target)) {
+      this.succeeded(origin, lane);
       return;
     }
-    const target = due(profile, entry.sent);
-    const key = JSON.stringify([target, entry.sent]);
-    if (isEmpty(target) || lane.tried === key) {
+    const key = JSON.stringify([target, entry]);
+    if (lane.tried === key) {
       return;
     }
     lane.tried = key;
-    const outcome = await this.send(connection, target);
-    if (outcome === 'stopped') {
-      return;
+    // Checked again before each request: still following, and still confirmed.
+    const follows = (field: ProfileField) =>
+      this.follows(origin, field) && isConfirmed(this.ports.settings.get().profile, field);
+    const ports = { follows, picture: this.ports.picture };
+    const { outcome, done } = await sendDefault(connection, target, ports);
+    if (Object.keys(done).length > 0) {
+      await this.record(origin, entry.sent, done);
     }
-    if (!outcome.ok) {
-      this.failed(origin, lane, outcome);
-      return;
+    if (outcome !== 'stopped') {
+      outcome.ok ? this.succeeded(origin, lane) : this.failed(origin, lane, outcome);
     }
-    await this.record(origin, entry.sent, sentNow(profile, entry.sent, target));
-    this.succeeded(origin, lane);
   }
 
-  private follows(origin: string): boolean {
-    return this.ports.settings.get().profile.servers[origin]?.follows === true;
+  /** Whether `field` of the server at `origin` follows the default right now. */
+  private follows(origin: string, field: ProfileField): boolean {
+    const entry = this.ports.settings.get().profile.servers[origin];
+    return entry !== undefined && !entry.custom.includes(field);
   }
 
-  private async send(connection: ServerConnection, target: Due): Promise<Outcome> {
-    const { rest, server } = connection;
-    if (target.nickname !== undefined) {
-      if (!this.follows(server.origin)) {
-        return 'stopped';
-      }
-      const renamed = await updateMe(rest, { nickname: target.nickname });
-      if (!renamed.ok) {
-        return renamed;
-      }
-    }
-    return target.picture === undefined ? SENT : this.sendPicture(connection, target.picture);
-  }
-
-  private async sendPicture(
-    connection: ServerConnection,
-    picture: string | null,
-  ): Promise<Outcome> {
-    const { rest, server } = connection;
-    if (picture === null) {
-      if (!connection.getState().me?.avatar) {
-        return SENT;
-      }
-      return this.follows(server.origin) ? removeMyPicture(rest) : 'stopped';
-    }
-    const png = await this.ports.picture().catch(() => null);
-    if (!png) {
-      return { ok: false, reason: 'unexpected' };
-    }
-    if (!this.follows(server.origin)) {
-      return 'stopped';
-    }
-    const uploaded = await uploadPicture(rest, pngBlob(png));
-    if (!uploaded.ok || !this.follows(server.origin)) {
-      return uploaded.ok ? 'stopped' : uploaded;
-    }
-    return updateMe(rest, { avatar: uploaded.value });
-  }
-
-  /** Records `sent`, unless the server stopped following or was reset meanwhile. */
-  private record(origin: string, before: SentProfile | null, sent: SentProfile): Promise<unknown> {
+  /**
+   * Records each field of `target` as sent, unless it was set for the server, reset or
+   * sent otherwise meanwhile.
+   */
+  private record(origin: string, before: SentProfile, target: Due): Promise<unknown> {
     return this.ports.settings
       .changeFrom(({ profile }) => {
         const entry = profile.servers[origin];
-        if (!entry?.follows || JSON.stringify(entry.sent) !== JSON.stringify(before)) {
-          return {};
-        }
-        const servers = { ...profile.servers, [origin]: { follows: true as const, sent } };
-        return { profile: { ...profile, servers } };
+        const next = entry && withSent(entry, before, target);
+        return next
+          ? { profile: { ...profile, servers: { ...profile.servers, [origin]: next } } }
+          : {};
       })
       .catch((error: unknown) => console.error('Could not record the profile sent', error));
   }
 
   private succeeded(origin: string, lane: Lane): void {
-    lane.tried = undefined;
-    lane.retryMs = FIRST_RETRY_MS;
+    this.lanes.succeeded(lane);
     if (this.failures.delete(origin)) {
       this.listeners.emit();
     }
@@ -296,29 +275,43 @@ export class ProfileSync {
     console.warn(`Could not send the default profile to ${origin}: ${failure.reason}`);
     this.failures.set(origin, failure);
     this.listeners.emit();
-    if (RETRIED.has(failure.reason) && lane.timer === undefined) {
-      const wait = lane.retryMs;
-      lane.retryMs = Math.min(wait * 2, MAX_RETRY_MS);
-      lane.timer = this.ports.clock.setTimeout(() => {
-        lane.timer = undefined;
-        lane.tried = undefined;
-        this.check();
-      }, wait);
+    if (RETRIED.has(failure.reason)) {
+      this.lanes.retryLater(lane);
     }
   }
 
-  private cancelRetry(lane: Lane): void {
-    if (lane.timer !== undefined) {
-      this.ports.clock.clearTimeout(lane.timer);
-      lane.timer = undefined;
+  /**
+   * Sends the picture chosen when joining; says whether the lane may go on. A refused
+   * picture leaves the field to the default; the person is told, as when it was not sent.
+   * One the person replaced meanwhile in the profile dialog is left to that choice.
+   */
+  private async sendChosen(
+    connection: ServerConnection,
+    lane: Lane,
+    chosen: Chosen,
+  ): Promise<boolean> {
+    const { origin } = connection.server;
+    const current = () => lane.chosen === chosen;
+    const wanted = () => current() && !this.follows(origin, 'picture');
+    const outcome = await sendChosenPicture(connection, chosen.png, wanted);
+    if (!current()) {
+      return true;
     }
+    chosen.tries += 1;
+    if (outcome === 'retry' && chosen.tries < MAX_PICTURE_TRIES) {
+      this.lanes.retryLater(lane);
+      return false;
+    }
+    this.lanes.drop(lane);
+    if (outcome === 'refused') {
+      await setCustom(this.ports.settings, origin, 'picture', false).catch((error: unknown) =>
+        console.error('Could not let the default picture stand in', error),
+      );
+    }
+    if (outcome === 'refused' || outcome === 'retry') {
+      this.notices.set(origin, outcome === 'refused' ? 'pictureRefused' : 'pictureNotSent');
+      this.listeners.emit();
+    }
+    return true;
   }
-}
-
-/** What the server shows of the default once `target` is sent on top of `sent`. */
-function sentNow(profile: ProfileSettings, sent: SentProfile | null, target: Due): SentProfile {
-  return {
-    nickname: target.nickname ?? sent?.nickname ?? profile.nickname,
-    picture: target.picture === undefined ? (sent?.picture ?? null) : target.picture,
-  };
 }

@@ -8,11 +8,12 @@ import {
   SETTINGS_VERSION,
 } from '../../shared/settings';
 
-const LIGHT = { ...DEFAULT_APPEARANCE, theme: 'partycast-light' };
-
 import { memoryStorage, settings } from '../test-support/settings';
-import { readDocument, serializeDocument } from './document';
+import { LOST_SETTINGS as LOST, readDocument, serializeDocument } from './document';
 import { SettingsStore } from './store';
+
+const LIGHT = { ...DEFAULT_APPEARANCE, theme: 'partycast-light' };
+const BOTH = ['nickname', 'picture'];
 
 const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -30,12 +31,13 @@ describe('SettingsStore', () => {
     const seen = vi.fn();
     store.subscribe(seen);
     const first = store.change({ appearance: LIGHT });
-    const second = store.change({ profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' } });
+    const servers = { 'https://a.example': { custom: [], sent: {} } };
+    const second = store.change({ profile: { ...DEFAULT_SETTINGS.profile, servers } });
     await Promise.all([first, second]);
     const expected = {
       ...DEFAULT_SETTINGS,
       appearance: LIGHT,
-      profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
+      profile: { ...DEFAULT_SETTINGS.profile, servers },
     };
     expect(store.get()).toEqual(expected);
     expect(readDocument(state.text).settings).toEqual(expected);
@@ -76,10 +78,11 @@ describe('SettingsStore', () => {
   });
 
   test.prop([settings])(
-    'accepts any valid settings as a change, but the picture',
+    'accepts any valid settings as a change, but the default nickname and picture',
     async (value) => {
       const store = await SettingsStore.load(memoryStorage().storage);
-      const kept = { ...value.profile, picture: DEFAULT_SETTINGS.profile.picture };
+      const { nickname, picture, unconfirmed } = DEFAULT_SETTINGS.profile;
+      const kept = { ...value.profile, nickname, picture, unconfirmed };
       expect(await store.change(value)).toEqual({ ...value, profile: kept });
     },
   );
@@ -110,9 +113,9 @@ describe('SettingsStore', () => {
     quiet();
     const { state, storage } = memoryStorage('{"version": 1, "theme": "li');
     const store = await SettingsStore.load(storage);
-    expect(store.get()).toEqual(DEFAULT_SETTINGS);
+    expect(store.get()).toEqual(LOST);
     expect(state.backups).toEqual(['{"version": 1, "theme": "li']);
-    expect(state.text).toBe(serializeDocument(DEFAULT_SETTINGS));
+    expect(state.text).toBe(serializeDocument(LOST));
   });
 
   it('never rewrites a file from a newer version, keeping changes for the session', async () => {
@@ -120,7 +123,7 @@ describe('SettingsStore', () => {
     const newer = JSON.stringify({ version: SETTINGS_VERSION + 1, future: true });
     const { state, storage } = memoryStorage(newer);
     const store = await SettingsStore.load(storage);
-    expect(store.get()).toEqual(DEFAULT_SETTINGS);
+    expect(store.get()).toEqual(LOST);
     expect(await store.change({ locale: 'pt-BR' })).toMatchObject({ locale: 'pt-BR' });
     expect(await store.importLegacy({ theme: 'light' })).toMatchObject({ locale: 'pt-BR' });
     expect(state.text).toBe(newer);
@@ -138,7 +141,8 @@ describe('SettingsStore', () => {
     });
     const { state, storage } = memoryStorage(original);
     const store = await SettingsStore.load(storage);
-    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, appearance: LIGHT });
+    // Without its profile, the file was damaged there too.
+    expect(store.get()).toEqual({ ...LOST, appearance: LIGHT });
     expect(state.backups).toEqual([original]);
     expect(readDocument(state.text).state).toBe('current');
   });
@@ -147,11 +151,76 @@ describe('SettingsStore', () => {
     const warn = quiet();
     const unreadable = memoryStorage();
     unreadable.storage.read.mockRejectedValueOnce(new Error('EACCES'));
-    expect((await SettingsStore.load(unreadable.storage)).get()).toEqual(DEFAULT_SETTINGS);
+    expect((await SettingsStore.load(unreadable.storage)).get()).toEqual(LOST);
     const readOnly = memoryStorage('garbage');
     readOnly.storage.write.mockRejectedValueOnce(new Error('EROFS'));
-    expect((await SettingsStore.load(readOnly.storage)).get()).toEqual(DEFAULT_SETTINGS);
+    expect((await SettingsStore.load(readOnly.storage)).get()).toEqual(LOST);
     expect(warn).toHaveBeenCalledWith('Could not rewrite the settings file', expect.any(Error));
+  });
+
+  it('marks each default field lost, and keeps the mark across launches', async () => {
+    quiet();
+    const unconfirmed = async (text: string | undefined, fail = false) => {
+      const { storage, state } = memoryStorage(text);
+      if (fail) {
+        storage.read.mockRejectedValueOnce(new Error('EACCES'));
+      }
+      const loaded = (await SettingsStore.load(storage)).get().profile.unconfirmed;
+      const next = (await SettingsStore.load(memoryStorage(state.text).storage)).get();
+      return [loaded, next.profile.unconfirmed];
+    };
+    const saved = serializeDocument(DEFAULT_SETTINGS);
+    const older = JSON.stringify({ ...DEFAULT_SETTINGS, version: SETTINGS_VERSION - 1 });
+    const newer = JSON.stringify({ ...DEFAULT_SETTINGS, version: SETTINGS_VERSION + 1 });
+    const damaged = JSON.stringify({
+      ...DEFAULT_SETTINGS,
+      version: SETTINGS_VERSION,
+      profile: { ...DEFAULT_SETTINGS.profile, picture: 'not a digest' },
+    });
+    expect(await unconfirmed(saved)).toEqual([[], []]);
+    expect(await unconfirmed(older)).toEqual([[], []]);
+    expect(await unconfirmed(undefined)).toEqual([[], []]);
+    expect(await unconfirmed('garbage')).toEqual([BOTH, BOTH]);
+    expect(await unconfirmed(damaged)).toEqual([['picture'], ['picture']]);
+    // A newer file is left alone; this session alone waits.
+    expect((await unconfirmed(newer))[0]).toEqual(BOTH);
+    expect((await unconfirmed(saved, true))[0]).toEqual(BOTH);
+  });
+
+  it('lets only the main process confirm a field', async () => {
+    quiet();
+    const store = await SettingsStore.load(memoryStorage('garbage').storage);
+    const renderer = { profile: { ...store.get().profile, unconfirmed: [], nickname: 'Ana' } };
+    expect((await store.change(renderer)).profile).toMatchObject({
+      nickname: '',
+      unconfirmed: BOTH,
+    });
+    const confirmed = await store.changeWith(({ profile }) => ({
+      profile: { ...profile, unconfirmed: ['picture'] },
+    }));
+    expect(confirmed.profile.unconfirmed).toEqual(['picture']);
+  });
+
+  it('keeps a file it could not read until the person confirms a field, then copies it', async () => {
+    quiet();
+    const { state, storage } = memoryStorage('{"version": 6}');
+    storage.read.mockRejectedValueOnce(new Error('EIO'));
+    const store = await SettingsStore.load(storage);
+    // Changes made on the person's behalf, such as a server recorded, last this session.
+    expect((await store.change({ locale: 'pt-BR' })).locale).toBe('pt-BR');
+    expect(await store.importLegacy({ theme: 'light' })).toMatchObject({ locale: 'pt-BR' });
+    expect(storage.write).not.toHaveBeenCalled();
+    const confirm = () =>
+      store.changeWith(({ profile }) => ({ profile: { ...profile, unconfirmed: ['picture'] } }));
+    storage.backUp.mockRejectedValueOnce(new Error('EIO'));
+    await expect(confirm()).rejects.toThrow('EIO');
+    expect(storage.write).not.toHaveBeenCalled();
+    expect((await confirm()).profile.unconfirmed).toEqual(['picture']);
+    expect(state.backups).toEqual(['{"version": 6}']);
+    expect(readDocument(state.text).settings).toMatchObject({ locale: 'pt-BR' });
+    await store.change({ locale: 'en' });
+    expect(storage.write).toHaveBeenCalledTimes(2);
+    expect(state.backups).toHaveLength(1);
   });
 
   describe('importing the preferences from local storage', () => {
@@ -188,12 +257,15 @@ describe('SettingsStore', () => {
     expect(seen).not.toHaveBeenCalled();
   });
 
-  it('keeps the default picture the main process set, whatever the renderer sends', async () => {
+  it('keeps the default nickname and picture main set, whatever the renderer sends', async () => {
     const store = await SettingsStore.load(memoryStorage().storage);
     const picture = 'c'.repeat(64);
-    await store.changeWith(({ profile }) => ({ profile: { ...profile, picture } }));
-    const renamed = { profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana', picture: null } };
-    expect((await store.change(renamed)).profile).toMatchObject({ nickname: 'Ana', picture });
+    await store.changeWith(({ profile }) => ({
+      profile: { ...profile, nickname: 'Ana', picture },
+    }));
+    // A change built on the settings before, as a stale window would send it.
+    const stale = { profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Bia', picture: null } };
+    expect((await store.change(stale)).profile).toMatchObject({ nickname: 'Ana', picture });
   });
 
   it('computes a change from the settings as stored, refusing one that is not valid', async () => {

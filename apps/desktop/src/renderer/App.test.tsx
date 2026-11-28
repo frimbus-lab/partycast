@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../shared/settings';
 import { App, STREAM_CHECK_ROUTE } from './App';
 import type { Locale } from './i18n/translate';
+import { PNG } from './test-support/profile';
 import { LINK, ORIGIN, preview, testServices } from './test-support/render';
 
 const SERVER = {
@@ -57,13 +58,13 @@ describe('App', () => {
   });
 
   it('joins from the add-server screen and lands in the server view', async () => {
-    const { bridge } = start();
+    const { bridge, services } = start();
     bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
     const session = {
       server: SERVER,
       token: 't',
       expiresAt: 2 ** 40,
-      member: build('Member'),
+      member: build('Member', { nickname: 'Ana' }),
       media: [],
     };
     bridge.servers.join.mockResolvedValue({ ok: true, value: session });
@@ -73,6 +74,13 @@ describe('App', () => {
     fireEvent.change(await screen.findByLabelText('Your nickname'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join server' }));
     expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+    // The nickname typed is the server's own, recorded before it connected.
+    await waitFor(() =>
+      expect(services.settings.get().profile.servers[ORIGIN]).toEqual({
+        custom: ['nickname'],
+        sent: {},
+      }),
+    );
     expect(screen.getByRole('status').textContent).toBe('Connecting…');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Os Amigos' }).getAttribute('aria-current')).toBe(
@@ -83,6 +91,41 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Add a server' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
+  });
+
+  it('sends the picture chosen when joining once the server is joined', async () => {
+    const { bridge, services } = start();
+    vi.spyOn(services.profileSync, 'sendJoinPicture').mockResolvedValue();
+    await services.settings.load();
+    bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });
+    const member = build('Member', { nickname: 'Ana' });
+    const session = { server: SERVER, token: 't', expiresAt: 2 ** 40, member, media: [] };
+    bridge.servers.join.mockResolvedValue({ ok: true, value: session });
+    bridge.profile.pickPicture.mockResolvedValue({ ok: true, bytes: PNG, type: 'image/png' });
+    fireEvent.change(await screen.findByLabelText('Invitation link'), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(await screen.findByLabelText('Your nickname'), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
+    await screen.findByRole('button', { name: 'Use my default picture' });
+    fireEvent.click(screen.getByRole('button', { name: 'Join server' }));
+    await waitFor(() =>
+      expect(services.settings.get().profile.servers[ORIGIN]?.custom).toEqual([
+        'nickname',
+        'picture',
+      ]),
+    );
+    await waitFor(() =>
+      expect(services.profileSync.sendJoinPicture).toHaveBeenCalledWith(ORIGIN, PNG),
+    );
+  });
+
+  it('runs the profile sync, which itself waits for the settings to load', async () => {
+    const services = testServices();
+    const start = vi.spyOn(services.profileSync, 'start');
+    render(<App services={services} />);
+    await screen.findByRole('heading', { name: 'Got an invitation?' });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(services.settings.isLoaded()).toBe(false);
   });
 
   it('says when the saved servers cannot be read', async () => {
@@ -121,7 +164,8 @@ describe('App', () => {
   it('follows settings changed in another window', async () => {
     const { bridge, services } = start();
     await services.settings.load();
-    act(() =>
+    // Settings changed elsewhere arrive as a broadcast, after the change is stored.
+    await act(async () =>
       bridge.changeSettings({
         ...services.settings.get(),
         appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },

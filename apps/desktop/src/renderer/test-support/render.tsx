@@ -2,7 +2,7 @@
 
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 
 import type { InvitationPreview } from '../../shared/servers';
 import { Overlays } from '../app/overlays';
@@ -52,14 +52,17 @@ export interface TestServices extends Services {
   readonly media: FakeMedia;
   readonly network: FakeNetwork;
   readonly rooms: FakeRooms;
+  /** Every HTTP request the connections make; none is answered unless a test says so. */
+  readonly fetch: Mock<HttpFetch>;
 }
 
 export function testServices(locale: Locale = 'en', bridge = fakeBridge()): TestServices {
   const sockets = new FakeSockets();
   const clock = new FakeClock();
   const network = new FakeNetwork();
+  const fetch = vi.fn<HttpFetch>(() => new Promise(() => {}));
   const ports: ConnectionPorts = {
-    fetch: vi.fn<HttpFetch>(() => new Promise(() => {})),
+    fetch,
     openSocket: sockets.open,
     clock,
     random: () => 0.5,
@@ -71,14 +74,16 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
   const media = new FakeMedia();
   const rooms = new FakeRooms();
   const connections = new ServerConnections(ports);
+  const pendingWork = new PendingWork();
   return {
+    fetch,
     bridge,
     sockets,
     clock,
     network,
     rooms,
     connections,
-    ...profileServices(connections, settings, { bridge, clock }),
+    ...profileServices(connections, settings, { bridge, clock, pendingWork }),
     // A test's crop keeps the bytes: what they hold is the test's to choose.
     crop: vi.fn((bytes: Uint8Array) => Promise.resolve(bytes)),
     settings,
@@ -97,7 +102,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     notificationSettings: new NotificationSettingsClient(bridge.notifications),
     highlighting: inProcessHighlighting(),
     updates: new UpdatesClient(bridge.updates),
-    pendingWork: new PendingWork(),
+    pendingWork,
     systemLanguages: [locale],
   };
 }
@@ -112,7 +117,11 @@ export const testUrls = () => ({
 export function profileServices(
   connections: ServerConnections,
   settings: SettingsClient,
-  { bridge, clock }: { bridge: FakeBridge; clock: FakeClock },
+  {
+    bridge,
+    clock,
+    pendingWork,
+  }: { bridge: FakeBridge; clock: FakeClock; pendingWork: PendingWork },
 ) {
   return {
     pictures: new PictureCache(connections, testUrls()),
@@ -120,7 +129,8 @@ export function profileServices(
       connections,
       settings,
       clock,
-      picture: () => bridge.profile.picture(),
+      pendingWork,
+      picture: (digest) => bridge.profile.picture(digest),
     }),
   };
 }

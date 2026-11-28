@@ -47,6 +47,19 @@ export const ptBR: Dictionary = {
     fingerprint: 'Impressão digital',
     nicknameLabel: 'Seu apelido',
     nicknameHint: 'É assim que a turma vê você. Até 32 caracteres.',
+    nicknameDefaultHint:
+      'Deixe vazio para usar seu apelido padrão, {nickname}, que acompanha suas mudanças. Até 32 caracteres.',
+    nicknameNeeded: 'Digite um apelido. Você não tem um apelido padrão para usar no lugar.',
+    makeDefault: 'Usar também como meu apelido padrão',
+    pictureLabel: 'Sua foto',
+    pictureDefaultHint: 'Deixe assim para usar sua foto padrão, que acompanha suas mudanças.',
+    pictureHint: 'Opcional. Sem foto, a turma vê suas iniciais.',
+    nicknamePausedHint:
+      'Seu apelido padrão está pausado até você mantê-lo em Meu perfil, então digite um. Até 32 caracteres.',
+    picturePausedHint:
+      'Sua foto padrão está pausada até você mantê-la em Meu perfil; este servidor a recebe então. Até lá, a turma vê suas iniciais.',
+    choosePicture: 'Escolher uma foto…',
+    useDefaultPicture: 'Usar minha foto padrão',
     submit: 'Entrar no servidor',
     joining: 'Entrando…',
     noAccount:

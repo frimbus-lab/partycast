@@ -27,15 +27,32 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
     profile: {
       nickname: 'Apelido padrão',
       nicknameHint:
-        'Preenche seu apelido quando você entra num servidor. Deixe vazio para digitar um a cada vez.',
+        'Todo servidor mostra este apelido, a menos que você defina outro para ele. Deixe vazio para digitar um sempre que entrar.',
       save: 'Salvar',
       saved: 'Salvo.',
       saveFailed: 'O apelido não foi salvo. Tente de novo.',
       picture: 'Foto de perfil',
       pictureHint:
-        'Os servidores que seguem seu perfil padrão mostram esta foto. O PartyCast guarda o quadrado central, com 512 pixels de largura.',
+        'Todo servidor mostra esta foto, a menos que você escolha outra para ele. O PartyCast guarda o quadrado central, com 512 pixels de largura.',
       choosePicture: 'Escolher uma foto…',
       removePicture: 'Remover foto',
+      unconfirmed: {
+        nickname:
+          'O PartyCast não conseguiu ler seu apelido padrão, então não o está enviando aos seus servidores.',
+        picture:
+          'O PartyCast não conseguiu ler sua foto padrão, então não a está enviando aos seus servidores.',
+        both: 'O PartyCast não conseguiu ler seu apelido e sua foto padrão, então não os está enviando aos seus servidores.',
+        noNickname:
+          'Agora você não tem apelido padrão. Defina um ou fique sem: os servidores mantêm o apelido que mostram, e entrar em um servidor pede um apelido.',
+        noPicture:
+          'Agora você não tem foto padrão. Escolha uma ou fique sem: os servidores que usam sua foto padrão deixarão de mostrar uma foto.',
+        hasNickname: 'Seu apelido padrão agora é {nickname}. Mantenha-o ou mude-o.',
+        hasPicture: 'Mantenha a foto padrão mostrada aqui ou escolha outra.',
+        keepOne: 'Manter e usar em todos os servidores',
+        keepBoth: 'Manter estes e usar em todos os servidores',
+        editNickname: 'Mudar apelido',
+        failed: 'Seu perfil padrão não foi mantido. Tente de novo.',
+      },
       pictureProblem: {
         tooLarge: 'Essa foto é grande demais: use uma de até 5 MB e 4096 × 4096 pixels.',
         notPicture: 'Esse arquivo não é uma foto PNG, JPEG ou WebP.',
@@ -142,13 +159,32 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
   profile: {
     open: 'Seu perfil aqui…',
     title: 'Seu perfil em {server}',
-    choice: 'Qual perfil este servidor mostra',
-    followDefault: 'Meu perfil padrão',
-    ownProfile: 'Um perfil só para este servidor',
-    followsHint:
-      'Este servidor mostra o apelido e a foto padrão das Configurações do usuário, e recebe as mudanças deles.',
-    nickname: 'Apelido neste servidor',
+    nickname: 'Apelido',
+    nicknameFollows: 'Seu apelido padrão, {nickname}.',
+    nicknameNoDefault: '{nickname}. Você não tem um apelido padrão para usar no lugar.',
+    setNickname: 'Definir um apelido para este servidor',
+    nicknameLabel: 'Apelido neste servidor',
     nicknameHint: 'Até 32 caracteres. Só este servidor vê.',
+    picture: 'Foto',
+    pictureFollows: 'Sua foto padrão.',
+    pictureNoDefault:
+      'Sua foto padrão. Você não tem uma, então este servidor mostra suas iniciais.',
+    choosePicture: 'Escolher uma foto para este servidor…',
+    useDefault: 'Usar meu padrão',
+    useDefaultNone: 'Usar meu padrão (sem foto)',
+    nicknamePaused:
+      'Seu apelido padrão está pausado até você mantê-lo em Meu perfil, então este servidor continua com {nickname}.',
+    picturePaused:
+      'Sua foto padrão está pausada até você mantê-la em Meu perfil, então este servidor continua com a foto que tem.',
+    defaultPaused: 'Voltar ao seu padrão está pausado até você mantê-lo em Meu perfil.',
+    pictureRefused:
+      '{server} não aceitou a foto que você escolheu ao entrar, então mostra sua foto padrão.',
+    pictureRefusedNone:
+      '{server} não aceitou a foto que você escolheu ao entrar. Você não tem foto padrão, então ele mostra suas iniciais.',
+    pictureRefusedPaused:
+      '{server} não aceitou a foto que você escolheu ao entrar. Ele recebe sua foto padrão quando você mantiver uma em Meu perfil.',
+    pictureNotSent:
+      'Não foi possível enviar a {server} a foto que você escolheu ao entrar. Escolha de novo em Seu perfil aqui.',
     saved: 'Salvo.',
     failed: 'Seu perfil aqui não foi alterado. Tente de novo.',
     syncFailed: 'Não foi possível enviar seu perfil padrão a este servidor. {reason}',

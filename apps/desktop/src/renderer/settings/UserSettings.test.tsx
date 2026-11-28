@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { MUTE_FOREVER } from '../../shared/notifications';
-import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../shared/settings';
+import { DEFAULT_SETTINGS, type ProfileField, SETTINGS_VERSION } from '../../shared/settings';
 import { App } from '../App';
 import type { Locale } from '../i18n/translate';
+import { withLost } from '../test-support/profile';
 import { ORIGIN, preview, testServices } from '../test-support/render';
 
 const SERVER = {
@@ -16,6 +17,8 @@ const SERVER = {
 
 async function openSettings(locale: Locale = 'en') {
   const services = testServices(locale);
+  // As main.tsx does: changes the main process makes arrive as broadcasts.
+  await services.settings.load();
   render(<App services={services} />);
   const gear = await screen.findByRole('button', {
     name: /^(User Settings|Configurações de usuário)$/,
@@ -30,6 +33,13 @@ async function openSettings(locale: Locale = 'en') {
 }
 
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+/** The settings as the main process reports them after losing the default `fields`. */
+function lose(services: ReturnType<typeof testServices>, fields: readonly ProfileField[]) {
+  const current = services.settings.get();
+  const named = { ...current, profile: { ...current.profile, nickname: 'Ana' } };
+  return act(async () => services.bridge.changeSettings(withLost(named, fields)));
+}
 
 /**
  * Gives the test `URL.createObjectURL`, which jsdom lacks, until the test ends; returns
@@ -113,9 +123,7 @@ describe('My Profile', () => {
     fireEvent.change(screen.getByLabelText('Default nickname'), { target: { value: '  Ana  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeDefined();
-    expect(bridge.settings.change).toHaveBeenCalledWith({
-      profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
-    });
+    expect(bridge.profile.setNickname).toHaveBeenCalledWith('Ana');
     expect((screen.getByLabelText('Default nickname') as HTMLInputElement).value).toBe('Ana');
     expect(document.querySelector('.profile-settings__initials')?.textContent).toBe('A');
   });
@@ -128,18 +136,16 @@ describe('My Profile', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Use at most 32 characters; this nickname has 40.',
     );
-    expect(bridge.settings.change).not.toHaveBeenCalled();
+    expect(bridge.profile.setNickname).not.toHaveBeenCalled();
     fireEvent.change(field, { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(bridge.settings.change).toHaveBeenCalledWith({ profile: DEFAULT_SETTINGS.profile }),
-    );
+    await waitFor(() => expect(bridge.profile.setNickname).toHaveBeenCalledWith(''));
   });
 
   it('says when the nickname was not saved', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { bridge } = await openSettings();
-    bridge.settings.change.mockRejectedValueOnce(new Error('disk full'));
+    bridge.profile.setNickname.mockRejectedValueOnce(new Error('disk full'));
     fireEvent.change(screen.getByLabelText('Default nickname'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -185,6 +191,39 @@ describe('My Profile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose a picture…' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(bridge.profile.setPicture).not.toHaveBeenCalled();
+  });
+});
+
+describe('a default profile that was lost', () => {
+  it('names the fields lost, and keeps them as they are for every server', async () => {
+    const { bridge, services } = await openSettings();
+    await lose(services, ['nickname', 'picture']);
+    const notice = await screen.findByText(/could not read your default nickname and picture/);
+    expect(notice).toBeDefined();
+    // What stands in for each is empty: keeping it is keeping none, and says so.
+    expect(screen.getByText(/You have no default nickname now/)).toBeDefined();
+    expect(
+      screen.getByText(/servers that use your default picture will stop showing/),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Change nickname' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Default nickname'));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep these and use them everywhere' }));
+    await waitFor(() => expect(screen.queryByText(/could not read your default/)).toBeNull());
+    expect(bridge.profile.confirm).toHaveBeenCalledWith(['nickname', 'picture']);
+  });
+
+  it('keeps naming a lost picture once only the nickname is saved', async () => {
+    const { bridge, services } = await openSettings();
+    await lose(services, ['picture']);
+    expect(await screen.findByText(/could not read your default picture/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Change nickname' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved.')).toBeDefined();
+    expect(services.settings.get().profile.unconfirmed).toEqual(['picture']);
+    bridge.profile.confirm.mockRejectedValueOnce(new Error('disk full'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it and use it everywhere' }));
+    expect(await screen.findByText('Your default profile was not kept. Try again.')).toBeDefined();
   });
 });
 
@@ -279,7 +318,7 @@ describe('Notifications', () => {
 });
 
 describe('the default nickname', () => {
-  it('pre-fills joining', async () => {
+  it('stands in for the nickname left empty when joining', async () => {
     const services = testServices();
     services.bridge.changeSettings({
       ...DEFAULT_SETTINGS,
@@ -293,6 +332,7 @@ describe('the default nickname', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     const nickname = (await screen.findByLabelText('Your nickname')) as HTMLInputElement;
-    expect(nickname.value).toBe('Ana');
+    expect([nickname.value, nickname.placeholder]).toEqual(['', 'Ana']);
+    expect(screen.getByText(/use your default nickname, Ana/)).toBeDefined();
   });
 });

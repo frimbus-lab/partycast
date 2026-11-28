@@ -12,10 +12,14 @@ export class SettingsClient {
   private following = false;
   private reported = false;
   private queue: Promise<unknown> = Promise.resolve();
+  private loaded = false;
 
   constructor(private readonly bridge: DesktopApi['settings']) {}
 
   readonly get = (): Settings => this.settings;
+
+  /** Whether the stored settings loaded; until then, `get` gives the defaults. */
+  readonly isLoaded = (): boolean => this.loaded;
 
   readonly subscribe = this.listeners.add;
 
@@ -29,9 +33,13 @@ export class SettingsClient {
       });
     }
     const stored = await this.bridge.get();
+    const first = !this.loaded;
+    this.loaded = true;
     // A change reported while loading is newer than what was loaded.
-    if (!this.reported) {
-      this.set(stored);
+    const changed = !this.reported && this.replace(stored);
+    // Listeners hear that the settings loaded, even when they are the defaults.
+    if (first && !changed) {
+      this.listeners.emit();
     }
   }
 
@@ -60,10 +68,17 @@ export class SettingsClient {
    * listeners hear each change once.
    */
   private set(settings: Settings): Settings {
-    if (JSON.stringify(settings) !== JSON.stringify(this.settings)) {
-      this.settings = settings;
-      this.listeners.emit();
-    }
+    this.replace(settings);
     return this.settings;
+  }
+
+  /** Takes `settings` and tells the listeners, unless nothing changed; says which. */
+  private replace(settings: Settings): boolean {
+    if (JSON.stringify(settings) === JSON.stringify(this.settings)) {
+      return false;
+    }
+    this.settings = settings;
+    this.listeners.emit();
+    return true;
   }
 }

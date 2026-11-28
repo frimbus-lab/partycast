@@ -57,17 +57,29 @@ async function setDefaults(page: Page, app: ElectronApplication, picture: string
   await expect(settings).toBeHidden();
 }
 
+/** What to fill in when joining; a field left out uses the default. */
+interface Fields {
+  readonly nickname?: string;
+  readonly picture?: string;
+}
+
 /** Joins with a pasted link, which the user confirms in the native question. */
-async function joinWithLink(page: Page, app: ElectronApplication, link: string, name?: string) {
+async function joinWithLink(page: Page, app: ElectronApplication, link: string, fields: Fields) {
   await answerDialogs(app, JOIN);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Invitation link').fill(link);
   await page.getByRole('button', { name: 'Continue' }).click();
   const nickname = page.getByLabel('Your nickname');
-  if (name) {
-    await nickname.fill(name);
+  if (fields.nickname) {
+    await nickname.fill(fields.nickname);
   } else {
-    await expect(nickname).toHaveValue('Ana');
+    // Left empty, it uses the default, shown in its place.
+    await expect(nickname).toHaveAttribute('placeholder', 'Ana');
+  }
+  if (fields.picture) {
+    await pickFile(app, fields.picture);
+    await page.getByRole('button', { name: 'Choose a picture…' }).click();
+    await expect(page.getByRole('button', { name: 'Use my default picture' })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Join server' }).click();
   await expect(page.getByRole('heading', { level: 1, name: COMMUNITY })).toBeVisible();
@@ -79,28 +91,29 @@ async function renameOnServer(page: Page, nickname: string) {
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Your profile here…' }).click();
   const dialog = page.getByRole('dialog', { name: `Your profile on ${COMMUNITY}` });
-  // The choice is a setting, stored by the main process: it shows once stored.
-  const own = dialog.getByRole('radio', { name: 'A profile only for this server' });
-  await own.click();
-  await expect(own).toBeChecked();
+  await expect(dialog.getByText('Your default nickname, Ana.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Set a nickname for this server' }).click();
+  // Which fields are the server's own is a setting, stored by the main process.
   await dialog.getByLabel('Nickname on this server').fill(nickname);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Saved.');
   await dialog.getByRole('button', { name: 'Done' }).click();
 }
 
-test('the default profile goes to a new server, and members see the picture', async () => {
+test('a new server gets the default, field by field, and members see the pictures', async () => {
   test.setTimeout(120_000);
   const [ownerProfile = '', friendProfile = ''] = profiles;
   const picture = picturePath('alpha.png');
   await withApp(ownerProfile, async (owner, ownerApp) => {
     await setDefaults(owner, ownerApp, picture);
-    await joinWithLink(owner, ownerApp, ownerInvitation);
+    await joinWithLink(owner, ownerApp, ownerInvitation, {});
     await expect(members(owner)).toContainText('Ana (you)');
     await expect.poll(() => memberPictures(owner), { timeout: 15_000 }).toEqual([512]);
     await withApp(friendProfile, async (friend, friendApp) => {
-      await joinWithLink(friend, friendApp, memberInvitation, 'Caio');
-      await expect.poll(() => memberPictures(friend), { timeout: 15_000 }).toEqual([512]);
+      const own = picturePath('one-pixel.png');
+      await joinWithLink(friend, friendApp, memberInvitation, { nickname: 'Caio', picture: own });
+      // Ana's default picture, and the one Caio chose for this server.
+      await expect.poll(() => memberPictures(friend), { timeout: 15_000 }).toEqual([512, 512]);
       await renameOnServer(owner, 'Ana R');
       await expect(members(friend)).toContainText('Ana R');
     });

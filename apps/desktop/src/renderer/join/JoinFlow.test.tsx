@@ -69,12 +69,14 @@ describe('JoinFlow', () => {
     const value = session();
     bridge.servers.join.mockResolvedValue({ ok: true, value });
     await join('en', '  Ana ');
-    await waitFor(() => expect(on.joined).toHaveBeenCalledWith(value));
+    await waitFor(() =>
+      expect(on.joined).toHaveBeenCalledWith(value, { typedNickname: true, makeDefault: false }),
+    );
     expect(bridge.servers.join).toHaveBeenCalledWith(LINK, 'Ana');
   });
 
   it.each([
-    ['en', '   ', 'Type a nickname.'],
+    ['en', '   ', 'Type a nickname. You have no default nickname to use instead.'],
     ['en', 'x'.repeat(33), 'Use at most 32 characters; this nickname has 33.'],
     [
       'pt-BR',

@@ -146,10 +146,12 @@ const api: DesktopApi = {
     },
   },
   profile: {
+    setNickname: (nickname) => invoke(IpcChannel.profileSetNickname, nickname),
     pickPicture: () => invoke(IpcChannel.profilePickPicture),
     setPicture: (png) => invoke(IpcChannel.profileSetPicture, png),
     removePicture: () => invoke(IpcChannel.profileRemovePicture),
-    picture: () => invoke(IpcChannel.profilePicture),
+    picture: (digest) => invoke(IpcChannel.profilePicture, digest),
+    confirm: (fields) => invoke(IpcChannel.profileConfirm, fields),
   },
   themes: {
     list: () => invoke(IpcChannel.themesList),

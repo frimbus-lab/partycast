@@ -5,6 +5,9 @@ import { fakeBridge } from '../test-support/bridge';
 import { importLegacyPreferences, LEGACY_PREFERENCES_KEY } from './legacy';
 import { SettingsClient } from './settings-client';
 
+/** The broadcast arrives on its own, after the answer, as it does over IPC. */
+const broadcast = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('SettingsClient', () => {
   it('shows the defaults until the stored settings load', async () => {
     const bridge = fakeBridge();
@@ -59,9 +62,11 @@ describe('SettingsClient and a change it made', () => {
     const seen = vi.fn();
     client.subscribe(seen);
     await client.change({ locale: 'pt-BR' });
+    await broadcast();
     expect(seen).toHaveBeenCalledTimes(1);
     expect(client.get().locale).toBe('pt-BR');
     bridge.changeSettings({ ...DEFAULT_SETTINGS, locale: 'en' });
+    await broadcast();
     expect(seen).toHaveBeenCalledTimes(2);
   });
 });
@@ -72,10 +77,10 @@ describe('SettingsClient.changeFrom', () => {
     const client = new SettingsClient(bridge.settings);
     const first = client.changeFrom(() => ({ locale: 'pt-BR' }));
     const second = client.changeFrom((current) => ({
-      profile: { ...current.profile, nickname: current.locale === 'pt-BR' ? 'Ana' : 'Wrong' },
+      appearance: { ...current.appearance, accent: current.locale === 'pt-BR' ? '#123456' : null },
     }));
     await Promise.all([first, second]);
-    expect(client.get()).toMatchObject({ locale: 'pt-BR', profile: { nickname: 'Ana' } });
+    expect(client.get()).toMatchObject({ locale: 'pt-BR', appearance: { accent: '#123456' } });
   });
 
   it('goes on after a change the main process refused', async () => {
@@ -129,5 +134,20 @@ describe('importLegacyPreferences', () => {
     });
     await importLegacyPreferences(broken, settings);
     expect(settings.importLegacy).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsClient.isLoaded', () => {
+  it('turns true once the settings loaded, and tells the listeners', async () => {
+    const client = new SettingsClient(fakeBridge().settings);
+    const seen = vi.fn();
+    client.subscribe(seen);
+    expect(client.isLoaded()).toBe(false);
+    await client.load();
+    expect(client.isLoaded()).toBe(true);
+    // The stored settings are the defaults: only loading itself is news.
+    expect(seen).toHaveBeenCalledTimes(1);
+    await client.load();
+    expect(seen).toHaveBeenCalledTimes(1);
   });
 });

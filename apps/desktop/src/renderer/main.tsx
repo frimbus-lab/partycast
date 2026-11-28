@@ -46,6 +46,7 @@ if (!root) {
 const settings = new SettingsClient(window.partycast.settings);
 const media = browserMedia(navigator.mediaDevices, navigator.permissions);
 const connections = new ServerConnections(browserPorts(window.partycast));
+const pendingWork = new PendingWork();
 
 const services: Services = {
   bridge: window.partycast,
@@ -55,7 +56,8 @@ const services: Services = {
     connections,
     settings,
     clock: browserClock,
-    picture: () => window.partycast.profile.picture(),
+    pendingWork,
+    picture: (digest) => window.partycast.profile.picture(digest),
   }),
   crop: cropToSquare,
   settings,
@@ -75,7 +77,7 @@ const services: Services = {
   notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
   highlighting: browserHighlighting(browserClock),
   updates: new UpdatesClient(window.partycast.updates),
-  pendingWork: new PendingWork(),
+  pendingWork,
   systemLanguages: navigator.languages,
 };
 

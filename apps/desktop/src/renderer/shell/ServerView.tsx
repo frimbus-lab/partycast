@@ -13,6 +13,7 @@ import { ChatBoundary } from '../chat/ChatBoundary';
 import { useI18n } from '../i18n/context';
 import { ConnectionBanner } from '../network/ConnectionBanner';
 import { PictureOrigin } from '../profile/usePicture';
+import { useProfileNotice } from '../profile/useProfileNotice';
 import { SettingsButton } from '../settings/SettingsButton';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
@@ -87,6 +88,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
   const { connection, state } = server;
   const { admin, moves } = administration;
   const channelMenu = useChannelMenu(connection, admin);
+  const profileNotice = useProfileNotice(connection);
   const events = {
     select: current.select,
     menu: (channel: Channel, at: MenuPlacement, opener: HTMLElement) =>
@@ -101,6 +103,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
         on={events}
       />
       <Notice text={moves.notice} dismiss={moves.dismiss} />
+      <Notice {...profileNotice} />
       {channelMenu.element}
       <VoiceChannels server={server} admin={admin} />
     </nav>

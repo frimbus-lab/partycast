@@ -64,7 +64,10 @@ function useLanguage(services: Services, translator: Translator) {
   }, [services, locale]);
 }
 
-/** Keeps the servers that follow the default profile up to date with it. */
+/**
+ * Keeps each server's profile fields that follow the default up to date with it; the
+ * sync itself sends no default field that was lost and not kept since (ADR 0016).
+ */
 function useProfileSync(services: Services) {
   useEffect(() => services.profileSync.start(), [services]);
 }
