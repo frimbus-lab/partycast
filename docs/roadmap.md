@@ -43,7 +43,10 @@ media encryption and PostgreSQL.
 
 ## Phases
 
-Each phase ends when its exit criteria are met, not on a date.
+Each phase ends when its exit criteria are met, not on a date. Early 0.x
+releases, for testing with friends, ship from `main` as features land
+([RELEASING.md](../RELEASING.md)); the alpha and beta below are milestones, not
+version numbers.
 
 ### Phase 0: Foundations
 
@@ -126,7 +129,7 @@ then takes one click and shows that picture there.
 **Exit:** a five-person session on a reference VPS meets the recorded encoder,
 frame-rate, latency, packet-loss and game-impact targets, with cameras on.
 
-### Phase 4: Self-hosting toolkit, then the 0.1 alpha
+### Phase 4: Self-hosting toolkit, then the alpha
 
 - `install.sh`, the `setup` wizard (DNS, CGNAT detection, firewall, TLS,
   systemd, QR code), `doctor`, `update` and `rollback`. `backup` (scheduled,
@@ -140,7 +143,7 @@ frame-rate, latency, packet-loss and game-impact targets, with cameras on.
 
 **Exit:** from the installer command to the first voice call on a fresh Ubuntu
 VPS in ten minutes or less; a restore rehearsal succeeds; an alpha community
-uses 0.1 for two weeks.
+uses a 0.x release for two weeks.
 
 ### Phase 5: Devices and recovery
 
@@ -159,7 +162,7 @@ paths are covered by end-to-end tests.
 **Exit:** ten cameras plus one 1080p60 share in one room without viewer frame
 drops on reference hardware, with server egress recorded in the sizing guide.
 
-### Phase 7: macOS and Linux, then the 0.5 public beta
+### Phase 7: macOS and Linux, then the public beta
 
 - macOS: ScreenCaptureKit, Core Audio process taps.
 - Linux: PipeWire portals, per-application audio, all four package formats.

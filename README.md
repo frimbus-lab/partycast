@@ -8,10 +8,27 @@ community. There are no accounts to create: open an invitation link, pick a
 nickname, and you're in. The host runs the server and pays its costs, and the
 project operates no central service.
 
-> **Status:** early development (Phase 0: foundations). Nothing is usable yet.
+> **Status:** early pre-1.0 releases, for testing with friends. Chat, voice,
+> screen sharing, cameras, profiles, server backups, desktop auto-updates and
+> server update checks work; expect rough edges, and changes between versions.
 > See the [roadmap](docs/roadmap.md).
 
-## What it will do
+## Install the app
+
+Download PartyCast for Windows, macOS or Linux from the
+[releases page](https://github.com/frimbus-lab/partycast/releases).
+[docs/install.md](docs/install.md) walks through installing it, including the
+one-time Windows SmartScreen and macOS Gatekeeper warnings, since the builds
+are not code-signed.
+
+## Host a server
+
+Run `partycast-server` from the container image
+`ghcr.io/frimbus-lab/partycast-server` or a release's static Linux binary.
+[deploy/docker/README.md](deploy/docker/README.md) covers configuration,
+backups, updates and voice with LiveKit.
+
+## What 1.0 will do
 
 - Text channels with replies, reactions, mentions and attachments
 - Voice channels, push-to-talk and per-user volume
@@ -31,7 +48,7 @@ project operates no central service.
 | `crates/protocol`                      | Wire types, the source of the generated TypeScript in `packages/protocol`                                            |
 | `crates/identity`, `packages/identity` | Reference implementations of the [identity specification](docs/spec/identity.md)                                     |
 | `docs/`                                | [Roadmap](docs/roadmap.md), [architecture](docs/architecture.md), [decisions](docs/adr), [specifications](docs/spec) |
-| `deploy/`                              | Development configuration; installers and templates arrive in Phase 4                                                |
+| `deploy/`                              | Development configuration and the container image; installers and templates arrive in Phase 4                        |
 
 ## Development
 
