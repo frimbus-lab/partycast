@@ -23,6 +23,7 @@ use partycast_identity::{
     encode_signature, sign_member_auth, verify_server_proof,
 };
 use partycast_protocol::{AccessMode, Role};
+use partycast_server::client_ip::AddressSet;
 use partycast_server::config::{BackupConfig, Secret, Unparsed};
 use partycast_server::db::Database;
 use partycast_server::http::AppState;
@@ -47,6 +48,8 @@ pub fn config(data_dir: &Path) -> Config {
         livekit: Unparsed::default(),
         access: vec![AccessMode::Invite],
         client_ip_header: None,
+        trusted_proxies: AddressSet::private(),
+        client_ip_header_sources: None,
         download_url: None,
     }
 }

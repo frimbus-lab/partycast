@@ -21,17 +21,19 @@ the file, so the image's `PARTYCAST_LISTEN` and `PARTYCAST_DATA_DIR` win over
 `listen` and `data_dir` in a mounted file. To change either one, set the
 variable.
 
-| Variable                     | Value                                                                                                     |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `PARTYCAST_ORIGIN`           | **Required.** The public address, such as `https://chat.example.com`. Changing it voids every invitation. |
-| `PARTYCAST_SERVER_NAME`      | **Required.** The community name shown to people joining.                                                 |
-| `PARTYCAST_LISTEN`           | `0.0.0.0:8480`, set by the image. The container port to publish or proxy to.                              |
-| `PARTYCAST_DATA_DIR`         | `/data`, set by the image.                                                                                |
-| `PARTYCAST_ACCESS`           | Defaults to invitations only. Leave it unset for now.                                                     |
-| `PARTYCAST_CLIENT_IP_HEADER` | The header your proxy puts the client's address in. See the next section.                                 |
-| `PARTYCAST_DOWNLOAD_URL`     | Optional `https://` target for the landing page's download buttons. Defaults to GitHub Releases.          |
-| `PARTYCAST_BACKUP_*`         | Scheduled backups. See [Backups](#backups).                                                               |
-| `RUST_LOG`                   | Log filter, `info` by default. Logs go to stderr.                                                         |
+| Variable                             | Value                                                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `PARTYCAST_ORIGIN`                   | **Required.** The public address, such as `https://chat.example.com`. Changing it voids every invitation. |
+| `PARTYCAST_SERVER_NAME`              | **Required.** The community name shown to people joining.                                                 |
+| `PARTYCAST_LISTEN`                   | `0.0.0.0:8480`, set by the image. The container port to publish or proxy to.                              |
+| `PARTYCAST_DATA_DIR`                 | `/data`, set by the image.                                                                                |
+| `PARTYCAST_ACCESS`                   | Defaults to invitations only. Leave it unset for now.                                                     |
+| `PARTYCAST_CLIENT_IP_HEADER`         | The header your proxy puts the client's address in. See the next section.                                 |
+| `PARTYCAST_TRUSTED_PROXIES`          | The proxies allowed to report it. Defaults to `private`. See the next section.                            |
+| `PARTYCAST_CLIENT_IP_HEADER_SOURCES` | Who may send a CDN's header, such as `cloudflare`. See the next section.                                  |
+| `PARTYCAST_DOWNLOAD_URL`             | Optional `https://` target for the landing page's download buttons. Defaults to GitHub Releases.          |
+| `PARTYCAST_BACKUP_*`                 | Scheduled backups. See [Backups](#backups).                                                               |
+| `RUST_LOG`                           | Log filter, `info` by default. Logs go to stderr.                                                         |
 
 ## Behind a reverse proxy
 
@@ -40,25 +42,113 @@ to port 8480. Do not publish 8480 on a public interface. In Coolify, expose
 port 8480 and add no port mapping; Coolify's proxy reaches the container on
 its Docker network.
 
-Rate limits count requests per client address, so set
-`PARTYCAST_CLIENT_IP_HEADER`. Otherwise every request appears to come from
-the proxy, and all members share one budget. The server reads the header
-only from loopback and private addresses, which is where a proxy runs. From
-any other address the header is ignored.
+### Client addresses
 
-- **`X-Real-IP` or `X-Forwarded-For`**: use one of these by default. The
-  server takes the last `X-Forwarded-For` address, the one your proxy appended
-  after it saw the connection. Both fail safe: nobody can forge them. Behind
-  Cloudflare, though, they hold Cloudflare's edge address, so members who
-  reach the same edge share one limit.
-- **`CF-Connecting-IP`**: holds the real member address behind Cloudflare.
-  Use it **only** when nothing but Cloudflare can reach your proxy. It fails
-  open: a client that connects to the origin directly writes the header
-  itself. That client can then evade rate limits, and can fill the store of
-  pending sign-in challenges. ufw does not filter ports that Docker
-  publishes, so an allowlist must live in the `DOCKER-USER` iptables chain,
-  admitting only [Cloudflare's addresses](https://www.cloudflare.com/ips/) on
-  80 and 443. Cloudflare Tunnel or Authenticated Origin Pulls also work.
+Rate limits count requests per client address. Behind a proxy every
+connection comes from the proxy, so all members would share one budget
+unless the proxy tells the server who the client is. Three settings
+control that, as variables or as keys in the TOML file
+([ADR 0017](../../docs/adr/0017-trusted-proxies-for-client-addresses.md)):
+
+| Variable                             | Key                        | Value                                                                                      |
+| ------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------ |
+| `PARTYCAST_CLIENT_IP_HEADER`         | `client_ip_header`         | `X-Forwarded-For`, or a CDN's header such as `CF-Connecting-IP`. Unset: no header is read. |
+| `PARTYCAST_TRUSTED_PROXIES`          | `trusted_proxies`          | Addresses whose headers are believed. Defaults to `private`.                               |
+| `PARTYCAST_CLIENT_IP_HEADER_SOURCES` | `client_ip_header_sources` | Addresses allowed to send a header other than `X-Forwarded-For`. Required for one.         |
+
+The last two take a comma-separated list (a TOML array in the file) of
+CIDR ranges such as `172.18.0.0/16`, single addresses, and these presets.
+An empty list is an error, so an empty variable stops the server rather
+than silently changing who is trusted.
+
+- `loopback`: `127.0.0.0/8` and `::1`.
+- `private`: loopback, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and
+  `fc00::/7`.
+- `cloudflare`: [Cloudflare's published ranges](https://www.cloudflare.com/ips/),
+  IPv4 and IPv6, as of the release you run (`apps/server/src/client_ip/ranges.rs`
+  dates them). Cloudflare changes them rarely and announces changes in
+  advance. If it adds a range before a release does, list it next to the
+  preset, as in `cloudflare, 198.51.100.0/24`.
+
+The server reads headers only when the connection comes from a trusted
+proxy; from anywhere else the connection's address is the client. It then
+walks `X-Forwarded-For` from the right, past every trusted proxy, to the
+first address that is not one: the address that handed the request to your
+proxies. That address is the client, unless it is in
+`client_ip_header_sources`; only then is the configured header, such as
+`CF-Connecting-IP`, believed. Your proxy must append the address it sees to
+`X-Forwarded-For`, as Traefik, Caddy and nginx (with
+`$proxy_add_x_forwarded_for`) do.
+
+Your proxy must also drop `X-Forwarded-For` from everyone but your CDN, if
+you have one. Traefik does so by default; do not set its `forwardedHeaders.insecure`, and
+list only your CDN's ranges, never private ones, in
+`forwardedHeaders.trustedIPs`. Otherwise a client that reaches the proxy
+through Docker's gateway, which `private` contains, can write a Cloudflare
+address into the chain, and the server would walk past the gateway to it.
+
+The default, `private`, fits a proxy on the same host or the same Docker
+network, which reaches the container from a private address. Anything else
+on those networks counts as a proxy too, so narrow it, for example to the
+subnet of the Docker network the proxy shares with the container, when
+other tenants share it. Never publish port 8480 on a public interface.
+Docker's userland proxy can make outside clients appear to come from the
+bridge's gateway, a private address.
+
+**Behind a proxy alone**, set `PARTYCAST_CLIENT_IP_HEADER=X-Forwarded-For`.
+A client can write anything into the header, but the walk stops at the
+address your proxy appended, so it cannot name another address.
+
+**Behind Cloudflare and a proxy**, `X-Forwarded-For` would name Cloudflare's
+edge, so everyone who reaches the same edge would share one limit. Set:
+
+```sh
+PARTYCAST_CLIENT_IP_HEADER=CF-Connecting-IP
+PARTYCAST_CLIENT_IP_HEADER_SOURCES=cloudflare
+```
+
+`CF-Connecting-IP` is then believed only when the address your proxy saw is
+one of Cloudflare's. A client that bypasses Cloudflare and connects to your
+proxy directly is limited by its own address, whatever it writes in the
+header. If Docker's userland proxy relays connections to your proxy, as it
+does over IPv6 when the Docker network has no IPv6, your proxy sees the
+bridge's gateway rather than Cloudflare, and those requests share one limit.
+
+Cloudflare's addresses prove only that a request crossed Cloudflare, not
+that it came through your zone. A Cloudflare Worker on anyone's account
+that fetches your origin directly sends a real edge address and a
+`CF-Connecting-IP` of its choosing, and in a Worker on your own zone the
+header comes from `X-Real-IP`, which the script can set
+([Cloudflare's header reference](https://developers.cloudflare.com/fundamentals/reference/http-headers/)).
+To close that, lock the origin to your own zone:
+[Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/)
+with a certificate for your zone (the shared Cloudflare certificate admits
+every zone), a
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/),
+or a firewall. ufw does not filter ports that Docker publishes, so a
+firewall allowlist must live in the `DOCKER-USER` iptables chain, admitting
+only [Cloudflare's addresses](https://www.cloudflare.com/ips/) on 80 and
+443; it stops direct clients but not other zones. A Tunnel's `cloudflared`
+reaches your proxy from inside your network, so check which address your
+proxy then appends to `X-Forwarded-For`.
+
+**In Coolify** behind Cloudflare (proxied records), add those two variables
+to the resource. Coolify's Traefik reaches the container from its address on
+the Docker network, inside `private`, and appends Cloudflare's address to
+`X-Forwarded-For`, so `PARTYCAST_TRUSTED_PROXIES` can stay unset. To narrow
+it, set it to the subnet of that network, which
+`docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`
+prints.
+
+### Upgrading
+
+Earlier versions believed any header from a private address. A server
+whose `PARTYCAST_CLIENT_IP_HEADER` names a header other than
+`X-Forwarded-For`, such as `CF-Connecting-IP` or `X-Real-IP`, now refuses
+to start until `PARTYCAST_CLIENT_IP_HEADER_SOURCES` is set, so add it
+**before** deploying the new version. `X-Forwarded-For` now means the
+address your proxies received the request from, which is what its last
+entry was before whenever only one proxy sat in front.
 
 ## Data volume
 

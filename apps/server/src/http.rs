@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Request, State};
+use axum::http::Method;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
-use axum::http::{HeaderName, Method};
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::{Json, Router};
@@ -19,6 +19,7 @@ use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
 use crate::blobs::{BlobStore, FsBlobStore};
 use crate::challenges::Challenges;
+use crate::client_ip::ClientIpPolicy;
 use crate::db::Database;
 use crate::decodes::Decodes;
 use crate::landing::{self, Landing};
@@ -55,7 +56,7 @@ pub struct AppState {
     pub(crate) voice: Option<Arc<Voice>>,
     pub(crate) landing: Arc<Landing>,
     limits: Arc<Limiter>,
-    pub(crate) client_ip_header: Option<HeaderName>,
+    pub(crate) client_ip: Arc<ClientIpPolicy>,
     pub(crate) blobs: Arc<dyn BlobStore>,
     /// Slots for decoding uploaded pictures.
     pub decodes: Decodes,
@@ -63,6 +64,10 @@ pub struct AppState {
 
 impl AppState {
     /// `livekit` is used when the configuration turns media on.
+    ///
+    /// # Panics
+    /// When the client address settings are invalid, which
+    /// [`Config::load`] rejects.
     pub fn new(config: &Config, key: SigningKey, db: Database, livekit: Option<&LiveKit>) -> Self {
         let livekit = livekit.filter(|_| config.features().voice);
         let features = livekit.map_or(MediaFeatures::CHAT_ONLY, |_| config.features());
@@ -84,7 +89,10 @@ impl AppState {
             voice,
             landing: Arc::new(Landing::new(config)),
             limits: Arc::default(),
-            client_ip_header: config.client_ip_header(),
+            client_ip: Arc::new(
+                ClientIpPolicy::new(config)
+                    .expect("Config::load checks the client address settings"),
+            ),
             blobs: Arc::new(open_blobs(&config.data_dir)),
             decodes: Decodes::default(),
         }

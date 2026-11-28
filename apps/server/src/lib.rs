@@ -8,6 +8,7 @@ pub mod backup;
 pub mod blobs;
 pub mod challenges;
 pub mod channels;
+pub mod client_ip;
 pub mod config;
 pub mod db;
 pub mod decodes;

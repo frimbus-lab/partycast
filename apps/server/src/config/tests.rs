@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use figment::Jail;
 
+use crate::client_ip::AddressSet;
 use crate::media::MediaFeatures;
 
 use super::{Config, Storage};
@@ -212,6 +213,78 @@ fn livekit_webhook_keys_must_be_named_and_secrets_long() {
         load()?;
         jail.set_env("PARTYCAST_LIVEKIT__WEBHOOK_API_KEY", "");
         assert!(load().unwrap_err().contains("webhook_api_key is empty"));
+        Ok(())
+    });
+}
+
+#[test]
+fn client_address_settings_come_from_variables() {
+    Jail::expect_with(|jail| {
+        jail.set_env("PARTYCAST_ORIGIN", "https://a.example");
+        jail.set_env("PARTYCAST_DATA_DIR", "/data");
+        jail.set_env("PARTYCAST_SERVER_NAME", "n");
+        let load = || Config::load(None).map_err(|e| format!("{e:#}"));
+        assert_eq!(load()?.trusted_proxies, AddressSet::private());
+        jail.set_env("PARTYCAST_TRUSTED_PROXIES", "172.18.0.0/16, ::1");
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER", "CF-Connecting-IP");
+        let missing = load().unwrap_err();
+        assert!(
+            missing.contains("needs client_ip_header_sources"),
+            "{missing}"
+        );
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER_SOURCES", "[cloudflare]");
+        let config = load()?;
+        assert_eq!(config.trusted_proxies, "172.18.0.0/16,::1".parse().unwrap());
+        assert_eq!(
+            config.client_ip_header_sources,
+            Some(AddressSet::cloudflare())
+        );
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER", "X-Forwarded-For");
+        assert!(
+            load()
+                .unwrap_err()
+                .contains("does not apply to X-Forwarded-For")
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn client_address_settings_check_each_other() {
+    Jail::expect_with(|jail| {
+        jail.create_file(
+            "partycast.toml",
+            "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n\
+             trusted_proxies = [\"loopback\"]\nclient_ip_header_sources = [\"cloudflare\"]",
+        )?;
+        let load = || Config::load(Some("partycast.toml".as_ref())).map_err(|e| format!("{e:#}"));
+        assert!(load().unwrap_err().contains("needs a client_ip_header"));
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER", "not a header");
+        assert!(load().unwrap_err().contains("is not a header name"));
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER", "CF-Connecting-IP");
+        assert_eq!(load()?.trusted_proxies, "loopback".parse().unwrap());
+        jail.set_env(
+            "PARTYCAST_CLIENT_IP_HEADER_SOURCES",
+            "cloudflare, 10.0.0.1/8",
+        );
+        assert!(load().unwrap_err().contains("bits set past its prefix"));
+        Ok(())
+    });
+}
+
+#[test]
+fn empty_address_lists_are_errors() {
+    Jail::expect_with(|jail| {
+        jail.set_env("PARTYCAST_ORIGIN", "https://a.example");
+        jail.set_env("PARTYCAST_DATA_DIR", "/data");
+        jail.set_env("PARTYCAST_SERVER_NAME", "n");
+        let load = || Config::load(None).map_err(|e| format!("{e:#}"));
+        jail.set_env("PARTYCAST_TRUSTED_PROXIES", "");
+        assert!(load().unwrap_err().contains("the list is empty"));
+        jail.set_env("PARTYCAST_TRUSTED_PROXIES", "loopback");
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER", "CF-Connecting-IP");
+        jail.set_env("PARTYCAST_CLIENT_IP_HEADER_SOURCES", "");
+        assert!(load().unwrap_err().contains("the list is empty"));
         Ok(())
     });
 }

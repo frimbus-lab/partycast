@@ -1,8 +1,13 @@
 //! Rate limits and the audit log over HTTP.
 
+use std::net::SocketAddr;
+use std::path::Path;
+
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode};
 use partycast_protocol::Role;
+use partycast_server::client_ip::AddressSet;
 use partycast_server::db::Database;
 use partycast_server::{http, keys};
 use serde_json::{Value, json};
@@ -37,43 +42,104 @@ async fn sending_too_fast_is_rate_limited() {
     assert_eq!(status, StatusCode::CREATED, "limits are per member");
 }
 
-/// A challenge request from `address`, as a reverse proxy would forward it.
-async fn challenge_from(state: &http::AppState, address: &str) -> (StatusCode, Option<String>) {
-    let request = Request::builder()
+/// A challenge request that arrived from `peer` with `headers`.
+async fn challenge_from(
+    state: &http::AppState,
+    peer: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, Option<String>) {
+    let mut request = Request::builder()
         .method(Method::POST)
         .uri("/api/v1/auth/challenge")
-        .header("content-type", "application/json")
-        .header("x-real-ip", address)
+        .header("content-type", "application/json");
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let mut request = request
         .body(Body::from(
             json!({ "clientNonce": "A".repeat(43) }).to_string(),
         ))
         .unwrap();
+    let peer = SocketAddr::new(peer.parse().unwrap(), 40000);
+    request.extensions_mut().insert(ConnectInfo(peer));
     let response = http::router(state.clone()).oneshot(request).await.unwrap();
     let retry = response.headers().get("retry-after");
     let retry = retry.map(|value| value.to_str().unwrap().to_owned());
     (response.status(), retry)
 }
 
+/// A server that reads the client's address from `header`, believed from
+/// `sources` when given.
+fn state_reading(dir: &Path, header: &str, sources: Option<AddressSet>) -> http::AppState {
+    let mut config = common::config(dir);
+    config.client_ip_header = Some(header.into());
+    config.client_ip_header_sources = sources;
+    let key = keys::load_or_create(dir).unwrap();
+    http::AppState::new(&config, key, Database::open(dir).unwrap(), None)
+}
+
+/// The reverse proxy on the server's private network.
+const PROXY: &str = "10.0.1.5";
+/// The sign-in challenges one address may request at once.
+const CHALLENGE_BURST: usize = 20;
+
 #[tokio::test]
 async fn sign_in_is_limited_per_proxied_client_address() {
     let dir = tempfile::tempdir().unwrap();
-    let mut config = common::config(dir.path());
-    config.client_ip_header = Some("X-Real-IP".into());
-    let key = keys::load_or_create(dir.path()).unwrap();
-    let state = http::AppState::new(&config, key, Database::open(dir.path()).unwrap(), None);
-    for _ in 0..20 {
+    let state = state_reading(dir.path(), "X-Forwarded-For", None);
+    let client = [("x-forwarded-for", "203.0.113.7")];
+    for _ in 0..CHALLENGE_BURST {
         assert_eq!(
-            challenge_from(&state, "203.0.113.7").await.0,
+            challenge_from(&state, PROXY, &client).await.0,
             StatusCode::OK
         );
     }
-    let limited = challenge_from(&state, "203.0.113.7").await;
+    let limited = challenge_from(&state, PROXY, &client).await;
     assert_eq!(
         limited,
         (StatusCode::TOO_MANY_REQUESTS, Some("3".to_owned()))
     );
+    let other = [("x-forwarded-for", "2001:db8::2")];
     assert_eq!(
-        challenge_from(&state, "198.51.100.2").await.0,
+        challenge_from(&state, PROXY, &other).await.0,
+        StatusCode::OK
+    );
+}
+
+/// The `n`th challenge request from someone who reaches the reverse proxy
+/// directly, bypassing the CDN, with a new forged address each time. The
+/// proxy appends the address it saw to `X-Forwarded-For`.
+async fn forged_challenge(state: &http::AppState, n: usize) -> StatusCode {
+    let chain = format!("198.51.100.{n}, 203.0.113.9");
+    let forged = format!("192.0.2.{n}");
+    let headers = [
+        ("x-forwarded-for", chain.as_str()),
+        ("cf-connecting-ip", &forged),
+    ];
+    challenge_from(state, PROXY, &headers).await.0
+}
+
+#[tokio::test]
+async fn a_client_cannot_forge_its_way_past_the_sign_in_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let cloudflare = Some(AddressSet::cloudflare());
+    let state = state_reading(dir.path(), "CF-Connecting-IP", cloudflare);
+    for n in 0..CHALLENGE_BURST {
+        assert_eq!(forged_challenge(&state, n).await, StatusCode::OK);
+    }
+    let limited = forged_challenge(&state, CHALLENGE_BURST).await;
+    assert_eq!(limited, StatusCode::TOO_MANY_REQUESTS);
+    let direct = [("cf-connecting-ip", "192.0.2.200")];
+    assert_eq!(
+        challenge_from(&state, "203.0.113.9", &direct).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    let through_cloudflare = [
+        ("x-forwarded-for", "104.16.0.1"),
+        ("cf-connecting-ip", "192.0.2.200"),
+    ];
+    assert_eq!(
+        challenge_from(&state, PROXY, &through_cloudflare).await.0,
         StatusCode::OK
     );
 }

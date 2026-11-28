@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use axum::http::{HeaderName, Uri};
+use axum::http::Uri;
 use figment::Figment;
 use figment::providers::{Env, Format, Toml};
 use partycast_identity::Origin;
@@ -11,6 +11,7 @@ use partycast_protocol::AccessMode;
 use serde::{Deserialize, Deserializer};
 
 pub use crate::backup::BackupConfig;
+use crate::client_ip::{AddressSet, ClientIpPolicy};
 use crate::media::{MediaConfig, MediaFeatures};
 
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
@@ -46,14 +47,22 @@ pub struct Config {
     /// How new members may join.
     #[serde(default = "default_access")]
     pub access: Vec<AccessMode>,
-    /// Header a reverse proxy puts the client's address in, such as
-    /// `X-Real-IP` or `CF-Connecting-IP`; for `X-Forwarded-For` the last
-    /// address is used. Absent: the connecting address, which behind a proxy
-    /// is the proxy's, so rate limits would be shared by everyone. The header
-    /// is trusted only from loopback and private addresses, where the proxy
-    /// runs; from anywhere else it is ignored.
+    /// Header a reverse proxy puts the client's address in, for rate limits:
+    /// `X-Forwarded-For`, or a CDN's header such as `CF-Connecting-IP`.
+    /// Absent: the connecting address, which behind a proxy is the proxy's,
+    /// so everyone would share one limit. See [`crate::client_ip`].
     #[serde(default)]
     pub client_ip_header: Option<String>,
+    /// Peers whose forwarding headers are believed: the reverse proxies in
+    /// front of this server. Defaults to loopback and private networks.
+    #[serde(default = "AddressSet::private")]
+    pub trusted_proxies: AddressSet,
+    /// For a `client_ip_header` other than `X-Forwarded-For`, which only
+    /// some sender can be trusted to write: the addresses that may hand a
+    /// request to the trusted proxies with it, such as `cloudflare`. From any
+    /// other address the header is ignored. Required for such a header.
+    #[serde(default)]
+    pub client_ip_header_sources: Option<AddressSet>,
     /// Where the download buttons on invitation landing pages lead, as an
     /// `https://` URL. Absent: the project's GitHub Releases.
     #[serde(default)]
@@ -300,10 +309,7 @@ impl Config {
     /// required value (`origin`, `data_dir`, `server_name`) is absent or invalid.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
         let config: Self = sources(path).extract().context("invalid configuration")?;
-        if let Some(name) = &config.client_ip_header {
-            HeaderName::from_bytes(name.as_bytes())
-                .with_context(|| format!("client_ip_header `{name}` is not a header name"))?;
-        }
+        ClientIpPolicy::new(&config)?;
         if let Some(url) = &config.download_url {
             anyhow::ensure!(
                 is_download_url(url),
@@ -336,12 +342,6 @@ impl Config {
             external.validate()?;
         }
         Ok(Some(livekit))
-    }
-
-    /// The parsed `client_ip_header`. [`Config::load`] has validated it.
-    pub fn client_ip_header(&self) -> Option<HeaderName> {
-        let name = self.client_ip_header.as_ref()?;
-        HeaderName::from_bytes(name.as_bytes()).ok()
     }
 }
 
