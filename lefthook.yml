@@ -1,6 +1,9 @@
-# Optional pre-commit hooks: fast checks on staged files only. CI still runs the
-# full `mise run check`. Opt in with `mise run hooks:install`; opt out with
-# `mise run hooks:uninstall`.
+# Optional git hooks. CI still runs the full `mise run check`. Opt in with
+# `mise run hooks:install`; opt out with `mise run hooks:uninstall`. Skip them
+# once with `git commit --no-verify` or `git push --no-verify`, or set
+# LEFTHOOK=0.
+#
+# pre-commit: fast checks on staged files only.
 pre-commit:
   parallel: true
   jobs:
@@ -14,3 +17,10 @@ pre-commit:
       run: typos --force-exclude {staged_files}
     - name: gitleaks
       run: gitleaks git --staged --no-banner --redact --verbose .
+
+# pre-push: the drift checks, the linters for what the branch changes, and the
+# unit tests those changes affect, in a few minutes (scripts/pre-push.sh).
+pre-push:
+  jobs:
+    - name: affected checks
+      run: scripts/pre-push.sh

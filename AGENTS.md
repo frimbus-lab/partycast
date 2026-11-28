@@ -10,7 +10,17 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
 ## Working here
 
 - Run commands through `mise` (`mise tasks` lists them). `mise run check` is
-  exactly what CI runs; it must pass before you hand work back.
+  CI's Check job; it must pass before you hand work back.
+- Push code only after `mise run ci:local` passes on the commits you push. It
+  runs every Linux CI job those commits select (`scripts/ci-changes.sh`), in
+  CI's order, and ends with a per-job summary; resume after a fix with
+  `mise run ci:local -- --from <job>`. A docs-only push is the one exception.
+  Windows jobs cannot run locally: push a Windows-sensitive change (paths,
+  processes, file locking, the installer) as a draft pull request first and
+  wait for its Windows jobs.
+- An end-to-end test that fails only sometimes is a flake to fix, not to
+  rerun: `mise run e2e:stress -- <spec file>` repeats it under CPU contention.
+  The nightly flake hunt files each flaky test as a `flaky` issue.
 - `mise run lint` runs every linter, including `lint:security` (cargo-deny,
   gitleaks, actionlint, zizmor). Fix findings in code; suppress only a genuine
   false positive (`deny.toml`, `_typos.toml`, `.gitleaksignore` or an inline

@@ -4,3 +4,13 @@
 
 [profile.mutants]
 slow-timeout = { period = "15s", terminate-after = 2 }
+
+# The nightly flake hunt (.github/workflows/flake-hunt.yml) runs the LiveKit
+# tests repeatedly under this profile and reads each run's JUnit report. No
+# retries and no fail-fast, so every test runs and every failure counts.
+[profile.flake-hunt]
+retries = 0
+fail-fast = false
+
+[profile.flake-hunt.junit]
+path = "junit.xml"
