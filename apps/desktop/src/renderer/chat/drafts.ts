@@ -34,6 +34,11 @@ export class DraftStore {
 
   readonly subscribe = this.listeners.add;
 
+  /** Whether anything is being written anywhere, which a restart would lose. */
+  hasAny(): boolean {
+    return this.drafts.size > 0;
+  }
+
   get(origin: string, channelId: number): Draft {
     return this.drafts.get(key(origin, channelId)) ?? emptyDraft;
   }

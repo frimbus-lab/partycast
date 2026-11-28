@@ -43,16 +43,29 @@ export const REQUEUE_DELAY_MS = PONG_TIMEOUT_MS;
 
 export class OutboxRegistry {
   private readonly servers = new WeakMap<ServerConnection, ChannelOutboxes>();
+  /** Every server's outboxes, to tell whether anything is unsent. */
+  private readonly all = new Set<ChannelOutboxes>();
+  private readonly listeners = new Listeners();
 
   constructor(private readonly clock: Clock) {}
+
+  /** Tells `listener` of every change to any outbox. */
+  readonly subscribe = this.listeners.add;
 
   for(connection: ServerConnection): ChannelOutboxes {
     let outboxes = this.servers.get(connection);
     if (!outboxes) {
       outboxes = new ChannelOutboxes(connection, this.clock);
       this.servers.set(connection, outboxes);
+      this.all.add(outboxes);
+      outboxes.subscribe(() => this.listeners.emit());
     }
     return outboxes;
+  }
+
+  /** Whether a message anywhere is being sent, waits to be, or failed and may be retried. */
+  hasPending(): boolean {
+    return [...this.all].some((outboxes) => outboxes.hasPending());
   }
 }
 
@@ -95,6 +108,11 @@ export class ChannelOutboxes {
   }
 
   readonly subscribe = this.listeners.add;
+
+  /** Whether a message here is being sent, waits to be, or failed and may be retried. */
+  hasPending(): boolean {
+    return this.bodies.size > 0;
+  }
 
   /** Calls `listener` with each message as soon as the server answers that it created it. */
   onSent(listener: (message: Message) => void): () => void {

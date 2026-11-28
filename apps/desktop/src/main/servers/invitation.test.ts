@@ -8,6 +8,7 @@ import {
   serverOrigin,
 } from '../test-support/arbitraries';
 import {
+  carriesAppLink,
   findAppLink,
   formatInvitation,
   isLoopbackHost,
@@ -210,5 +211,14 @@ describe('isPinnedInvitationLink', () => {
     ['other text', 'copy me'],
   ])('refuses %s', (_, link) => {
     expect(isPinnedInvitationLink(server, link)).toBe(false);
+  });
+});
+
+describe('a command line with an app link', () => {
+  it('counts any partycast: argument, even a malformed one', () => {
+    expect(carriesAppLink(['partycast', '--flag', 'PartyCast://nonsense'])).toBe(true);
+    expect(carriesAppLink(['partycast:'])).toBe(true);
+    expect(carriesAppLink(['partycast', '--user-data-dir=/tmp/partycast:x'])).toBe(false);
+    expect(carriesAppLink([])).toBe(false);
   });
 });

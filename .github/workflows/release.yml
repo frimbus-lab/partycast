@@ -1,0 +1,199 @@
+name: Release
+
+# Policy (RELEASING.md, ADR 0014): pushing a tag vX.Y.Z releases that version of
+# PartyCast. One version covers the whole repository, and the tag must match
+# apps/desktop/package.json. The run creates a draft GitHub Release, builds every
+# package, then uploads them with their update metadata and SHA256SUMS.txt and
+# publishes the release, only once every build succeeded. A failed run leaves
+# the draft unpublished. Started by hand (workflow_dispatch), the run is a dry
+# run, also on a tag: it builds and checksums the version in package.json as
+# workflow artifacts and creates or publishes nothing. A tag must point at a
+# commit on main. Only the two jobs that write the release may write contents.
+# Runners come from repository variables, as in ci.yml.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # main's history, to check that the tag is on it.
+          fetch-depth: 0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+          # No cache in a release: a poisoned cache must not reach a published build.
+          cache: false
+      # Only a pushed tag publishes; a manual run is a dry run, even on a tag. A
+      # release must be public for apps to update from it, so a tag fails while the
+      # repository is private, and its version must be above the latest release.
+      - id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHED_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+        run: |
+          if [ "$PUSHED_TAG" = true ] && [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != false ]; then
+            echo "$GITHUB_REPOSITORY is private: installed apps could not see this release (RELEASING.md)." >&2
+            exit 1
+          fi
+          # No release yet answers 404; any other failure must not skip the check.
+          if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>error.txt)"; then
+            :
+          elif grep -q "HTTP 404" error.txt; then
+            latest=""
+          else
+            cat error.txt >&2
+            exit 1
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+      # Fails unless the tag is v<version of apps/desktop/package.json>, above `latest`.
+      - id: version
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+          LATEST: ${{ steps.published.outputs.latest }}
+        run: node scripts/release-version.mjs "$TAG" "$LATEST"
+      - name: Check that the tagged commit is on main
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tag points at a commit that is not on main; tag a merged commit (RELEASING.md)." >&2
+            exit 1
+          fi
+
+  draft:
+    name: Draft release
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the draft release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+      # A re-run keeps the draft an earlier run created; a published one is never touched.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # Only "release not found" means there is none yet; other failures stop here.
+          if draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>error.txt)"; then
+            :
+          elif grep -qi "release not found" error.txt; then
+            draft=""
+          else
+            cat error.txt >&2
+            exit 1
+          fi
+          if [ "$draft" = true ]; then
+            echo "Reusing the draft release $TAG."
+          elif [ "$draft" = false ]; then
+            echo "$TAG is already published; release a new version instead (RELEASING.md)." >&2
+            exit 1
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "PartyCast $VERSION" --notes-file .github/release-notes.md --generate-notes
+          fi
+
+  desktop:
+    name: Desktop
+    needs: [version, draft]
+    # Runs after the draft, or without one in a dry run.
+    if: >-
+      !cancelled() && needs.version.result == 'success'
+      && (needs.draft.result == 'success' || needs.draft.result == 'skipped')
+    permissions:
+      contents: read
+    # The documented `./` form: actionlint rejects the `$/` form zizmor suggests.
+    uses: ./.github/workflows/release-desktop.yml # zizmor: ignore[self-repository]
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  # ── Server ──────────────────────────────────────────────────────────────────
+  # The server's binaries and container image join the release here:
+  #
+  #   server:
+  #     name: Server
+  #     needs: [version, draft]
+  #     if: (the same condition as `desktop`)
+  #     permissions: (what release-server.yml needs, no more)
+  #     uses: ./.github/workflows/release-server.yml # zizmor: ignore[self-repository]
+  #     with:
+  #       version: ${{ needs.version.outputs.version }}
+  #
+  # Its files go up as workflow artifacts named `release-server-*`, and `server`
+  # is added to the `needs` of `checksums` and `publish`.
+  # ────────────────────────────────────────────────────────────────────────────
+
+  checksums:
+    name: Checksums
+    needs: [version, desktop]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' }}
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - working-directory: release
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checksums
+          path: release/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    # Every build and the checksums must have succeeded; a tag only.
+    needs: [version, draft, desktop, checksums]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      contents: write # to upload the files and publish the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          (cd release && sha256sum --check --strict SHA256SUMS.txt)
+          # --clobber: a re-run of a publish that stopped halfway replaces what it uploaded.
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/*
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

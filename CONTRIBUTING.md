@@ -126,6 +126,11 @@ TypeScript:
 - TypeScript has no `any`, and every async operation handles its errors.
 - Secrets and key material never appear in logs, errors or debug output.
 
+## Releases
+
+Maintainers release by bumping the version and pushing a `vX.Y.Z` tag;
+[RELEASING.md](RELEASING.md) has the steps and the dry run.
+
 ## Security issues
 
 Do not open public issues for vulnerabilities. Follow [`SECURITY.md`](SECURITY.md).

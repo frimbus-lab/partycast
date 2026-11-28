@@ -1,4 +1,5 @@
-# Unsigned development builds. Signing and auto-update arrive with releases.
+# Release builds (RELEASING.md, ADR 0014). Nothing is code-signed: Windows shows
+# SmartScreen's warning on first install, and macOS needs "Open Anyway" (docs/install.md).
 appId: dev.phcardoso.partycast
 productName: PartyCast
 executableName: partycast
@@ -10,13 +11,32 @@ directories:
 files:
   - out/**
   - package.json
-publish: null
+# Updates come only from GitHub Releases (docs/architecture.md). This writes
+# app-update.yml into the app and latest*.yml next to the installers; the release
+# workflow uploads them. electron-builder itself never publishes (`--publish never`),
+# and the app holds no token.
+publish:
+  provider: github
+  owner: frimbus-lab
+  repo: partycast
+  releaseType: release
 win:
-  target: nsis
+  # x64 only: an arm64 build joins the same installer, doubling every x64 download and
+  # update, and Windows on Arm runs the x64 build. No `publisherName`: the installer is
+  # not Authenticode-signed, so electron-updater checks no signature on updates.
+  target:
+    - target: nsis
+      arch: [x64]
 mac:
-  target: dmg
+  # The zip is what latest-mac.yml lists; macOS installs by hand from the dmg.
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
   category: public.app-category.social-networking
-  # Ad-hoc signature so Apple Silicon will run it; replaced by Developer ID later.
+  # Ad-hoc signature so Apple Silicon will run it. No Developer ID: macOS updates open
+  # the release page instead of installing (ADR 0014).
   identity: "-"
   # The hardened runtime needs the device entitlements, or macOS refuses capture silently.
   entitlements: build/entitlements.mac.plist
@@ -29,18 +49,20 @@ linux:
   target: AppImage
   category: Network
   executableName: partycast
-  # Linux takes the window icon from the window, not from the executable.
-  extraResources:
-    - from: build/icon.png
-      to: icon.png
+  # One name across versions: an update replaces the file in place, so launchers and
+  # shortcuts that point at it keep working.
+  artifactName: ${productName}-${arch}.${ext}
 # Invitation app links (docs/spec/joining.md §1); the app also registers itself at start.
 protocols:
   - name: PartyCast invitation
     schemes: [partycast]
-# The bundled font's license (SIL OFL 1.1) travels with it; NOTICE carries the
-# copyright notices of the colour schemes the built-in themes adapt, and LICENSE the
-# Apache License 2.0 text, which PartyCast and the Tokyo Night colours are under.
+# The app icon, for the tray everywhere and the window on Linux. The bundled font's
+# license (SIL OFL 1.1) travels with it; NOTICE carries the copyright notices of the
+# colour schemes the built-in themes adapt, and LICENSE the Apache License 2.0 text,
+# which PartyCast and the Tokyo Night colours are under.
 extraResources:
+  - from: build/icon.png
+    to: icon.png
   - from: node_modules/@fontsource-variable/figtree/LICENSE
     to: licenses/figtree-OFL.txt
   - from: ../../NOTICE

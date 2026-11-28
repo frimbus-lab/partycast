@@ -5,7 +5,9 @@ import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
+  DEFAULT_UPDATES,
   DEFAULT_VOICE,
+  DEFAULT_WINDOW,
   SETTINGS_VERSION,
 } from '../../shared/settings';
 import { settings } from '../test-support/settings';
@@ -110,6 +112,25 @@ describe('migrations', () => {
     expect(readDocument(JSON.stringify(v3)).settings.voice).toEqual(DEFAULT_VOICE);
   });
 
+  it('turns on automatic updates and the tray in version 5, keeping everything else', () => {
+    const v4 = { ...DEFAULT_SETTINGS, locale: 'pt-BR', version: 4 };
+    const { updates: _, window: __, ...fields } = v4;
+    const loaded = readDocument(JSON.stringify(fields));
+    expect(loaded.state).toBe('rewrite');
+    expect(loaded.settings).toEqual({ ...DEFAULT_SETTINGS, locale: 'pt-BR' });
+    expect(loaded.settings.updates).toEqual({ automatic: true });
+    expect(loaded.settings.window).toEqual({ closeToTray: true });
+  });
+
+  it('keeps a choice about updates or the tray that fits, and resets one that does not', () => {
+    const updates = { automatic: false };
+    const window = { closeToTray: 'yes' };
+    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: 5, updates, window });
+    const { settings } = readDocument(text);
+    expect(settings.updates).toEqual({ automatic: false });
+    expect(settings.window).toEqual(DEFAULT_WINDOW);
+  });
+
   it('keeps each voice setting that fits, and resets one that does not', () => {
     const voice = { inputMode: 'pushToTalk', pushToTalkKey: 'no spaces', volumes: { a: 1 } };
     const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: SETTINGS_VERSION, voice });
@@ -142,6 +163,8 @@ describe('migrations', () => {
         profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
         devices: DEFAULT_DEVICES,
         voice: DEFAULT_VOICE,
+        updates: DEFAULT_UPDATES,
+        window: DEFAULT_WINDOW,
       },
       state: 'rewrite',
     });
@@ -159,6 +182,8 @@ describe('migrations', () => {
       profile: DEFAULT_SETTINGS.profile,
       devices: DEFAULT_DEVICES,
       voice: DEFAULT_VOICE,
+      updates: DEFAULT_UPDATES,
+      window: DEFAULT_WINDOW,
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
   });

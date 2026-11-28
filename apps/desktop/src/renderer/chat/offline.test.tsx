@@ -58,6 +58,8 @@ describe('writing while disconnected', () => {
     send('second');
     expect(posts(api.requests)).toEqual([]);
     expect(waiting()).toEqual(['Waiting for the connection', 'Waiting for the connection']);
+    // Unsent, so a restart to update must wait (ADR 0014).
+    expect(services.outboxes.hasPending()).toBe(true);
     await act(async () => services.clock.advance(1_000));
     const next = services.sockets.last;
     await act(async () => {
@@ -77,6 +79,7 @@ describe('writing while disconnected', () => {
     expect(posts(api.requests)).toEqual([{ content: 'first' }, { content: 'second' }]);
     await server.answer();
     expect(document.querySelector('.message--pending')).toBeNull();
+    expect(services.outboxes.hasPending()).toBe(false);
     expect(screen.getByText('first')).toBeDefined();
     expect(screen.getByText('second')).toBeDefined();
   });

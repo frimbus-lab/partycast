@@ -7,7 +7,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -108,6 +108,27 @@ export function volumeKey(fingerprint: string, memberId: number): string {
   return `${fingerprint}/${memberId}`;
 }
 
+/** Updates (ADR 0014). */
+export interface UpdateSettings {
+  /**
+   * Download and install new versions without asking: at launch, before the window
+   * opens, and in the background, installed on the next restart. Off: only check.
+   */
+  readonly automatic: boolean;
+}
+
+/** The main window (ADR 0014). */
+export interface WindowSettings {
+  /**
+   * Closing the window hides it and PartyCast keeps running in the system tray, where
+   * the system has one (Linux needs a StatusNotifier host). Off: closing quits.
+   */
+  readonly closeToTray: boolean;
+}
+
+export const DEFAULT_UPDATES: UpdateSettings = { automatic: true };
+export const DEFAULT_WINDOW: WindowSettings = { closeToTray: true };
+
 export interface Settings {
   readonly locale: LocaleChoice;
   readonly appearance: AppearanceSettings;
@@ -115,6 +136,8 @@ export interface Settings {
   /** The microphone, speakers and camera; each "System default" unless one is chosen. */
   readonly devices: DeviceSettings;
   readonly voice: VoiceSettings;
+  readonly updates: UpdateSettings;
+  readonly window: WindowSettings;
 }
 
 /** A change to the settings: each key given replaces that setting whole. */
@@ -139,4 +162,6 @@ export const DEFAULT_SETTINGS: Settings = {
   profile: { nickname: '', picture: null, servers: {} },
   devices: DEFAULT_DEVICES,
   voice: DEFAULT_VOICE,
+  updates: DEFAULT_UPDATES,
+  window: DEFAULT_WINDOW,
 };

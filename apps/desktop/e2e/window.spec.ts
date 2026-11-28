@@ -145,6 +145,8 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
     devices: DEFAULT_SETTINGS.devices,
     voice: DEFAULT_SETTINGS.voice,
+    updates: DEFAULT_SETTINGS.updates,
+    window: DEFAULT_SETTINGS.window,
   });
   if (process.platform !== 'win32') {
     expect((await stat(file)).mode & 0o777).toBe(0o600);

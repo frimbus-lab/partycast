@@ -90,6 +90,8 @@ export const settings: fc.Arbitrary<Settings> = fc.record({
   }),
   devices: fc.record({ microphone: device, speaker: device, camera: device }),
   voice,
+  updates: fc.record({ automatic: fc.boolean() }),
+  window: fc.record({ closeToTray: fc.boolean() }),
 });
 
 /** A settings storage in memory, recording writes and backups. */

@@ -159,9 +159,11 @@ drops on reference hardware, with server egress recorded in the sizing guide.
 
 ### Phase 7: macOS and Linux, then the 0.5 public beta
 
-- macOS: ScreenCaptureKit, Core Audio process taps, notarization.
+- macOS: ScreenCaptureKit, Core Audio process taps.
 - Linux: PipeWire portals, per-application audio, all four package formats.
-- Signed Windows builds; public website and documentation.
+- Public website and documentation. Code signing (Authenticode, Developer ID
+  with notarization) stays an option, not a plan
+  ([ADR 0014](adr/0014-updates-and-the-tray.md)).
 
 **Exit:** screen sharing with application audio works on all three platforms;
 every installer is signed or has verified checksums.

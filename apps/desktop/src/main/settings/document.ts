@@ -10,7 +10,9 @@ import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_SETTINGS,
+  DEFAULT_UPDATES,
   DEFAULT_VOICE,
+  DEFAULT_WINDOW,
   SETTINGS_VERSION,
   type Settings,
 } from '../../shared/settings';
@@ -40,6 +42,8 @@ export const MIGRATIONS: readonly Migration[] = [
   (document) => ({ ...document, devices: DEFAULT_DEVICES }),
   // Version 4: voice activity or push-to-talk, and per-user volumes.
   (document) => ({ ...document, voice: DEFAULT_VOICE }),
+  // Version 5: automatic updates and keeping running in the tray, both on (ADR 0014).
+  (document) => ({ ...document, updates: DEFAULT_UPDATES, window: DEFAULT_WINDOW }),
 ];
 
 // Every version up to this one has a migration.

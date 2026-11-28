@@ -4,7 +4,7 @@
 import type { VoiceToken } from '@partycast/protocol';
 
 import type { ServerFailure } from '../../shared/servers';
-import type { Settings } from '../../shared/settings';
+import type { InputMode, Settings } from '../../shared/settings';
 import type { RestResult } from '../connection/rest';
 import type { VoiceSwitches } from '../connection/standing';
 import type { MediaPort } from '../devices/media';
@@ -88,3 +88,14 @@ export const IDLE: VoiceView = {
   camera: NO_CAMERA,
   watch: NO_WATCH,
 };
+
+/**
+ * Whether the microphone is open in `view`: connected, allowed to speak, neither muted
+ * nor deafened, and, with push-to-talk, while the key is held. The voice session opens
+ * it exactly then, and the tray shows it live (ADR 0014).
+ */
+export function microphoneOpen(view: VoiceView, inputMode: InputMode): boolean {
+  const { phase, selfMute, selfDeaf, listenOnly, talking } = view;
+  const live = phase === 'connected' || phase === 'reconnecting';
+  return live && !listenOnly && !selfMute && !selfDeaf && (inputMode !== 'pushToTalk' || talking);
+}

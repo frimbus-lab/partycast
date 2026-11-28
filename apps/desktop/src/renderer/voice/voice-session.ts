@@ -15,6 +15,7 @@ import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
 import { mayPublish } from './sources';
 import {
   IDLE,
+  microphoneOpen,
   type VoiceDeps,
   type VoiceProblem,
   type VoiceServer,
@@ -307,10 +308,7 @@ export class VoiceSession {
 
   /** Whether the microphone should be open now. */
   private wantsMicrophone(): boolean {
-    const { phase, selfMute, selfDeaf, listenOnly, talking } = this.view;
-    const pushToTalk = this.deps.settings.get().voice.inputMode === 'pushToTalk';
-    const live = phase === 'connected' || phase === 'reconnecting';
-    return live && !listenOnly && !selfMute && !selfDeaf && (!pushToTalk || talking);
+    return microphoneOpen(this.view, this.deps.settings.get().voice.inputMode);
   }
 
   /** Opens or closes the microphone, one change at a time; failing mutes the member. */

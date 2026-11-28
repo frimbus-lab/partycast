@@ -32,12 +32,14 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       // Modules that import Electron, and entry points, run only in the e2e suite.
       exclude: [
-        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,power,security}.ts',
+        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,main-window,power,security}.ts',
         'src/main/notifications/electron.ts',
+        'src/main/tray/{setup,tray}.ts',
+        'src/main/updates/{setup,window}.ts',
         'src/main/test-support/**',
         'src/renderer/test-support/**',
         'src/preload/**',
-        'src/renderer/{main,picker/main}.tsx',
+        'src/renderer/{main,picker/main,updater/main}.tsx',
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{room,shares,videos}.ts',

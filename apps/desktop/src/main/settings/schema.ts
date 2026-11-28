@@ -30,7 +30,9 @@ import {
   type Settings,
   type SettingsUpdate,
   TEXT_SIZES,
+  type UpdateSettings,
   type VoiceSettings,
+  type WindowSettings,
 } from '../../shared/settings';
 
 /** A nickname as joining would send it (normalized), or empty for none. */
@@ -153,6 +155,15 @@ const storedVoice = z
   })
   .catch({ ...DEFAULT_VOICE }) as unknown as z.ZodType<VoiceSettings>;
 
+const updates: z.ZodType<UpdateSettings> = z.strictObject({ automatic: z.boolean() });
+const storedUpdates = z
+  .object({ automatic: z.boolean().catch(DEFAULT_SETTINGS.updates.automatic) })
+  .catch({ ...DEFAULT_SETTINGS.updates }) as unknown as z.ZodType<UpdateSettings>;
+const window: z.ZodType<WindowSettings> = z.strictObject({ closeToTray: z.boolean() });
+const storedWindow = z
+  .object({ closeToTray: z.boolean().catch(DEFAULT_SETTINGS.window.closeToTray) })
+  .catch({ ...DEFAULT_SETTINGS.window }) as unknown as z.ZodType<WindowSettings>;
+
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
@@ -160,6 +171,8 @@ export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   profile: profile.exactOptional(),
   devices: devices.exactOptional(),
   voice: voice.exactOptional(),
+  updates: updates.exactOptional(),
+  window: window.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
@@ -169,4 +182,6 @@ export const storedSchema: z.ZodType<Settings> = z.object({
   profile: storedProfile,
   devices: storedDevices,
   voice: storedVoice,
+  updates: storedUpdates,
+  window: storedWindow,
 });

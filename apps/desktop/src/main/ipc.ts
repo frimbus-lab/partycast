@@ -5,6 +5,7 @@ import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isPickOptions } from '../shared/capture';
 import { isLocale, type Locale } from '../shared/locale';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
+import type { MediaActivityStore } from './activity';
 import type { AppearanceHandlers } from './appearance';
 import type { ScreenPicker } from './capture/picker';
 import type { DeviceIdentity } from './identity';
@@ -14,6 +15,7 @@ import { originOf } from './policy';
 import type { ProfileHandlers } from './profile/handlers';
 import type { ServerHandlers } from './servers/handlers';
 import type { SettingsStore } from './settings/store';
+import type { UpdateController } from './updates/controller';
 
 export interface IpcServices {
   readonly identity: DeviceIdentity;
@@ -35,6 +37,14 @@ export interface IpcServices {
   readonly profile: ProfileHandlers;
   /** Shows the share picker, one at a time. */
   readonly capture: Pick<ScreenPicker, 'pick' | 'cancel'>;
+  /** Checks, downloads and installs releases; opens release notes on GitHub. */
+  readonly updates: Pick<UpdateController, 'status' | 'check' | 'update'> & {
+    openReleaseNotes(): void;
+  };
+  /** Live media, which it validates. */
+  readonly activity: Pick<MediaActivityStore, 'report'>;
+  /** The window left voice before quitting. */
+  readonly voiceLeft: () => void;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -55,6 +65,23 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerProfileIpc(handle, services.profile);
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
+  registerUpdatesIpc(handle, services);
+}
+
+/** Updates, live media and quitting: no arguments, except media, which is checked. */
+function registerUpdatesIpc(handle: Handle, { updates, activity, voiceLeft }: IpcServices): void {
+  handle(IpcChannel.updatesStatus, () => updates.status());
+  handle(IpcChannel.updatesCheck, async () => {
+    await updates.check();
+    return updates.status();
+  });
+  // Downloading takes a while; the status reports how it goes.
+  handle(IpcChannel.updatesUpdate, () => {
+    updates.update().catch((error: unknown) => console.error('Could not update', error));
+  });
+  handle(IpcChannel.updatesOpenReleaseNotes, () => updates.openReleaseNotes());
+  handle(IpcChannel.appReportMedia, (media) => activity.report(media));
+  handle(IpcChannel.appVoiceLeft, () => voiceLeft());
 }
 
 /** The language for native dialogs, and this device's identity. */

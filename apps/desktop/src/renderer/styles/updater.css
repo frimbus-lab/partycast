@@ -1,0 +1,86 @@
+/* The updater window (ADR 0014): small, centred, in the app's theme, dragged anywhere. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  app-region: drag;
+  user-select: none;
+}
+
+.updater {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  box-sizing: border-box;
+}
+
+.updater__mark {
+  width: 6rem;
+  height: 6rem;
+}
+
+.updater__name {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.updater__status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.updater__bar {
+  width: 12rem;
+  height: 0.375rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: var(--color-raised);
+  accent-color: var(--color-accent);
+}
+
+.updater__bar::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--color-raised);
+}
+
+.updater__bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+/* "Open now": quiet, under the bar, and clickable in a window dragged anywhere. */
+.updater__skip {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+  app-region: no-drag;
+}
+
+.updater__skip:hover {
+  color: var(--color-ink);
+}

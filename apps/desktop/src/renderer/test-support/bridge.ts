@@ -14,7 +14,9 @@ import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
 import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
+import type { TrayCommand, UpdateStatus } from '../../shared/updates';
 import { HEALTHY_PROBE } from './network';
+import { fakeBackground, fakeUpdates } from './updates';
 
 type Servers = DesktopApi['servers'];
 type App = DesktopApi['app'];
@@ -25,6 +27,7 @@ type WindowPort = DesktopApi['window'];
 type ThemesPort = DesktopApi['themes'];
 type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
+type UpdatesPort = DesktopApi['updates'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
 export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
@@ -53,6 +56,13 @@ export interface FakeBridge extends DesktopApi {
   readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
   readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
   readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
+  readonly updates: { [K in keyof UpdatesPort]: ReturnType<typeof vi.fn<UpdatesPort[K]>> };
+  /** Reports a new update status to the `updates.onChange` listeners. */
+  changeUpdates(status: UpdateStatus): void;
+  /** Plays a Mute or Deafen chosen in the tray. */
+  sendTrayCommand(command: TrayCommand): void;
+  /** Plays the app quitting; resolves once every `onBeforeQuit` listener settled. */
+  beforeQuit(): Promise<unknown>;
   /** Delivers an invitation to the `onInvitation` listeners, as the preload does. */
   deliver(link: string): void;
   /** Reports a presence change to the `presence.onChange` listeners, as the preload does. */
@@ -73,8 +83,15 @@ export function fakeBridge(): FakeBridge {
   const notifications = fakeNotifications();
   const resumeListeners = new Set<() => void>();
   const settings = fakeSettings();
+  const updates = fakeUpdates();
+  const background = fakeBackground();
   return {
+    updates: updates.port,
+    changeUpdates: updates.change,
+    sendTrayCommand: background.sendTrayCommand,
+    beforeQuit: background.beforeQuit,
     app: {
+      ...background.port,
       setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
       openExternal: vi.fn<App['openExternal']>(() => Promise.resolve(true)),
       onResume: vi.fn<App['onResume']>((listener) => {

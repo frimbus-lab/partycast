@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import type { InvitationPreview } from '../../shared/servers';
 import { Overlays } from '../app/overlays';
+import { PendingWork } from '../app/pending-work';
 import { type Services, ServicesContext } from '../app/services';
 import { AppearanceClient } from '../appearance/appearance-client';
 import { DraftStore } from '../chat/drafts';
@@ -19,6 +20,7 @@ import { PictureCache } from '../profile/pictures';
 import { ProfileSync } from '../profile/sync';
 import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
+import { UpdatesClient } from '../updates/updates-client';
 import { VoiceSession } from '../voice/voice-session';
 import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
@@ -94,6 +96,8 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     navigation: new Navigation(),
     notificationSettings: new NotificationSettingsClient(bridge.notifications),
     highlighting: inProcessHighlighting(),
+    updates: new UpdatesClient(bridge.updates),
+    pendingWork: new PendingWork(),
     systemLanguages: [locale],
   };
 }

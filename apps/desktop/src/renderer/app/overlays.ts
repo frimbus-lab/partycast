@@ -11,6 +11,8 @@ export const SETTINGS_SECTIONS = [
   'notifications',
   'keybinds',
   'language',
+  'window',
+  'updates',
   'advanced',
 ] as const;
 

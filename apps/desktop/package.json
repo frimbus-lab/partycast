@@ -35,6 +35,7 @@
     "@vitest/coverage-v8": "catalog:",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.12",
     "electron-vite": "6.0.0",
     "fast-check": "catalog:",
     "highlight.js": "11.12.0",

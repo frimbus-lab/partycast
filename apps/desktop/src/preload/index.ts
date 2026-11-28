@@ -8,6 +8,7 @@ import {
   type NotificationTarget,
 } from '../shared/notifications';
 import type { Settings } from '../shared/settings';
+import { isTrayCommand, type TrayCommand, type UpdateStatus } from '../shared/updates';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -68,6 +69,39 @@ ipcRenderer.on(IpcChannel.settingsChanged, (_event, settings: Settings) => {
   }
 });
 
+/** Each tray command, passed on only if it is one the tray sends. */
+const trayListeners = new Set<(command: TrayCommand) => void>();
+ipcRenderer.on(IpcChannel.appTrayCommand, (_event, command: unknown) => {
+  if (isTrayCommand(command)) {
+    for (const listener of trayListeners) {
+      listener(command);
+    }
+  }
+});
+
+/** Before the app quits: every listener leaves voice, then the main process hears so. */
+const quitListeners = new Set<() => Promise<void>>();
+ipcRenderer.on(IpcChannel.appBeforeQuit, () => {
+  Promise.allSettled([...quitListeners].map((listener) => listener())).then(
+    () => invoke<void>(IpcChannel.appVoiceLeft),
+    (error: unknown) => console.error('Could not get ready to quit', error),
+  );
+});
+
+/** The update status after each change; the main process made it. */
+const updateListeners = new Set<(status: UpdateStatus) => void>();
+ipcRenderer.on(IpcChannel.updatesChanged, (_event, status: UpdateStatus) => {
+  for (const listener of updateListeners) {
+    listener(status);
+  }
+});
+
+/** Adds `listener` to `listeners`, returning how to remove it. */
+function listen<T>(listeners: Set<T>, listener: T): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Listeners for a main-to-renderer event that carries nothing. */
 function signal(channel: string) {
   const listeners = new Set<() => void>();
@@ -91,6 +125,16 @@ const api: DesktopApi = {
       return () => resumeListeners.delete(listener);
     },
     openLogs: () => invoke<boolean>(IpcChannel.appOpenLogs),
+    reportMedia: (activity) => invoke<void>(IpcChannel.appReportMedia, activity),
+    onTrayCommand: (listener) => listen(trayListeners, listener),
+    onBeforeQuit: (listener) => listen(quitListeners, listener),
+  },
+  updates: {
+    status: () => invoke<UpdateStatus>(IpcChannel.updatesStatus),
+    check: () => invoke<UpdateStatus>(IpcChannel.updatesCheck),
+    update: () => invoke<void>(IpcChannel.updatesUpdate),
+    openReleaseNotes: () => invoke<void>(IpcChannel.updatesOpenReleaseNotes),
+    onChange: (listener) => listen(updateListeners, listener),
   },
   settings: {
     get: () => invoke<Settings>(IpcChannel.settingsGet),

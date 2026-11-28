@@ -412,3 +412,22 @@
   color: var(--color-ink-muted);
   font-size: var(--text-sm);
 }
+
+/* A setting that is on or off, its label beside the box. */
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.user-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.update-facts {
+  justify-content: start;
+  align-items: baseline;
+}

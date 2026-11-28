@@ -14,6 +14,7 @@ import { createTranslator, type Translator } from './i18n/translate';
 import { HighlightingContext } from './markdown/useHighlight';
 import { useBadge, useNotifications } from './notifications/useNotifications';
 import { useSettings } from './store/hooks';
+import { useMediaReporting, useTrayAndQuit, useUpdatesLoaded } from './updates/background';
 import { usePushToTalk, useVoiceFollowsServers } from './voice/hooks';
 
 /** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
@@ -34,6 +35,9 @@ export function App({ services }: { services: Services }) {
   useBadge(services);
   usePushToTalk(services, settings.voice);
   useVoiceFollowsServers(services);
+  useUpdatesLoaded(services.updates);
+  useMediaReporting(services);
+  useTrayAndQuit(services);
 
   return (
     <ServicesContext value={services}>

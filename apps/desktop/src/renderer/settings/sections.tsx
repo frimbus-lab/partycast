@@ -1,6 +1,5 @@
 // The sections of the User Settings that fit in a few lines each: keybinds, language
-// and advanced. My Profile, Appearance and Notifications have their
-// own files.
+// and advanced. The others have their own files.
 
 import { useState } from 'react';
 
@@ -13,6 +12,8 @@ import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
 import { ShortcutList } from '../keyboard/ShortcutList';
+import { UpdatesSection } from '../updates/UpdatesSection';
+import { WindowSection } from '../updates/WindowSection';
 import { FieldError } from './FieldError';
 import { NotificationsSection } from './NotificationsSection';
 import { ProfileSection } from './ProfileSection';
@@ -37,6 +38,10 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
       );
     case 'language':
       return <LanguageSection />;
+    case 'window':
+      return <WindowSection />;
+    case 'updates':
+      return <UpdatesSection />;
     default:
       return <AdvancedSection />;
   }

@@ -9,6 +9,7 @@ import type {
   ServerSession,
   ServerSummary,
 } from '../../shared/servers';
+import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { ConflictPanel } from './ConflictPanel';
@@ -35,6 +36,9 @@ export interface JoinFlowProps {
 
 export function JoinFlow({ link, known, on }: JoinFlowProps) {
   const { t } = useI18n();
+  const { pendingWork } = useServices();
+  // An invitation being joined is work a restart to update would lose.
+  useEffect(() => pendingWork.hold(), [pendingWork]);
   const { state, recheck } = useInvitation(link);
   return (
     <div className="stage">

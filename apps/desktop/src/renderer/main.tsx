@@ -18,6 +18,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import { Overlays } from './app/overlays';
+import { PendingWork } from './app/pending-work';
 import type { Services } from './app/services';
 import { AppearanceClient } from './appearance/appearance-client';
 import { DraftStore } from './chat/drafts';
@@ -33,6 +34,7 @@ import { ProfileSync } from './profile/sync';
 import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
 import { ServerConnections } from './store/server-connections';
+import { UpdatesClient } from './updates/updates-client';
 import { livekitRoom } from './voice/livekit-room';
 import { VoiceSession } from './voice/voice-session';
 
@@ -72,6 +74,8 @@ const services: Services = {
   navigation: new Navigation(),
   notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
   highlighting: browserHighlighting(browserClock),
+  updates: new UpdatesClient(window.partycast.updates),
+  pendingWork: new PendingWork(),
   systemLanguages: navigator.languages,
 };
 

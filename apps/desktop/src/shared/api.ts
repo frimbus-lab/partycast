@@ -20,6 +20,7 @@ import type {
 } from './servers';
 import type { Settings, SettingsUpdate } from './settings';
 import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
+import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
 
 export type * from './servers';
@@ -46,6 +47,35 @@ export interface DesktopApi {
     onResume(listener: () => void): () => void;
     /** Opens the folder with the app's logs in the system file manager; resolves whether it did. */
     openLogs(): Promise<boolean>;
+    /**
+     * Tells the main process what media is live, for the tray while the window is hidden
+     * (ADR 0008) and so an update never restarts the app during a call.
+     */
+    reportMedia(activity: MediaActivity): Promise<void>;
+    /** Calls `listener` with each Mute or Deafen chosen in the tray menu. */
+    onTrayCommand(listener: (command: TrayCommand) => void): () => void;
+    /**
+     * Calls `listener` before the app quits, to leave voice; the app quits once every
+     * listener's promise settles, or after a few seconds.
+     */
+    onBeforeQuit(listener: () => Promise<void>): () => void;
+  };
+  /**
+   * This version and newer ones (ADR 0014). Releases come only from GitHub; the main
+   * process checks, downloads and installs, and the renderer only asks.
+   */
+  readonly updates: {
+    status(): Promise<UpdateStatus>;
+    /** Looks for a newer release now; resolves with the status after the check. */
+    check(): Promise<UpdateStatus>;
+    /**
+     * "Update": downloads and restarts into the newer release, or restarts into a
+     * downloaded one; where the app cannot install itself, opens the release page.
+     */
+    update(): Promise<void>;
+    /** Opens the newest release's page on GitHub, or the releases list. */
+    openReleaseNotes(): Promise<void>;
+    onChange(listener: (status: UpdateStatus) => void): () => void;
   };
   /**
    * This device's settings, stored by the main process, which validates every change
@@ -186,6 +216,18 @@ export const IpcChannel = {
   /** Main to renderer: the system woke from sleep. */
   appResumed: 'app:resumed',
   appOpenLogs: 'app:open-logs',
+  appReportMedia: 'app:report-media',
+  /** Main to renderer: a Mute or Deafen from the tray; carries the command. */
+  appTrayCommand: 'app:tray-command',
+  /** Main to renderer: the app is quitting; leave voice, then answer `appVoiceLeft`. */
+  appBeforeQuit: 'app:before-quit',
+  appVoiceLeft: 'app:voice-left',
+  updatesStatus: 'updates:status',
+  updatesCheck: 'updates:check',
+  updatesUpdate: 'updates:update',
+  updatesOpenReleaseNotes: 'updates:open-release-notes',
+  /** Main to renderer: the update status changed; carries it. */
+  updatesChanged: 'updates:changed',
   settingsGet: 'settings:get',
   settingsChange: 'settings:change',
   settingsImportLegacy: 'settings:import-legacy',

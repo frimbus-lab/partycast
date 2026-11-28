@@ -65,6 +65,11 @@ export function isPinnedInvitationLink(
   );
 }
 
+/** Whether a command line names an app link at all, well-formed or not. */
+export function carriesAppLink(args: readonly string[]): boolean {
+  return args.some((arg) => arg.toLowerCase().startsWith(`${APP_LINK_SCHEME}:`));
+}
+
 /**
  * The last app link in `args` (a process's command line) that parses. Only app links
  * count: the operating system hands the app those, and nothing else is a link to open.

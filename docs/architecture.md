@@ -102,6 +102,9 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   public keys and signatures, never secrets.
 - Server-provided text is rendered by a parser that emits React elements; no
   server HTML reaches the page.
+- Closing the main window keeps the app running in the system tray, where the
+  tray icon shows a live microphone, screen share or camera while the window
+  is hidden ([ADR 0014](adr/0014-updates-and-the-tray.md)).
 - System notifications come only from the main process, through a validated
   IPC request it checks against the joined servers and this device's
   notification settings, which it stores; the renderer's web `Notification`
@@ -133,12 +136,20 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 
 ## Distribution and trust
 
-- Windows (NSIS, x64 and arm64), macOS (dmg, notarized) and Linux (AppImage,
-  deb, rpm, pacman) builds come from GitHub Releases, with signed checksums.
-- Updates come only from GitHub Releases, never from community servers.
+- Windows (NSIS, x64), macOS (dmg and zip, arm64 and x64) and Linux (AppImage)
+  builds come from GitHub Releases, with `SHA256SUMS.txt`. Windows arm64 and
+  the deb, rpm and pacman packages come later. Builds are not code-signed;
+  macOS builds are ad-hoc signed ([ADR 0014](adr/0014-updates-and-the-tray.md),
+  [install guide](install.md)).
+- Updates come only from GitHub Releases, over HTTPS, never from community
+  servers. The Windows installer and the AppImage update themselves and check
+  each download's sha512 against the release's `latest*.yml`; macOS opens the
+  release page. The updater's requests go through their own session, which
+  may reach GitHub's release hosts and nothing else.
 - Server releases are static binaries for x86_64 and aarch64 plus a container
   image, with checksums, attestations and an SBOM.
-- The app sends no telemetry.
+- The app sends no telemetry; checking for updates sends only GitHub's own
+  requests.
 
 ## Versions
 

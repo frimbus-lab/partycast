@@ -4,6 +4,7 @@
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
+import { updatesEn } from './updates-en';
 import { voiceEn } from './voice-en';
 
 export const en = {
@@ -82,6 +83,7 @@ export const en = {
   },
   connection: connectionEn,
   voice: voiceEn,
+  updates: updatesEn,
   shell: {
     servers: 'Servers',
     addServer: 'Add a server',

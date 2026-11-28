@@ -16,8 +16,10 @@ import type { PictureCache } from '../profile/pictures';
 import type { ProfileSync } from '../profile/sync';
 import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnections } from '../store/server-connections';
+import type { UpdatesClient } from '../updates/updates-client';
 import type { VoiceSession } from '../voice/voice-session';
 import type { Overlays } from './overlays';
+import type { PendingWork } from './pending-work';
 
 export interface Services {
   readonly bridge: DesktopApi;
@@ -50,6 +52,10 @@ export interface Services {
   readonly notificationSettings: NotificationSettingsClient;
   /** Syntax colours for code blocks, worked out off the main thread. */
   readonly highlighting: Highlighting;
+  /** Work in progress no other store knows of, such as a join, kept from restarts. */
+  readonly pendingWork: PendingWork;
+  /** This version and newer ones, from the main process's updater. */
+  readonly updates: UpdatesClient;
   /** The operating system's preferred languages, e.g. `navigator.languages`. */
   readonly systemLanguages: readonly string[];
 }

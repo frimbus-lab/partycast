@@ -18,6 +18,8 @@ export const enSettings = {
       notifications: 'Notifications',
       keybinds: 'Keybinds',
       language: 'Language',
+      window: 'Window',
+      updates: 'Updates',
       advanced: 'Advanced',
     },
     profile: {

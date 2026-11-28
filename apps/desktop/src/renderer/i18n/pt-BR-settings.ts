@@ -20,6 +20,8 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
       notifications: 'Notificações',
       keybinds: 'Atalhos',
       language: 'Idioma',
+      window: 'Janela',
+      updates: 'Atualizações',
       advanced: 'Avançado',
     },
     profile: {

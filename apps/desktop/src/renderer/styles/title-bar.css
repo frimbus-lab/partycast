@@ -79,3 +79,15 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* An update: "Restart to update" or "Update available", Discord-like, in the accent. */
+.title-bar__update {
+  padding: 1px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
