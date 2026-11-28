@@ -188,6 +188,14 @@ jobs:
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop
         env:
           PARTYCAST_EXPECT_SEED_PROTECTION: none
+      # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-linux-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   desktop-server:
     name: Desktop with server (Linux)
@@ -208,6 +216,14 @@ jobs:
       - run: scripts/ci-linux-display.sh
       # The production app joins a release server and uses the session from its renderer.
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-server
+      # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-server-linux-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   desktop-voice:
     name: Desktop voice (Linux)
@@ -229,6 +245,14 @@ jobs:
       # The production app joins a voice channel on a release server and a LiveKit
       # container, pinned by digest, with Chromium's fake microphone.
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-voice
+      # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-voice-linux-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Waits for Check, so a pull request that fails lint spends no Windows minutes.
   windows-test:
@@ -270,6 +294,13 @@ jobs:
       - run: mise run test:desktop
         env:
           PARTYCAST_EXPECT_SEED_PROTECTION: os
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-windows-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The one check branch protection requires. A skipped job passes; a failed
   # or cancelled one fails. `always()` keeps it from being skipped, which
