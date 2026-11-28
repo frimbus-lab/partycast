@@ -1,22 +1,22 @@
 name: CI
 
-# Policy, for a CI budget of about $20 a month:
+# Policy:
 # - Pull requests are the gate. Check (Linux) always runs; the other jobs run
 #   only when their paths change (scripts/ci-changes.sh), so a docs-only pull
 #   request runs Check alone. "All green" is the one required check.
 # - Windows is the main desktop target: Test and Desktop (Windows) gate pull
 #   requests too.
-# - main is not re-tested after merge; pull requests are rebased onto it first.
-#   Pushes to main build the Windows installer (desktop-build.yml); macOS and
-#   the Linux AppImage build nightly when main has changed (nightly.yml);
-#   mutation testing runs weekly (mutation.yml).
-# - Runners come from repository variables, defaulting to GitHub-hosted
-#   images: RUNNER_LINUX_HEAVY for the jobs that compile Rust (falling back to
-#   RUNNER_LINUX), RUNNER_LINUX for the rest, and RUNNER_WINDOWS. Pull
-#   requests from forks always use the GitHub-hosted images, so outside code
-#   never runs on the project's paid runners.
+# - Every push to main runs every job again, so a merge that passed on an
+#   older main is caught. Pushes to main also build the Windows installer
+#   (desktop-build.yml); macOS and the Linux AppImage build nightly when main
+#   has changed (nightly.yml); mutation testing runs weekly (mutation.yml).
+# - Every job runs on GitHub-hosted runners, free for public repositories.
+#   Pull requests from outside contributors wait for a maintainer's approval
+#   before they run.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to a pull request replaces its run; every run on main finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -35,7 +36,7 @@ env:
 jobs:
   changes:
     name: Changed paths
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       test: ${{ steps.filter.outputs.test }}
@@ -52,7 +53,8 @@ jobs:
           persist-credentials: false
           # The merge base of the pull request's base and head.
           fetch-depth: 0
-      # Outside a pull request (workflow_dispatch), every job runs.
+      # Outside a pull request (a push to main, workflow_dispatch), every job
+      # runs.
       - id: filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -66,7 +68,7 @@ jobs:
 
   check:
     name: Check (Linux)
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,7 +98,7 @@ jobs:
     name: Smoke (Linux)
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,7 +116,7 @@ jobs:
     name: Container image (Linux)
     needs: changes
     if: needs.changes.outputs.image == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,7 +136,7 @@ jobs:
     name: LiveKit (Linux)
     needs: changes
     if: needs.changes.outputs.livekit == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,7 +155,7 @@ jobs:
     name: API contract (Linux)
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,7 +173,7 @@ jobs:
     name: Desktop (Linux)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,7 +203,7 @@ jobs:
     name: Desktop with server (Linux)
     needs: changes
     if: needs.changes.outputs.desktop_server == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -229,7 +231,7 @@ jobs:
     name: Desktop voice (Linux)
     needs: changes
     if: needs.changes.outputs.desktop_voice == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -259,7 +261,7 @@ jobs:
     name: Test (Windows)
     needs: [changes, check]
     if: needs.changes.outputs.test == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -279,7 +281,7 @@ jobs:
     name: Desktop (Windows)
     needs: [changes, desktop]
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -322,7 +324,7 @@ jobs:
         windows-test,
         windows-desktop,
       ]
-    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:

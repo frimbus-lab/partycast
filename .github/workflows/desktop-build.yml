@@ -3,8 +3,8 @@ name: Desktop build
 # Policy: Windows is the main desktop target, so every push to main that
 # changes the desktop app or what it is built from produces an unsigned
 # Windows installer, kept 14 days. It can also be started by hand. macOS and
-# Linux packages build nightly (nightly.yml). The runner comes from the
-# RUNNER_WINDOWS repository variable.
+# Linux packages build nightly (nightly.yml). It runs on a GitHub-hosted
+# runner.
 on:
   push:
     branches: [main]
@@ -35,7 +35,7 @@ env:
 jobs:
   package:
     name: Package (Windows)
-    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: windows-2025
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

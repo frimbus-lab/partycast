@@ -30,7 +30,7 @@ env:
 jobs:
   version:
     name: Version
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -89,7 +89,7 @@ jobs:
     name: Draft release
     needs: version
     if: needs.version.outputs.publish == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write # to create the draft release
@@ -161,7 +161,7 @@ jobs:
     name: Checksums
     needs: [version, desktop, server]
     if: ${{ !cancelled() && needs.desktop.result == 'success' && needs.server.result == 'success' }}
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     steps:
@@ -185,7 +185,7 @@ jobs:
     # Every build and the checksums must have succeeded; a tag only.
     needs: [version, draft, desktop, server, checksums]
     if: needs.version.outputs.publish == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write # to upload the files and publish the release
