@@ -1,13 +1,14 @@
 // Voice against a real partycast-server and a real LiveKit, with Chromium's fake
-// microphone, which beeps: joining a voice channel connects to LiveKit through the
-// server's own origin, LiveKit tells the server, and the server tells the app who is in
-// the channel; the beep lights the speaking indicator; muting stops the microphone and
-// reaches the server and comes back; the network panel measures voice; leaving stops the
-// microphone and empties the channel.
+// microphone playing a voice-like sound (fake-voice.ts): joining a voice channel connects
+// to LiveKit through the server's own origin, LiveKit tells the server, and the server
+// tells the app who is in the channel; the sound lights the speaking indicator; muting
+// stops the microphone and reaches the server and comes back; the network panel measures
+// voice; leaving stops the microphone and empties the channel.
 // `mise run test:desktop-voice` starts LiveKit and the server.
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { fakeVoice } from './fake-voice';
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile, withApp } from './support';
 
@@ -16,13 +17,14 @@ const seedInvitation = process.env.PARTYCAST_E2E_UI_INVITATION ?? '';
 const NAME = 'Desktop voice test';
 /** Joining voice waits on LiveKit and its webhook to the server. */
 const VOICE_TIMEOUT = 20_000;
-const FAKE_MEDIA = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 
 let profile: string;
+let fakeMedia: string[];
 
 test.beforeAll(async () => {
   expect(appInvitation, 'run `mise run test:desktop-voice`').not.toBe('');
   profile = await temporaryProfile();
+  fakeMedia = await fakeVoice(profile);
   const host = await joinAsMember(seedInvitation, 'Host');
   await host.createChannel('Lounge', 'voice');
 });
@@ -77,7 +79,7 @@ test('joins a voice channel, speaks, mutes, is measured and leaves', async () =>
         await expect(inLounge(page)).toHaveCount(0, { timeout: VOICE_TIMEOUT });
       });
     },
-    [appInvitation.replace(/^http:/, 'partycast:'), ...FAKE_MEDIA],
+    [appInvitation.replace(/^http:/, 'partycast:'), ...fakeMedia],
   );
 });
 
