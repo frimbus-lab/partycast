@@ -12,7 +12,9 @@ name: CI
 #   mutation testing runs weekly (mutation.yml).
 # - Runners come from repository variables, defaulting to GitHub-hosted
 #   images: RUNNER_LINUX_HEAVY for the jobs that compile Rust (falling back to
-#   RUNNER_LINUX), RUNNER_LINUX for the rest, and RUNNER_WINDOWS.
+#   RUNNER_LINUX), RUNNER_LINUX for the rest, and RUNNER_WINDOWS. Pull
+#   requests from forks always use the GitHub-hosted images, so outside code
+#   never runs on the project's paid runners.
 on:
   pull_request:
   workflow_dispatch:
@@ -33,7 +35,7 @@ env:
 jobs:
   changes:
     name: Changed paths
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 5
     outputs:
       test: ${{ steps.filter.outputs.test }}
@@ -64,7 +66,7 @@ jobs:
 
   check:
     name: Check (Linux)
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,7 +96,7 @@ jobs:
     name: Smoke (Linux)
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,7 +114,7 @@ jobs:
     name: Container image (Linux)
     needs: changes
     if: needs.changes.outputs.image == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,7 +134,7 @@ jobs:
     name: LiveKit (Linux)
     needs: changes
     if: needs.changes.outputs.livekit == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -151,7 +153,7 @@ jobs:
     name: API contract (Linux)
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -169,7 +171,7 @@ jobs:
     name: Desktop (Linux)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,7 +193,7 @@ jobs:
     name: Desktop with server (Linux)
     needs: changes
     if: needs.changes.outputs.desktop_server == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,7 +213,7 @@ jobs:
     name: Desktop voice (Linux)
     needs: changes
     if: needs.changes.outputs.desktop_voice == 'true'
-    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX) || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,7 +235,7 @@ jobs:
     name: Test (Windows)
     needs: [changes, check]
     if: needs.changes.outputs.test == 'true'
-    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_WINDOWS || 'windows-2025' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -253,7 +255,7 @@ jobs:
     name: Desktop (Windows)
     needs: [changes, desktop]
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ vars.RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_WINDOWS || 'windows-2025' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -289,7 +291,7 @@ jobs:
         windows-test,
         windows-desktop,
       ]
-    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    runs-on: ${{ !github.event.pull_request.head.repo.fork && vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - env:
