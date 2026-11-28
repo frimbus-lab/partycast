@@ -4,20 +4,27 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 
+import { thirdPartyNotices } from './scripts/third-party-notices';
+
 const entries = (dir: string, names: readonly string[], extension: string) =>
   Object.fromEntries(names.map((name) => [name, resolve(dir, `${name}${extension}`)]));
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
+// The licenses of the npm packages every build bundles; electron-builder.yml ships them.
+const notices = thirdPartyNotices(resolve('out/THIRD_PARTY_NOTICES.txt'), resolve('licenses'));
+
 // Everything is bundled, so the packaged app ships no node_modules.
 export default defineConfig({
   main: {
+    plugins: [notices()],
     build: { externalizeDeps: false },
     // The app's version, also where Electron cannot tell it: unpackaged builds report
     // Electron's own version from `app.getVersion()`.
     define: { __PARTYCAST_VERSION__: JSON.stringify(version) },
   },
   preload: {
+    plugins: [notices()],
     // Sandboxed preload scripts must be CommonJS.
     build: {
       externalizeDeps: false,
@@ -29,13 +36,13 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react()],
+    plugins: [react(), notices()],
     // The app, the share picker window (main/capture.ts) and the updater window.
     build: {
       minify: true,
       rollupOptions: { input: entries('src/renderer', ['index', 'picker', 'updater'], '.html') },
     },
     // The highlighting worker (markdown/highlight-worker.ts) is an ES module.
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [notices()] },
   },
 });

@@ -16,7 +16,8 @@ const name = `PartyCast-${version}`;
 const FILES = {
   windows: [[`${name}-win-x64.exe`, `${name}-win-x64.exe.blockmap`, 'latest.yml'], []],
   // The AppImage keeps one name across versions, so an update replaces it in place.
-  linux: [['PartyCast-x86_64.AppImage', 'latest-linux.yml'], []],
+  // The notices are the same for every platform, so one job uploads them.
+  linux: [['PartyCast-x86_64.AppImage', 'latest-linux.yml', `${name}-third-party-notices.txt`], []],
   macos: [
     [
       `${name}-mac-arm64.dmg`,

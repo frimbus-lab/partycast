@@ -10,6 +10,10 @@ text ships with the app in resources/licenses:
 
 - Figtree, Copyright 2022 The Figtree Project Authors
 
+The desktop app and the server also bundle third-party npm packages and Rust
+crates. Their license texts and copyright notices ship with each release, in
+THIRD_PARTY_NOTICES.txt (see RELEASING.md).
+
 The built-in themes in apps/desktop/themes adapt the colours of these colour
 schemes. Some colours were adjusted to meet WCAG AA contrast.
 

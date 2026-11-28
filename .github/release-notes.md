@@ -19,3 +19,5 @@ Step by step, with what to do if macOS calls the app damaged:
 PartyCast on Windows and as a Linux AppImage updates itself from this page. On macOS
 it tells you when a new version is out, and you download it here. `SHA256SUMS.txt`
 lists every file's checksum.
+The `*-third-party-notices.txt` files hold the license texts of the third-party code
+PartyCast bundles.

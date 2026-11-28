@@ -5,6 +5,7 @@
 #
 #   linux-amd64/partycast-server
 #   linux-arm64/partycast-server
+#   doc/LICENSE, doc/NOTICE, doc/THIRD_PARTY_NOTICES.txt
 #
 # Dockerfile builds the same image from source; README.md explains how to
 # run either. `PARTYCAST_IMAGE=<tag> mise run test:image` checks a build.
@@ -26,6 +27,8 @@ LABEL org.opencontainers.image.title="partycast-server" \
       org.opencontainers.image.source="https://github.com/frimbus-lab/partycast" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --chmod=0755 linux-${TARGETARCH}/partycast-server /usr/local/bin/partycast-server
+# The license, and the licenses of the crates the binaries link.
+COPY --chmod=0644 doc/ /usr/share/doc/partycast-server/
 # Copying the parent keeps the directories' owner and mode.
 COPY --from=directories /out/ /
 USER 65532:65532

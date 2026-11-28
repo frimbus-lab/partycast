@@ -83,7 +83,7 @@ jobs:
             aqua:nextest-rs/nextest/cargo-nextest aqua:taiki-e/cargo-llvm-cov
             aqua:EmbarkStudios/cargo-deny aqua:gitleaks/gitleaks aqua:zizmorcore/zizmor
             aqua:rhysd/actionlint aqua:crate-ci/typos aqua:koalaman/shellcheck
-            aqua:hadolint/hadolint
+            aqua:hadolint/hadolint github:EmbarkStudios/cargo-about
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run setup

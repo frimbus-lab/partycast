@@ -1,0 +1,16 @@
+# cargo-about policy for the server's third-party notices (scripts/server-notices.sh).
+# Reference: https://embarkstudios.github.io/cargo-about/
+
+# The licenses deny.toml allows; keep the two lists in step.
+accepted = ["Apache-2.0", "MIT", "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC"]
+# The targets the server is released for; crates for other platforms never ship.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+]
+# Only what is linked into partycast-server.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# The workspace's own crates (publish = false) are PartyCast, under LICENSE.
+private = { ignore = true }

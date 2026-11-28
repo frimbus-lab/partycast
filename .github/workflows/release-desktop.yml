@@ -5,7 +5,8 @@ name: Release desktop
 # which release.yml checksums, uploads and publishes. Each job also keeps
 # electron-builder's update metadata (latest.yml, latest-linux.yml,
 # latest-mac.yml) and the blockmaps that let electron-updater download only
-# what changed. scripts/release-files.mjs names the files each job must have.
+# what changed, and the Linux job the app's third-party notices.
+# scripts/release-files.mjs names the files each job must have.
 # Nothing is code-signed (ADR 0014). The packaging tests ran on
 # the pull request; this builds the tagged commit as it is.
 on:
@@ -67,6 +68,12 @@ jobs:
           cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @partycast/desktop package
+      # The licenses of the bundled npm packages, which every package also holds in
+      # resources/licenses; the bundles are the same on every platform.
+      - name: Third-party notices
+        env:
+          VERSION: ${{ inputs.version }}
+        run: cp apps/desktop/out/THIRD_PARTY_NOTICES.txt "apps/desktop/dist/PartyCast-$VERSION-third-party-notices.txt"
       - id: files
         env:
           VERSION: ${{ inputs.version }}
