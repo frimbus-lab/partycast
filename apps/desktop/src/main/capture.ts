@@ -1,4 +1,4 @@
-// Screen sharing through Electron (ADR 0008, issue #45): the picker is a window of the
+// Screen sharing through Electron (ADR 0008): the picker is a window of the
 // main process's own, modal over the app; only what the person chooses there is captured,
 // and system audio only on Windows, where Electron can capture it. Covered by the e2e suite.
 

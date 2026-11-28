@@ -262,7 +262,8 @@ describe('migrations', () => {
       'https://c.example': { follows: true, sent: null },
       'https://d.example': 'garbage',
     };
-    // Version 5 as #58 wrote it: the profile as #49 kept it, then updates and the tray.
+    // Version 5 as the update settings wrote it: the earlier profile shape, then updates
+    // and the tray.
     const updates = { automatic: false };
     const window = { closeToTray: false };
     const profile = { nickname: 'Ana', picture: null, servers };
@@ -323,8 +324,8 @@ describe('migrations', () => {
   });
 
   it('passes on a version 5 file that already lists each server’s fields', () => {
-    // As this change wrote version 5 before #58 took that number, with the mark for the
-    // whole profile it had then.
+    // As a development build of this change wrote version 5, before the update settings
+    // took that number, with the mark for the whole profile it had then.
     const servers = {
       'https://a.example': { custom: ['nickname'], sent: { picture: null } },
       'https://b.example': { custom: [], sent: { nickname: 'Ana' } },
