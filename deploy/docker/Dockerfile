@@ -31,6 +31,9 @@ LABEL org.opencontainers.image.title="partycast-server" \
       org.opencontainers.image.source="https://github.com/frimbus-lab/partycast" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=build /out/bin/partycast-server /usr/local/bin/partycast-server
+# The license. The release image also carries THIRD_PARTY_NOTICES.txt, the
+# licenses of the crates the binary links; `mise run notices:server` writes it.
+COPY --chmod=0644 LICENSE NOTICE /usr/share/doc/partycast-server/
 # Copying the parent keeps the directory's owner and mode.
 COPY --from=build /out/root/ /
 USER 65532:65532

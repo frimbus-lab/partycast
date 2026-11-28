@@ -16,6 +16,10 @@ Each release tags its image `X.Y.Z`, `X.Y` and `latest`. Pin `X.Y.Z` and
 change it deliberately (see [Updating](#updating)); `latest` changes under
 you on the next pull.
 
+The image carries PartyCast's `LICENSE` and `NOTICE`, and the license texts
+of the crates the server links in `THIRD_PARTY_NOTICES.txt`, in
+`/usr/share/doc/partycast-server`.
+
 `Dockerfile` builds the same server from source, on a glibc base, from the
 repository root:
 
@@ -23,7 +27,8 @@ repository root:
 docker build -f deploy/docker/Dockerfile -t partycast-server .
 ```
 
-`mise run test:image` builds that image and checks it;
+That image carries `LICENSE` and `NOTICE`; `mise run notices:server <file>`
+writes the third-party notices. `mise run test:image` builds it and checks it;
 `PARTYCAST_IMAGE=<image> mise run test:image` checks another, such as a
 release's. [`compose.yaml`](compose.yaml) is a minimal example.
 

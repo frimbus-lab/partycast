@@ -53,7 +53,10 @@ lint:age` (part of `check`) fails when `Cargo.lock` gains a crate release
 younger than the window; this includes transitive dependencies, so pin them
 back with `cargo update -p <crate> --precise <version>`.
 Tool versions are pinned in `mise.toml` under the same window. A crate whose
-license `deny.toml` does not allow needs a maintainer's review before it lands.
+license `deny.toml` does not allow needs a maintainer's review before it lands;
+`apps/server/about.toml` mirrors that list for the server's third-party
+notices. A bundled npm package without a license file fails the desktop build
+until `apps/desktop/licenses/<package>` holds its texts (RELEASING.md).
 
 ## Code review standards
 

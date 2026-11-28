@@ -3,6 +3,8 @@
 # target, node_modules, local data and any local secrets never reach the
 # build. A new workspace member or embedded file needs a line here.
 *
+!LICENSE
+!NOTICE
 !Cargo.toml
 !Cargo.lock
 !apps/server/Cargo.toml

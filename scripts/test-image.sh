@@ -7,7 +7,8 @@
 # open, an upgrade (a new container on the same volume) that keeps the server
 # key, backups, export and import (into a fresh volume, keeping the
 # fingerprint), that `update-check` can load the image's CA certificates,
-# and the image size. Every container, volume and image it creates is named
+# that the image carries its license files, and the image size. Every
+# container, volume and image it creates is named
 # partycast-oss-test-image-<pid>[-restored] and removed on exit. With
 # PARTYCAST_IMAGE set, it checks that image instead of building one, and
 # leaves it in place. Update checks are off, and `update-check` runs without
@@ -200,6 +201,26 @@ check_update_check_offline() {
 }
 
 check_update_check_offline
+
+# The license files; a release image (PARTYCAST_IMAGE) also carries the
+# third-party notices, which list the crates the server links.
+check_licenses() {
+  local doc=/usr/share/doc/partycast-server file
+  for file in LICENSE NOTICE; do
+    docker cp "${name}:${doc}/${file}" - | tar -xOf - | cmp -s - "${file}" ||
+      fail "${doc}/${file} differs from the checkout's"
+  done
+  if [ -n "${PARTYCAST_IMAGE:-}" ]; then
+    # Read whole first: `grep -q` stops early, and pipefail would fail the copy.
+    docker cp "${name}:${doc}/THIRD_PARTY_NOTICES.txt" - | tar -xOf - >"${work}/notices" ||
+      fail "${doc}/THIRD_PARTY_NOTICES.txt is missing"
+    grep -qx -- "- axum [0-9.]*" "${work}/notices" ||
+      fail "${doc}/THIRD_PARTY_NOTICES.txt does not list the server's crates"
+  fi
+  echo "the image carries its license files"
+}
+
+check_licenses
 
 size_mib=$(($(docker image inspect -f '{{.Size}}' "${image}") / 1024 / 1024))
 echo "image size: ${size_mib} MiB (limit ${max_image_mib} MiB)"

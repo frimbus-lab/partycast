@@ -10,6 +10,8 @@ directories:
   buildResources: build
 files:
   - out/**
+  # Shipped once, in resources/licenses below.
+  - "!out/THIRD_PARTY_NOTICES.txt"
   - package.json
 # Updates come only from GitHub Releases (docs/architecture.md). This writes
 # app-update.yml into the app and latest*.yml next to the installers; the release
@@ -59,7 +61,9 @@ protocols:
 # The app icon, for the tray everywhere and the window on Linux. The bundled font's
 # license (SIL OFL 1.1) travels with it; NOTICE carries the copyright notices of the
 # colour schemes the built-in themes adapt, and LICENSE the Apache License 2.0 text,
-# which PartyCast and the Tokyo Night colours are under.
+# which PartyCast and the Tokyo Night colours are under. THIRD_PARTY_NOTICES holds the
+# license texts of the npm packages the build bundles (scripts/third-party-notices.ts);
+# Electron's LICENSE.electron.txt and LICENSES.chromium.html sit next to the executable.
 extraResources:
   - from: build/icon.png
     to: icon.png
@@ -69,3 +73,5 @@ extraResources:
     to: licenses/NOTICE.txt
   - from: ../../LICENSE
     to: licenses/LICENSE.txt
+  - from: out/THIRD_PARTY_NOTICES.txt
+    to: licenses/THIRD_PARTY_NOTICES.txt
