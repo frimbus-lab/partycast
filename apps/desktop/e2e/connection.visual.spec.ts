@@ -67,7 +67,10 @@ for (const scenario of scenarios) {
         await page.clock.resume();
         await expect(banner(page)).toHaveCount(0, { timeout: 5_000 });
         await page.locator('.status__details').click();
-        await expect(page.locator('.sparkline polyline')).toBeVisible({ timeout: 10_000 });
+        // The line exists once two round trips are measured. Attached, not visible: on a
+        // steady connection every sample is equal, and a level line has an empty bounding
+        // box, which Playwright counts as hidden even though its stroke is drawn.
+        await expect(page.locator('.sparkline polyline')).toBeAttached({ timeout: 10_000 });
         await shot('network-panel', {
           mask: ['.network-panel__live', '.network-panel__state', '.sparkline'],
         });
