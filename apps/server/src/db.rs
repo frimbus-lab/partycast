@@ -49,14 +49,24 @@ impl Database {
         })
     }
 
-    /// Like [`Database::open`], but fails if the database does not exist yet.
+    /// Like [`Database::open`], but never creates or migrates the database:
+    /// for commands other than `serve`, which backs up before migrating.
     ///
     /// # Errors
-    /// Fails if `<data_dir>/partycast.db` is missing, or as [`Database::open`].
+    /// Fails if `<data_dir>/partycast.db` is missing or needs migrating, or
+    /// as [`Database::open`].
     pub fn open_existing(data_dir: &Path) -> anyhow::Result<Self> {
         let path = data_dir.join(FILE_NAME);
-        if !path.exists() {
+        let Some(stored) = stored_schema_version(data_dir)? else {
             bail!("{} does not exist", path.display());
+        };
+        if stored < schema_version() {
+            bail!(
+                "{} has schema version {stored}, and this version of partycast-server migrates \
+                 it to {}; start the server to migrate it (it backs up first), then run this again",
+                path.display(),
+                schema_version()
+            );
         }
         Self::open(data_dir)
     }
@@ -86,6 +96,52 @@ impl Database {
 /// The schema version this server writes: how many migrations it has.
 pub fn schema_version() -> u32 {
     u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
+}
+
+/// Whether opening the database in `data_dir` writes its schema: it does not
+/// exist yet, or has an older schema version.
+///
+/// # Errors
+/// Fails if the database exists but cannot be read.
+pub fn needs_migrating(data_dir: &Path) -> anyhow::Result<bool> {
+    Ok(stored_schema_version(data_dir)?.is_none_or(|stored| stored < schema_version()))
+}
+
+/// The schema version of `<data_dir>/partycast.db`, read without changing
+/// it, or `None` when there is no database yet.
+///
+/// # Errors
+/// Fails if the database exists but cannot be read, or is locked by an
+/// import.
+pub fn stored_schema_version(data_dir: &Path) -> anyhow::Result<Option<u32>> {
+    let path = data_dir.join(FILE_NAME);
+    if !path.try_exists()? {
+        return Ok(None);
+    }
+    // Read-write without create, as a snapshot opens it: a read-only
+    // connection to a WAL database fails where its index cannot be created.
+    let flags =
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(&path, flags)
+        .with_context(|| format!("cannot open {}", path.display()))?;
+    connection.busy_timeout(Duration::from_secs(5))?;
+    match connection.query_row("PRAGMA user_version", [], |row| row.get(0)) {
+        Ok(version) => Ok(Some(version)),
+        // An import holds the database exclusively until its data is in place.
+        Err(error)
+            if matches!(
+                error.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+            ) =>
+        {
+            bail!(
+                "{} is locked, most likely because an import is running; try again once it has \
+                 finished",
+                path.display()
+            )
+        }
+        Err(error) => Err(error).with_context(|| format!("cannot read {}", path.display())),
+    }
 }
 
 /// Current Unix time in seconds, the unit of every stored timestamp.
@@ -149,8 +205,10 @@ fn pending(connection: &Connection) -> anyhow::Result<usize> {
     let applied = usize::try_from(applied)?;
     if applied > MIGRATIONS.len() {
         bail!(
-            "the database has schema version {applied}, newer than this server supports ({}); \
-             upgrade partycast-server",
+            "the database has schema version {applied}, newer than this server supports ({}): \
+             a newer partycast-server migrated it. Run that version, or restore the \
+             `*-pre-migration-*` backup it wrote in the backup directory with this one; see \
+             \"Rolling back\" in deploy/docker/README.md",
             MIGRATIONS.len()
         );
     }
@@ -188,170 +246,7 @@ fn apply_migrations(connection: &mut Connection) -> anyhow::Result<()> {
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
-pub(crate) use test_support::in_memory;
+pub(crate) use test_support::{at_schema, in_memory};
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reopening_keeps_data_and_schema() {
-        let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(dir.path()).unwrap();
-        let connection = db.connection.lock().unwrap();
-        connection
-            .execute(
-                "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1)",
-                [],
-            )
-            .unwrap();
-        drop(connection);
-        drop(db);
-        let db = Database::open(dir.path()).unwrap();
-        let count: i64 = db
-            .connection
-            .lock()
-            .unwrap()
-            .query_row("SELECT count(*) FROM members", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(count, 1);
-    }
-
-    #[cfg(unix)]
-    fn mode(path: &Path) -> u32 {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn the_database_and_its_log_are_private_to_their_owner() {
-        let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(dir.path()).unwrap();
-        for name in ["partycast.db", "partycast.db-wal", "partycast.db-shm"] {
-            assert_eq!(mode(&dir.path().join(name)), 0o600, "{name}");
-        }
-        drop(db);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn an_existing_database_becomes_private_and_keeps_its_data() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        drop(Database::open(dir.path()).unwrap());
-        let path = dir.path().join(FILE_NAME);
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
-        let db = Database::open(dir.path()).unwrap();
-        assert_eq!(mode(&path), 0o600);
-        let version: u32 = db
-            .connection
-            .lock()
-            .unwrap()
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(usize::try_from(version).unwrap(), MIGRATIONS.len());
-    }
-
-    #[test]
-    fn a_newer_schema_is_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        drop(Database::open(dir.path()).unwrap());
-        let connection = Connection::open(dir.path().join("partycast.db")).unwrap();
-        connection
-            .pragma_update(
-                None,
-                "user_version",
-                u32::try_from(MIGRATIONS.len() + 1).unwrap(),
-            )
-            .unwrap();
-        drop(connection);
-        let error = Database::open(dir.path()).unwrap_err();
-        assert!(error.to_string().contains("newer"), "{error}");
-    }
-
-    /// A database at schema `version`, as an older server left it, with `rows`.
-    fn old_database(dir: &Path, version: usize, rows: &str) {
-        let connection = Connection::open(dir.join(FILE_NAME)).unwrap();
-        configure(&connection).unwrap();
-        for migration in &MIGRATIONS[..version] {
-            connection.execute_batch(migration).unwrap();
-        }
-        connection
-            .pragma_update(None, "user_version", version)
-            .unwrap();
-        connection.execute_batch(rows).unwrap();
-    }
-
-    /// The voice migration rebuilds `channels`; rows that refer to channels
-    /// must survive it, and foreign keys apply again afterwards.
-    #[test]
-    fn rebuilding_channels_keeps_their_messages() {
-        let dir = tempfile::tempdir().unwrap();
-        let rows = "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
-                    INSERT INTO messages (channel_id, author_id, content, created_at)
-                        VALUES (1, 1, 'oi', 1);
-                    INSERT INTO read_states VALUES (1, 1, 1);";
-        old_database(dir.path(), 4, rows);
-        let db = Database::open(dir.path()).unwrap();
-        let connection = db.connection.lock().unwrap();
-        let count = |table: &str| -> i64 {
-            let query = format!("SELECT count(*) FROM {table}");
-            connection.query_row(&query, [], |row| row.get(0)).unwrap()
-        };
-        assert_eq!((count("messages"), count("read_states")), (1, 1));
-        let voice = "INSERT INTO channels (name, kind, position, created_at) VALUES ('Sala', 'voice', 1, 1)";
-        connection.execute(voice, []).unwrap();
-        let orphan = "INSERT INTO messages (channel_id, content, created_at) VALUES (99, 'x', 1)";
-        assert!(connection.execute(orphan, []).is_err());
-    }
-
-    /// Servers upgrade from schema 5 with members and messages; they keep
-    /// them, and members start without a picture.
-    #[test]
-    fn adding_profiles_keeps_members_and_gives_them_no_picture() {
-        let dir = tempfile::tempdir().unwrap();
-        let rows = "INSERT INTO members (nickname, role, joined_at) VALUES ('Ana', 'owner', 1);
-                    INSERT INTO members (nickname, role, joined_at) VALUES ('Bia', 'member', 2);
-                    INSERT INTO messages (channel_id, author_id, content, created_at)
-                        VALUES (1, 2, 'oi', 3);";
-        old_database(dir.path(), 5, rows);
-        let db = Database::open(dir.path()).unwrap();
-        let connection = db.connection.lock().unwrap();
-        let avatars: Vec<Option<String>> = connection
-            .prepare("SELECT avatar FROM members ORDER BY id")
-            .unwrap()
-            .query_map([], |row| row.get(0))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        assert_eq!(avatars, [None, None]);
-        let messages: i64 = connection
-            .query_row("SELECT count(*) FROM messages", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(messages, 1);
-        let digest = "a".repeat(64);
-        let other_kind = "INSERT INTO blobs (digest, kind, media_type, size, created_at) \
-                          VALUES (?1, 'attachment', 'image/png', 1, 1)";
-        assert!(connection.execute(other_kind, [&digest]).is_err());
-        let unknown = "UPDATE members SET avatar = ?1 WHERE id = 1";
-        assert!(connection.execute(unknown, [&digest]).is_err());
-    }
-
-    /// Opening an up-to-date database only reads it: a row that breaks a
-    /// foreign key, written while they were off, does not stop the server.
-    #[test]
-    fn an_up_to_date_database_is_not_checked_again() {
-        let dir = tempfile::tempdir().unwrap();
-        drop(Database::open(dir.path()).unwrap());
-        let connection = Connection::open(dir.path().join(FILE_NAME)).unwrap();
-        connection
-            .execute_batch(
-                "PRAGMA foreign_keys = OFF;
-                 INSERT INTO messages (channel_id, content, created_at) VALUES (99, 'x', 1);",
-            )
-            .unwrap();
-        drop(connection);
-        assert!(Database::open(dir.path()).is_ok());
-    }
-}
+mod tests;

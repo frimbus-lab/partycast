@@ -81,6 +81,10 @@ export const ptBRAdmin: Dictionary['admin'] = {
     members: 'Membros',
     invitations: 'Convites',
     audit: 'Registro de auditoria',
+    version: 'Versão do servidor {version}',
+    updateAvailable: 'A versão {version} está disponível.',
+    releaseNotes: 'Notas da versão',
+    updateGuide: 'Como atualizar',
   },
   members: {
     role: 'Cargo de {name}',

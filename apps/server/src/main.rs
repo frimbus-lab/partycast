@@ -11,6 +11,8 @@ use partycast_server::invitations::NewInvitation;
 use partycast_server::{Config, backup, db, health, keys};
 use tracing_subscriber::EnvFilter;
 
+mod cli_updates;
+
 /// Self-hostable PartyCast community server.
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -53,6 +55,13 @@ enum Command {
     /// Write a backup into `backup.dir` now and delete the oldest beyond
     /// `backup.keep`. Safe while the server runs.
     Backup,
+    /// Print this version and the newest stable release on GitHub Releases.
+    /// Exits 1 if GitHub cannot be reached. Ignores `update_check`.
+    UpdateCheck,
+    /// Replace this executable with the newest release from GitHub Releases,
+    /// after checking its SHA-256 checksum, then ask for a restart. Only for
+    /// the static Linux binaries; refuses to run in a container.
+    SelfUpdate,
 }
 
 #[derive(Debug, Subcommand)]
@@ -112,6 +121,8 @@ async fn main() -> anyhow::Result<()> {
         Command::Export { file } => export(&Storage::load(path)?, &file),
         Command::Import { file, replace } => import(&Storage::load(path)?, &file, replace),
         Command::Backup => run_backup(&Storage::load(path)?),
+        Command::UpdateCheck => cli_updates::check(&mut io::stdout()).await,
+        Command::SelfUpdate => cli_updates::self_update(&mut io::stdout()).await,
     }
 }
 

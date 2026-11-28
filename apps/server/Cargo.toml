@@ -19,13 +19,16 @@ getrandom.workspace = true
 hmac.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
+hyper-rustls.workspace = true
 hyper-util.workspace = true
 image.workspace = true
 partycast-identity.workspace = true
 partycast-protocol = { workspace = true, features = ["openapi"] }
 rpassword.workspace = true
+rustls.workspace = true
 rusqlite.workspace = true
 ruzstd.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_path_to_error.workspace = true
@@ -51,6 +54,7 @@ proptest.workspace = true
 regex.workspace = true
 rstest.workspace = true
 testcontainers.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 tokio-tungstenite.workspace = true
 tower.workspace = true
 

@@ -18,7 +18,7 @@ mod snapshot;
 
 pub use export::{export, export_to};
 pub use import::{import, import_from};
-pub use lock::{ServerLock, lock_for_server};
+pub use lock::{ServerLock, lock_for_migration, lock_for_server};
 pub use manifest::{FileEntry, Manifest};
 pub use passphrase::{PASSPHRASE_ENV, PASSPHRASE_FILE_ENV, Passphrase, WORK_FACTOR};
 

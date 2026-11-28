@@ -39,8 +39,10 @@ jobs:
           cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @partycast/desktop package
-      # Fails naming any expected file that is missing.
+      # Fails naming any expected file that is missing. Bash, as on the other
+      # runners: PowerShell reads "$VERSION" as its own, empty, variable.
       - id: files
+        shell: bash
         env:
           VERSION: ${{ inputs.version }}
         run: node scripts/release-files.mjs windows "$VERSION"

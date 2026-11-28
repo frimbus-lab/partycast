@@ -67,6 +67,10 @@ pub struct Config {
     /// `https://` URL. Absent: the project's GitHub Releases.
     #[serde(default)]
     pub download_url: Option<String>,
+    /// Whether to check GitHub Releases for a newer version at start and
+    /// daily. The request carries only a `User-Agent` naming this version.
+    #[serde(default = "default_update_check")]
+    pub update_check: bool,
 }
 
 /// Where the LiveKit media server comes from. Clients always reach its signaling
@@ -258,6 +262,10 @@ const fn default_turn_udp_port() -> u16 {
 
 fn default_listen() -> SocketAddr {
     SocketAddr::from((Ipv4Addr::LOCALHOST, 8480))
+}
+
+const fn default_update_check() -> bool {
+    true
 }
 
 fn default_access() -> Vec<AccessMode> {

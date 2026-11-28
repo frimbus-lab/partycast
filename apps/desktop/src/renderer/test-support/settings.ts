@@ -1,8 +1,8 @@
 // A server with the settings endpoints, for the server settings component tests:
-// invitations that revoking removes, the audit log a page at a time, and a role change
-// for Carla that the server refuses.
+// invitations that revoking removes, the audit log a page at a time, a role change for
+// Carla that the server refuses, and the server's version when given.
 
-import type { AuditEntry, Invitation } from '@partycast/protocol';
+import type { AuditEntry, Invitation, ServerVersion } from '@partycast/protocol';
 import { build, type Overrides } from '@partycast/testing';
 import { fireEvent, screen } from '@testing-library/react';
 
@@ -45,6 +45,8 @@ export const entry = (id: number) =>
 export interface SettingsServer {
   invitations: Invitation[];
   audit: AuditEntry[];
+  /** `GET /server/version`; absent, it answers 404 as servers that predate it do. */
+  version?: ServerVersion;
 }
 
 /** The settings endpoints, answering from `server`, which creating and revoking change. */
@@ -63,6 +65,9 @@ export function settingsApi(server: SettingsServer) {
     if (request.path === '/audit-log') {
       const before = Number(request.query.get('before') ?? Number.POSITIVE_INFINITY);
       return { status: 200, body: server.audit.filter((e) => e.id < before).slice(0, 50) };
+    }
+    if (request.path === '/server/version' && server.version) {
+      return { status: 200, body: server.version };
     }
     if (request.method === 'PATCH' && request.path === '/members/3') {
       return { status: 403, body: { error: 'forbidden', message: '' } };

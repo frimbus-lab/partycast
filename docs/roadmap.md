@@ -130,10 +130,12 @@ frame-rate, latency, packet-loss and game-impact targets, with cameras on.
 
 - `install.sh`, the `setup` wizard (DNS, CGNAT detection, firewall, TLS,
   systemd, QR code), `doctor`, `update` and `rollback`. `backup` (scheduled,
-  with retention), `export` and `import` landed early (ADR 0010).
+  with retention), `export` and `import` landed early (ADR 0010), and so did
+  update checks, `update-check`, `self-update` for release binaries and the
+  backup before a migration (ADR 0015).
 - Docker image, cloud-init and Coolify templates, the hosting guide and sizing
-  table. The image's Dockerfile landed early, in `deploy/docker`; publishing
-  it with releases remains.
+  table. The image and its publishing with releases landed early
+  (`deploy/docker`, `release-server.yml`).
 - The client's "Test this server" probe.
 
 **Exit:** from the installer command to the first voice call on a fresh Ubuntu

@@ -308,6 +308,15 @@ Backups need a passphrase, from `PARTYCAST_BACKUP_PASSPHRASE` or from the
 file `PARTYCAST_BACKUP_PASSPHRASE_FILE` names (one trailing line break is
 ignored). Without one, `serve` writes no backups and logs a warning.
 
+Before `serve` migrates a database of an older schema version (§5), it
+writes a backup into `backup.dir` when a passphrase is configured, named
+`partycast-<YYYYMMDDTHHMMSSZ>-pre-migration-<from>-to-<to>.tar.zst.age`
+with the schema versions before and after. The newest three of these are
+kept; `backup.keep` does not count them. If this backup fails, `serve`
+stops without migrating. Without a passphrase it logs a warning and
+migrates. A new database, or one already at the server's schema version,
+is not backed up first (ADR 0015).
+
 A backup directory inside the data directory protects against mistakes, not
 against losing the disk. Point `backup.dir` at another disk or volume, and
 copy backups off the host.
@@ -318,10 +327,16 @@ copy backups off the host.
   one increments the schema version, and changes to this document ship
   with it.
 - A server opens a database of an older schema version and migrates it; it
-  refuses one of a newer version. `import` follows the same rule.
+  refuses one of a newer version. `import` follows the same rule. Only
+  `serve` migrates, after the backup of §4, holding the data directory
+  alone; other commands refuse a database that needs migrating.
 - `formatVersion` changes only when a reader of the previous version would
   misread an archive. New manifest fields and new tables do not change it,
   and readers MUST ignore manifest fields they do not know.
+- A release MUST NOT change `formatVersion` together with a schema
+  migration. Rolling back such an upgrade means importing the
+  pre-migration backup (§4) with the previous release, which refuses a
+  newer `formatVersion` (ADR 0015).
 - An archive's database is a plain SQLite database: any SQLite 3 tool can
   read the snapshot, and a newer server can import an archive from any
   older one.

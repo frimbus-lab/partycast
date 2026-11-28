@@ -1,11 +1,13 @@
 //! Keeps a server and an import, or two imports, off the same data directory.
 //!
 //! `serve` holds a shared lock on `<data_dir>/.partycast.lock` while it runs,
-//! and `import` an exclusive one from its first check until its data is in
-//! place. As a second check, `import` takes an exclusive SQLite lock on
-//! `partycast.db`: in WAL mode every open connection holds a shared lock on
-//! the database, so this also fails while an older server, or a command such
-//! as `invite`, has the database open.
+//! so that a new server can start next to the old one in a rolling update,
+//! and an exclusive one while it migrates the database, so that no other
+//! server uses the data meanwhile. `import` holds an exclusive one from its
+//! first check until its data is in place. As a second check, `import` takes
+//! an exclusive SQLite lock on `partycast.db`: in WAL mode every open
+//! connection holds a shared lock on the database, so this also fails while
+//! an older server, or a command such as `invite`, has the database open.
 
 use std::fs::{File, TryLockError};
 use std::path::Path;
@@ -22,20 +24,61 @@ const IN_USE: &str = "stop the server before importing (with Docker, stop the co
 /// The lock a running server holds on its data directory.
 #[derive(Debug)]
 pub struct ServerLock {
-    _file: File,
+    file: File,
 }
 
 /// Takes the server's shared lock on `data_dir`, which must exist.
 ///
 /// # Errors
-/// Fails if an import is running on `data_dir`, or the lock file cannot be
-/// created.
+/// Fails if an import or a migration is running on `data_dir`, or the lock
+/// file cannot be created.
 pub fn lock_for_server(data_dir: &Path) -> anyhow::Result<ServerLock> {
     let file = open(data_dir)?;
-    match file.try_lock_shared() {
-        Ok(()) => Ok(ServerLock { _file: file }),
+    shared(&file, data_dir)?;
+    Ok(ServerLock { file })
+}
+
+/// Takes an exclusive lock on `data_dir`, which must exist, for a server
+/// that migrates the database; [`ServerLock::share`] ends the migration.
+///
+/// # Errors
+/// Fails at once, rather than waiting, if another server or an import uses
+/// `data_dir`, or the lock file cannot be created.
+pub fn lock_for_migration(data_dir: &Path) -> anyhow::Result<ServerLock> {
+    let file = open(data_dir)?;
+    match file.try_lock() {
+        Ok(()) => Ok(ServerLock { file }),
         Err(TryLockError::WouldBlock) => bail!(
-            "an import is running on {}; start the server once it has finished",
+            "{} is in use by another partycast-server or an import, and this version must \
+             migrate the database, which needs the data directory to itself: stop the other \
+             server, then start this one (see \"Updating\" in deploy/docker/README.md)",
+            data_dir.display()
+        ),
+        Err(TryLockError::Error(error)) => Err(error).context("cannot lock the data directory"),
+    }
+}
+
+impl ServerLock {
+    /// Turns the exclusive lock of a migration into a running server's
+    /// shared one.
+    ///
+    /// # Errors
+    /// Fails if an import took the data directory in between.
+    pub fn share(self, data_dir: &Path) -> anyhow::Result<Self> {
+        self.file
+            .unlock()
+            .context("cannot unlock the data directory")?;
+        shared(&self.file, data_dir)?;
+        Ok(self)
+    }
+}
+
+fn shared(file: &File, data_dir: &Path) -> anyhow::Result<()> {
+    match file.try_lock_shared() {
+        Ok(()) => Ok(()),
+        Err(TryLockError::WouldBlock) => bail!(
+            "an import, or another server's database migration, is running on {}; start the \
+             server once it has finished",
             data_dir.display()
         ),
         Err(TryLockError::Error(error)) => Err(error).context("cannot lock the data directory"),
@@ -125,3 +168,6 @@ fn lock_database(path: &Path) -> anyhow::Result<Option<Connection>> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

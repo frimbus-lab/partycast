@@ -17,6 +17,7 @@ mod discovery;
 pub mod markdown;
 mod profile;
 mod realtime;
+mod version;
 mod voice;
 
 pub use auth::{
@@ -35,6 +36,7 @@ pub use profile::{UpdateProfile, UploadedAvatar};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
 };
+pub use version::ServerVersion;
 pub use voice::{MediaSource, VoiceState, VoiceToken};
 
 /// The protocol major versions this build implements.

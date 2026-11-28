@@ -1,9 +1,9 @@
 // The server settings, for admins and owners: members' roles, invitations and the audit
 // log, as tabs (WAI-ARIA tabs pattern: the arrows, Home and End move between tabs and
 // show each). The server's name comes from the host's configuration, so it is shown
-// read-only.
+// read-only, with the version the server runs.
 
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { Dialog } from '../ui/Dialog';
@@ -11,6 +11,7 @@ import { rovingIndex } from '../ui/roving';
 import { AuditLogTab } from './AuditLogTab';
 import { InvitationsTab } from './InvitationsTab';
 import { MembersTab } from './MembersTab';
+import { ServerVersionNote } from './ServerVersion';
 import type { AdminServer } from './server';
 
 export const SETTINGS_TABS = ['members', 'invitations', 'audit'] as const;
@@ -33,7 +34,9 @@ export function ServerSettings({ server, close }: SettingsProps) {
   return (
     <Dialog options={{ label: title, close: closeUnlessBusy, className: 'settings' }}>
       <SettingsHeader title={title} close={close} busy={busy} />
-      <ServerName name={server.connection.server.name} />
+      <ServerName name={server.connection.server.name}>
+        <ServerVersionNote rest={server.connection.rest} />
+      </ServerName>
       <TabList ids={ids} selected={tab} select={(next) => (busy ? undefined : setTab(next))} />
       <section
         id={`${ids}-${tab}-panel`}
@@ -83,7 +86,7 @@ function TabPanel({ tab, server, busy }: TabPanelProps) {
 }
 
 /** The name, as the host configured it, with why it cannot be changed here. */
-function ServerName({ name }: { name: string }) {
+function ServerName({ name, children }: { name: string; children: ReactNode }) {
   const { t } = useI18n();
   const id = useId();
   return (
@@ -95,6 +98,7 @@ function ServerName({ name }: { name: string }) {
       <p id={`${id}-hint`} className="field-hint">
         {t('admin.settings.nameHint')}
       </p>
+      {children}
     </div>
   );
 }

@@ -1,6 +1,7 @@
-// The administration endpoints of one server (docs/spec/chat.md §2, §4): channels,
-// members' roles, invitations and the audit log. Server data is untrusted, so every
-// answer is shape-checked for the fields the views read; `null` optionals become absent.
+// The administration endpoints of one server (docs/spec/chat.md §2, §4, §7): channels,
+// members' roles, invitations, the audit log and the server's version. Server data is
+// untrusted, so every answer is shape-checked for the fields the views read; `null`
+// optionals become absent.
 
 import type {
   AuditEntry,
@@ -9,6 +10,7 @@ import type {
   Invitation,
   Member,
   Role,
+  ServerVersion,
   UpdateChannel,
 } from '@partycast/protocol';
 
@@ -51,6 +53,16 @@ export const isAuditEntry = (value: unknown): value is AuditEntry =>
   typeof value.action === 'string' &&
   isOptionalId(value.targetId) &&
   isOptionalText(value.detail);
+
+const isFlag = (value: unknown) => typeof value === 'boolean';
+
+export const isServerVersion = (value: unknown): value is ServerVersion =>
+  isRecord(value) &&
+  typeof value.current === 'string' &&
+  isFlag(value.updateCheck) &&
+  isOptionalText(value.latest) &&
+  isFlag(value.updateAvailable) &&
+  isOptionalTime(value.checkedAt);
 
 /** `value` without the `null` a newer server may send for an absent field. */
 function withoutNulls<T extends object>(value: T): T {
@@ -165,4 +177,9 @@ export async function fetchAuditLog(
 ): Promise<RestResult<AuditEntry[]>> {
   const after = before === undefined ? '' : `&before=${before}`;
   return checkedList(await rest.get(`/audit-log?limit=${AUDIT_PAGE_SIZE}${after}`), isAuditEntry);
+}
+
+/** The server's version and the newest release it knows of; older servers answer 404. */
+export async function fetchServerVersion(rest: RestClient): Promise<RestResult<ServerVersion>> {
+  return checked(await rest.get('/server/version'), isServerVersion);
 }

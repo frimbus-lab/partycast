@@ -6,15 +6,19 @@
 # data directory's owner and modes, a clean stop with a realtime connection
 # open, an upgrade (a new container on the same volume) that keeps the server
 # key, backups, export and import (into a fresh volume, keeping the
-# fingerprint), and the image size. Every container, volume and image it
-# creates is named partycast-oss-test-image-<pid>[-restored] and removed on
-# exit. Linux, with Docker.
+# fingerprint), that `update-check` can load the image's CA certificates,
+# and the image size. Every container, volume and image it creates is named
+# partycast-oss-test-image-<pid>[-restored] and removed on exit. With
+# PARTYCAST_IMAGE set, it checks that image instead of building one, and
+# leaves it in place. Update checks are off, and `update-check` runs without
+# a network: the test must not depend on reaching GitHub. Linux, with Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/release-server.sh
 source scripts/lib/release-server.sh
 
 name="partycast-oss-test-image-$$"
+image="${PARTYCAST_IMAGE:-${name}}"
 uid=65532
 max_image_mib=64
 # Obviously not a real secret; it encrypts the test's throwaway archives.
@@ -26,7 +30,9 @@ work="$(mktemp -d)"
 cleanup() {
   docker rm -f "${name}" >/dev/null 2>&1 || true
   docker volume rm "${name}" "${name}-restored" >/dev/null 2>&1 || true
-  docker image rm "${name}" >/dev/null 2>&1 || true
+  if [ -z "${PARTYCAST_IMAGE:-}" ]; then
+    docker image rm "${name}" >/dev/null 2>&1 || true
+  fi
   rm -rf "${work}"
 }
 trap cleanup EXIT
@@ -45,7 +51,8 @@ run_once() {
   docker run --rm -i -v "${volume}:/data" \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     -e PARTYCAST_ORIGIN="${origin}" -e PARTYCAST_SERVER_NAME="Image test" \
-    -e PARTYCAST_BACKUP_PASSPHRASE="${passphrase}" "${name}" "$@"
+    -e PARTYCAST_UPDATE_CHECK=false \
+    -e PARTYCAST_BACKUP_PASSPHRASE="${passphrase}" "${image}" "$@"
 }
 
 # Starts a container of the image on the volume, as an operator would.
@@ -53,7 +60,7 @@ run_container() {
   docker run -d --name "${name}" -p "127.0.0.1:${port}:8480" -v "${name}:/data" \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     -e PARTYCAST_ORIGIN="${origin}" -e PARTYCAST_SERVER_NAME="Image test" \
-    "${name}" >/dev/null
+    -e PARTYCAST_UPDATE_CHECK=false "${image}" >/dev/null
 }
 
 # Waits until Docker reports the image's HEALTHCHECK healthy, failing at once
@@ -119,7 +126,9 @@ check_data_dir() {
   done
 }
 
-docker build -f deploy/docker/Dockerfile -t "${name}" .
+if [ -z "${PARTYCAST_IMAGE:-}" ]; then
+  docker build -f deploy/docker/Dockerfile -t "${name}" .
+fi
 build_protocol_client
 
 port="$(free_port)"
@@ -137,7 +146,7 @@ curl -fsS "${origin}/.well-known/partycast" | grep -q '"media"' &&
 link="$(docker exec "${name}" partycast-server invite create --role owner)"
 "${client}" "${link}" || fail "the protocol client failed"
 
-[ "$(docker image inspect -f '{{.Config.User}}' "${name}")" = "${uid}:${uid}" ] ||
+[ "$(docker image inspect -f '{{.Config.User}}' "${image}")" = "${uid}:${uid}" ] ||
   fail "the image does not run as ${uid}:${uid}"
 uids="$(docker top "${name}" -o pid,uid | awk 'NR > 1 { print $2 }' | sort -u)"
 [ "${uids}" = "${uid}" ] || fail "the container's processes run as ${uids:-nobody}, not ${uid}"
@@ -177,7 +186,22 @@ check_backup_and_move() {
 
 check_backup_and_move
 
-size_mib=$(($(docker image inspect -f '{{.Size}}' "${name}") / 1024 / 1024))
+# Without a network, an update check must fail for want of one: an image
+# without CA certificates would fail earlier, loading them.
+check_update_check_offline() {
+  if docker run --rm --network none "${image}" update-check >"${work}/offline" 2>&1; then
+    fail "update-check succeeded without a network"
+  fi
+  if ! grep -q "cannot reach" "${work}/offline"; then
+    cat "${work}/offline" >&2
+    fail "update-check failed before reaching for the network"
+  fi
+  echo "update-check loads the CA certificates and fails only for want of a network"
+}
+
+check_update_check_offline
+
+size_mib=$(($(docker image inspect -f '{{.Size}}' "${image}") / 1024 / 1024))
 echo "image size: ${size_mib} MiB (limit ${max_image_mib} MiB)"
 [ "${size_mib}" -le "${max_image_mib}" ] || fail "the image is larger than ${max_image_mib} MiB"
 echo "test-image: all checks passed"

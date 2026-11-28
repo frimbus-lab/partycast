@@ -23,6 +23,9 @@ allow = [
   "Unicode-3.0",
   # foldhash (via hashbrown and rusqlite) is Zlib only.
   "Zlib",
+  # ring ("Apache-2.0 AND ISC"), rustls-webpki and untrusted: TLS for the
+  # update check (ADR 0015). ISC is MIT-equivalent.
+  "ISC",
 ]
 confidence-threshold = 0.93
 

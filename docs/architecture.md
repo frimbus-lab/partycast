@@ -148,6 +148,10 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   may reach GitHub's release hosts and nothing else.
 - Server releases are static binaries for x86_64 and aarch64 plus a container
   image, with checksums, attestations and an SBOM.
+- Servers check GitHub Releases for a newer version at start and daily, with
+  nothing but a version `User-Agent`, and hosts can turn that off. Servers
+  never replace themselves in a container; hosts update the image tag, and
+  a migration backs up first ([ADR 0015](adr/0015-server-updates.md)).
 - The app sends no telemetry; checking for updates sends only GitHub's own
   requests.
 

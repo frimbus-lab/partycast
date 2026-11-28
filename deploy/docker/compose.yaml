@@ -3,10 +3,12 @@
 # project's own tooling does not use this file.
 services:
   partycast:
-    build:
-      context: ../..
-      dockerfile: deploy/docker/Dockerfile
-    image: partycast-server:local
+    # A released version; change the tag to update (README.md, "Updating").
+    # To build from a checkout instead, replace `image` with:
+    #   build:
+    #     context: ../..
+    #     dockerfile: deploy/docker/Dockerfile
+    image: ghcr.io/frimbus-lab/partycast-server:X.Y.Z
     restart: unless-stopped
     environment:
       PARTYCAST_ORIGIN: https://chat.example.com

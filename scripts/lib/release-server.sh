@@ -14,8 +14,9 @@
 #   work    a temporary directory, removed on exit; the data dir is work/data
 #   log     the server's log file, inside work
 #   pid     the server's process id
-# It exports PARTYCAST_LISTEN, PARTYCAST_ORIGIN and PARTYCAST_DATA_DIR, so
-# `"${server}" invite create` acts on the running server. The server stops
+# It exports PARTYCAST_LISTEN, PARTYCAST_ORIGIN, PARTYCAST_DATA_DIR and
+# PARTYCAST_UPDATE_CHECK=false, so `"${server}" invite create` acts on the
+# running server. The server stops
 # and the directory is removed when the calling script exits, whether or not
 # it fails. Set PARTYCAST_SERVER_NAME first to name the community.
 
@@ -62,6 +63,8 @@ start_release_server() {
   export PARTYCAST_ORIGIN="${origin}"
   export PARTYCAST_DATA_DIR="${work}/data"
   export PARTYCAST_SERVER_NAME="${PARTYCAST_SERVER_NAME:-Test server}"
+  # Tests must not depend on reaching GitHub.
+  export PARTYCAST_UPDATE_CHECK=false
 
   "${server}" serve >"${log}" 2>&1 &
   pid=$!

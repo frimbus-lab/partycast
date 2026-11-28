@@ -28,6 +28,7 @@ use crate::livekit::LiveKit;
 use crate::media::MediaFeatures;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
+use crate::updates::Updates;
 use crate::voice::{self, Voice};
 
 /// The blob store, without the temporary files of writes a crash interrupted.
@@ -60,6 +61,8 @@ pub struct AppState {
     pub(crate) blobs: Arc<dyn BlobStore>,
     /// Slots for decoding uploaded pictures.
     pub decodes: Decodes,
+    /// The newest release the update checks found.
+    pub(crate) updates: Updates,
 }
 
 impl AppState {
@@ -95,6 +98,7 @@ impl AppState {
             ),
             blobs: Arc::new(open_blobs(&config.data_dir)),
             decodes: Decodes::default(),
+            updates: Updates::new(config.update_check),
         }
     }
 
@@ -130,6 +134,11 @@ impl AppState {
         while self.hub.connections() > 0 && tokio::time::Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+    }
+
+    /// What the update checks know; `serve` starts them.
+    pub fn updates(&self) -> &Updates {
+        &self.updates
     }
 
     pub fn fingerprint(&self) -> &str {

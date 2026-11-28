@@ -78,6 +78,10 @@ export const enAdmin = {
     members: 'Members',
     invitations: 'Invitations',
     audit: 'Audit log',
+    version: 'Server version {version}',
+    updateAvailable: 'Version {version} is available.',
+    releaseNotes: 'Release notes',
+    updateGuide: 'How to update',
   },
   members: {
     role: 'Role of {name}',

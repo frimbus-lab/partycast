@@ -90,10 +90,7 @@ async fn a_server_and_an_import_exclude_each_other() {
     let lock = fs::File::open(target.join(".partycast.lock")).unwrap();
     lock.try_lock().unwrap();
     let refused = archive::lock_for_server(&target).unwrap_err();
-    assert!(
-        refused.to_string().contains("import is running"),
-        "{refused}"
-    );
+    assert!(refused.to_string().contains("an import"), "{refused}");
     assert!(error(import(&target, &file, false)).contains("another import"));
     lock.unlock().unwrap();
     import(&target, &file, false).unwrap();

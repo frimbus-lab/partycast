@@ -1,17 +1,31 @@
 # Container image
 
-`Dockerfile` builds `partycast-server` into a distroless image: glibc and CA
-certificates, no shell, running as UID 65532. Out of the box it serves chat
-only and needs no LiveKit; voice, cameras and screen sharing need an
-external LiveKit (below). No image is published yet, so build it from the
+The server ships as a container image,
+`ghcr.io/frimbus-lab/partycast-server`, and as static binaries for Linux on
+x86_64 and aarch64, both from
+[GitHub Releases](https://github.com/frimbus-lab/partycast/releases). The
+image is distroless: CA certificates, no shell, running as UID 65532. Out of
+the box it serves chat only and needs no LiveKit; voice, cameras and screen
+sharing need an external LiveKit (below). Pin a version:
+
+```sh
+docker pull ghcr.io/frimbus-lab/partycast-server:X.Y.Z
+```
+
+Each release tags its image `X.Y.Z`, `X.Y` and `latest`. Pin `X.Y.Z` and
+change it deliberately (see [Updating](#updating)); `latest` changes under
+you on the next pull.
+
+`Dockerfile` builds the same server from source, on a glibc base, from the
 repository root:
 
 ```sh
 docker build -f deploy/docker/Dockerfile -t partycast-server .
 ```
 
-`mise run test:image` builds the image and checks it.
-[`compose.yaml`](compose.yaml) is a minimal example.
+`mise run test:image` builds that image and checks it;
+`PARTYCAST_IMAGE=<image> mise run test:image` checks another, such as a
+release's. [`compose.yaml`](compose.yaml) is a minimal example.
 
 ## Configuration
 
@@ -33,6 +47,7 @@ variable.
 | `PARTYCAST_CLIENT_IP_HEADER_SOURCES` | Who may send a CDN's header, such as `cloudflare`. See the next section.                                  |
 | `PARTYCAST_DOWNLOAD_URL`             | Optional `https://` target for the landing page's download buttons. Defaults to GitHub Releases.          |
 | `PARTYCAST_BACKUP_*`                 | Scheduled backups. See [Backups](#backups).                                                               |
+| `PARTYCAST_UPDATE_CHECK`             | `true`: check GitHub Releases for new versions at start and daily. See [Updating](#updating).             |
 | `RUST_LOG`                           | Log filter, `info` by default. Logs go to stderr.                                                         |
 
 ## Behind a reverse proxy
@@ -312,12 +327,222 @@ key, so its fingerprint and every member's derived key stay the same, and
 members reconnect without noticing. Check that `partycast-server
 fingerprint` prints the same value on both hosts.
 
-## Upgrades
+## Updating
 
-Run `backup` first, then rebuild the image and recreate the container on
-the same volume. Migrations run on start. An older server refuses a
-database written by a newer one, so roll back by importing that backup with
-the older image.
+### Knowing when to update
+
+The server checks GitHub Releases for a newer stable version at start and
+then once a day. When it finds one it logs, once per version:
+
+```text
+WARN partycast-server X.Y.Z is available current=... notes=https://github.com/... guide=...
+```
+
+Admins and owners also see it in the app, under **Server settings**, next to
+the version the server runs. The check is a single anonymous request to
+`api.github.com` with the `User-Agent` `partycast-server/<version>`; it sends
+nothing about your server or its members. A failed check is logged and
+retried the next day, and never affects the server. Set
+`PARTYCAST_UPDATE_CHECK=false` (or `update_check = false` in the file) to turn
+it off, for example on a host without internet access. The check connects
+to `api.github.com` directly, over TLS 1.2 or 1.3, and does not use
+`HTTPS_PROXY`; on a host that reaches the internet only through a proxy,
+turn it off and watch the releases page instead.
+
+To check by hand:
+
+```sh
+docker exec <container> partycast-server update-check
+partycast-server --version
+```
+
+`update-check` prints the running and newest versions and exits 1 if GitHub
+cannot be reached. Read the release notes before updating: they say when a
+release changes the database or needs a configuration change.
+
+### Before you update
+
+With a backup passphrase configured, the server backs itself up before it
+migrates the database, as
+`partycast-<UTC time>-pre-migration-<from>-to-<to>.tar.zst.age` in the
+backup directory. It keeps the newest three of these, apart from scheduled
+backups. If that backup fails, the server stops without migrating: fix the
+cause, such as a full disk, or go back to the previous version. A release
+that does not change the database writes no such backup.
+
+Without a passphrase, the server logs a warning and migrates anyway, and
+you cannot roll back. Set one first (see [Backups](#backups)), or run
+`partycast-server backup` yourself.
+
+Only `serve` migrates. Until the new server has started once, other
+commands of the new version, such as `invite create`, refuse the database
+and say to start the server first.
+
+A server that must migrate needs the data directory to itself: if the old
+server still runs on it, the new one exits at once with `stop the other
+server, then start this one`, and changes nothing. Stopping the old
+container before starting the new one, as `docker compose up -d` does,
+avoids that; orchestrators that start the new container first need the
+step below for Coolify, or its equivalent.
+
+### Docker Compose
+
+Pin the version in `compose.yaml`:
+
+```yaml
+services:
+  partycast:
+    image: ghcr.io/frimbus-lab/partycast-server:X.Y.Z
+```
+
+Then change the tag to the new version and run:
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs -f partycast
+```
+
+The container is replaced and keeps its volume, so the server keeps its key,
+its data and its members. The log shows the new version in the
+`partycast-server is ready` line.
+
+### Coolify
+
+Run the resource from the published image rather than from the repository,
+so that you choose when to update:
+
+1. Create the resource as a **Docker Image** with
+   `ghcr.io/frimbus-lab/partycast-server` and the tag `X.Y.Z`, or change an
+   existing resource to it. Keep its persistent storage at `/data` (and
+   `/backups`) and its environment variables.
+2. To update, change the tag to the new version and **Redeploy**. Coolify
+   pulls the image and replaces the container on the same volumes.
+3. Check the deployment log for `partycast-server is ready` with the new
+   version.
+
+Coolify updates a Docker Image resource with no host port published as a
+rolling update: it starts the new container, waits for its health check,
+and only then stops the old one. That is fine for most releases, but a
+release whose notes say it **migrates the database** cannot start next to
+the old server. Coolify then keeps the old container and reports the
+deployment failed; nothing is lost. For such a release:
+
+1. Change the tag to the new version.
+2. **Stop** the resource, and wait until it shows as stopped.
+3. **Deploy**. With no old container running, the new one backs up,
+   migrates and starts.
+
+To have every update stop the old container first instead, choose the
+container naming option **Consistent name (no rolling updates)** in the
+resource's settings; updates then have a short downtime. Coolify's
+[rolling updates](https://coolify.io/docs/applications/deployments/rolling-updates)
+page lists when it rolls.
+
+A resource built from the repository's `main` branch updates on every
+deploy instead, with whatever `main` holds; use a release tag for a
+community others depend on.
+
+### systemd with the static binary
+
+Each release has `partycast-server-X.Y.Z-linux-x86_64` and
+`partycast-server-X.Y.Z-linux-aarch64`, fully static, with their SHA-256
+sums in `partycast-server-X.Y.Z.sha256`. A minimal unit:
+
+```ini
+# /etc/systemd/system/partycast-server.service
+[Unit]
+Description=PartyCast server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=partycast
+EnvironmentFile=/etc/partycast/partycast.env
+ExecStart=/usr/local/bin/partycast-server serve
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/partycast
+
+[Install]
+WantedBy=multi-user.target
+```
+
+with `PARTYCAST_DATA_DIR=/var/lib/partycast`, `PARTYCAST_ORIGIN`,
+`PARTYCAST_SERVER_NAME` and the rest in `partycast.env` (mode `0600`). To
+install or update:
+
+```sh
+version=X.Y.Z arch=x86_64   # or aarch64
+base=https://github.com/frimbus-lab/partycast/releases/download/v${version}
+curl -fLO "${base}/partycast-server-${version}-linux-${arch}"
+curl -fLO "${base}/partycast-server-${version}.sha256"
+sha256sum --check --ignore-missing "partycast-server-${version}.sha256"
+# Optional: check that GitHub's release workflow built it.
+gh attestation verify "partycast-server-${version}-linux-${arch}" --repo frimbus-lab/partycast
+sudo install -m 0755 "partycast-server-${version}-linux-${arch}" /usr/local/bin/partycast-server
+sudo systemctl restart partycast-server
+journalctl -u partycast-server -f
+```
+
+`install` replaces the file atomically; the running server keeps the old one
+until it restarts. Or let the binary do the same steps itself:
+
+```sh
+sudo partycast-server self-update
+sudo systemctl restart partycast-server
+```
+
+`self-update` downloads the newest release for this architecture, checks it
+against the release's checksums, runs it once to check that it reports the
+new version, keeps the current executable as
+`/usr/local/bin/partycast-server.previous`, replaces it and asks you to
+restart. It prints the `gh attestation verify` command for the new binary.
+The new binary keeps the old one's mode and owner. Run again before the
+restart, it changes nothing and says to restart first, so `.previous` stays
+the version the server runs.
+It works only for the static release binaries, and refuses to run in a
+container.
+
+### Rolling back
+
+An older server refuses a database a newer one has migrated, so going back
+means restoring the backup taken before the migration, with the older
+version. The backup is in the backup directory: `/data/backups` by default,
+or wherever `PARTYCAST_BACKUP__DIR` points, such as `/backups`. With Docker,
+stop the container, then run the old version's `import` with the same
+environment. With backups in `/data/backups`:
+
+```sh
+docker stop <container>
+docker run --rm -it -v <volume>:/data -e PARTYCAST_BACKUP_PASSPHRASE \
+  ghcr.io/frimbus-lab/partycast-server:<old version> \
+  import /data/backups/partycast-<time>-pre-migration-<from>-to-<to>.tar.zst.age --replace
+```
+
+With `PARTYCAST_BACKUP__DIR=/backups` on a second volume, also mount it,
+with `-v <backup-volume>:/backups`, and import
+`/backups/partycast-<time>-pre-migration-<from>-to-<to>.tar.zst.age`.
+`import` asks for the passphrase if it is not in the environment.
+
+Then start the container again on the old tag. With systemd, stop the
+service, put the old binary back (`self-update` kept it as
+`partycast-server.previous`), run `partycast-server import <backup>
+--replace` as the service's user with its environment, and start it.
+Everything written since the update is lost; a release that did not change
+the database needs no import, only the old version.
+
+### Why the server does not replace itself
+
+In a container, the image is the server: the orchestrator recreates the
+container from it on every restart, update or move, so a binary that
+replaced itself inside would be undone and would no longer match what you
+deployed. Updating by tag keeps the version you run written down, makes
+rollbacks a tag change, and lets you choose when the update and its
+migration happen. On a host, `self-update` exists but still waits for you
+to restart. [ADR 0015](../../docs/adr/0015-server-updates.md) records the
+decision.
 
 ## Media
 

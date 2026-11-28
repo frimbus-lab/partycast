@@ -1561,6 +1561,41 @@
         }
       }
     },
+    "/api/v1/server/version": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "The version this server runs and the newest stable release its update\nchecks found. Needs admin.",
+        "operationId": "getServerVersion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerVersion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/i/{code}": {
       "get": {
         "tags": [
@@ -2388,6 +2423,45 @@
           "softwareVersion": {
             "type": "string",
             "description": "Server software version, for diagnostics only. Never gate features on it."
+          }
+        }
+      },
+      "ServerVersion": {
+        "type": "object",
+        "description": "`GET /api/v1/server/version`: which version the server runs and whether\na newer stable release exists on GitHub Releases. Needs admin.",
+        "required": [
+          "current",
+          "updateCheck",
+          "updateAvailable"
+        ],
+        "properties": {
+          "checkedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the last successful check ran, in Unix seconds.",
+            "minimum": 0
+          },
+          "current": {
+            "type": "string",
+            "description": "The version this server runs, as in the discovery document's\n`server.softwareVersion`."
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The newest stable release the last successful check found, such as\n`1.4.0`. Absent while checks are off or none has succeeded."
+          },
+          "updateAvailable": {
+            "type": "boolean",
+            "description": "Whether `latest` is newer than `current`."
+          },
+          "updateCheck": {
+            "type": "boolean",
+            "description": "Whether the server checks GitHub Releases for new versions. False when\nthe host turns checks off with `update_check = false`, or when the\nserver cannot make them (it cannot load the system's CA certificates)."
           }
         }
       },

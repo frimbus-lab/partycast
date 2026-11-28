@@ -30,6 +30,7 @@ pub mod sessions;
 pub mod supervisor;
 pub mod text;
 pub mod token;
+pub mod updates;
 pub mod voice;
 
 use anyhow::Context;
@@ -45,30 +46,30 @@ pub use config::Config;
 ///
 /// # Errors
 /// Fails if the server key, LiveKit secret or database cannot be loaded or
-/// created, an import is running on the data directory, the address cannot
-/// be bound, or the backup passphrase is configured but unreadable.
+/// created, an import is running on the data directory, the database needs
+/// migrating while another server uses it, the address cannot be bound, or
+/// the backup passphrase is configured but unreadable.
 pub async fn serve(config: Config) -> anyhow::Result<()> {
     let key = keys::load_or_create(&config.data_dir)?;
-    let _lock = archive::lock_for_server(&config.data_dir)?;
-    let db = db::Database::open(&config.data_dir)?;
+    let passphrase = archive::Passphrase::from_env(|name| std::env::var(name).ok())?;
+    let (_lock, db) = backup::pre_migration::open_database(
+        &config.data_dir,
+        &config.backup,
+        passphrase.as_ref(),
+    )?;
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("cannot listen on {}", config.listen))?;
-    let passphrase = archive::Passphrase::from_env(|name| std::env::var(name).ok())?;
     let (livekit, supervisor) = start_media(&config)?;
     let state = http::AppState::new(&config, key, db, livekit.as_ref());
     let backups = backup::start(&config.data_dir, &config.backup, passphrase);
     let reconciler = livekit
         .is_some()
         .then(|| tokio::spawn(voice::run_reconciler(state.clone())));
-    tracing::info!(
-        address = %config.listen,
-        origin = %config.origin,
-        fingerprint = %state.fingerprint(),
-        "partycast-server is ready",
-    );
+    let update_checks = updates::start(state.updates());
+    log_ready(&config, &state);
     let served = run_http(listener, state).await;
-    for task in [backups, reconciler].into_iter().flatten() {
+    for task in [backups, reconciler, update_checks].into_iter().flatten() {
         task.abort();
     }
     if let Some(supervisor) = supervisor {
@@ -77,6 +78,16 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         let _ = supervisor.await;
     }
     served
+}
+
+fn log_ready(config: &Config, state: &http::AppState) {
+    tracing::info!(
+        version = updates::version::CURRENT,
+        address = %config.listen,
+        origin = %config.origin,
+        fingerprint = %state.fingerprint(),
+        "partycast-server is ready",
+    );
 }
 
 /// Serves HTTP until a shutdown signal, then closes realtime connections.
@@ -117,7 +128,9 @@ fn start_media(
 ///
 /// # Errors
 /// Fails if the data directory holds no server key or database: a mistyped
-/// path must not produce a link to a server that does not exist.
+/// path must not produce a link to a server that does not exist. Also fails
+/// if the database needs migrating, which only `serve` does, after its
+/// backup.
 pub async fn invite(
     config: &Config,
     invitation: invitations::NewInvitation,

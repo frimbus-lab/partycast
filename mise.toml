@@ -118,9 +118,9 @@ run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh"
 
 # The build stage's Rust image must carry the toolchain pinned above.
 [tasks."lint:docker"]
-description = "Lint the server's Dockerfile and check that it builds with this file's Rust version"
+description = "Lint the server's Dockerfiles and check that the source build uses this file's Rust version"
 run = '''
-hadolint deploy/docker/Dockerfile
+hadolint deploy/docker/Dockerfile deploy/docker/release.Dockerfile
 rust="$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)"
 if ! grep -q "^FROM rust:${rust}-" deploy/docker/Dockerfile; then
   echo "deploy/docker/Dockerfile must build with rust:${rust}, the version in mise.toml" >&2
@@ -236,6 +236,7 @@ run = "cargo run --locked -p partycast-server -- serve --config deploy/dev/party
 description = "Run a release server, drive join, chat and reconnect against it, and check its idle memory (Linux)"
 run = "scripts/smoke.sh"
 
+# PARTYCAST_IMAGE=<tag> checks an image already built, such as a release's.
 [tasks."test:image"]
 description = "Build the server's container image and drive a hardened container of it with the protocol client (Linux, needs Docker)"
 run = "scripts/test-image.sh"

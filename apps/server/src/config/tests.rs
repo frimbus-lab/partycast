@@ -118,6 +118,23 @@ fn download_url_must_be_https() {
 }
 
 #[test]
+fn update_checks_are_on_unless_turned_off() {
+    Jail::expect_with(|jail| {
+        jail.create_file(
+            "partycast.toml",
+            "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"",
+        )?;
+        let load = || Config::load(Some("partycast.toml".as_ref())).map_err(|e| e.to_string());
+        assert!(load()?.update_check);
+        jail.set_env("PARTYCAST_UPDATE_CHECK", "false");
+        assert!(!load()?.update_check);
+        jail.set_env("PARTYCAST_UPDATE_CHECK", "maybe");
+        assert!(load().is_err());
+        Ok(())
+    });
+}
+
+#[test]
 fn unknown_keys_are_errors() {
     Jail::expect_with(|jail| {
         jail.create_file(

@@ -1,13 +1,15 @@
 name: Release
 
-# Policy (RELEASING.md, ADR 0014): pushing a tag vX.Y.Z releases that version of
-# PartyCast. One version covers the whole repository, and the tag must match
-# apps/desktop/package.json. The run creates a draft GitHub Release, builds every
-# package, then uploads them with their update metadata and SHA256SUMS.txt and
-# publishes the release, only once every build succeeded. A failed run leaves
-# the draft unpublished. Started by hand (workflow_dispatch), the run is a dry
-# run, also on a tag: it builds and checksums the version in package.json as
-# workflow artifacts and creates or publishes nothing. A tag must point at a
+# Policy (RELEASING.md, ADR 0014, ADR 0015): pushing a tag vX.Y.Z releases that
+# version of PartyCast. One version covers the whole repository, and the tag must
+# match apps/desktop/package.json and apps/server/Cargo.toml. The run creates a
+# draft GitHub Release, builds every package and the server's binaries and image,
+# then uploads them with their update metadata and SHA256SUMS.txt and publishes the
+# release, only once every build succeeded; only then does the server image get its
+# tags. A failed run leaves the draft unpublished and the image untagged. Started
+# by hand (workflow_dispatch), the run is a dry run, also on a tag: it builds and
+# checksums the version in package.json as workflow artifacts, builds and tests the
+# server image, and creates, pushes or publishes nothing. A tag must point at a
 # commit on main. Only the two jobs that write the release may write contents.
 # Runners come from repository variables, as in ci.yml.
 on:
@@ -136,26 +138,29 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  # ── Server ──────────────────────────────────────────────────────────────────
-  # The server's binaries and container image join the release here:
-  #
-  #   server:
-  #     name: Server
-  #     needs: [version, draft]
-  #     if: (the same condition as `desktop`)
-  #     permissions: (what release-server.yml needs, no more)
-  #     uses: ./.github/workflows/release-server.yml # zizmor: ignore[self-repository]
-  #     with:
-  #       version: ${{ needs.version.outputs.version }}
-  #
-  # Its files go up as workflow artifacts named `release-server-*`, and `server`
-  # is added to the `needs` of `checksums` and `publish`.
-  # ────────────────────────────────────────────────────────────────────────────
+  # The server's binaries, as workflow artifacts named `release-server-*`, and its
+  # image, pushed by digest only (docs/adr/0015-server-updates.md).
+  server:
+    name: Server
+    needs: [version, draft]
+    # Runs after the draft, or without one in a dry run.
+    if: >-
+      !cancelled() && needs.version.result == 'success'
+      && (needs.draft.result == 'success' || needs.draft.result == 'skipped')
+    permissions:
+      contents: read
+      packages: write # push the image to ghcr.io by digest
+      id-token: write # sign the attestations with Sigstore
+      attestations: write # store the attestations on GitHub
+    uses: ./.github/workflows/release-server.yml # zizmor: ignore[self-repository]
+    with:
+      version: ${{ needs.version.outputs.version }}
+      publish: ${{ needs.version.outputs.publish == 'true' }}
 
   checksums:
     name: Checksums
-    needs: [version, desktop]
-    if: ${{ !cancelled() && needs.desktop.result == 'success' }}
+    needs: [version, desktop, server]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' && needs.server.result == 'success' }}
     runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions: {}
@@ -178,22 +183,58 @@ jobs:
   publish:
     name: Publish release
     # Every build and the checksums must have succeeded; a tag only.
-    needs: [version, draft, desktop, checksums]
+    needs: [version, draft, desktop, server, checksums]
     if: needs.version.outputs.publish == 'true'
     runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: write # to upload the files and publish the release
     steps:
+      # The release's files and their checksums, and no other artifact of the run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: release-*
           path: release
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checksums
+          path: release
+      # GitHub's latest release moves only forward, as the image's `latest` tag
+      # does: it is read again here, since another tag may have published since
+      # the version job.
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           (cd release && sha256sum --check --strict SHA256SUMS.txt)
+          if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>error.txt)"; then
+            :
+          elif grep -q "HTTP 404" error.txt; then
+            latest=""
+          else
+            cat error.txt >&2
+            exit 1
+          fi
+          newest=true
+          if [ -n "$latest" ] && [ "$latest" != "$TAG" ]; then
+            [ "$(printf '%s\n' "${latest#v}" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ] || newest=false
+          fi
           # --clobber: a re-run of a publish that stopped halfway replaces what it uploaded.
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber release/*
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest="$newest"
+
+  # Tags the server image only once the release is published.
+  server-image:
+    name: Server image
+    needs: [version, server, publish]
+    permissions:
+      contents: read # list the published releases
+      packages: write # tag the image in ghcr.io
+      id-token: write # sign the attestation with Sigstore
+      attestations: write # store the attestation on GitHub
+    uses: ./.github/workflows/release-server-image.yml # zizmor: ignore[self-repository]
+    with:
+      version: ${{ needs.version.outputs.version }}
+      digest: ${{ needs.server.outputs.digest }}

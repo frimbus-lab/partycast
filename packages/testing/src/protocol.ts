@@ -31,6 +31,7 @@ import type {
   Role,
   SendMessage,
   ServerInfo,
+  ServerVersion,
   Session,
   SessionRequest,
   UpdateChannel,
@@ -72,6 +73,7 @@ export interface Protocol {
   Role: Role;
   SendMessage: SendMessage;
   ServerInfo: ServerInfo;
+  ServerVersion: ServerVersion;
   Session: Session;
   SessionRequest: SessionRequest;
   UpdateChannel: UpdateChannel;

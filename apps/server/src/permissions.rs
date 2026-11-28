@@ -16,6 +16,8 @@ pub enum Permission {
     ManageMembers,
     /// Read the audit log.
     ViewAuditLog,
+    /// See the server's version and whether a newer release exists.
+    ViewUpdates,
     /// Publish a microphone in voice channels.
     Speak,
     /// Publish a camera in voice channels.
@@ -44,7 +46,8 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
         Permission::ManageChannels
         | Permission::ManageInvitations
         | Permission::ManageMembers
-        | Permission::ViewAuditLog => Role::Admin,
+        | Permission::ViewAuditLog
+        | Permission::ViewUpdates => Role::Admin,
     };
     rank(role) >= rank(needed)
 }
@@ -76,6 +79,8 @@ mod tests {
         assert!(!allows(Role::Moderator, Permission::ManageChannels));
         assert!(allows(Role::Admin, Permission::ManageMembers));
         assert!(!allows(Role::Unknown, Permission::ManageMessages));
+        assert!(allows(Role::Admin, Permission::ViewUpdates));
+        assert!(!allows(Role::Moderator, Permission::ViewUpdates));
     }
 
     #[test]

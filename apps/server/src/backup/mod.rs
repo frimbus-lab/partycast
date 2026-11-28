@@ -2,6 +2,7 @@
 //! inside `serve`, or once by `partycast-server backup`, with retention.
 
 mod config;
+pub mod pre_migration;
 
 use std::fs;
 use std::io;
@@ -123,10 +124,14 @@ pub fn list(dir: &Path) -> io::Result<Vec<PathBuf>> {
 /// # Errors
 /// Fails if `dir` cannot be read or a backup cannot be deleted.
 pub fn prune(dir: &Path, keep: u32, written: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut older: Vec<PathBuf> = list(dir)?
-        .into_iter()
-        .filter(|path| path != written)
-        .collect();
+    remove_oldest(list(dir)?, keep, written)
+}
+
+/// Deletes the oldest of `found`, sorted oldest first, so that `keep`
+/// remain, counting `written`, which is never deleted. Returns the deleted
+/// files.
+fn remove_oldest(found: Vec<PathBuf>, keep: u32, written: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut older: Vec<PathBuf> = found.into_iter().filter(|path| path != written).collect();
     let excess = older
         .len()
         .saturating_sub((keep as usize).saturating_sub(1));

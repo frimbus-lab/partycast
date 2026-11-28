@@ -28,6 +28,7 @@ roles below it may.
 | Create, rename, reorder and delete channels | admin       |                                                    |
 | List and revoke invitations                 | admin       |                                                    |
 | Read the audit log                          | admin       |                                                    |
+| See the server version and updates          | admin       |                                                    |
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
 
 An additional owner can only be made from the host's command line
@@ -56,6 +57,7 @@ An additional owner can only be made from the host's command line
 | `POST /channels/{id}/voice-token`         | → `VoiceToken` ([`voice.md`](voice.md) §2)        |
 | `GET /read-states`                        | → `ReadState[]`, one per channel                  |
 | `GET /audit-log`                          | → `AuditEntry[]`, newest first; `before`, `limit` |
+| `GET /server/version`                     | → `ServerVersion` (see §7)                        |
 
 `{emoji}` is percent-encoded: 1 to 16 characters without whitespace or
 control characters that show as an emoji: one of them has the Unicode
@@ -262,3 +264,26 @@ text merges into one `text` node, and no `text` node is empty.
 
 To show any text literally, put a backslash before each ASCII punctuation
 character in it (`markdown::escape`).
+
+## 7. Server version
+
+`GET /server/version` tells admins and owners which version the server
+runs and whether a newer one is released. `current` is the server's
+version, as in the discovery document's `server.softwareVersion`.
+`updateCheck` says whether the server checks for releases: false when the
+host turned checks off, or when the server cannot make them; `latest` is the
+newest stable release its last successful check found, and `checkedAt` when
+that check ran. `updateAvailable` is true when `latest` is newer than
+`current` by semantic versioning. Both `latest` and `checkedAt` are absent
+while checks are off or none has succeeded.
+
+The server checks GitHub Releases
+(`api.github.com/repos/frimbus-lab/partycast/releases/latest`) at start and
+every 24 hours, unless the host sets `update_check = false`
+(`PARTYCAST_UPDATE_CHECK=false`). The request carries only a `User-Agent` of
+`partycast-server/<version>`. Drafts and pre-releases are never `latest`. A
+failed check changes nothing here and never affects serving.
+
+Clients build links to release notes and update guides themselves, from
+`latest` and the project's releases, and show nothing from a server that
+answers `404` (one that predates this endpoint).

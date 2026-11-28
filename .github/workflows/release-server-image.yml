@@ -1,0 +1,91 @@
+name: Release server image
+
+# Gives the server image of a published release its tags
+# (docs/adr/0015-server-updates.md). release-server.yml pushed the image to
+# ghcr.io/frimbus-lab/partycast-server by digest only; release.yml calls this
+# workflow with that digest once its `publish` job has published the
+# release, so no tag anyone pulls exists before the release does. The
+# digest's build provenance is attested in the registry first, then the
+# image gets X.Y.Z, and X.Y and latest only where no newer release is
+# published (scripts/release-image-tags.mjs).
+#
+# GHCR creates the package private on the first push, whatever the
+# repository's visibility: after the first release, make the package public
+# in its settings, or nobody can pull it.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The published release's version, MAJOR.MINOR.PATCH.
+        type: string
+        required: true
+      digest:
+        description: The image's digest, from release-server.yml.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/frimbus-lab/partycast-server
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  tag:
+    name: Tag and attest the image
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read # list the published releases
+      packages: write # tag the image in ghcr.io
+      id-token: write # sign the attestation with Sigstore
+      attestations: write # store the attestation on GitHub
+    env:
+      VERSION: ${{ inputs.version }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/release-image-tags.mjs
+          sparse-checkout-cone-mode: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+          # No cache in a release: a poisoned cache must not reach a published build.
+          cache: false
+      - name: Choose the tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --limit 1000 --json tagName --jq '.[].tagName' > published.txt
+          node scripts/release-image-tags.mjs "$VERSION" "$IMAGE" < published.txt > tags.txt
+          cat tags.txt
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ inputs.digest }}
+          push-to-registry: true
+      # Each tag must name exactly the attested digest.
+      - name: Tag the digest
+        shell: bash
+        run: |
+          mapfile -t tags < tags.txt
+          args=()
+          for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
+          for tag in "${tags[@]}"; do
+            tagged="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)"
+            [ "$tagged" = "$DIGEST" ] ||
+              { echo "::error::$tag is $tagged, not the attested $DIGEST"; exit 1; }
+          done

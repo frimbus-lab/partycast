@@ -39,6 +39,7 @@ export type { Role } from './generated/Role';
 export type { SendMessage } from './generated/SendMessage';
 export type { ServerFrame } from './generated/ServerFrame';
 export type { ServerInfo } from './generated/ServerInfo';
+export type { ServerVersion } from './generated/ServerVersion';
 export type { Session } from './generated/Session';
 export type { SessionRequest } from './generated/SessionRequest';
 export type { TimeStyle } from './generated/TimeStyle';

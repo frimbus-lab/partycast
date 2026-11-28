@@ -51,6 +51,7 @@ pub fn config(data_dir: &Path) -> Config {
         trusted_proxies: AddressSet::private(),
         client_ip_header_sources: None,
         download_url: None,
+        update_check: false,
     }
 }
 

@@ -9,6 +9,7 @@ mod error;
 mod json;
 mod messages;
 mod profile;
+mod version;
 mod voice;
 
 use axum::Router;
@@ -51,6 +52,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(profile::routes())
         .merge(avatars::routes())
         .merge(voice::routes())
+        .merge(version::routes())
         .merge(crate::realtime::routes())
 }
 

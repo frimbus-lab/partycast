@@ -1,0 +1,271 @@
+name: Release server
+
+# The server half of a release (docs/adr/0015-server-updates.md). release.yml
+# calls it with the version it releases, and it keeps every file the release
+# gets as workflow artifacts named `release-server-*`, which release.yml
+# checksums, uploads and publishes with the desktop app's:
+# - static Linux binaries for x86_64 and aarch64 (musl), each of which must
+#   report that version;
+# - partycast-server-X.Y.Z.sha256, their SHA-256 checksums, and an SPDX SBOM.
+# It also builds the multi-arch image ghcr.io/frimbus-lab/partycast-server
+# from those binaries (deploy/docker/release.Dockerfile) and checks it with
+# `mise run test:image`. With `publish`, it attests the binaries (build
+# provenance and SBOM) and pushes the image by digest only, with no tag:
+# release-server-image.yml tags and attests that digest once the release is
+# published, so a failed release leaves no image tag behind.
+# Without `publish` (release.yml's dry run, or a pull request that changes
+# this pipeline), everything is built and tested, and nothing is pushed or
+# attested.
+#
+# Runners come from repository variables: RUNNER_LINUX_HEAVY for the x86_64
+# build and the image, RUNNER_LINUX_ARM for the aarch64 build (GitHub's arm64
+# runner by default), and RUNNER_LINUX.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version being released, MAJOR.MINOR.PATCH, as in apps/server/Cargo.toml.
+        type: string
+        required: true
+      publish:
+        description: Attest the binaries and push the image by digest; false for a dry run.
+        type: boolean
+        default: false
+    outputs:
+      digest:
+        description: The image's digest in ghcr.io, once pushed.
+        value: ${{ jobs.image.outputs.digest }}
+  pull_request:
+    paths:
+      - .github/workflows/release-server.yml
+      - deploy/docker/release.Dockerfile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-server-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Each job installs exactly the tools in its `install_args`: neither
+  # `mise run` nor `mise exec` installs others, some of which have no arm64
+  # build.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  MISE_EXEC_AUTO_INSTALL: "false"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/server/Cargo.toml
+          sparse-checkout-cone-mode: false
+      # release.yml has checked the version against the tag and the crates;
+      # a pull request's dry run builds the server crate's own version.
+      - id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/server/Cargo.toml | head -n 1)"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            { echo "::error::'$VERSION' is not MAJOR.MINOR.PATCH"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  binaries:
+    name: Binary (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+    # Each architecture builds natively, so SQLite and ring compile with the
+    # runner's own musl-gcc.
+    runs-on: >-
+      ${{ matrix.arch == 'x86_64'
+        && (vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04')
+        || (vars.RUNNER_LINUX_ARM || 'ubuntu-24.04-arm') }}
+    timeout-minutes: 45
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No caches in a release build: it starts from the lockfile alone.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust
+          cache: false
+      - name: Install the musl toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends musl-tools
+          mise exec -- rustup target add "$TARGET"
+      - name: Build
+        env:
+          # cc-rs would look for <arch>-linux-musl-gcc first.
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+          # Static whatever the target's default; build scripts are unaffected.
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: >-
+          mise exec -- cargo build --locked --release --target "$TARGET"
+          -p partycast-server --bin partycast-server
+      - name: Check and name the binary
+        run: |
+          binary="target/$TARGET/release/partycast-server"
+          file "$binary"
+          file "$binary" | grep -Eq 'statically linked|static-pie linked' ||
+            { echo "::error::$binary is not statically linked"; exit 1; }
+          reported="$("$binary" --version)"
+          [ "$reported" = "partycast-server $VERSION" ] ||
+            { echo "::error::the binary reports '$reported', not $VERSION"; exit 1; }
+          install -D -m 0755 "$binary" "dist/partycast-server-$VERSION-linux-$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-server-binary-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Runs the third-party SBOM generator without any write permission.
+  assets:
+    name: Checksums and SBOM
+    needs: [version, binaries]
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-server-binary-*
+          merge-multiple: true
+          path: binaries
+      - name: Checksums
+        working-directory: binaries
+        run: |
+          mkdir ../dist
+          sha256sum partycast-server-* > "../dist/partycast-server-$VERSION.sha256"
+          cat "../dist/partycast-server-$VERSION.sha256"
+      # The SBOM lists every crate in Cargo.lock, a superset of the server's.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: Cargo.lock
+          format: spdx-json
+          output-file: dist/partycast-server-${{ needs.version.outputs.version }}.spdx.json
+          syft-version: v1.57.2
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-server-assets
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  attest:
+    name: Attest the binaries
+    needs: [version, assets]
+    if: inputs.publish
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      id-token: write # sign the attestations with Sigstore
+      attestations: write # store the attestations on GitHub
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-server-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/partycast-server-${{ needs.version.outputs.version }}.sha256
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-checksums: dist/partycast-server-${{ needs.version.outputs.version }}.sha256
+          sbom-path: dist/partycast-server-${{ needs.version.outputs.version }}.spdx.json
+
+  image:
+    name: Image
+    needs: [version, binaries]
+    runs-on: ${{ vars.RUNNER_LINUX_HEAVY || vars.RUNNER_LINUX || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io by digest
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TEST_IMAGE: partycast-server:release-test
+      # No build-record artifacts: release.yml publishes the run's artifacts.
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-server-binary-*
+          merge-multiple: true
+          path: dist
+      # release.Dockerfile takes linux-<Docker architecture>/partycast-server.
+      - name: Lay out the image context
+        run: |
+          install -D -m 0755 "dist/partycast-server-$VERSION-linux-x86_64" context/linux-amd64/partycast-server
+          install -D -m 0755 "dist/partycast-server-$VERSION-linux-aarch64" context/linux-arm64/partycast-server
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the amd64 image to test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: context
+          file: deploy/docker/release.Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.TEST_IMAGE }}
+      # Rust builds the protocol client that test:image drives the image with.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust
+          cache: false
+      - run: mise run test:image
+        env:
+          PARTYCAST_IMAGE: ${{ env.TEST_IMAGE }}
+      - if: inputs.publish
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # By digest only, untagged; a dry run assembles both platforms without
+      # pushing.
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: context
+          file: deploy/docker/release.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          outputs: >-
+            ${{ inputs.publish
+              && 'type=image,name=ghcr.io/frimbus-lab/partycast-server,push-by-digest=true,name-canonical=true,push=true'
+              || '' }}
+          provenance: mode=max
+          sbom: true
