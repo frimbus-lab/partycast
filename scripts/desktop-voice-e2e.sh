@@ -5,7 +5,7 @@
 # voice channel with a fake microphone, shares the virtual display, and turns on a fake
 # camera. Linux only: the containers share the host's
 # network. Needs Docker and a display (e.g. xvfb-run). Extra arguments go to
-# `playwright test`. PARTYCAST_E2E_REPEAT=<n> runs the tests n times, each time
+# `playwright test`. E2E_REPEAT=<n> runs the tests n times, each time
 # against a fresh LiveKit and server, since a repeat would find the invitations
 # used up (scripts/e2e-repeat.sh).
 set -euo pipefail
@@ -82,7 +82,7 @@ run_voice() {
 }
 
 status=0
-for _ in $(seq "${PARTYCAST_E2E_REPEAT:-1}"); do
+for _ in $(seq "${E2E_REPEAT:-1}"); do
   run_voice "$@"
 done
 exit "${status}"

@@ -4,8 +4,10 @@
 # The app and visual projects repeat each test within one run (--repeat-each).
 # The server and voice projects start a fresh server (and LiveKit) for every
 # repetition, through their own scripts. Linux needs a display (e.g. xvfb-run).
-# Set PARTYCAST_E2E_OUTCOMES to a file to record every test's outcome
+# Set E2E_OUTCOMES to a file to record every test's outcome
 # (apps/desktop/e2e/outcomes-reporter.ts). Exits non-zero if any run failed.
+# The E2E_* variables avoid the PARTYCAST_ prefix because the server reads
+# every PARTYCAST_* variable as configuration and rejects unknown ones.
 #
 # Usage: scripts/e2e-repeat.sh <app|visual|server|voice> <count> [e2e/<name>.spec.ts...]
 # Without spec files, it runs every file of the project.
@@ -23,8 +25,8 @@ case "${project}" in
     pnpm --filter @partycast/desktop exec playwright test --project="${project}" \
       --repeat-each="${count}" "$@"
     ;;
-  server) PARTYCAST_E2E_REPEAT="${count}" PARTYCAST_E2E_SPECS="$*" scripts/desktop-server-e2e.sh ;;
-  voice) PARTYCAST_E2E_REPEAT="${count}" scripts/desktop-voice-e2e.sh "$@" ;;
+  server) E2E_REPEAT="${count}" E2E_SPECS="$*" scripts/desktop-server-e2e.sh ;;
+  voice) E2E_REPEAT="${count}" scripts/desktop-voice-e2e.sh "$@" ;;
   *)
     echo "${usage}" >&2
     exit 2

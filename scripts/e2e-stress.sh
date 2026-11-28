@@ -65,7 +65,7 @@ if [ -n "${files[server]:-}${files[voice]:-}" ]; then build_release_server; fi
 
 outcomes="$(mktemp)"
 trap 'rm -f "${outcomes}"' EXIT
-export PARTYCAST_E2E_OUTCOMES="${outcomes}"
+export E2E_OUTCOMES="${outcomes}"
 status=0
 for project in app visual server voice; do
   [ -n "${files[${project}]:-}" ] || continue

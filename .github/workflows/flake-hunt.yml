@@ -63,7 +63,7 @@ jobs:
       - name: Run each test ${{ env.REPEAT }} times
         env:
           PROJECT: ${{ matrix.project }}
-          PARTYCAST_E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+          E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
           # No keyring on the runner, as in ci.yml.
           PARTYCAST_EXPECT_SEED_PROTECTION: none
         run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/e2e-repeat.sh "$PROJECT" "$REPEAT"
@@ -107,7 +107,7 @@ jobs:
       - name: Run each test ${{ env.REPEAT }} times
         env:
           PROJECT: ${{ matrix.project }}
-          PARTYCAST_E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+          E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
         run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/e2e-repeat.sh "$PROJECT" "$REPEAT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
