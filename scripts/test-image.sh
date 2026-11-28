@@ -211,8 +211,11 @@ check_licenses() {
       fail "${doc}/${file} differs from the checkout's"
   done
   if [ -n "${PARTYCAST_IMAGE:-}" ]; then
-    docker cp "${name}:${doc}/THIRD_PARTY_NOTICES.txt" - | tar -xOf - | grep -qx -- "- axum [0-9.]*" ||
-      fail "${doc}/THIRD_PARTY_NOTICES.txt is missing or does not list the server's crates"
+    # Read whole first: `grep -q` stops early, and pipefail would fail the copy.
+    docker cp "${name}:${doc}/THIRD_PARTY_NOTICES.txt" - | tar -xOf - >"${work}/notices" ||
+      fail "${doc}/THIRD_PARTY_NOTICES.txt is missing"
+    grep -qx -- "- axum [0-9.]*" "${work}/notices" ||
+      fail "${doc}/THIRD_PARTY_NOTICES.txt does not list the server's crates"
   fi
   echo "the image carries its license files"
 }
