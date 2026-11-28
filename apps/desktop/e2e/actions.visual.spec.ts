@@ -89,9 +89,35 @@ for (const scenario of scenarios) {
   });
 }
 
+/**
+ * Waits until the message list rests where this channel opens, at its end, with the same
+ * height over two frames. Rows lay out lazily (`content-visibility`), so for a few frames
+ * after they appear the list grows and the view is placed again. Hovering a row before
+ * then can make Playwright scroll the row into view, which the list takes for the
+ * reader's own scrolling: it stops following the end, and the screenshot shows another
+ * part of the conversation.
+ */
+async function listAtRest(page: Page): Promise<void> {
+  const settled = () =>
+    page.locator('.chat__scroller').evaluate(
+      (list) =>
+        new Promise<boolean>((resolve) => {
+          const height = list.scrollHeight;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              const atEnd = list.scrollHeight - list.clientHeight - list.scrollTop < 1;
+              resolve(atEnd && list.scrollHeight === height);
+            }),
+          );
+        }),
+    );
+  await expect.poll(settled).toBe(true);
+}
+
 /** A message's toolbar on hover, and the reaction picker. */
 async function messageActions(page: Page, ui: Labels, shot: Shot): Promise<void> {
   const message = page.locator('[data-key="message-36"]');
+  await listAtRest(page);
   await message.hover();
   await expect(message.getByRole('toolbar')).toBeVisible();
   await shot('message-actions', { hover: true });
