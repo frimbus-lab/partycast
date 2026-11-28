@@ -1,0 +1,195 @@
+name: Flake hunt
+
+# Policy: every night, and on demand, run the desktop end-to-end projects and
+# the LiveKit tests many times over, to find a test that fails only sometimes
+# before it fails someone's pull request. Each flaky test (failed some runs,
+# passed others) gets one issue labelled `flaky`, found again by its title and
+# commented on each night it flakes again (scripts/flaky-issues.sh). A test
+# that failed every run fails the workflow instead: that is a break, not a
+# flake. Scheduled runs test main. Every job runs on GitHub-hosted runners,
+# free for public repositories.
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Runs of each test (default 10)
+        type: number
+        required: false
+      dry_run:
+        description: Report the flaky tests without opening or updating issues
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flake-hunt-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # Ten runs keep each job well inside its timeout; CI=true on the runner also
+  # gives every end-to-end test its one retry (playwright.config.ts).
+  REPEAT: ${{ inputs.repeat || 10 }}
+
+jobs:
+  electron:
+    name: Desktop ${{ matrix.project }} (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [app, visual]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-linux-display.sh
+      - name: Run each test ${{ env.REPEAT }} times
+        env:
+          PROJECT: ${{ matrix.project }}
+          E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+          # No keyring on the runner, as in ci.yml.
+          PARTYCAST_EXPECT_SEED_PROTECTION: none
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/e2e-repeat.sh "$PROJECT" "$REPEAT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: flake-outcomes-${{ matrix.project }}
+          path: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: flake-hunt-${{ matrix.project }}-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  server:
+    name: Desktop ${{ matrix.project }} (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [server, voice]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust node pnpm
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.project }}
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-linux-display.sh
+      # A fresh release server, and for voice a fresh LiveKit, for every run.
+      - name: Run each test ${{ env.REPEAT }} times
+        env:
+          PROJECT: ${{ matrix.project }}
+          E2E_OUTCOMES: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/e2e-repeat.sh "$PROJECT" "$REPEAT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: flake-outcomes-${{ matrix.project }}
+          path: ${{ runner.temp }}/outcomes-${{ matrix.project }}.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: flake-hunt-${{ matrix.project }}-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  livekit:
+    name: LiveKit (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust node aqua:nextest-rs/nextest/cargo-nextest
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The flake-hunt profile (.config/nextest.toml) writes a JUnit report per run.
+      - name: Run each test ${{ env.REPEAT }} times
+        env:
+          NEXTEST_PROFILE: flake-hunt
+          OUTCOMES: ${{ runner.temp }}/outcomes-livekit.jsonl
+        run: |
+          status=0
+          for _ in $(seq "$REPEAT"); do
+            rm -f target/nextest/flake-hunt/junit.xml
+            mise run test:livekit || status=1
+            node scripts/flaky-tests.mjs junit target/nextest/flake-hunt/junit.xml >> "$OUTCOMES"
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: flake-outcomes-livekit
+          path: ${{ runner.temp }}/outcomes-livekit.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    name: Report flaky tests
+    needs: [electron, server, livekit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the scripts
+      issues: write # to open, reopen and comment on the `flaky` issues
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: flake-outcomes-*
+          path: outcomes
+          merge-multiple: true
+      # Exit status 1 means flaky tests, 2 a test that failed every run.
+      - id: summary
+        name: Summarize the runs
+        run: |
+          status=0
+          node scripts/flaky-tests.mjs summarize --json flaky.json outcomes/*.jsonl > summary.md || status=$?
+          { echo "## Flake hunt"; echo; cat summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          cat summary.md
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Open or update an issue for each flaky test
+        if: steps.summary.outputs.status == '1' || steps.summary.outputs.status == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/flaky-issues.sh flaky.json
+      - name: Fail if a test failed every run
+        env:
+          STATUS: ${{ steps.summary.outputs.status }}
+        run: test "$STATUS" -le 1

@@ -24,8 +24,37 @@ mise run setup
 mise run check
 ```
 
-`mise run check` must pass before you request review; it is exactly what CI
-runs. `mise run lint` runs the linters alone, and `mise tasks` lists each one.
+`mise run check` must pass before you request review; it is CI's Check job.
+`mise run lint` runs the linters alone, and `mise tasks` lists each one.
+
+### Before you push
+
+Run `mise run ci:local` before every push that changes code. It asks
+`scripts/ci-changes.sh`, the script CI uses, which jobs your commits select,
+runs those Linux jobs one at a time in CI's order (with `CI=1`, and the
+desktop suites on a virtual display, as in CI), and prints each job's result
+and duration. Each job's output is also kept in `target/ci-local/<job>.log`.
+`mise run ci:local -- --all` runs every Linux job, and
+`mise run ci:local -- --from desktop` resumes at a job after a fix. A
+docs-only change can skip it.
+
+The Windows jobs cannot run locally. For a change that may behave differently
+on Windows (paths, processes, file locking, the installer), open a draft pull
+request first and let its Windows jobs pass before you ask for review.
+
+Optional git hooks catch the common failures earlier: `mise run hooks:install`
+adds them, and `mise run hooks:uninstall` removes them.
+
+- Before each commit: formatting, Biome, spelling and secrets, on staged files.
+- Before each push (`scripts/pre-push.sh`, a few minutes): the generated-file
+  drift checks, the linters for the kinds of file the branch changes, and only
+  the unit tests those changes affect (Vitest's `--changed` in each package,
+  nextest on the changed crates and the crates that depend on them). It falls
+  back to the full `test:js` or `test:rust` when it cannot tell what a change
+  affects. It skips coverage and the slower jobs, which `ci:local` runs.
+
+Skip a hook once with `git commit --no-verify` or `git push --no-verify`, or
+set `LEFTHOOK=0`.
 
 ## Tests
 
@@ -51,10 +80,6 @@ cargo-mutants; CI's weekly mutation run covers everyone else.
   strategies of `partycast-protocol`'s `arbitrary` feature.
 - State rules from `docs/spec` as `proptest` properties, and turn any failure
   they find into an explicit test case. `PROPTEST_RNG_SEED` replays a run.
-
-Optional pre-commit hooks run the fast checks (formatting, Biome, spelling,
-secrets) on staged files: `mise run hooks:install`, and
-`mise run hooks:uninstall` to remove them.
 
 ## Pull requests
 
@@ -111,6 +136,15 @@ TypeScript:
   every changed image, and commit them with the change.
 - `mise run test:desktop-server` also starts a release `partycast-server` on
   a free loopback port and joins it from the app through `window.partycast`.
+- In CI, Playwright retries a failed end-to-end test once. A test that passed
+  only on retry is listed as flaky in the job's summary; fix it rather than
+  relying on the retry. Unit tests never retry. `mise run e2e:stress` runs
+  each test of the spec files you name (by default, those your branch
+  changes) 10 times while pinned to two CPUs, and reports each test that
+  failed as flaky or failing; `-- --repeat <n>` and `-- --cpus <list>` adjust
+  it. A nightly workflow (`flake-hunt.yml`) repeats every end-to-end project
+  and the LiveKit tests on main, and opens or updates one issue labelled
+  `flaky` per flaky test.
 - `mise run test:desktop-voice` (Linux, needs Docker) starts LiveKit in a
   container and a release server with voice on, joins a voice channel from
   the app with Chromium's fake microphone, and shares the display and a fake

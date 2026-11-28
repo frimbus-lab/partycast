@@ -153,12 +153,18 @@ description = "Run every linter"
 depends = ["lint:rust", "lint:js", "lint:security", "lint:notices", "lint:typos", "lint:size", "lint:shell", "lint:docker"]
 
 [tasks."hooks:install"]
-description = "Opt in to the pre-commit hooks in lefthook.yml"
+description = "Opt in to the git hooks in lefthook.yml: fast checks before each commit and push"
 run = "lefthook install"
 
 [tasks."hooks:uninstall"]
-description = "Remove the pre-commit hooks"
+description = "Remove the git hooks"
 run = "lefthook uninstall"
+
+# Picks the jobs with scripts/ci-changes.sh, as CI does. Extra arguments:
+# `-- --all` runs every Linux job, `-- --from <job>` resumes at one.
+[tasks."ci:local"]
+description = "Run the Linux CI jobs this branch's changes select, in CI's order, and summarize them (Linux)"
+run = "scripts/ci-local.sh"
 
 [vars]
 # Line coverage of the Rust workspace may not drop below this percentage
@@ -284,6 +290,12 @@ run = "scripts/desktop-server-e2e.sh"
 [tasks."test:desktop-voice"]
 description = "Join a voice channel, share a screen and turn on a camera from the desktop app's production build, against a release server and LiveKit in a container (Linux, needs Docker and a display)"
 run = "scripts/desktop-voice-e2e.sh"
+
+# Extra arguments: spec files (default: those changed against origin/main),
+# `--repeat <n>` (default 10) and `--cpus <list>` (default 0,1).
+[tasks."e2e:stress"]
+description = "Repeat desktop end-to-end specs pinned to two CPUs and report flaky and failing tests (Linux, needs xvfb-run)"
+run = "scripts/e2e-stress.sh"
 
 [tasks."test:electron-crypto"]
 description = "Run the identity vectors inside Electron's Node.js runtime, which uses BoringSSL"
