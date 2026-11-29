@@ -7,7 +7,13 @@ all-features = true
 [advisories]
 # RustSec vulnerabilities, unmaintained and unsound crates fail the check.
 yanked = "deny"
-ignore = []
+ignore = [
+  # curve25519-dalek's AVX-512 backend can miscompute a scalar multiplication. It needs a
+  # nightly compiler (4.x, via age's x25519-dalek) or an AVX-512 cfg or target flag (5.0,
+  # via ed25519-dalek); PartyCast builds on stable with neither. Drop this once a fixed
+  # release has aged past the three-day window and Cargo.lock takes it.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only; built on stable without it" },
+]
 
 [licenses]
 # Permissive licenses compatible with Apache-2.0. Each entry is one the current
