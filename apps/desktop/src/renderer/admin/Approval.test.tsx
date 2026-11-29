@@ -109,6 +109,17 @@ describe('approving new members', () => {
   });
 });
 
+describe('approving from the member list', () => {
+  it('offers Approve on a new member’s row', async () => {
+    const { api } = await as({ ...ME, role: 'moderator' });
+    const members = screen.getByRole('complementary', { name: /Members/ });
+    fireEvent.click(within(members).getByRole('button', { name: 'Options for Nina' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Approve Nina' }));
+    await settle();
+    expect(posted(api.requests)).toEqual([['PATCH', '/members/7', { role: 'member' }]]);
+  });
+});
+
 describe('a new member without a welcome channel', () => {
   it('waits for approval on a friendly screen', async () => {
     await connectChat({ me: NEWCOMER, members: [NEWCOMER, ...MEMBERS], channels: [] });

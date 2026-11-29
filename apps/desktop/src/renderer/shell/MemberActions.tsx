@@ -1,16 +1,17 @@
 // What a moderator or above may do to a member from the member list (chat.md §9): a menu
-// on the row with Kick and Ban for members ranked below them, each of which asks first in
-// an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
+// on the row with Approve for a new member (ADR 0024), and Kick and Ban for members ranked
+// below them, each of which asks first in an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
 // focus then returns to the member list's heading.
 
 import type { Member } from '@partycast/protocol';
-import { Ban, Ellipsis, UserMinus } from 'lucide-react';
+import { Ban, Ellipsis, UserCheck, UserMinus } from 'lucide-react';
 import { useState } from 'react';
-
+import { changeRole } from '../admin/api';
 import { FailureNote } from '../admin/Feedback';
 import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
-import { canRemove } from '../admin/roles';
+import { canApprove, canRemove } from '../admin/roles';
 import type { AdminServer } from '../admin/server';
+import { useRequest } from '../admin/useRequest';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { Dialog } from '../ui/Dialog';
@@ -21,12 +22,13 @@ import type { MenuEntry } from '../ui/Menu';
 export function MemberActions({ server, member }: { server: AdminServer; member: Member }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState<Removal>();
+  const approve = useApprove(server, member);
   if (!canRemove(server.state.me, member)) {
     return null;
   }
   const name = member.nickname;
   const label = t('shell.memberOptions', { name });
-  const entries = () => removalEntries(t, name, setAsking);
+  const entries = () => [...approve.entries(t), ...removalEntries(t, name, setAsking)];
   return (
     <>
       <span className="member__menu">
@@ -46,6 +48,29 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
       ) : null}
     </>
   );
+}
+
+/** Approve, for a new member the viewer may approve; it applies at once. */
+function useApprove(server: AdminServer, member: Member) {
+  const request = useRequest();
+  const run = () =>
+    request.run(
+      () => changeRole(server.connection.rest, member.id, 'member'),
+      () => undefined,
+    );
+  const entries = (t: Translate): MenuEntry[] =>
+    canApprove(server.state.me, member)
+      ? [
+          {
+            kind: 'item',
+            key: 'approve',
+            label: t('admin.members.approveLabel', { name: member.nickname }),
+            icon: UserCheck,
+            select: run,
+          },
+        ]
+      : [];
+  return { entries };
 }
 
 /** Kick and Ban, each opening its question. */
