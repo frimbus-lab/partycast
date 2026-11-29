@@ -5,15 +5,16 @@
 import { useI18n } from '../i18n/context';
 import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { Switch } from '../ui/controls';
 
 export function WindowSection() {
   const { t } = useI18n();
   const { settings, failed, change } = useSettingChange();
   return (
     <div className="user-settings__field">
-      <label className="setting-toggle">
-        <input
-          type="checkbox"
+      <label className="setting-toggle" htmlFor="settings-close-to-tray">
+        <Switch
+          id="settings-close-to-tray"
           checked={settings.window.closeToTray}
           aria-describedby="settings-close-to-tray-hint"
           onChange={({ target }) => change({ window: { closeToTray: target.checked } })}

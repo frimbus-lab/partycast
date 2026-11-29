@@ -18,6 +18,7 @@ import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { Select } from '../ui/controls';
 import { InputSettings } from '../voice/InputSettings';
 import type { ListedDevice } from './media';
 import { useDevices } from './useDevices';
@@ -90,15 +91,14 @@ function DevicePicker({ kind, choice, change }: PickerProps) {
       <label className="field-label" htmlFor={ids.select}>
         {t(`settings.voice.${kind}`)}
       </label>
-      <select
+      <Select
         id={ids.select}
-        className="select"
         value={found ? resolution.device.deviceId : (choice.remembered?.id ?? '')}
         aria-describedby={hasNotes(notes) ? ids.notes : undefined}
         onChange={({ target }) => pick(target.value)}
       >
         <DeviceOptions options={choice.options} resolution={resolution} />
-      </select>
+      </Select>
       <DeviceNotes notes={notes} />
     </div>
   );

@@ -43,9 +43,7 @@ describe('Appearance', () => {
 
   it('follows the system with a dark and a light theme of their own', async () => {
     const { bridge } = await openAppearance();
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Match the system’s light or dark mode' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Match the system’s light or dark mode' }));
     await waitFor(() => expect(appearanceOf(bridge)?.followSystem).toBe(true));
     const light = screen.getByRole('group', { name: 'Light theme' });
     expect(within(light).queryByRole('radio', { name: 'Nord' })).toBeNull();
@@ -76,6 +74,9 @@ describe('Appearance', () => {
     expect(appearanceOf(bridge)).toMatchObject({ uiFont: 'system', textSize: 120 });
     expect(document.documentElement.style.fontSize).toBe('120%');
     expect(screen.getByText('120%')).toBeDefined();
+    // 120 of 90 to 125: the slider's track fills six sevenths of the way.
+    const slider = screen.getByRole('slider', { name: 'Text size' });
+    expect(slider.style.getPropertyValue('--slider-fill')).toBe('85.7%');
   });
 
   it('stores the accent once the picker settles, not on every step of a drag', async () => {

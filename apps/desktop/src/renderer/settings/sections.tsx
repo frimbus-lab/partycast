@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
 import { ShortcutList } from '../keyboard/ShortcutList';
+import { Select } from '../ui/controls';
 import { useUpdateStatus } from '../updates/background';
 import { UpdatesSection } from '../updates/UpdatesSection';
 import { WindowSection } from '../updates/WindowSection';
@@ -63,9 +64,8 @@ function LanguageSection() {
       <label className="field-label" htmlFor="settings-language">
         {t('settings.language.label')}
       </label>
-      <select
+      <Select
         id="settings-language"
-        className="select"
         value={settings.locale}
         onChange={({ target }) => isLocaleChoice(target.value) && change({ locale: target.value })}
       >
@@ -75,7 +75,7 @@ function LanguageSection() {
             {t(`languages.${choice}`)}
           </option>
         ))}
-      </select>
+      </Select>
       {failed ? <FieldError text={t('settings.language.failed')} /> : null}
     </div>
   );

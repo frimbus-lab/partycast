@@ -68,7 +68,7 @@ describe('the Updates section', () => {
 
   it('turns automatic updates off and on', async () => {
     const services = await showSection();
-    const box = screen.getByRole('checkbox', { name: 'Update automatically' });
+    const box = screen.getByRole('switch', { name: 'Update automatically' });
     expect((box as HTMLInputElement).checked).toBe(true);
     fireEvent.click(box);
     await waitFor(() =>
@@ -81,7 +81,7 @@ describe('the Updates section', () => {
   it('on macOS, offers the release page instead of installing', async () => {
     await showSection({ mode: 'manual', phase: 'available', latest: '2.0.0' });
     expect(screen.getByRole('button', { name: 'Download' })).toBeDefined();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(
       screen.getByText(/On macOS, PartyCast tells you when a new version is out/),
     ).toBeDefined();
@@ -90,7 +90,7 @@ describe('the Updates section', () => {
   it('offers the releases page where the app cannot even check', async () => {
     const services = await showSection({ mode: 'unavailable', phase: 'idle' });
     expect(screen.getByText(/This copy of PartyCast cannot check for updates/)).toBeDefined();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open the releases page' }));
     expect(services.bridge.updates.openReleaseNotes).toHaveBeenCalledOnce();
@@ -105,7 +105,7 @@ describe('the Updates section', () => {
   it('is off in development builds', async () => {
     await showSection({ mode: 'none', phase: 'idle' });
     expect(screen.getByText('Updates are off in development builds.')).toBeDefined();
-    expect(screen.getByRole('checkbox').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Check for updates' }).hasAttribute('disabled')).toBe(
       true,
     );

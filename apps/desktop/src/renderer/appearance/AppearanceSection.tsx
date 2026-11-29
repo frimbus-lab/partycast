@@ -7,6 +7,7 @@ import type { Scheme, Theme, ThemeSummary } from '../../shared/themes/theme';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { FieldError } from '../settings/FieldError';
+import { Switch } from '../ui/controls';
 import { exportedTheme } from './exported-theme';
 import { FontList } from './FontList';
 import { ThemeFiles } from './ThemeFiles';
@@ -23,9 +24,9 @@ export function AppearanceSection() {
   const remove = useRemoveTheme(change);
   return (
     <>
-      <label className="appearance-follow">
-        <input
-          type="checkbox"
+      <label className="appearance-follow" htmlFor="settings-follow-system">
+        <Switch
+          id="settings-follow-system"
           checked={appearance.followSystem}
           onChange={({ target }) => change({ followSystem: target.checked })}
         />

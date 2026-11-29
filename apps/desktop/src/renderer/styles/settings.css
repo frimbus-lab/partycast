@@ -354,6 +354,13 @@
   gap: var(--space-2);
 }
 
+/* The text size's percentage keeps its width as the slider moves. */
+.appearance-tweaks__row output {
+  flex: none;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .appearance-tweaks__color {
   width: 3rem;
   height: 2.25rem;
@@ -427,7 +434,7 @@
   font-size: var(--text-sm);
 }
 
-/* A setting that is on or off, its label beside the box. */
+/* A setting that is on or off, its label beside the switch. */
 .setting-toggle {
   display: flex;
   align-items: center;

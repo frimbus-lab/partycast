@@ -9,6 +9,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
+import { Select } from '../ui/controls';
 import { createInvitation } from './api';
 import { FailureNote } from './Feedback';
 import { invitableRoles } from './roles';
@@ -173,13 +174,13 @@ function ChoiceField<T extends string | number>(props: {
       <label className="field-label" htmlFor={id}>
         {field.label}
       </label>
-      <select id={id} className="select" value={String(field.value)} onChange={choose}>
+      <Select id={id} value={String(field.value)} onChange={choose}>
         {field.options.map((option) => (
           <option key={String(option.value)} value={String(option.value)}>
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
