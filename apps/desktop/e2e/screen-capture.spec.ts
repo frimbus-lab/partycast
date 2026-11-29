@@ -66,7 +66,9 @@ test('captures nothing until the person chooses in the picker, then once, at the
     await expect(picker.locator('html')).toHaveAttribute('lang', 'en');
     expect(await picker.evaluate(() => 'partycast' in window)).toBe(false);
     await shareFirstScreen(picker, 'Maximum');
-    expect(await picked).toEqual({ ok: true, audio: false, quality: 'highest' });
+    // The computer's sound is chosen by default where it can be shared: on Windows.
+    const audio = process.platform === 'win32';
+    expect(await picked).toEqual({ ok: true, audio, quality: 'highest' });
     expect(await displayMedia(page)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     expect(await legacyCapture(page)).toBe('NotAllowedError');
