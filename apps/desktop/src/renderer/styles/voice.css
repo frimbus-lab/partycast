@@ -88,6 +88,7 @@ button.voice-member__row:hover {
 
 .voice-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   border-top: 1px solid var(--color-line);
@@ -164,8 +165,10 @@ button.voice-member__row:hover {
   margin: 0;
 }
 
+/* A long "Stop sharing" wraps under the quality rather than widen the sidebar. */
 .voice-panel__sharing-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
 }
@@ -181,7 +184,7 @@ button.voice-member__row:hover {
 }
 
 .voice-panel__quality {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
