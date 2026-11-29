@@ -171,10 +171,59 @@ describe('ServerView', () => {
       window.dispatchEvent(new Event('resize'));
     });
     expect(screen.queryByRole('complementary')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Members' }));
-    const list = screen.getByRole('complementary');
+    const toggle = screen.getByRole('button', { name: 'Members' });
+    const open = () => {
+      fireEvent.click(toggle);
+      return screen.getByRole('complementary');
+    };
+    const list = open();
     expect(list.parentElement?.className).toBe('server server--members-overlay');
-    fireEvent.keyDown(list, { key: 'Escape' });
+    const close = screen.getByRole('button', { name: 'Hide the member list' });
+    expect(document.activeElement).toBe(close);
+    // Escape anywhere closes it, before the chat hears it, and focus returns to the toggle.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('complementary')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    // A press outside it closes it; one inside does not.
+    fireEvent.mouseDown(open());
+    expect(screen.getByRole('complementary')).toBeDefined();
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Os Amigos' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    // Its close button and the toggle close it too.
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the member list' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    open();
+    fireEvent.mouseDown(toggle);
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('forgets the oldest server’s choice past the limit', async () => {
+    const { services } = await connect();
+    const others = Array.from({ length: 500 }, (_, index) => `https://s${index}.example`);
+    await act(() => services.settings.change({ layout: { membersHidden: others } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Members' }));
+    await waitFor(() => expect(services.settings.get().layout.membersHidden.at(-1)).toBe(ORIGIN));
+    const hidden = services.settings.get().layout.membersHidden;
+    expect(hidden).toHaveLength(500);
+    expect(hidden[0]).toBe('https://s1.example');
+  });
+
+  it('puts an open list back in its column when the window widens', async () => {
+    await connect();
+    act(() => {
+      window.innerWidth = 1000;
+      window.dispatchEvent(new Event('resize'));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Members' }));
+    act(() => {
+      window.innerWidth = 1280;
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(screen.getByRole('complementary').parentElement?.className).toBe(
+      'server server--members-column',
+    );
+    expect(screen.queryByRole('button', { name: 'Hide the member list' })).toBeNull();
   });
 });

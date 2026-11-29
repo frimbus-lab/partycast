@@ -19,6 +19,7 @@ export function MembersToggle() {
   return (
     <Tooltip content={`${label} (${mac ? '⌘' : 'Ctrl'}+U)`} side="bottom">
       <button
+        ref={panel.toggleRef}
         type="button"
         className="icon-button icon-button--small"
         aria-label={t('shell.members')}

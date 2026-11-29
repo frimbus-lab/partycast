@@ -67,6 +67,7 @@ for (const { theme, locale } of scenarios) {
         };
         await firstRun(scenario);
         await join(scenario);
+        await narrowMembers(scenario);
         await chat(scenario);
         await pinConflict(scenario);
       },
@@ -105,6 +106,33 @@ async function join({ page, app, ui, shot }: Scenario): Promise<void> {
   await expect(page.getByRole('status')).toHaveText(ui.connected);
   await expect(page.locator('.message')).toHaveCount(11);
   await shot('shell');
+}
+
+/** Resizes the window's content, as a person dragging its edge would. */
+const resize = (app: ElectronApplication, width: number) =>
+  app.evaluate(({ BrowserWindow }, size) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(size, 800);
+  }, width);
+
+/**
+ * A window too narrow for the member column: the list is out of the way until asked for,
+ * then over the chat's end, and Escape or a press outside it puts it away again.
+ */
+async function narrowMembers({ page, app, ui, shot }: Scenario): Promise<void> {
+  await resize(app, 1000);
+  await expect(page.getByRole('complementary')).toBeHidden();
+  const toggle = page.getByRole('button', { name: ui.members, exact: true });
+  await toggle.click();
+  await expect(page.getByRole('button', { name: ui.hideMembers })).toBeFocused();
+  await shot('members-overlay');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary')).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.getByRole('heading', { name: 'Os Amigos' }).click();
+  await expect(page.getByRole('complementary')).toBeHidden();
+  await resize(app, 1280);
+  await expect(page.getByRole('complementary')).toBeVisible();
 }
 
 /**
@@ -175,6 +203,8 @@ const labels = {
     typing: 'Bruno and Carla are typing…',
     spoiler: 'Spoiler, hidden. Activate to reveal it.',
     empty: 'Welcome to #off-topic',
+    members: 'Members',
+    hideMembers: 'Hide the member list',
   },
   'pt-BR': {
     firstRun: 'Recebeu um convite?',
@@ -191,5 +221,7 @@ const labels = {
     typing: 'Bruno e Carla estão digitando…',
     spoiler: 'Spoiler, oculto. Ative para revelar.',
     empty: 'Boas-vindas a #off-topic',
+    members: 'Membros',
+    hideMembers: 'Ocultar a lista de membros',
   },
 } as const;

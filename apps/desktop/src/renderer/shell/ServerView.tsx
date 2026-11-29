@@ -44,7 +44,7 @@ export function ServerView({ connection }: { connection: ServerConnection }) {
         <MembersPanelContext value={members}>
           <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
         </MembersPanelContext>
-        {members.view === 'hidden' ? null : <MemberList state={state} close={members.close} />}
+        {members.view === 'hidden' ? null : <MemberList state={state} panel={members} />}
       </div>
     </PictureOrigin>
   );
