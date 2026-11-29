@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 
+import { Icon, type LucideIcon } from './Icon';
 import { onPointerOutside } from './outside';
 import { moveFocus } from './roving';
 
@@ -26,6 +27,8 @@ export type MenuEntry =
       readonly kind: 'item';
       readonly key: string;
       readonly label: string;
+      /** Drawn before the label. */
+      readonly icon?: LucideIcon;
       readonly danger?: boolean;
       select(choice: Choice): void;
     }
@@ -123,6 +126,7 @@ function MenuItem({
   const className = entry.danger ? 'menu__item menu__item--danger' : 'menu__item';
   return (
     <button type="button" role="menuitem" tabIndex={-1} className={className} onClick={select}>
+      {entry.icon ? <Icon icon={entry.icon} size="sm" /> : null}
       {entry.label}
     </button>
   );

@@ -329,8 +329,8 @@
 }
 
 .appearance-tweaks {
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  max-width: 40rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  max-width: 46rem;
   justify-items: stretch;
 }
 

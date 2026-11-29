@@ -7,7 +7,9 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { type Formatting, FormattingContext } from '../markdown/formatting';
 import { ConnectionBanner } from '../network/ConnectionBanner';
+import { MembersToggle } from '../shell/MembersToggle';
 import type { ServerState } from '../store/server-state';
+import { HashIcon } from '../ui/icons';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
 import { ChatAnnouncer } from './ChatAnnouncer';
@@ -25,10 +27,13 @@ export function ChannelView({ source }: { source: ChatSource }) {
     <ChatContext value={chat}>
       <FormattingContext value={formatting}>
         <main ref={main} id="content" className="main chat" tabIndex={-1}>
-          <h2 className="main__title">
-            <span aria-hidden="true">#</span>
-            {source.channel.name}
-          </h2>
+          <header className="main__header">
+            <h2 className="main__title">
+              <HashIcon />
+              {source.channel.name}
+            </h2>
+            <MembersToggle />
+          </header>
           <ChannelBody chat={chat} />
           <footer className="chat__footer">
             <Composer />

@@ -10,7 +10,8 @@
       "sidebar": "#1b1725",
       "main": "#211c2d",
       "raised": "#2b2540",
-      "line": "#3d3554"
+      "line": "#3d3554",
+      "rail": "#120f19"
     },
     "text": {
       "normal": "#f2edfa",
@@ -22,7 +23,8 @@
       "fill": "#f5b841",
       "indicator": "#f5b841",
       "onIndicator": "#1d1404",
-      "focus": "#8fd3ff"
+      "focus": "#8fd3ff",
+      "soft": "#2b2540"
     },
     "field": {
       "border": "#8a80a8"
@@ -30,7 +32,9 @@
     "status": {
       "online": "#6ad8a8",
       "danger": "#ff9486",
-      "dangerSurface": "#3a1f28"
+      "dangerSurface": "#3a1f28",
+      "warning": "#f2b36b",
+      "live": "#ff8fb3"
     },
     "mention": {
       "surface": "#41321a",

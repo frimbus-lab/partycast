@@ -1,8 +1,9 @@
 /*
- * Design tokens that are not a theme's: emoji, spacing, layout and motion. Colours, the
+ * Design tokens that are not a theme's: emoji, spacing, layout, elevation, motion and
+ * icon sizes. Colours, the
  * UI and code fonts, text sizes and radii come from the active theme (ADR 0011), set as
  * custom properties on the root by appearance/useAppearance.ts from the validated theme;
- * the default, PartyCast Dark, is themes/partycast-dark.json. Every built-in theme meets
+ * the default, PartyCast Classic, is themes/partycast-classic.json. Every built-in theme meets
  * WCAG AA, which main/themes/themes.test.ts checks.
  */
 
@@ -10,12 +11,20 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --shadow-panel: 0 24px 60px -30px rgb(0 0 0 / 55%);
+  /* Menus, tooltips and popovers float just above what they belong to. */
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 38%);
+  /* Dialogs and sheets sit well above the app. */
+  --shadow-dock: 0 16px 48px rgb(0 0 0 / 45%);
+  --scrim: rgb(5 3 10 / 62%);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
   /* Light keeps crisp edges instead of a glow. */
   --shadow-panel: 0 1px 0 var(--color-line), 0 18px 36px -24px rgb(40 24 70 / 45%);
+  --shadow-overlay: 0 0 0 1px var(--color-line), 0 10px 24px -8px rgb(40 24 70 / 28%);
+  --shadow-dock: 0 0 0 1px var(--color-line), 0 18px 44px -12px rgb(40 24 70 / 35%);
+  --scrim: rgb(28 23 39 / 38%);
 }
 
 :root {
@@ -42,13 +51,37 @@
   --members-width: 236px;
   --message-gutter: 3.5rem;
   --focus-ring: 0 0 0 3px var(--color-focus);
+
+  /*
+   * Motion: hover and press feedback, overlays fading in, sheets sliding. Every duration
+   * drops to 0 when motion is reduced (base.css), so nothing moves then.
+   */
+  --duration-fast: 100ms;
   --duration: 140ms;
+  --duration-panel: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Icons (ui/Icon.tsx), in rem so they follow the text size. */
+  --icon-xs: 0.75rem;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+  --icon-lg: 1.25rem;
+  --icon-xl: 1.5rem;
+  --icon-stroke: 2;
 }
 
-/* Compact density tightens the spacing of lists, messages and panels. */
+/*
+ * Compact density tightens the spacing of lists, messages and panels, and quiets the
+ * large headings to the size of the rest of the hierarchy.
+ */
 :root[data-density="compact"] {
   --space-2: 0.375rem;
   --space-3: 0.5rem;
   --space-4: 0.75rem;
   --space-5: 1.125rem;
+  --text-display: clamp(1.5rem, 2.5vw, 2rem);
+  --rail-width: 68px;
+  --sidebar-width: 240px;
+  --members-width: 224px;
 }

@@ -108,3 +108,11 @@ export function withContrast(color: Hex, background: Hex, ratio: number): Hex {
 export function onColor(background: Hex): Hex {
   return contrast('#000000', background) >= contrast('#ffffff', background) ? '#000000' : '#ffffff';
 }
+
+/** `base` with `weight` (0 to 1) of `tint` mixed in, channel by channel in sRGB. */
+export function mix(base: Hex, tint: Hex, weight: number): Hex {
+  const [a, b] = [channelsOf(base), channelsOf(tint)];
+  return toHex(
+    a.map((channel, index) => channel + ((b[index] ?? 0) - channel) * weight) as unknown as Rgb,
+  );
+}

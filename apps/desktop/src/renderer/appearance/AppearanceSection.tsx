@@ -2,6 +2,7 @@
 // system with, tweaks over it, theme files and custom fonts. Changes apply at once.
 
 import type { AppearanceSettings } from '../../shared/settings';
+import { defaultThemeId } from '../../shared/themes/appearance';
 import type { Scheme, Theme, ThemeSummary } from '../../shared/themes/theme';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
@@ -39,19 +40,19 @@ export function AppearanceSection() {
   );
 }
 
-/** The theme settings that name a removed theme, moved to PartyCast's theme of its scheme. */
+/** The theme settings that name a removed theme, moved to the default theme of its scheme. */
 export function replacingRemoved(
   appearance: AppearanceSettings,
   removed: Theme,
 ): Partial<AppearanceSettings> {
-  const fallback = `partycast-${removed.scheme}`;
+  const fallback = defaultThemeId(removed.scheme);
   const keys = ['theme', 'darkTheme', 'lightTheme'] as const;
   return Object.fromEntries(
     keys.filter((key) => appearance[key] === removed.id).map((key) => [key, fallback]),
   );
 }
 
-/** Removes an imported theme; if it was in use, PartyCast's theme of its scheme takes over. */
+/** Removes an imported theme; if it was in use, the default theme of its scheme takes over. */
 function useRemoveTheme(change: (patch: Partial<AppearanceSettings>) => unknown) {
   const { bridge, settings } = useServices();
   return (removed: Theme) => {

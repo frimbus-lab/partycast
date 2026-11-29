@@ -1,5 +1,6 @@
 // Shared by the visual suites: the fixed rendering, the four scenarios (two themes, two
-// languages), and screenshots named for them. CONTRIBUTING.md says how baselines are made.
+// languages: PartyCast Classic, the default, and PartyCast Light), and screenshots named
+// for them. CONTRIBUTING.md says how baselines are made.
 
 import { execFileSync } from 'node:child_process';
 
@@ -20,9 +21,9 @@ export const RENDERING = [
 ];
 
 export const scenarios = [
-  { theme: 'dark', locale: 'en' },
+  { theme: 'classic', locale: 'en' },
   { theme: 'light', locale: 'en' },
-  { theme: 'dark', locale: 'pt-BR' },
+  { theme: 'classic', locale: 'pt-BR' },
   { theme: 'light', locale: 'pt-BR' },
 ] as const;
 
@@ -41,7 +42,7 @@ export function requireEmojiFont(): void {
   ).toContain('Noto Color Emoji');
 }
 
-/** Applies the scenario's theme (PartyCast Dark or Light) and language through the settings. */
+/** Applies the scenario's theme (PartyCast Classic or Light) and language through the settings. */
 export async function applyScenario(page: Page, { theme, locale }: VisualScenario): Promise<void> {
   const appearance = { ...DEFAULT_APPEARANCE, theme: `partycast-${theme}` };
   await page.evaluate((update) => window.partycast.settings.change(update), { appearance, locale });

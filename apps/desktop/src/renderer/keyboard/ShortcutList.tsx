@@ -17,6 +17,7 @@ export const SHORTCUT_SECTIONS: readonly (readonly [ShortcutKey, readonly Row[]]
       [['Mod', 'K'], 'shortcuts.switcher'],
       [['Alt', 'Shift', '↓'], 'shortcuts.nextUnread'],
       [['Alt', 'Shift', '↑'], 'shortcuts.previousUnread'],
+      [['Mod', 'U'], 'shortcuts.members'],
       [['Mod', ','], 'shortcuts.settings'],
       [['Mod', '/'], 'shortcuts.sheet'],
     ],

@@ -69,6 +69,11 @@
               "description": "Dividers and quiet borders.",
               "type": "string",
               "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "rail": {
+              "description": "The server rail, when it differs from the window.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
             }
           },
           "additionalProperties": false
@@ -121,6 +126,11 @@
               "description": "The keyboard focus ring. 3:1 on every background and the title bar.",
               "type": "string",
               "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "soft": {
+              "description": "A quiet accent tint behind the selected channel and chosen rows.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
             }
           },
           "additionalProperties": false
@@ -151,6 +161,16 @@
             },
             "dangerSurface": {
               "description": "Behind error notes and banners.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "warning": {
+              "description": "Warnings and states in between, such as reconnecting. AA on backgrounds.",
+              "type": "string",
+              "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
+            },
+            "live": {
+              "description": "Live streams: LIVE badges and who is sharing. AA on backgrounds.",
               "type": "string",
               "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\\(\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*[, ]\\s*\\d{1,3}\\s*\\))$"
             }

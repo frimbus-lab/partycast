@@ -17,10 +17,12 @@ import { isDigest } from '../../shared/profile';
 import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE,
+  DEFAULT_LAYOUT,
   DEFAULT_SETTINGS,
   DEFAULT_VOICE,
   type FontChoice,
   isBindableKey,
+  type LayoutSettings,
   MAX_PROFILE_SERVERS,
   MAX_VOLUME,
   MAX_VOLUMES,
@@ -242,6 +244,27 @@ const storedWindow = z
   .object({ closeToTray: z.boolean().catch(DEFAULT_SETTINGS.window.closeToTray) })
   .catch({ ...DEFAULT_SETTINGS.window }) as unknown as z.ZodType<WindowSettings>;
 
+/** Origins, each listed once, as many as servers can have profiles. */
+const origins = z
+  .array(origin)
+  .max(MAX_PROFILE_SERVERS)
+  .refine((list) => new Set(list).size === list.length, 'an origin listed twice');
+const layout: z.ZodType<LayoutSettings> = z.strictObject({ membersHidden: origins });
+/** Stored layout: an origin that does not fit is dropped alone, and so are repeats. */
+const storedLayout = z
+  .object({
+    membersHidden: z
+      .array(z.unknown())
+      .catch([])
+      .transform((list) => [
+        ...new Set(list.filter((item): item is string => origin.safeParse(item).success)),
+      ])
+      .transform((list) => list.slice(0, MAX_PROFILE_SERVERS)),
+  })
+  .catch(() => ({
+    membersHidden: [...DEFAULT_LAYOUT.membersHidden],
+  })) as unknown as z.ZodType<LayoutSettings>;
+
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
@@ -251,6 +274,7 @@ export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   voice: voice.exactOptional(),
   updates: updates.exactOptional(),
   window: window.exactOptional(),
+  layout: layout.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
@@ -262,4 +286,5 @@ export const storedSchema: z.ZodType<Settings> = z.object({
   voice: storedVoice,
   updates: storedUpdates,
   window: storedWindow,
+  layout: storedLayout,
 });

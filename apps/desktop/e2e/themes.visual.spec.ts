@@ -1,6 +1,6 @@
-// Visual scenarios of built-in themes beyond PartyCast's own: the joined community's
-// conversation in a dark and a light adapted scheme, high contrast, and compact density
-// with a custom accent. Rendering is fixed as in visual.spec.ts.
+// Visual scenarios of built-in themes beyond the two every suite renders (PartyCast
+// Classic and Light): the joined community's conversation in PartyCast Dark, a dark and a
+// light adapted scheme, high contrast, and compact density with a custom accent. Rendering is fixed as in visual.spec.ts.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -31,6 +31,7 @@ test.afterEach(async () => {
 });
 
 const looks = [
+  { name: 'partycast-dark', appearance: { theme: 'partycast-dark' } },
   { name: 'catppuccin-mocha', appearance: { theme: 'catppuccin-mocha' } },
   { name: 'solarized-light', appearance: { theme: 'solarized-light' } },
   { name: 'high-contrast', appearance: { theme: 'high-contrast' } },
@@ -65,7 +66,7 @@ test('the conversation in other built-in themes', async () => {
           .poll(() =>
             page.evaluate(() => document.documentElement.style.getPropertyValue('--color-night')),
           )
-          .not.toBe('#120f19');
+          .not.toBe('#0a0710');
         await screenshotter(page)(`theme-${name}`);
       }
     },

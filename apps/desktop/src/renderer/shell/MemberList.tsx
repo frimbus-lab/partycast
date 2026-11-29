@@ -1,13 +1,22 @@
 // Who belongs to the server, online first.
 
 import type { Member, PresenceStatus } from '@partycast/protocol';
+import { useEffect, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { presenceOf, type ServerState } from '../store/server-state';
+import { CloseIcon } from '../ui/icons';
 import { Avatar } from './Avatar';
+import type { MembersPanel } from './useMembersPanel';
 
-export function MemberList({ state }: { state: ServerState }) {
+export interface MemberListProps {
+  readonly state: ServerState;
+  /** Where the list shows, when it is the server's panel: it may then close itself. */
+  readonly panel?: MembersPanel;
+}
+
+export function MemberList({ state, panel }: MemberListProps) {
   const { t, locale } = useI18n();
   const members = [...state.members.values()].sort((a, b) =>
     a.nickname.localeCompare(b.nickname, locale),
@@ -20,17 +29,43 @@ export function MemberList({ state }: { state: ServerState }) {
     { key: 'offline', title: t('shell.offline', { count: offline.length }), members: offline },
   ];
   return (
-    <aside className="members" aria-labelledby="members-title">
-      <h2 id="members-title" className="section-title">
-        {t('shell.members')}{' '}
-        <span className="section-title__count">
-          {t('shell.memberCount', { count: members.length })}
-        </span>
-      </h2>
+    <aside ref={panel?.listRef} id="members" className="members" aria-labelledby="members-title">
+      <MembersHeading count={members.length} panel={panel} />
       {groups.map(({ key, ...group }) => (
         <MemberGroup key={key} group={{ ...group, ...shared }} />
       ))}
     </aside>
+  );
+}
+
+/** "Members" and how many, and a button that closes the list where it covers the chat. */
+function MembersHeading({ count, panel }: { count: number; panel: MembersPanel | undefined }) {
+  const { t } = useI18n();
+  const close = useRef<HTMLButtonElement>(null);
+  const over = panel?.view === 'overlay';
+  useEffect(() => {
+    if (over) {
+      close.current?.focus();
+    }
+  }, [over]);
+  return (
+    <div className="members__header">
+      <h2 id="members-title" className="section-title">
+        {t('shell.members')}{' '}
+        <span className="section-title__count">{t('shell.memberCount', { count })}</span>
+      </h2>
+      {over ? (
+        <button
+          ref={close}
+          type="button"
+          className="icon-button icon-button--small"
+          aria-label={t('shell.hideMembers')}
+          onClick={panel.close}
+        >
+          <CloseIcon />
+        </button>
+      ) : null}
+    </div>
   );
 }
 

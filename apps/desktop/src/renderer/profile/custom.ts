@@ -92,14 +92,21 @@ export function firstSight(profile: ProfileSettings, me: Member): ServerProfile 
   return { custom, sent: custom.includes('nickname') ? {} : { nickname: me.nickname } };
 }
 
-/** Forgets what was recorded for the servers at `origins`, which were left. */
+/**
+ * Forgets what was recorded for the servers at `origins`, which were left: their profiles
+ * and whether their member list was hidden.
+ */
 export function forgetServers(
   settings: Pick<SettingsClient, 'changeFrom'>,
   origins: readonly string[],
 ): Promise<unknown> {
-  return settings.changeFrom(({ profile }) => {
+  return settings.changeFrom(({ profile, layout }) => {
     const kept = Object.entries(profile.servers).filter(([origin]) => !origins.includes(origin));
-    return { profile: { ...profile, servers: Object.fromEntries(kept) } };
+    const membersHidden = layout.membersHidden.filter((origin) => !origins.includes(origin));
+    return {
+      profile: { ...profile, servers: Object.fromEntries(kept) },
+      layout: { ...layout, membersHidden },
+    };
   });
 }
 

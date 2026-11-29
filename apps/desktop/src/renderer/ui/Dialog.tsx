@@ -1,7 +1,9 @@
 // A modal dialog over the app (WAI-ARIA dialog pattern): focus moves into it, Tab and
 // Shift+Tab stay inside it, Escape or a click outside closes it, and focus returns to
 // where it was. Rendered as an open <dialog> (jsdom, which runs the component tests,
-// has no showModal), positioned above a backdrop by styles/overlays.css.
+// has no showModal), positioned above a backdrop by styles/overlays.css. It fades and
+// grows in; a sheet instead slides in from the window's end, the app still in view
+// beside it. Both appear at once when motion is reduced.
 
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
@@ -12,6 +14,8 @@ export interface DialogOptions {
   readonly label: string;
   /** An alert dialog asks to confirm something that cannot be undone. */
   readonly alert?: boolean;
+  /** A panel along the window's end, for settings to try while the app shows. */
+  readonly sheet?: boolean;
   readonly className?: string;
   /** Called on Escape and on a click outside; the owner unmounts the dialog. */
   close(): void;
@@ -26,9 +30,10 @@ export function Dialog({ options, children }: { options: DialogOptions; children
   close.current = options.close;
   useInitialFocus(ref);
   useDialogKeys(ref, close);
-  const className = ['dialog', options.className ?? ''].join(' ').trim();
+  const variant = options.sheet ? 'dialog dialog--sheet' : 'dialog';
+  const className = [variant, options.className ?? ''].join(' ').trim();
   return (
-    <div className="overlay">
+    <div className={options.sheet ? 'overlay overlay--sheet' : 'overlay'}>
       <dialog
         ref={ref}
         open

@@ -140,7 +140,10 @@ describe('a server without a record', () => {
     const settings = await settingsWith('Ana');
     await setCustom(settings, ORIGIN, 'picture', true);
     await setCustom(settings, 'https://kept.example', 'picture', true);
+    const layout = { membersHidden: [ORIGIN, 'https://kept.example'] };
+    await settings.change({ layout });
     await forgetServers(settings, [ORIGIN]);
     expect(Object.keys(settings.get().profile.servers)).toEqual(['https://kept.example']);
+    expect(settings.get().layout.membersHidden).toEqual(['https://kept.example']);
   });
 });

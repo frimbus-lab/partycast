@@ -80,8 +80,10 @@ function windowOptions(chrome: WindowChrome): BrowserWindowConstructorOptions {
   return {
     width: 1280,
     height: 800,
-    minWidth: 800,
-    minHeight: 560,
+    // The rail, the channels and a conversation that still reads well; narrower windows
+    // move the member list over the conversation (renderer/shell/members-panel.ts).
+    minWidth: 900,
+    minHeight: 600,
     show: false,
     title: 'PartyCast',
     ...frameOptions(process.platform, chrome),
