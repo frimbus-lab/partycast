@@ -1894,6 +1894,7 @@
             ],
             "format": "int32",
             "description": "Seconds from now. Absent: never expires.",
+            "maximum": 2147483647,
             "minimum": 1
           },
           "maxUses": {
@@ -1903,6 +1904,7 @@
             ],
             "format": "int32",
             "description": "Absent: any number of uses.",
+            "maximum": 2147483647,
             "minimum": 1
           },
           "role": {
