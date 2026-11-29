@@ -82,7 +82,8 @@ test('a taken nickname, a kick, and a ban lifted again', async () => {
           .getByRole('region', { name: 'Kick Caio?' })
           .getByRole('button', { name: 'Kick' })
           .click();
-        await expect(settings.getByText('Caio')).toBeHidden();
+        // The question goes with Caio's row once the server has removed them.
+        await expect(settings.getByRole('region', { name: 'Kick Caio?' })).toBeHidden();
         await expect(members(owner)).not.toContainText('Caio');
         await expect(friend.getByText(/A moderator removed you from this server/)).toBeVisible();
         await expect(friend.getByRole('button', { name: 'Forget this server' })).toBeVisible();
