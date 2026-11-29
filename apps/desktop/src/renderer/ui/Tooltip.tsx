@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { type Box, placeTooltip, type Side } from './tooltip-place';
+import { type Box, type Placement, placeTooltip, type Side } from './tooltip-place';
 
 export type { Side };
 
@@ -115,7 +115,7 @@ interface BubbleProps {
 /** The tooltip itself, over everything, beside its control and inside the window. */
 function Bubble({ tooltip, anchor, hide }: BubbleProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ top: number; left: number; side: Side }>();
+  const [place, setPlace] = useState<Placement>();
   useLayoutEffect(() => {
     const control = anchor.current?.firstElementChild?.getBoundingClientRect();
     const own = ref.current?.getBoundingClientRect();

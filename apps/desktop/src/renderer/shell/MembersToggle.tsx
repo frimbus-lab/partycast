@@ -15,16 +15,16 @@ export function MembersToggle() {
   }
   const shown = panel.view !== 'hidden';
   const label = t(shown ? 'shell.hideMembers' : 'shell.showMembers');
-  const keys = `${isMac(navigator.platform) ? '⌘' : 'Ctrl'}+U`;
+  const mac = isMac(navigator.platform);
   return (
-    <Tooltip content={`${label} (${keys})`} side="bottom">
+    <Tooltip content={`${label} (${mac ? '⌘' : 'Ctrl'}+U)`} side="bottom">
       <button
         type="button"
         className="icon-button icon-button--small"
         aria-label={t('shell.members')}
         aria-pressed={shown}
         aria-controls={shown ? 'members' : undefined}
-        aria-keyshortcuts={isMac(navigator.platform) ? 'Meta+U' : 'Control+U'}
+        aria-keyshortcuts={mac ? 'Meta+U' : 'Control+U'}
         onClick={panel.toggle}
       >
         <MembersIcon />
