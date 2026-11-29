@@ -19,6 +19,7 @@ function setup() {
       watch = next;
     },
     sharing: () => sharing,
+    reconnecting: () => false,
   });
   videos.events.shares(['2', '3']);
   videos.events.cameras(['4']);
