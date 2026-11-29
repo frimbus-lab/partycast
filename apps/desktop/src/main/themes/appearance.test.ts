@@ -26,8 +26,24 @@ describe('an accent over a theme', () => {
         ACCENT_ROLES.test(problem.foreground),
       );
       expect(problems).toEqual([]);
+      const onSoft = contrastProblems(colors).filter(
+        (problem) => problem.background === 'accent.soft',
+      );
+      expect(onSoft).toEqual([]);
     },
   );
+
+  it('tints the soft accent with it, or keeps the theme’s where the tint would not read', () => {
+    const classic = BUILT_IN_THEMES.find((theme) => theme.id === 'partycast-classic');
+    const tinted = classic && withAccent(classic.colors, '#22aa55');
+    expect(tinted?.accent.soft).not.toBe(classic?.colors.accent.soft);
+    const white = {
+      ...classic?.colors,
+      background: { ...classic?.colors.background, raised: '#ffffff' },
+    };
+    const kept = classic && withAccent(white as typeof classic.colors, '#ffffff');
+    expect(kept?.accent.soft).toBe(classic?.colors.accent.soft);
+  });
 });
 
 describe('the theme shown', () => {
@@ -46,11 +62,11 @@ describe('the theme shown', () => {
     expect(chosenTheme(BUILT_IN_THEMES, system, false)?.name).toBe('One Light');
   });
 
-  it('falls back to PartyCast’s theme of the scheme when the chosen one is gone', () => {
+  it('falls back to the default theme of the scheme when the chosen one is gone', () => {
     const gone = { ...system, lightTheme: 'removed' };
     expect(chosenTheme(BUILT_IN_THEMES, gone, false)?.id).toBe('partycast-light');
     expect(chosenTheme(BUILT_IN_THEMES, { ...nord, theme: 'removed' }, true)?.id).toBe(
-      'partycast-dark',
+      'partycast-classic',
     );
     expect(chosenTheme([], nord, true)).toBeUndefined();
   });

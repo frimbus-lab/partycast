@@ -2,8 +2,8 @@
 // accent, fonts and density. Pure, so the main process (for the window's first colours)
 // and the renderer (for everything) agree.
 
-import type { AppearanceSettings } from '../settings';
-import { type Hex, onColor, withContrast } from './color';
+import { type AppearanceSettings, DEFAULT_APPEARANCE } from '../settings';
+import { contrast, type Hex, mix, onColor, withContrast } from './color';
 import { AA_NON_TEXT, AA_TEXT } from './contrast';
 import type { Scheme, Theme } from './theme';
 import type { ThemeColors } from './tokens';
@@ -16,6 +16,11 @@ export function chosenThemeId(appearance: AppearanceSettings, systemDark: boolea
   return systemDark ? appearance.darkTheme : appearance.lightTheme;
 }
 
+/** The theme new installs show for `scheme`: PartyCast Classic, or PartyCast Light. */
+export function defaultThemeId(scheme: Scheme): string {
+  return scheme === 'dark' ? DEFAULT_APPEARANCE.darkTheme : DEFAULT_APPEARANCE.lightTheme;
+}
+
 /** The theme to show: the chosen one, else the default of the scheme it was meant for. */
 export function chosenTheme(
   themes: readonly Theme[],
@@ -26,7 +31,7 @@ export function chosenTheme(
   const scheme: Scheme = appearance.followSystem && !systemDark ? 'light' : 'dark';
   return (
     themes.find((theme) => theme.id === id) ??
-    themes.find((theme) => theme.id === `partycast-${scheme}`)
+    themes.find((theme) => theme.id === defaultThemeId(scheme))
   );
 }
 
@@ -45,14 +50,32 @@ function readableOn(color: Hex, backgrounds: readonly Hex[], ratio: number): Hex
   return result;
 }
 
+/** How much of the accent tints the soft accent behind chosen rows. */
+const SOFT_TINT = 0.18;
+
 /**
- * `colors` with `accent` as the accent: its fill as given, and the accent text, the
- * indicator and the text on each derived to keep the theme's contrast.
+ * The soft accent for `accent`: the raised background with a little of it, as long as
+ * the text, errors and focus ring shown on it stay readable; else the theme's own.
+ */
+function softAccent(colors: ThemeColors, accent: Hex): Hex {
+  const soft = mix(colors.background.raised as Hex, accent, SOFT_TINT);
+  const shown = [colors.text.normal, colors.text.muted, colors.status.danger] as Hex[];
+  const readable =
+    shown.every((color) => contrast(color, soft) >= AA_TEXT) &&
+    contrast(colors.accent.focus as Hex, soft) >= AA_NON_TEXT;
+  return readable ? soft : (colors.accent.soft as Hex);
+}
+
+/**
+ * `colors` with `accent` as the accent: its fill as given, the soft accent tinted by it,
+ * and the accent text, the indicator and the text on each derived to keep the theme's
+ * contrast, on the soft accent too.
  */
 export function withAccent(colors: ThemeColors, accent: Hex): ThemeColors {
   const { background, mention } = colors;
-  const backgrounds = TEXT_BACKGROUNDS.map((key) => background[key] as Hex);
-  const below = INDICATOR_BACKGROUNDS.map((key) => background[key] as Hex);
+  const soft = softAccent(colors, accent);
+  const backgrounds = [...TEXT_BACKGROUNDS.map((key) => background[key] as Hex), soft];
+  const below = [...INDICATOR_BACKGROUNDS.map((key) => background[key] as Hex), soft];
   const text = readableOn(
     accent,
     [...backgrounds, mention.surface as Hex, mention.message as Hex],
@@ -62,7 +85,7 @@ export function withAccent(colors: ThemeColors, accent: Hex): ThemeColors {
   return {
     ...colors,
     text: { ...colors.text, accent: text, onAccent: onColor(accent) },
-    accent: { ...colors.accent, fill: accent, indicator, onIndicator: onColor(indicator) },
+    accent: { ...colors.accent, fill: accent, indicator, onIndicator: onColor(indicator), soft },
     pill: { background: accent, text: onColor(accent) },
   };
 }

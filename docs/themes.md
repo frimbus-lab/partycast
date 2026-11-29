@@ -228,7 +228,9 @@ size from 90% to 125%, density, and whether to reduce motion. When they pick an 
 the app derives the accent text, the indicator and the text on each so that they keep
 AA. Settings > Appearance imports a theme file and exports the theme as it looks,
 tweaks included. A theme with the id of a built-in theme cannot be imported; change
-its `id`.
+its `id`. If the theme someone chose is gone, such as an imported theme they
+removed, the app shows the default theme of its scheme instead: PartyCast Classic for
+dark, PartyCast Light for light.
 
 ## Built-in themes
 

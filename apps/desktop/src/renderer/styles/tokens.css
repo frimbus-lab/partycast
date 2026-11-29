@@ -3,7 +3,7 @@
  * icon sizes. Colours, the
  * UI and code fonts, text sizes and radii come from the active theme (ADR 0011), set as
  * custom properties on the root by appearance/useAppearance.ts from the validated theme;
- * the default, PartyCast Dark, is themes/partycast-dark.json. Every built-in theme meets
+ * the default, PartyCast Classic, is themes/partycast-classic.json. Every built-in theme meets
  * WCAG AA, which main/themes/themes.test.ts checks.
  */
 

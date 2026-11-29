@@ -64,7 +64,8 @@ const TEXT_RULES: readonly ContrastRule[] = [
     BACKGROUNDS,
     AA_TEXT,
   ),
-  ...on(['text.normal', 'text.muted'], ['accent.soft'], AA_TEXT),
+  // The soft accent is behind chosen rows and hovered menu items, which show these too.
+  ...on(['text.normal', 'text.muted', 'text.accent', 'status.danger'], ['accent.soft'], AA_TEXT),
   rule('text.onAccent', 'accent.fill', AA_TEXT),
   rule('accent.onIndicator', 'accent.indicator', AA_TEXT),
   rule('text.normal', 'status.dangerSurface', AA_TEXT),
@@ -83,7 +84,7 @@ const NON_TEXT_RULES: readonly ContrastRule[] = [
   ...on(['field.border'], PANELS, AA_NON_TEXT),
   ...on(
     ['accent.indicator'],
-    ['background.app', 'background.rail', 'background.sidebar', 'background.main'],
+    ['background.app', 'background.rail', 'background.sidebar', 'background.main', 'accent.soft'],
     AA_NON_TEXT,
   ),
   rule('field.border', 'mention.message', AA_NON_TEXT),
