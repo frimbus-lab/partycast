@@ -185,10 +185,15 @@ async fn create_invitation(
     ))
 }
 
+/// The most uses, or seconds, an invitation may be given: the `int32` range the API
+/// documents, which clients may hold in a signed 32-bit integer.
+const MAX_INVITATION_LIMIT: u32 = 2_147_483_647;
+
 fn new_invitation(request: &CreateInvitation, now: i64) -> Result<NewInvitation, ApiError> {
-    if request.max_uses == Some(0) || request.expires_in == Some(0) {
+    let fits = |limit: Option<u32>| limit.is_none_or(|n| (1..=MAX_INVITATION_LIMIT).contains(&n));
+    if !fits(request.max_uses) || !fits(request.expires_in) {
         return Err(ApiError::bad_request(
-            "maxUses and expiresIn must be positive",
+            "maxUses and expiresIn must be between 1 and 2147483647",
         ));
     }
     Ok(NewInvitation {

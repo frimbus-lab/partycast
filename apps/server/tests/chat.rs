@@ -62,6 +62,30 @@ async fn role_changes_stay_below_the_actor() {
 }
 
 #[tokio::test]
+async fn invitations_limits_stay_within_the_documented_range() {
+    let server = Server::new();
+    let admin = server.member(Role::Admin, 1, "Ana").await;
+    let largest = 2_147_483_647_u32;
+    for (field, value) in [
+        ("maxUses", 0),
+        ("expiresIn", 0),
+        ("maxUses", largest + 1),
+        ("expiresIn", largest + 1),
+    ] {
+        let body = json!({ "role": "member", field: value });
+        let refused = server.act(&admin, Method::POST, "/invitations", body).await;
+        assert_eq!(
+            error(refused),
+            expected(StatusCode::BAD_REQUEST, "bad_request"),
+            "{field}"
+        );
+    }
+    let body = json!({ "role": "member", "maxUses": largest, "expiresIn": largest });
+    let (status, _) = server.act(&admin, Method::POST, "/invitations", body).await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[tokio::test]
 async fn admins_list_and_revoke_invitations() {
     let server = Server::new();
     let admin = server.member(Role::Admin, 1, "Ana").await;

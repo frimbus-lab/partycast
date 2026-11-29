@@ -24,12 +24,12 @@ pub struct CreateInvitation {
     /// Absent: any number of uses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1, maximum = 2_147_483_647))]
     pub max_uses: Option<u32>,
     /// Seconds from now. Absent: never expires.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1, maximum = 2_147_483_647))]
     pub expires_in: Option<u32>,
 }
 
