@@ -35,11 +35,18 @@ async function call<T>(
   return (text === '' ? null : JSON.parse(text)) as T;
 }
 
-/** Joins the server of `invitation` (a web invitation link) as a new member. */
-export async function joinAsMember(invitation: string, nickname: string): Promise<RestMember> {
+/**
+ * Joins the server of `invitation` (a web invitation link) as a new member, with a new
+ * key, or the key of `seed` to come back as the same device.
+ */
+export async function joinAsMember(
+  invitation: string,
+  nickname: string,
+  seed: Uint8Array = randomBytes(32),
+): Promise<RestMember> {
   const link = new URL(invitation);
   const { origin } = link;
-  const { token, member } = await signIn(link, nickname);
+  const { token, member } = await signIn(link, nickname, seed);
   return {
     member,
     send: (channelId, message) =>
@@ -62,9 +69,9 @@ export async function joinAsMember(invitation: string, nickname: string): Promis
 }
 
 /** The challenge and session exchange of joining §2, joining with the link's invitation. */
-async function signIn(link: URL, nickname: string) {
+async function signIn(link: URL, nickname: string, seed: Uint8Array) {
   const { origin } = link;
-  const key = signingKeyFromSeed(randomBytes(32));
+  const key = signingKeyFromSeed(seed);
   const clientNonce = randomBytes(32).toString('base64url');
   const { serverNonce, issuedAt } = await call<{ serverNonce: string; issuedAt: number }>(
     `${origin}/api/v1/auth/challenge`,

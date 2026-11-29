@@ -1,5 +1,5 @@
 // The test community's administration data, fixed for the visual scenarios: two usable
-// invitations, the link a new one gets, and a short audit log. Hand-written for the same
+// invitations, the link a new one gets, a ban and a short audit log. Hand-written for the same
 // reason as the rest of the community: baselines need values that never change.
 
 import type { ServerResponse } from 'node:http';
@@ -23,7 +23,14 @@ const invitations = [
   { id: 1, role: 'moderator', uses: 1, createdAt: NOON - 24 * HOUR },
 ];
 
+/** Someone banned by Ana three hours before noon. */
+const bans = [
+  { id: 1, memberId: 6, nickname: 'Fabi', role: 'member', bannedBy: 1, bannedAt: NOON - 3 * HOUR },
+];
+
 const audit = [
+  { id: 8, at: NOON + 4 * HOUR, actorId: 1, action: 'memberBanned', targetId: 6, detail: 'Fabi' },
+  { id: 7, at: NOON + 3 * HOUR, actorId: 4, action: 'memberKicked', targetId: 7, detail: 'Gil' },
   {
     id: 6,
     at: NOON + 2 * HOUR,
@@ -58,5 +65,6 @@ export function adminRoutes(link: () => string): Record<string, Route> {
       }
     },
     '/api/v1/audit-log': (_url, _request, response) => reply(response, 200, audit),
+    '/api/v1/bans': (_url, _request, response) => reply(response, 200, bans),
   };
 }
