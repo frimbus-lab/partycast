@@ -84,7 +84,7 @@ for (const scenario of scenarios) {
         await messageActions(page, ui, shot);
         await composing(page, ui, shot);
         await keyboard(page, ui, shot);
-        await deletion(page, shot);
+        await deletion(page, ui, shot);
       },
       RENDERING,
     );
@@ -161,10 +161,15 @@ async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-/** A message deleted while shown leaves a placeholder, and the reply to it says so. */
-async function deletion(page: Page, shot: Shot): Promise<void> {
+/**
+ * Messages deleted while shown: one in view leaves a placeholder, and one scrolled out of
+ * view leaves the reply to it saying so.
+ */
+async function deletion(page: Page, ui: Labels, shot: Shot): Promise<void> {
+  await page.getByRole('textbox', { name: ui.composer }).focus();
   server.push({ type: 'messageDeleted', channelId: 1, messageId: 33 });
-  await expect(page.locator('[data-key="deleted-33"]')).toBeVisible();
+  server.push({ type: 'messageDeleted', channelId: 1, messageId: 38 });
+  await expect(page.locator('[data-key="deleted-38"]')).toBeVisible();
   await listAtRest(page);
   await shot('message-deleted');
 }
