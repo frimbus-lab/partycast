@@ -28,9 +28,10 @@ session() { "${client}" --print-token "$("${server}" invite create --role "$1")"
 PARTYCAST_TOKEN="$(session owner)"
 PARTYCAST_MEMBER_TOKEN="$(session member)"
 PARTYCAST_SIGN_OUT_TOKEN="$(session member)"
-export PARTYCAST_TOKEN PARTYCAST_MEMBER_TOKEN PARTYCAST_SIGN_OUT_TOKEN
 # Members 4 to 8, whom kicking and banning act on (scripts/schemathesis.toml).
 for _ in 4 5 6 7 8; do session member >/dev/null; done
+# Exported only now: the server's command line refuses unknown PARTYCAST_* variables.
+export PARTYCAST_TOKEN PARTYCAST_MEMBER_TOKEN PARTYCAST_SIGN_OUT_TOKEN
 # Ephemeral tokens for a throwaway server, but keep them out of CI logs anyway.
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   for token in "${PARTYCAST_TOKEN}" "${PARTYCAST_MEMBER_TOKEN}" "${PARTYCAST_SIGN_OUT_TOKEN}"; do

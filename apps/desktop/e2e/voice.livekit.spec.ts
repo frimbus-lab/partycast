@@ -66,7 +66,7 @@ test('joins a voice channel, speaks, mutes, is measured and leaves', async () =>
   await withApp(
     profile,
     async (page) => {
-      await page.getByLabel('Your nickname').fill('Ana');
+      await page.getByLabel('Your nickname').fill('Lia');
       await page.getByRole('button', { name: 'Join server' }).click();
       await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
       await joinLounge(page);
@@ -94,7 +94,7 @@ async function joinLounge(page: Page): Promise<void> {
     });
     await expect(voicePanel(page)).toContainText(`Lounge · ${NAME}`);
     await expect(inLounge(page)).toHaveCount(1, { timeout: VOICE_TIMEOUT });
-    await expect(inLounge(page)).toContainText('Ana');
+    await expect(inLounge(page)).toContainText('Lia');
   });
 }
 

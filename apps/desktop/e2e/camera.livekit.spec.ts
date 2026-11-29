@@ -93,8 +93,8 @@ test('turns a camera on only when asked, which another member watches', async ()
   // Installed before Ana joins: no camera may open on the way into voice either.
   await inStudio(
     anaProfile,
-    'Ana',
-    (ana) => inStudio(brunoProfile, 'Bruno', (bruno) => steps(ana, bruno)),
+    'Cora',
+    (ana) => inStudio(brunoProfile, 'Davi', (bruno) => steps(ana, bruno)),
     recordCameras,
   );
 });
@@ -109,7 +109,7 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     expect(await cameraStates(ana)).toEqual(['live']);
   });
   await test.step('the server marks her camera on, and Bruno watches it', async () => {
-    await expect(member(bruno, 'Ana').getByTitle('Camera on')).toBeVisible({
+    await expect(member(bruno, 'Cora').getByTitle('Camera on')).toBeVisible({
       timeout: MEDIA_TIMEOUT,
     });
     await bruno.getByRole('button', { name: 'Watch Ana’s camera' }).click();
@@ -130,7 +130,7 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     await expect.poll(() => liveCameras(ana)).toBe(0);
     await expect(ana.getByRole('banner').filter({ hasText: /camera/i })).toHaveCount(0);
     await expect(stage(bruno)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
-    await expect(member(bruno, 'Ana').getByTitle('Camera on')).toHaveCount(0, {
+    await expect(member(bruno, 'Cora').getByTitle('Camera on')).toHaveCount(0, {
       timeout: MEDIA_TIMEOUT,
     });
   });
@@ -139,6 +139,6 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     await expect.poll(() => liveCameras(ana)).toBe(1);
     await voicePanel(ana).getByRole('button', { name: 'Leave voice' }).click();
     await expect.poll(() => liveCameras(ana)).toBe(0);
-    await expect(member(bruno, 'Ana')).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
+    await expect(member(bruno, 'Cora')).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
   });
 }
