@@ -2,6 +2,8 @@
 //! moderators who approve, and the realtime stream a new member gets, which
 //! starts over when what they may see changes.
 
+use std::net::SocketAddr;
+
 use axum::http::{Method, StatusCode};
 use partycast_protocol::{Role, close};
 use serde_json::{Value, json};
@@ -63,6 +65,9 @@ async fn moderators_approve_new_members_but_members_cannot() {
         (status, &approved["role"]),
         (StatusCode::OK, &json!("member"))
     );
+    // A second moderator approving at the same time succeeds and changes nothing.
+    let (status, again) = approve(&server, &moderator, &newcomer).await;
+    assert_eq!((status, again), (StatusCode::OK, approved));
     let (_, channels) = server
         .act(&newcomer, Method::GET, "/channels", Value::Null)
         .await;
@@ -129,4 +134,40 @@ async fn a_new_welcome_channel_restarts_new_members_streams_only() {
     assert_eq!(next_event(&mut admin_socket).await["type"], "serverUpdated");
     // The admin's stream goes on: the newcomer going offline is its next frame.
     assert_eq!(next(&mut admin_socket).await["type"], "presence");
+}
+
+/// A connection opened while its member is approved either starts as a
+/// member or is closed by the approval; it never stays a new member's stream
+/// for a member.
+#[tokio::test]
+async fn a_connection_opening_during_approval_never_keeps_the_old_access() {
+    for _ in 0..10 {
+        let server = Server::new();
+        let address = listen(&server).await;
+        let moderator = server.new_member().role(Role::Moderator).create().await;
+        let newcomer = server.new_member().role(Role::NewMember).create().await;
+        let opening = tokio::spawn(open_as(address, newcomer.token.clone()));
+        let (status, _) = approve(&server, &moderator, &newcomer).await;
+        assert_eq!(status, StatusCode::OK);
+        let (role, code) = opening.await.unwrap();
+        let closed = code == Some(CloseCode::from(close::ACCESS_CHANGED));
+        assert!(role == "member" || closed, "{role} stayed open: {code:?}");
+    }
+}
+
+/// Connects with `token`, and returns the role `ready` gives and, for a new
+/// member, the close code their stream then ends with.
+async fn open_as(address: SocketAddr, token: String) -> (Value, Option<CloseCode>) {
+    let client = Client {
+        id: 0,
+        token,
+        nickname: String::new(),
+    };
+    let (mut socket, ready) = connect(address, &client, Value::Null).await;
+    let role = ready["member"]["role"].clone();
+    if role != "newMember" {
+        return (role, None);
+    }
+    while next_event(&mut socket).await["type"] != "memberUpdated" {}
+    (role, close_code(&mut socket).await)
 }

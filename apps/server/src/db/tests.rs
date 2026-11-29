@@ -289,6 +289,30 @@ fn a_deleted_members_id_is_never_handed_out_again() {
     assert_eq!(id, 4);
 }
 
+/// An id freed under migration 7 stays used after later migrations: none
+/// rebuilds `members` and resets its AUTOINCREMENT counter.
+#[test]
+fn ids_freed_before_a_later_migration_are_not_handed_out_again() {
+    let dir = tempfile::tempdir().unwrap();
+    old_database(
+        dir.path(),
+        7,
+        "INSERT INTO members (nickname, role, joined_at) VALUES ('A', 'owner', 1), ('B', 'member', 2);
+         DELETE FROM members WHERE id = 2;",
+    );
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let id: i64 = connection
+        .query_row(
+            "INSERT INTO members (nickname, role, joined_at) VALUES ('C', 'member', 3) \
+             RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(id, 3);
+}
+
 #[test]
 fn upgrading_gives_a_0_1_0_community_a_welcome_channel_at_the_top() {
     let dir = tempfile::tempdir().unwrap();

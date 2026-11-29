@@ -99,6 +99,9 @@ fn change_role(
     let transaction = connection.transaction()?;
     let actor = current_role(&transaction, actor_id)?;
     let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
+    if permissions::is_repeat_approval(actor, member.role, role) {
+        return Ok((member, Vec::new()));
+    }
     if !permissions::can_change_role(actor, member.role, role) {
         return Err(ApiError::forbidden());
     }

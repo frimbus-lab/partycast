@@ -99,6 +99,15 @@ pub const fn can_approve(actor: Role, current: Role, new: Role) -> bool {
         && matches!(new, Role::Member)
 }
 
+/// Whether `actor` approving a member of role `current` is a repeat: they are
+/// already a member, as when two moderators approve them at once. The
+/// approval succeeds and changes nothing.
+pub const fn is_repeat_approval(actor: Role, current: Role, new: Role) -> bool {
+    allows(actor, Permission::RemoveMembers)
+        && matches!(current, Role::Member)
+        && matches!(new, Role::Member)
+}
+
 /// Whether a member of `role` sees channel `channel_id`, when `welcome` is the
 /// welcome channel: everyone but new members sees every channel, and new
 /// members see only the welcome channel.
@@ -162,6 +171,14 @@ mod tests {
         assert!(!allows(Role::NewMember, Permission::CreateInvitations));
         assert!(!allows(Role::NewMember, Permission::Speak));
         assert!(can_remove(Role::Moderator, Role::NewMember));
+    }
+
+    #[test]
+    fn approving_a_member_again_is_a_repeat_for_moderators_only() {
+        use Role::{Admin, Member, Moderator};
+        assert!(is_repeat_approval(Moderator, Member, Member));
+        assert!(!is_repeat_approval(Member, Member, Member));
+        assert!(!is_repeat_approval(Moderator, Admin, Member));
     }
 
     #[test]

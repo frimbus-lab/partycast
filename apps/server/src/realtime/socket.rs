@@ -73,17 +73,14 @@ async fn upgrade(
 }
 
 async fn run(state: AppState, mut socket: WebSocket) {
-    let (member, token, cursor) = match hello(&state, &mut socket).await {
+    let SignedIn {
+        member,
+        access,
+        token,
+        subscription,
+    } = match hello(&state, &mut socket).await {
         Ok(signed_in) => signed_in,
         Err(end) => return finish(socket, end).await,
-    };
-    let access = Access::open(&state, &member).await;
-    let Some(subscription) = state
-        .hub
-        .connect(member.id, cursor.as_ref(), access.new_member)
-    else {
-        let end = Some((close::TOO_MANY_CONNECTIONS, "too many connections"));
-        return finish(socket, end).await;
     };
     let online = Online {
         hub: Arc::clone(&state.hub),
@@ -110,11 +107,8 @@ impl Drop for Online {
     }
 }
 
-/// Waits for `hello` and checks its session token.
-async fn hello(
-    state: &AppState,
-    socket: &mut WebSocket,
-) -> Result<(Member, String, Option<Cursor>), End> {
+/// Waits for `hello`, then signs the connection in.
+async fn hello(state: &AppState, socket: &mut WebSocket) -> Result<SignedIn, End> {
     let protocol = Some((close::PROTOCOL, "expected hello"));
     let Ok(Some(Ok(WsMessage::Text(text)))) = timeout(HELLO_TIMEOUT, socket.recv()).await else {
         return Err(protocol);
@@ -122,9 +116,44 @@ async fn hello(
     let Ok(ClientFrame::Hello { token, resume }) = serde_json::from_str(&text) else {
         return Err(protocol);
     };
-    match authenticate(state, &token).await {
-        Some(member) => Ok((member, token, resume)),
-        None => Err(Some((close::UNAUTHORIZED, "invalid session"))),
+    sign_in(state, token, resume).await
+}
+
+/// A connection's member, what they may see, their session token and their
+/// subscription.
+struct SignedIn {
+    member: Member,
+    access: Access,
+    token: String,
+    subscription: Subscription,
+}
+
+/// Checks the session token, reads what the member may see and subscribes,
+/// all while holding the database, as changes do when they publish. A member
+/// removed, approved or demoted meanwhile is therefore either refused or
+/// seen as they now are, or sent the change on this connection.
+async fn sign_in(state: &AppState, token: String, cursor: Option<Cursor>) -> Result<SignedIn, End> {
+    let hub = Arc::clone(&state.hub);
+    let signed_in = state
+        .db
+        .call(move |connection| {
+            let Some(member) = sessions::authenticate(connection, &token, unix_time())? else {
+                return Ok(None);
+            };
+            let access = Access::read(connection, &member)?;
+            let subscription = hub.connect(member.id, cursor.as_ref(), access.new_member);
+            Ok::<_, anyhow::Error>(Some(subscription.map(|subscription| SignedIn {
+                member,
+                access,
+                token,
+                subscription,
+            })))
+        })
+        .await;
+    match signed_in {
+        Ok(Some(Some(signed_in))) => Ok(signed_in),
+        Ok(Some(None)) => Err(Some((close::TOO_MANY_CONNECTIONS, "too many connections"))),
+        Ok(None) | Err(_) => Err(Some((close::UNAUTHORIZED, "invalid session"))),
     }
 }
 
@@ -200,8 +229,10 @@ async fn greet(
         voice,
     };
     send(socket, &ready).await?;
-    for event in replay.iter().filter(|event| access.sees(event)) {
-        send(socket, &event.frame).await?;
+    // A replayed removal or change of access closes the connection, as a
+    // live one would.
+    for event in replay {
+        forward(socket, access, Ok(event)).await?;
     }
     Ok(receiver)
 }

@@ -6,9 +6,9 @@
 //! what it shows.
 
 use partycast_protocol::{Member, Role, ServerFrame, close};
+use rusqlite::Connection;
 
 use super::hub::Event;
-use crate::http::AppState;
 use crate::server_profile;
 
 /// Who is on a connection, and what they may see, as when it opened.
@@ -20,14 +20,15 @@ pub struct Access {
 }
 
 impl Access {
-    /// The access of a connection `member` opens now.
-    pub async fn open(state: &AppState, member: &Member) -> Self {
-        let welcome = state
-            .db
-            .call(|connection| Ok::<_, anyhow::Error>(server_profile::welcome_channel(connection)?))
-            .await
-            .unwrap_or_default();
-        Self::new(member.id, member.role, welcome)
+    /// The access of a connection `member` opens now. Read while holding the
+    /// database, with the connection subscribing before it is let go, so no
+    /// change to what they see falls between the read and the subscription.
+    ///
+    /// # Errors
+    /// Fails on a database error.
+    pub fn read(connection: &Connection, member: &Member) -> rusqlite::Result<Self> {
+        let welcome = server_profile::welcome_channel(connection)?;
+        Ok(Self::new(member.id, member.role, welcome))
     }
 
     pub fn new(member_id: u64, role: Role, welcome: Option<u64>) -> Self {
