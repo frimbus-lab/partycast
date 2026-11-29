@@ -3,11 +3,13 @@
 // is the store's, so an approval by anyone moves the person down at once.
 
 import type { Member } from '@partycast/protocol';
+import { UserCheck } from 'lucide-react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { Avatar } from '../shell/Avatar';
 import { presenceOf } from '../store/server-state';
+import { Icon } from '../ui/Icon';
 import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { MemberRemoval } from './MemberRemoval';
@@ -63,6 +65,7 @@ function NewMemberRow({ server, member }: { server: AdminServer; member: Member 
             disabled={request.pending}
             onClick={approve}
           >
+            <Icon icon={UserCheck} size="sm" />
             {t('admin.members.approve')}
           </button>
         ) : null}

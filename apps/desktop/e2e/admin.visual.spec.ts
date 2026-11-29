@@ -134,7 +134,7 @@ async function invite(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.serverMenu }).click();
   await page.getByRole('menuitem', { name: ui.invite }).click();
   // The choices, with Needs approval on (ADR 0023).
-  await expect(page.getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('switch')).toBeChecked();
   await shot('invite-form');
   await page.getByRole('button', { name: ui.createLink }).click();
   await expect(page.getByLabel(ui.link)).toHaveValue(/\/i\/watchparty#pc1-/);

@@ -3,7 +3,7 @@
 // both until they go back to chat.
 
 import type { Channel } from '@partycast/protocol';
-import { MessageSquareText } from 'lucide-react';
+import { Hourglass, MessageSquareText } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { AdminDialogs, useAdministration } from '../admin/AdminDialogs';
@@ -222,7 +222,13 @@ function MainArea(props: { connection: ServerConnection; state: ServerState; cha
     return (
       <main id="content" className="main main--empty connection-anchor" tabIndex={-1}>
         <ConnectionBanner connection={connection} />
-        <EmptyState icon={MessageSquareText} title={t('shell.noChannelPlaceholder')} />
+        {state.me?.role === 'newMember' ? (
+          <EmptyState icon={Hourglass} title={t('shell.waitingTitle')}>
+            {t('shell.waitingForApproval')}
+          </EmptyState>
+        ) : (
+          <EmptyState icon={MessageSquareText} title={t('shell.noChannelPlaceholder')} />
+        )}
       </main>
     );
   }

@@ -44,7 +44,7 @@ describe('invitations that need approval', () => {
   it('need approval by default, and a moderator may turn it off', async () => {
     const { api } = await as({ ...ME, role: 'moderator' });
     const dialog = openInvite();
-    const approval = within(dialog).getByRole('checkbox', { name: 'Needs approval' });
+    const approval = within(dialog).getByRole('switch', { name: 'Needs approval' });
     expect((approval as HTMLInputElement).checked).toBe(true);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create link' }));
     await settle();
@@ -54,7 +54,7 @@ describe('invitations that need approval', () => {
       expect.objectContaining({ role: 'newMember' }),
     ]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create another link' }));
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Needs approval' }));
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Needs approval' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create link' }));
     await settle();
     expect(posted(api.requests).at(-1)).toEqual([
@@ -66,7 +66,7 @@ describe('invitations that need approval', () => {
 
   it('always need approval when a member invites', async () => {
     await as({ ...ME, role: 'member' });
-    const approval = within(openInvite()).getByRole('checkbox', { name: 'Needs approval' });
+    const approval = within(openInvite()).getByRole('switch', { name: 'Needs approval' });
     expect([
       (approval as HTMLInputElement).checked,
       (approval as HTMLInputElement).disabled,
@@ -75,7 +75,7 @@ describe('invitations that need approval', () => {
 
   it('are not offered by a server without approval', async () => {
     await connectChat({ answer: settingsApi({ invitations: [], audit: [] }) });
-    expect(within(openInvite()).queryByRole('checkbox', { name: 'Needs approval' })).toBeNull();
+    expect(within(openInvite()).queryByRole('switch', { name: 'Needs approval' })).toBeNull();
   });
 });
 
@@ -106,6 +106,14 @@ describe('approving new members', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Server options' }));
     expect(screen.getByRole('menuitem', { name: 'Leave server' })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: 'Invite people' })).toBeNull();
+  });
+});
+
+describe('a new member without a welcome channel', () => {
+  it('waits for approval on a friendly screen', async () => {
+    await connectChat({ me: NEWCOMER, members: [NEWCOMER, ...MEMBERS], channels: [] });
+    expect(screen.getByText('Waiting for approval')).toBeDefined();
+    expect(screen.getByText(/and then you will see every channel/)).toBeDefined();
   });
 });
 

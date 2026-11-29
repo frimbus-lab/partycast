@@ -6,6 +6,7 @@ import { type ChangeEvent, useId } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Select } from '../ui/controls';
 import { setWelcomeChannel } from './api';
 import { FailureNote } from './Feedback';
 import type { TabProps } from './server';
@@ -32,9 +33,8 @@ export function WelcomeChannelField({ server }: TabProps) {
       <label className="field-label" htmlFor={id}>
         {t('admin.settings.welcome')}
       </label>
-      <select
+      <Select
         id={id}
-        className="select"
         value={value === undefined ? '' : String(value)}
         disabled={request.pending}
         aria-describedby={`${id}-hint`}
@@ -46,7 +46,7 @@ export function WelcomeChannelField({ server }: TabProps) {
             #{channel.name}
           </option>
         ))}
-      </select>
+      </Select>
       <p id={`${id}-hint`} className="field-hint">
         {t('admin.settings.welcomeHint')}
       </p>

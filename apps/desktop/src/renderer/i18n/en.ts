@@ -121,6 +121,7 @@ export const en = {
     newMember:
       'You joined as a new member: you see only this channel until a moderator approves you.',
     newMemberWaiting: 'You joined as a new member. A moderator will approve you soon.',
+    waitingTitle: 'Waiting for approval',
     waitingForApproval:
       'Welcome! A moderator will approve you soon, and then you will see every channel.',
     waiting: {

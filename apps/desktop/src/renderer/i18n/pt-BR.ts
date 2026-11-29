@@ -122,6 +122,7 @@ export const ptBR: Dictionary = {
     forgetFailed: 'O servidor não foi esquecido. {reason}',
     newMember: 'Você entrou como membro novo: vê só este canal até um moderador aprovar você.',
     newMemberWaiting: 'Você entrou como membro novo. Um moderador vai aprovar você em breve.',
+    waitingTitle: 'Esperando aprovação',
     waitingForApproval:
       'Boas-vindas! Um moderador vai aprovar você em breve, e aí você verá todos os canais.',
     waiting: {

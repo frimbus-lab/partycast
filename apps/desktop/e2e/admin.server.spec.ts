@@ -53,7 +53,7 @@ async function inviteAndCopy(page: Page, app: ElectronApplication): Promise<stri
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Invite people' }).click();
   const dialog = page.getByRole('dialog', { name: `Invite people to ${COMMUNITY}` });
-  await dialog.getByRole('checkbox', { name: 'Needs approval' }).uncheck();
+  await dialog.getByRole('switch', { name: 'Needs approval' }).uncheck();
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const link = await dialog.getByLabel('Invitation link').inputValue();
   await dialog.getByRole('button', { name: 'Copy' }).click();

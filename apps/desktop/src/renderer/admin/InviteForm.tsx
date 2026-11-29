@@ -18,7 +18,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
-import { Select } from '../ui/controls';
+import { Select, Switch } from '../ui/controls';
 import { createInvitation } from './api';
 import { FailureNote } from './Feedback';
 import { canSkipApproval, invitableRoles } from './roles';
@@ -162,9 +162,8 @@ function ApprovalField(props: { approval: Approval; change(approval: boolean): v
   return (
     <div className="invite-form__approval">
       <label className="invite-form__check" htmlFor={id}>
-        <input
+        <Switch
           id={id}
-          type="checkbox"
           checked={approval.needed}
           disabled={!approval.optional}
           aria-describedby={`${id}-hint`}

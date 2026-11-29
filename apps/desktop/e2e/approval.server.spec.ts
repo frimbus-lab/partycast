@@ -37,7 +37,7 @@ async function inviteWithApproval(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Invite people' }).click();
   const dialog = page.getByRole('dialog', { name: `Invite people to ${COMMUNITY}` });
-  await expect(dialog.getByRole('checkbox', { name: 'Needs approval' })).toBeChecked();
+  await expect(dialog.getByRole('switch', { name: 'Needs approval' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const link = await dialog.getByLabel('Invitation link').inputValue();
   await dialog.getByRole('button', { name: 'Done' }).click();
