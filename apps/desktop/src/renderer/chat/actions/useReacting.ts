@@ -46,10 +46,14 @@ export function useReacting(
           return;
         }
         const add = !reacted(message, emoji, me);
-        if (add) {
-          recentReaction.used(emoji);
-        }
-        const request = () => setReaction(source.connection.rest, message.id, emoji, add);
+        // The quick reaction becomes this one once the server has accepted it.
+        const request = () =>
+          setReaction(source.connection.rest, message.id, emoji, add).then((result) => {
+            if (result.ok && add) {
+              recentReaction.used(emoji);
+            }
+            return result;
+          });
         overlay.run(message.id, { kind: 'react', emoji, add }, request, failed);
       },
     }),

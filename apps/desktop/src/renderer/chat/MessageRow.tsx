@@ -204,15 +204,13 @@ function messageKey(chat: ChatModel, message: Message, event: KeyboardEvent): bo
   }
 }
 
-function MessageItem({
-  message,
-  head,
-  place,
-}: {
-  message: Message;
-  head: boolean;
-  place: FeedPlace;
-}) {
+interface MessageItemProps {
+  readonly message: Message;
+  readonly head: boolean;
+  readonly place: FeedPlace;
+}
+
+function MessageItem({ message, head, place }: MessageItemProps) {
   const { t } = useI18n();
   const { state, highlighted, actions } = useChatModel();
   const me = state.me?.id;
@@ -233,14 +231,31 @@ function MessageItem({
     <Article article={{ rowKey: key, classes, place, target }}>
       {message.replyTo === undefined ? null : <ReplyPreview id={message.replyTo} />}
       <Author author={author} />
-      <div className="message__content" id={`${key}-content`}>
-        {mentioned ? <span className="visually-hidden">{t('chat.mentionsYou')} </span> : null}
-        {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
-        {editing ? null : <MessageFlags message={message} />}
-      </div>
+      <MessageBody body={{ message, editing, mentioned, id: `${key}-content` }} />
       <Reactions message={message} active={place.tabbable} />
       {editing ? null : <MessageToolbar message={message} active={place.tabbable} />}
     </Article>
+  );
+}
+
+interface BodyProps {
+  readonly message: Message;
+  readonly editing: boolean;
+  /** The message mentions the reader, which a screen reader hears first. */
+  readonly mentioned: boolean;
+  readonly id: string;
+}
+
+/** A message's text with its flags, or the editor in its place. */
+function MessageBody({ body }: { body: BodyProps }) {
+  const { t } = useI18n();
+  const { message, editing, mentioned, id } = body;
+  return (
+    <div className="message__content" id={id}>
+      {mentioned ? <span className="visually-hidden">{t('chat.mentionsYou')} </span> : null}
+      {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
+      {editing ? null : <MessageFlags message={message} />}
+    </div>
   );
 }
 

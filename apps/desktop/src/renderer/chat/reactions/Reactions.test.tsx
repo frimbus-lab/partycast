@@ -68,6 +68,7 @@ describe('reactions', () => {
     expect(tool(1, 'Remove your 💜 reaction')).toBeDefined();
     fireEvent.click(tool(2, 'Add reaction'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '🎉' }));
+    await settle();
     expect(tool(1, 'React with 🎉')).toBeDefined();
     expect(tool(2, 'Remove your 🎉 reaction')).toBeDefined();
     fireEvent.click(tool(2, 'Remove your 🎉 reaction'));
@@ -78,6 +79,20 @@ describe('reactions', () => {
       'PUT /messages/2/reactions/%F0%9F%8E%89',
       'DELETE /messages/2/reactions/%F0%9F%8E%89',
     ]);
+  });
+
+  it('takes a refused quick reaction back, and keeps the quick emoji when one is refused', async () => {
+    const { api } = await connectChat({ messages: [chatMessage(1)] });
+    api.answer(reactionAnswer({ status: 403, body: { error: 'forbidden' } }));
+    fireEvent.click(tool(1, 'React with 💜'));
+    expect(within(row(1)).getByRole('button', { name: '💜: you reacted' })).toBeDefined();
+    await settle();
+    expect(within(row(1)).queryByRole('button', { name: /^💜/ })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/^The reaction was not changed\. /);
+    fireEvent.click(tool(1, 'Add reaction'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '🎉' }));
+    await settle();
+    expect(tool(1, 'React with 💜')).toBeDefined();
   });
 
   it('offers no quick reaction where the message has no room for another emoji', async () => {
