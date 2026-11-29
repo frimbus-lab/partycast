@@ -4,7 +4,16 @@
 // in the member and what each entry does.
 
 import type { Channel, Member } from '@partycast/protocol';
-import { ArrowDown, ArrowUp, Pencil, Settings, Trash2, UserPen, UserPlus } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  LogOut,
+  Pencil,
+  Settings,
+  Trash2,
+  UserPen,
+  UserPlus,
+} from 'lucide-react';
 
 import type { Translate } from '../i18n/types';
 import type { MenuEntry } from '../ui/Menu';
@@ -87,7 +96,14 @@ export function leaveEntries(t: Translate, admin: Administration): MenuEntry[] {
   }
   return [
     { kind: 'separator', key: 'leave-separator' },
-    { kind: 'item', key: 'leave', label: t('shell.leave'), danger: true, select: admin.leave },
+    {
+      kind: 'item',
+      key: 'leave',
+      label: t('shell.leave'),
+      icon: LogOut,
+      danger: true,
+      select: admin.leave,
+    },
   ];
 }
 

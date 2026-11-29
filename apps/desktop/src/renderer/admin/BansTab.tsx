@@ -5,10 +5,13 @@
 // invitation, so it asks nothing: nobody is removed by it.
 
 import type { Ban } from '@partycast/protocol';
+import { ShieldCheck, Undo2 } from 'lucide-react';
 import { useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Icon } from '../ui/Icon';
+import { EmptyState } from '../ui/placeholders';
 import { unban } from './api';
 import { FailureNote, Loading } from './Feedback';
 import { adminRoleLabel, canRemove } from './roles';
@@ -33,7 +36,7 @@ export function BansTab({ server }: TabProps) {
       <Loading loaded={list} retry={reload}>
         {(bans) =>
           bans.length === 0 ? (
-            <p className="field-hint">{t('admin.bans.none')}</p>
+            <EmptyState icon={ShieldCheck} title={t('admin.bans.none')} />
           ) : (
             <ul className="admin-list">
               {bans.map((ban) => (
@@ -76,6 +79,7 @@ function BanRow({ server, ban, settled }: BanRowProps) {
             disabled={request.pending}
             onClick={lift}
           >
+            <Icon icon={Undo2} size="sm" />
             {t(request.pending ? 'admin.bans.unbanning' : 'admin.bans.unban')}
           </button>
         ) : null}

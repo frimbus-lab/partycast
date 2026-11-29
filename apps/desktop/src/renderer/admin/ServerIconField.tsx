@@ -3,12 +3,15 @@
 // a member's picture is, and a way to remove it. Everyone sees the change through
 // `serverUpdated`, this view included.
 
+import { ImagePlus, Trash2 } from 'lucide-react';
+
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { pngBlob, uploadPicture } from '../profile/api';
 import { PictureProblem } from '../profile/PictureProblem';
 import { usePicturePick } from '../profile/usePicturePick';
 import { ServerIcon } from '../shell/ServerIcon';
+import { Icon } from '../ui/Icon';
 import { removeServerIcon, setServerIcon } from './api';
 import { FailureNote } from './Feedback';
 import type { TabProps } from './server';
@@ -35,6 +38,7 @@ export function ServerIconField({ server }: TabProps) {
           disabled={change.pending}
           onClick={change.choose}
         >
+          <Icon icon={ImagePlus} size="sm" />
           {t(
             change.pending
               ? 'admin.settings.iconSaving'
@@ -50,6 +54,7 @@ export function ServerIconField({ server }: TabProps) {
             disabled={change.pending}
             onClick={change.remove}
           >
+            <Icon icon={Trash2} size="sm" />
             {t('admin.settings.iconRemove')}
           </button>
         ) : null}

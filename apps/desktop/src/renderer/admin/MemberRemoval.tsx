@@ -5,10 +5,12 @@
 // `memberRemoved` event takes the row away, and focus returns to the selected tab.
 
 import type { Member } from '@partycast/protocol';
+import { Ban, UserMinus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Icon } from '../ui/Icon';
 import { banMember, kickMember } from './api';
 import { FailureNote } from './Feedback';
 import { canRemove } from './roles';
@@ -51,6 +53,7 @@ function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal)
         aria-label={t('admin.members.kickLabel', { name })}
         onClick={() => ask('kick')}
       >
+        <Icon icon={UserMinus} size="sm" />
         {t('admin.members.kick')}
       </button>
       <button
@@ -59,6 +62,7 @@ function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal)
         aria-label={t('admin.members.banLabel', { name })}
         onClick={() => ask('ban')}
       >
+        <Icon icon={Ban} size="sm" />
         {t('admin.members.ban')}
       </button>
     </span>

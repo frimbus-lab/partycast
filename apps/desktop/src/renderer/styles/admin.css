@@ -240,3 +240,9 @@
   width: 3rem;
   height: 3rem;
 }
+
+/* An icon before a button's label, in the administration views. */
+.admin-list .button > .icon,
+.server-icon-field .button > .icon {
+  margin-inline-end: var(--space-1);
+}
