@@ -100,20 +100,29 @@ export class LiveKitVideos {
     return () => this.unwatch(identity, kind, video);
   }
 
+  /**
+   * Stops showing a video in `video`, unsubscribing once no element shows it. The check
+   * waits for the end of the task: React removes an element before it adds the one that
+   * replaces it (a card's camera becoming a stream's tile), and unsubscribing between the
+   * two would only make LiveKit start the video over.
+   */
   private unwatch(identity: string, kind: VideoKind, video: HTMLVideoElement): void {
     const key = keyOf(identity, kind);
     const viewers = this.viewers.get(key);
     viewers?.delete(video);
-    const watched = viewers !== undefined && viewers.size > 0;
-    if (!watched) {
+    if (viewers?.size === 0) {
       this.viewers.delete(key);
     }
     for (const publication of this.publications(identity, kind)) {
       publication.track?.detach(video);
-      if (!watched) {
-        publication.setSubscribed(false);
-      }
     }
+    queueMicrotask(() => {
+      if (!this.viewers.has(key)) {
+        for (const publication of this.publications(identity, kind)) {
+          publication.setSubscribed(false);
+        }
+      }
+    });
   }
 
   private publications(identity: string, kind: VideoKind): RemoteTrackPublication[] {
