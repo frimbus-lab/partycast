@@ -1,7 +1,8 @@
 // Visual scenarios of the message actions and keyboard features, in both themes and both
 // languages, against the test community: a message's toolbar, the reply bar, the
 // reaction picker, mention suggestions, the quick switcher, a channel's notification
-// settings and the shortcut sheet. Rendering is fixed as in visual.spec.ts.
+// settings, the shortcut sheet, and the placeholder a deleted message leaves. Rendering
+// is fixed as in visual.spec.ts.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -83,6 +84,7 @@ for (const scenario of scenarios) {
         await messageActions(page, ui, shot);
         await composing(page, ui, shot);
         await keyboard(page, ui, shot);
+        await deletion(page, shot);
       },
       RENDERING,
     );
@@ -157,4 +159,12 @@ async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
   await shot('shortcut-sheet');
   await page.keyboard.press('Escape');
+}
+
+/** A message deleted while shown leaves a placeholder, and the reply to it says so. */
+async function deletion(page: Page, shot: Shot): Promise<void> {
+  server.push({ type: 'messageDeleted', channelId: 1, messageId: 33 });
+  await expect(page.locator('[data-key="deleted-33"]')).toBeVisible();
+  await listAtRest(page);
+  await shot('message-deleted');
 }

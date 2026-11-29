@@ -1,6 +1,7 @@
 // Message actions between three app profiles on a real partycast-server: an owner (Ana),
-// a member (Bia) and a moderator (Mo). Edits, deletions (one's own and a moderator's),
-// reactions, replies with and without a mention, drafts, the quick switcher, and system
+// a member (Bia) and a moderator (Mo). Edits, deletions (one's own and a moderator's)
+// and the placeholders they leave, reactions (the quick one too), screen-reader
+// announcements, replies with and without a mention, drafts, the quick switcher, and system
 // notifications, with Electron's Notification stubbed in Ana's main process. `mise run
 // test:desktop-server` starts the server and passes the invitations.
 
@@ -38,6 +39,11 @@ const row = (page: Page, text: string) =>
   messages(page)
     .getByRole('article')
     .filter({ has: page.locator('.message__content', { hasText: text }) });
+
+/** The muted rows deleted messages leave. */
+const placeholders = (page: Page) => messages(page).locator('.message--deleted');
+/** The polite live region that reads out arriving messages. */
+const announcements = (page: Page) => page.locator('main.chat > [aria-live="polite"]').first();
 
 /**
  * Waits until the sender's own copy of `text` is confirmed: the server's id has replaced
@@ -186,6 +192,9 @@ async function editAndDelete(ana: Page, bia: Page): Promise<void> {
     await dialog.getByRole('button', { name: 'Delete' }).click();
     await expect(row(bia, 'second draft')).toHaveCount(0);
     await expect(row(ana, 'second draft')).toHaveCount(0);
+    for (const page of [ana, bia]) {
+      await expect(placeholders(page)).toHaveText(['Message deleted']);
+    }
   });
 }
 
@@ -203,13 +212,20 @@ async function moderatorDeletes(pages: { ana: Page; bia: Page; mo: Page }): Prom
     for (const page of [ana, bia, mo]) {
       await expect(row(page, 'please remove me')).toHaveCount(0);
     }
+    for (const page of [ana, bia]) {
+      await expect(placeholders(page)).toHaveCount(2);
+    }
   });
 }
 
 async function reactions(ana: Page, bia: Page): Promise<void> {
-  await test.step('reactions toggle on both sides', async () => {
+  await test.step('reactions toggle on both sides, the quick one in one click', async () => {
     await say(ana, 'react to this');
     await expect(row(bia, 'react to this')).toBeVisible();
+    await expect(announcements(bia)).toContainText('Ana: react to this');
+    await tool(bia, 'react to this', 'React with 💜');
+    const heart = row(ana, 'react to this').getByRole('button', { name: /^💜/ });
+    await expect(heart).toHaveAccessibleName('💜: 1 reaction');
     await tool(bia, 'react to this', 'Add reaction');
     await bia
       .getByRole('dialog', { name: 'Add a reaction' })
@@ -224,6 +240,8 @@ async function reactions(ana: Page, bia: Page): Promise<void> {
     await biaChip.click();
     await expect(anaChip).toHaveAccessibleName('🎉: you reacted');
     await expect(biaChip).toHaveAccessibleName('🎉: 1 reaction');
+    await tool(bia, 'react to this', 'React with 🎉');
+    await expect(anaChip).toHaveAccessibleName('🎉: 2 reactions, including yours');
   });
 }
 
