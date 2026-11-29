@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/context';
 import type { EntryContext } from '../notifications/menu-entries';
 import { useEntryContext } from '../shell/ShellMenus';
 import type { ServerConnection } from '../store/server-connection';
+import { Select } from '../ui/controls';
 
 export function NotificationsSection() {
   const { t } = useI18n();
@@ -51,8 +52,8 @@ function ServerNotifications({ server, context }: ServerNotificationsProps) {
   return (
     <li className="notification-settings__server">
       <span className="notification-settings__name">{server.name}</span>
-      <select
-        className="select notification-settings__level"
+      <Select
+        className="notification-settings__level"
         aria-label={t('settings.notifications.level', { server: server.name })}
         value={effective.level}
         onChange={({ target }) =>
@@ -64,7 +65,7 @@ function ServerNotifications({ server, context }: ServerNotificationsProps) {
             {t(`notifications.level.${level}`)}
           </option>
         ))}
-      </select>
+      </Select>
       {muted === undefined ? null : (
         <Muted until={muted} context={context} origin={server.origin} />
       )}

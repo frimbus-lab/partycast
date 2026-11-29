@@ -58,7 +58,7 @@ async function join(page: Page, app: ElectronApplication, nickname: string): Pro
   await answerDialogs(app, 1);
   await page.getByLabel('Your nickname').fill(nickname);
   await page.getByRole('button', { name: 'Join server' }).click();
-  await expect(page.getByRole('status')).toHaveText('Connected', { timeout: 15_000 });
+  await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
 }
 
 async function say(page: Page, text: string, channel = 'general'): Promise<void> {

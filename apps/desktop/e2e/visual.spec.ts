@@ -103,7 +103,7 @@ async function join({ page, app, ui, shot }: Scenario): Promise<void> {
   await shot('join-cancelled');
   await answerDialogs(app, JOIN);
   await page.getByRole('button', { name: ui.join }).click();
-  await expect(page.getByRole('status')).toHaveText(ui.connected);
+  await expect(page.getByRole('status').first()).toHaveText(ui.connected);
   await expect(page.locator('.message')).toHaveCount(11);
   await shot('shell');
 }

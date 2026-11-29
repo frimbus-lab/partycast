@@ -98,6 +98,7 @@ export const ptBRAdmin: Dictionary['admin'] = {
     create: 'Novo convite',
     active: 'Convites ativos',
     none: 'Nenhum convite está ativo.',
+    noneHint: 'Crie um acima para trazer pessoas.',
     uses: 'Usos: {uses}, sem limite',
     usesOf: 'Usos: {uses} de {max}',
     expires: 'Expira em {date}',

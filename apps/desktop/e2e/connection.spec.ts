@@ -36,7 +36,7 @@ test('a server down behind its proxy reads as down, quietly, and comes back', as
     async (page, app) => {
       await page.getByLabel('Your nickname').fill('Ana');
       await page.getByRole('button', { name: 'Join server' }).click();
-      await expect(page.getByRole('status')).toHaveText('Connected');
+      await expect(page.getByRole('status').first()).toHaveText('Connected');
       await page.clock.install();
       await recordBanners(page);
       await recordInterruptions(app);
@@ -45,7 +45,7 @@ test('a server down behind its proxy reads as down, quietly, and comes back', as
       await expect(banner(page)).toContainText('Os Amigos is down for the moment.', {
         timeout: 10_000,
       });
-      await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting…');
+      await expect(page.getByRole('status').first()).toHaveText('Connection lost. Reconnecting…');
       const composer = page.getByRole('textbox', { name: 'Message #general' });
       await composer.fill('see you soon');
       await composer.press('Enter');
@@ -58,7 +58,7 @@ test('a server down behind its proxy reads as down, quietly, and comes back', as
       await expect(banner(page)).toHaveText('Reconnected');
       await page.clock.resume();
       await expect(banner(page)).toHaveCount(0, { timeout: 5_000 });
-      await expect(page.getByRole('status')).toHaveText('Connected');
+      await expect(page.getByRole('status').first()).toHaveText('Connected');
       // What came before "down" was quiet: never "Can't reach", never an alert.
       expect((await bannersSeen(page)).filter((text) => text.includes('reach'))).toEqual([]);
       expect(await interruptions(app)).toEqual([]);

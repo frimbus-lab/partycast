@@ -71,11 +71,13 @@ describe('the server rail', () => {
       </ServicesContext>,
     );
     const token = () => rail.container.querySelector('.rail__token') as HTMLElement;
-    expect(token().getAttribute('title')).toBe('Os Amigos');
+    act(() => token().focus());
+    expect(screen.getByRole('tooltip').textContent).toBe('Os Amigos');
     await act(async () => socket.closeWith(1006));
     expect(token().className).toBe('rail__token');
     await act(async () => services.clock.advance(GRACE_MS));
     expect(token().className).toBe('rail__token rail__token--down');
-    expect(token().getAttribute('title')).toBe('Os Amigos, not connected');
+    expect(token().getAttribute('aria-label')).toBe('Os Amigos, not connected');
+    expect(screen.getByRole('tooltip').textContent).toBe('Os Amigos, not connected');
   });
 });

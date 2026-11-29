@@ -4,6 +4,7 @@
 // button beside its name.
 
 import type { Channel } from '@partycast/protocol';
+import { CheckCheck } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import {
@@ -17,8 +18,9 @@ import { markRead } from '../chat/api';
 import { useI18n } from '../i18n/context';
 import { type EntryContext, notificationEntries } from '../notifications/menu-entries';
 import type { ServerConnection } from '../store/server-connection';
+import { DropdownMenu } from '../ui/DropdownMenu';
 import { ChevronDownIcon } from '../ui/icons';
-import { Menu, type MenuEntry, type MenuPlacement, placementBelow } from '../ui/Menu';
+import { Menu, type MenuEntry, type MenuPlacement } from '../ui/Menu';
 
 /** The settings the menus show and change, with the time now. */
 export function useEntryContext(): EntryContext {
@@ -91,6 +93,7 @@ function channelEntries(
             kind: 'item',
             key: 'read',
             label: context.t('notifications.markRead'),
+            icon: CheckCheck,
             select: () => {
               markRead(connection.rest, channel.id, newest).catch((error: unknown) => {
                 console.error('Could not mark the channel read', error);
@@ -110,49 +113,17 @@ export interface ServerMenuProps {
 /** The server's menu, from a button beside its name. */
 export function ServerMenuButton({ connection, admin }: ServerMenuProps) {
   const { t } = useI18n();
-  const menu = useServerMenu(connection, admin);
+  const context = useEntryContext();
   const label = t('notifications.serverMenu');
   return (
-    <>
-      <button
-        type="button"
-        className="icon-button icon-button--small"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={menu.element !== null}
-        onClick={(event) => menu.toggle(event.currentTarget)}
-      >
-        <ChevronDownIcon />
-      </button>
-      {menu.element}
-    </>
+    <DropdownMenu
+      trigger={{ label, content: <ChevronDownIcon /> }}
+      label={label}
+      entries={() => [
+        ...profileEntries(t, admin),
+        ...serverAdminEntries(t, admin),
+        ...notificationEntries(context, { origin: connection.server.origin }),
+      ]}
+    />
   );
-}
-
-function useServerMenu(connection: ServerConnection, admin: Administration) {
-  const { t } = useI18n();
-  const context = useEntryContext();
-  const [open, setOpen] = useState<{ at: MenuPlacement; opener: HTMLElement }>();
-  const close = (restore: boolean) => {
-    setOpen(undefined);
-    if (restore) {
-      open?.opener.focus();
-    }
-  };
-  const options = open && {
-    label: t('notifications.serverMenu'),
-    entries: [
-      ...profileEntries(t, admin),
-      ...serverAdminEntries(t, admin),
-      ...notificationEntries(context, { origin: connection.server.origin }),
-    ],
-    at: open.at,
-    close,
-  };
-  return {
-    toggle: (opener: HTMLElement) =>
-      setOpen(open ? undefined : { at: placementBelow(opener), opener }),
-    element: options ? <Menu options={options} /> : null,
-  };
 }

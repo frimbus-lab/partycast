@@ -9,6 +9,7 @@ import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { Switch } from '../ui/controls';
 import { useUpdateStatus } from './background';
 import { UpdateActions } from './UpdateActions';
 
@@ -121,9 +122,9 @@ function AutomaticSwitch({ status }: { status: UpdateStatus }) {
   }
   return (
     <div className="user-settings__field">
-      <label className="setting-toggle">
-        <input
-          type="checkbox"
+      <label className="setting-toggle" htmlFor="settings-automatic">
+        <Switch
+          id="settings-automatic"
           checked={settings.updates.automatic}
           disabled={status.mode === 'none'}
           aria-describedby="settings-automatic-hint"

@@ -3,6 +3,7 @@
 
 import { useI18n } from '../../i18n/context';
 import { CloseIcon, NoPingIcon, PingIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { authorName } from '../names';
 import { useChatModel } from '../useChat';
 import { canPing } from './useComposer';
@@ -27,15 +28,16 @@ export function ReplyBar() {
         </p>
       )}
       {!target.deleted && canPing(chat, target.authorId) ? <PingToggle name={name} /> : null}
-      <button
-        type="button"
-        className="icon-button icon-button--small"
-        aria-label={t('chat.cancelReply')}
-        title={t('chat.cancelReply')}
-        onClick={chat.reply.cancel}
-      >
-        <CloseIcon />
-      </button>
+      <Tooltip content={t('chat.cancelReply')}>
+        <button
+          type="button"
+          className="icon-button icon-button--small"
+          aria-label={t('chat.cancelReply')}
+          onClick={chat.reply.cancel}
+        >
+          <CloseIcon />
+        </button>
+      </Tooltip>
     </div>
   );
 }
@@ -49,15 +51,16 @@ function PingToggle({ name }: { name: string }) {
   const { reply } = useChatModel();
   const ping = reply.target?.ping ?? false;
   return (
-    <button
-      type="button"
-      className="reply-bar__ping"
-      aria-pressed={ping}
-      title={t('chat.pingHint', { name })}
-      onClick={() => reply.setPing(!ping)}
-    >
-      {ping ? <PingIcon /> : <NoPingIcon />}
-      {t('chat.ping')}
-    </button>
+    <Tooltip content={t('chat.pingHint', { name })}>
+      <button
+        type="button"
+        className="reply-bar__ping"
+        aria-pressed={ping}
+        onClick={() => reply.setPing(!ping)}
+      >
+        {ping ? <PingIcon /> : <NoPingIcon />}
+        {t('chat.ping')}
+      </button>
+    </Tooltip>
   );
 }

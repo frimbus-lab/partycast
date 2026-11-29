@@ -60,10 +60,10 @@ describe('the quick switcher', () => {
     const field = within(dialog).getByRole('combobox', { name: 'Channel or server' });
     expect(document.activeElement).toBe(field);
     const options = () => within(dialog).getAllByRole('option');
-    expect(options()[0]?.textContent).toMatch(/^#game-night/);
+    expect(options()[0]?.textContent).toMatch(/^game-night/);
     expect(options()[0]?.textContent).toContain('unread');
     fireEvent.change(field, { target: { value: 'cl' } });
-    expect(options().map((option) => option.textContent)).toEqual(['#clipsOs Amigos']);
+    expect(options().map((option) => option.textContent)).toEqual(['clipsOs Amigos']);
     expect(field.getAttribute('aria-activedescendant')).toBe(options()[0]?.id);
     fireEvent.change(field, { target: { value: 'e' } });
     fireEvent.keyDown(field, { key: 'ArrowDown' });
@@ -74,7 +74,7 @@ describe('the quick switcher', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(current()).toBe('#clips');
+    expect(current()).toBe('clips');
     key({ key: 'k', ctrlKey: true });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -88,7 +88,7 @@ describe('the quick switcher', () => {
     fireEvent.change(field, { target: { value: 'clips' } });
     fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(current()).toBe('#general');
+    expect(current()).toBe('general');
   });
 
   it('opens a server, takes a click, and says when nothing matches', async () => {
@@ -107,20 +107,20 @@ describe('the quick switcher', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'game' } });
     fireEvent.mouseDown(screen.getByRole('option', { name: /game-night/ }));
     await settle();
-    expect(current()).toBe('#game-night1');
+    expect(current()).toBe('game-night1');
   });
 });
 
 describe('keyboard navigation', () => {
   it('moves to the next and previous unread channel with Alt+Shift and the arrows', async () => {
     await connectChat({ channels, readStates, messages });
-    expect(current()).toBe('#general');
+    expect(current()).toBe('general');
     key({ key: 'ArrowDown', altKey: true, shiftKey: true });
     await settle();
-    expect(current()).toBe('#game-night1');
+    expect(current()).toBe('game-night1');
     key({ key: 'ArrowUp', altKey: true, shiftKey: true });
     await settle();
-    expect(current()).toBe('#game-night1');
+    expect(current()).toBe('game-night1');
   });
 
   it('leaves Alt+Shift and the arrows to the composer, which selects text with them', async () => {
@@ -128,7 +128,7 @@ describe('keyboard navigation', () => {
     const field = screen.getByRole('textbox', { name: 'Message #general' });
     fireEvent.keyDown(field, { key: 'ArrowDown', altKey: true, shiftKey: true });
     await settle();
-    expect(current()).toBe('#general');
+    expect(current()).toBe('general');
   });
 
   it('marks the channel read and jumps to the present on Escape', async () => {

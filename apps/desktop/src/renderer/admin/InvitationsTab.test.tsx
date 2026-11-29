@@ -73,6 +73,7 @@ describe('the invitations tab', () => {
     await settle();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(within(dialog).getByText('No invitations are active.')).toBeDefined();
+    expect(within(dialog).getByText('Create one above to bring people in.')).toBeDefined();
     expect(document.activeElement?.textContent).toBe('Active invitations');
   });
 

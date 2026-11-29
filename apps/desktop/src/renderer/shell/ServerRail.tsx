@@ -7,6 +7,8 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { useConnectionView } from '../network/useConnectionView';
 import type { ServerConnection } from '../store/server-connection';
+import { PlusIcon } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { initials } from './initials';
 
 export interface ServerRailEvents {
@@ -32,15 +34,16 @@ export function ServerRail({ servers, selected, on }: ServerRailProps) {
           </li>
         ))}
         <li>
-          <button
-            type="button"
-            className="rail__token rail__token--add"
-            aria-label={t('shell.addServer')}
-            title={t('shell.addServer')}
-            onClick={on.add}
-          >
-            <span aria-hidden="true">+</span>
-          </button>
+          <Tooltip content={t('shell.addServer')} side="right">
+            <button
+              type="button"
+              className="rail__token rail__token--add"
+              aria-label={t('shell.addServer')}
+              onClick={on.add}
+            >
+              <PlusIcon size="lg" />
+            </button>
+          </Tooltip>
         </li>
       </ul>
     </nav>
@@ -85,15 +88,16 @@ function Token({
   const { t } = useI18n();
   const label = down ? t('connection.rail.down', { name: server.name }) : server.name;
   return (
-    <button
-      type="button"
-      className={down ? 'rail__token rail__token--down' : 'rail__token'}
-      aria-label={label}
-      title={label}
-      aria-current={current ? 'page' : undefined}
-      onClick={() => open(server.origin)}
-    >
-      <span aria-hidden="true">{initials(server.name)}</span>
-    </button>
+    <Tooltip content={label} side="right">
+      <button
+        type="button"
+        className={down ? 'rail__token rail__token--down' : 'rail__token'}
+        aria-label={label}
+        aria-current={current ? 'page' : undefined}
+        onClick={() => open(server.origin)}
+      >
+        <span aria-hidden="true">{initials(server.name)}</span>
+      </button>
+    </Tooltip>
   );
 }

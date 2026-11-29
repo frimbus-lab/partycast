@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/context';
 import type { ServerConnections } from '../store/server-connections';
 import { isTextChannel, isUnread } from '../store/server-state';
 import { Dialog } from '../ui/Dialog';
+import { HashIcon } from '../ui/icons';
 import { rankItems, type SwitcherItem } from './ranking';
 
 /** Every server and text channel, in rail and display order, as the switcher offers them. */
@@ -137,7 +138,7 @@ function ItemText({ item }: { item: SwitcherItem }) {
   return (
     <>
       <span className="switcher__name">
-        {item.kind === 'channel' ? <span aria-hidden="true">#</span> : null}
+        {item.kind === 'channel' ? <HashIcon size="sm" /> : null}
         {item.name}
       </span>
       <span className="switcher__where">

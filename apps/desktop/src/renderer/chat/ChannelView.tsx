@@ -10,6 +10,7 @@ import { ConnectionBanner } from '../network/ConnectionBanner';
 import { MembersToggle } from '../shell/MembersToggle';
 import type { ServerState } from '../store/server-state';
 import { HashIcon } from '../ui/icons';
+import { Skeleton } from '../ui/placeholders';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
 import { ChatAnnouncer } from './ChatAnnouncer';
@@ -112,7 +113,11 @@ function usePendingJump(chat: ChatModel) {
 function EmptyChannel({ loading, name }: { loading: boolean; name: string }) {
   const { t } = useI18n();
   if (loading) {
-    return <p className="chat__placeholder">{t('chat.loading')}</p>;
+    return (
+      <div className="chat__placeholder">
+        <Skeleton kind="message" label={t('chat.loading')} />
+      </div>
+    );
   }
   return (
     <div className="chat__placeholder chat__placeholder--empty">

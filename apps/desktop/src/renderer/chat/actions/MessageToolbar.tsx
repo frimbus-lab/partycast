@@ -11,6 +11,7 @@ import type { Translate } from '../../i18n/types';
 import { DeleteIcon, EditIcon, MoreIcon, ReactIcon, ReplyIcon } from '../../ui/icons';
 import { type Choice, type MenuEntry, placementBelow } from '../../ui/Menu';
 import { moveFocus } from '../../ui/roving';
+import { Tooltip } from '../../ui/Tooltip';
 import { useKeyDown } from '../../ui/useKeyDown';
 import { overLimit } from '../reactions/emoji';
 import { type ChatModel, useChatModel } from '../useChat';
@@ -140,17 +141,18 @@ interface ToolButtonProps {
 
 function ToolButton({ action, tabbable, focused }: ToolButtonProps) {
   return (
-    <button
-      type="button"
-      className={action.danger ? 'tool tool--danger' : 'tool'}
-      aria-label={action.label}
-      aria-haspopup={action.key === 'more' ? 'menu' : undefined}
-      title={action.label}
-      tabIndex={tabbable ? 0 : -1}
-      onFocus={focused}
-      onClick={(event) => action.run({ shiftKey: event.shiftKey })}
-    >
-      {action.icon}
-    </button>
+    <Tooltip content={action.label}>
+      <button
+        type="button"
+        className={action.danger ? 'tool tool--danger' : 'tool'}
+        aria-label={action.label}
+        aria-haspopup={action.key === 'more' ? 'menu' : undefined}
+        tabIndex={tabbable ? 0 : -1}
+        onFocus={focused}
+        onClick={(event) => action.run({ shiftKey: event.shiftKey })}
+      >
+        {action.icon}
+      </button>
+    </Tooltip>
   );
 }

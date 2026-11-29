@@ -7,6 +7,7 @@ import type { CustomFont } from '../../shared/fonts';
 import { type AppearanceSettings, type FontChoice, TEXT_SIZES } from '../../shared/settings';
 import type { Theme } from '../../shared/themes/theme';
 import { useI18n } from '../i18n/context';
+import { Select, Slider } from '../ui/controls';
 
 export interface TweaksProps {
   readonly theme: Theme;
@@ -118,16 +119,15 @@ function FontControl({
   return (
     <Field label={t(`settings.appearance.${kind}`)}>
       {(id) => (
-        <select
+        <Select
           id={id}
-          className="select"
           value={appearance[kind]}
           onChange={({ target }) => change({ [kind]: target.value as FontChoice })}
         >
           <option value="theme">{t('settings.appearance.fontTheme', { family })}</option>
           <option value="system">{t('settings.appearance.fontSystem')}</option>
           <FontOptions fonts={fonts} />
-        </select>
+        </Select>
       )}
     </Field>
   );
@@ -135,15 +135,14 @@ function FontControl({
 
 function TextSizeControl({ appearance, change }: TweaksProps) {
   const { t } = useI18n();
-  const first = TEXT_SIZES[0];
-  const last = TEXT_SIZES.at(-1);
+  const first = Math.min(...TEXT_SIZES);
+  const last = Math.max(...TEXT_SIZES);
   return (
     <Field label={t('settings.appearance.textSize')}>
       {(id) => (
         <span className="appearance-tweaks__row">
-          <input
+          <Slider
             id={id}
-            type="range"
             min={first}
             max={last}
             step={5}
@@ -164,9 +163,8 @@ function DensityControl({ theme, appearance, change }: TweaksProps) {
   return (
     <Field label={t('settings.appearance.density')}>
       {(id) => (
-        <select
+        <Select
           id={id}
-          className="select"
           value={appearance.density}
           onChange={({ target }) =>
             change({ density: target.value as AppearanceSettings['density'] })
@@ -179,7 +177,7 @@ function DensityControl({ theme, appearance, change }: TweaksProps) {
           </option>
           <option value="cozy">{t('settings.appearance.cozy')}</option>
           <option value="compact">{t('settings.appearance.compact')}</option>
-        </select>
+        </Select>
       )}
     </Field>
   );
@@ -190,9 +188,8 @@ function MotionControl({ appearance, change }: TweaksProps) {
   return (
     <Field label={t('settings.appearance.motion')}>
       {(id) => (
-        <select
+        <Select
           id={id}
-          className="select"
           value={appearance.reduceMotion}
           onChange={({ target }) =>
             change({ reduceMotion: target.value === 'always' ? 'always' : 'system' })
@@ -200,7 +197,7 @@ function MotionControl({ appearance, change }: TweaksProps) {
         >
           <option value="system">{t('settings.appearance.motionSystem')}</option>
           <option value="always">{t('settings.appearance.motionAlways')}</option>
-        </select>
+        </Select>
       )}
     </Field>
   );

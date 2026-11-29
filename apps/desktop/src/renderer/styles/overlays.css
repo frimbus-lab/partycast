@@ -192,6 +192,7 @@
   display: flex;
   flex: 1;
   gap: var(--space-1);
+  align-items: center;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

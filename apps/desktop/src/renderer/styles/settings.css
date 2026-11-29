@@ -36,6 +36,9 @@
 }
 
 .user-settings__tab {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
@@ -47,9 +50,10 @@
   transition: background-color var(--duration);
 }
 
-/* "Appearance" starts the app's own settings. */
-.user-settings__tab:nth-child(2) {
-  margin-top: var(--space-3);
+/* "App Settings" starts the app's own settings, from "Appearance". */
+.user-settings__group-label {
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-1);
 }
 
 .user-settings__tab:hover {
@@ -350,6 +354,13 @@
   gap: var(--space-2);
 }
 
+/* The text size's percentage keeps its width as the slider moves. */
+.appearance-tweaks__row output {
+  flex: none;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .appearance-tweaks__color {
   width: 3rem;
   height: 2.25rem;
@@ -423,7 +434,7 @@
   font-size: var(--text-sm);
 }
 
-/* A setting that is on or off, its label beside the box. */
+/* A setting that is on or off, its label beside the switch. */
 .setting-toggle {
   display: flex;
   align-items: center;

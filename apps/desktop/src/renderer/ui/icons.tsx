@@ -2,6 +2,7 @@
 // are decorative: every control that shows one has its own accessible name.
 
 import {
+  ArrowDown,
   AtSign,
   BellOff,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Pencil,
   Plus,
   Reply,
+  SendHorizontal,
   Settings,
   SmilePlus,
   Trash2,
@@ -62,6 +64,16 @@ export function ReactIcon(props: Sized) {
 /** A plus: something to add, such as a channel. */
 export function PlusIcon(props: Sized) {
   return <Icon icon={Plus} {...sized(props)} />;
+}
+
+/** A paper plane: send the message. */
+export function SendIcon(props: Sized) {
+  return <Icon icon={SendHorizontal} {...sized(props)} />;
+}
+
+/** An arrow pointing down: to the newest messages. */
+export function ArrowDownIcon(props: Sized) {
+  return <Icon icon={ArrowDown} {...sized(props)} />;
 }
 
 /** A chevron pointing down: a menu opens below. */

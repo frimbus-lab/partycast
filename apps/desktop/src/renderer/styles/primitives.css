@@ -110,10 +110,12 @@
  */
 
 .select--themed {
+  position: relative;
   appearance: base-select;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding-inline-end: 2rem;
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
@@ -124,8 +126,16 @@
   border-color: var(--color-ink-muted);
 }
 
+/* The chevron keeps its place at the end, over a choice too long to show whole. */
 .select--themed::picker-icon {
+  position: absolute;
+  display: grid;
+  width: 2rem;
+  place-items: center;
+  border-radius: inherit;
+  background: inherit;
   color: var(--color-ink-muted);
+  inset: 0 0 0 auto;
   transition: rotate var(--duration) var(--ease-out);
 }
 

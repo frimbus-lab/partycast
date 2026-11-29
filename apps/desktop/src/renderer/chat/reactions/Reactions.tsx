@@ -6,6 +6,7 @@ import type { Message, Reaction } from '@partycast/protocol';
 
 import { useI18n } from '../../i18n/context';
 import { ReactIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { useChatModel } from '../useChat';
 
 export function Reactions({ message, active }: { message: Message; active: boolean }) {
@@ -24,16 +25,17 @@ export function Reactions({ message, active }: { message: Message; active: boole
         </li>
       ))}
       <li>
-        <button
-          type="button"
-          className="reaction reaction--add"
-          aria-label={t('chat.react')}
-          title={t('chat.react')}
-          tabIndex={tabIndex}
-          onClick={() => actions.openPicker(message)}
-        >
-          <ReactIcon />
-        </button>
+        <Tooltip content={t('chat.react')}>
+          <button
+            type="button"
+            className="reaction reaction--add"
+            aria-label={t('chat.react')}
+            tabIndex={tabIndex}
+            onClick={() => actions.openPicker(message)}
+          >
+            <ReactIcon />
+          </button>
+        </Tooltip>
       </li>
     </ul>
   );

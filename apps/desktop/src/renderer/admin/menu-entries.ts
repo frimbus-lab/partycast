@@ -4,6 +4,7 @@
 // in the member and what each entry does.
 
 import type { Channel, Member } from '@partycast/protocol';
+import { ArrowDown, ArrowUp, Pencil, Settings, Trash2, UserPen, UserPlus } from 'lucide-react';
 
 import type { Translate } from '../i18n/types';
 import type { MenuEntry } from '../ui/Menu';
@@ -30,12 +31,19 @@ export function channelAdminEntries(
   const rename = () => admin.open({ kind: 'renameChannel', channel });
   return [
     { kind: 'separator', key: 'admin-separator' },
-    { kind: 'item', key: 'rename', label: t('admin.channels.rename'), select: rename },
+    {
+      kind: 'item',
+      key: 'rename',
+      label: t('admin.channels.rename'),
+      icon: Pencil,
+      select: rename,
+    },
     ...moveEntries(t, admin, channel),
     {
       kind: 'item',
       key: 'delete',
       label: t('admin.channels.delete'),
+      icon: Trash2,
       danger: true,
       select: () => admin.open({ kind: 'deleteChannel', channel }),
     },
@@ -47,11 +55,13 @@ export function serverAdminEntries(t: Translate, admin: Administration): MenuEnt
   const entries: MenuEntry[] = [];
   if (invitableRoles(admin.me).length > 0) {
     const open = () => admin.open({ kind: 'invite' });
-    entries.push({ kind: 'item', key: 'invite', label: t('admin.invite.open'), select: open });
+    const label = t('admin.invite.open');
+    entries.push({ kind: 'item', key: 'invite', label, icon: UserPlus, select: open });
   }
   if (canManageServer(admin.me)) {
     const open = () => admin.open({ kind: 'settings' });
-    entries.push({ kind: 'item', key: 'settings', label: t('admin.settings.open'), select: open });
+    const label = t('admin.settings.open');
+    entries.push({ kind: 'item', key: 'settings', label, icon: Settings, select: open });
   }
   return entries.length === 0 ? [] : [...entries, { kind: 'separator', key: 'admin-separator' }];
 }
@@ -63,7 +73,7 @@ export function profileEntries(t: Translate, admin: Administration): MenuEntry[]
   }
   const open = () => admin.open({ kind: 'profile' });
   return [
-    { kind: 'item', key: 'profile', label: t('profile.open'), select: open },
+    { kind: 'item', key: 'profile', label: t('profile.open'), icon: UserPen, select: open },
     { kind: 'separator', key: 'profile-separator' },
   ];
 }
@@ -72,20 +82,22 @@ export function profileEntries(t: Translate, admin: Administration): MenuEntry[]
 function moveEntries(t: Translate, admin: Administration, channel: Channel): MenuEntry[] {
   const index = admin.channels.findIndex((c) => c.id === channel.id);
   const moves = [
-    { key: 'up', label: t('admin.channels.moveUp'), offset: -1, can: index > 0 },
+    { key: 'up', label: t('admin.channels.moveUp'), icon: ArrowUp, offset: -1, can: index > 0 },
     {
       key: 'down',
       label: t('admin.channels.moveDown'),
+      icon: ArrowDown,
       offset: 1,
       can: index >= 0 && index < admin.channels.length - 1,
     },
   ] as const;
   return moves
     .filter((move) => move.can)
-    .map(({ key, label, offset }) => ({
+    .map(({ key, label, icon, offset }) => ({
       kind: 'item',
       key,
       label,
+      icon,
       select: () => admin.move(channel, offset),
     }));
 }
