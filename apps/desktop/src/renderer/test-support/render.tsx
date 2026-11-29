@@ -9,6 +9,7 @@ import { Overlays } from '../app/overlays';
 import { PendingWork } from '../app/pending-work';
 import { type Services, ServicesContext } from '../app/services';
 import { AppearanceClient } from '../appearance/appearance-client';
+import { DeletedMessages } from '../chat/deleted';
 import { DraftStore } from '../chat/drafts';
 import { OutboxRegistry } from '../chat/outboxes';
 import { RecentReaction } from '../chat/reactions/recent';
@@ -99,6 +100,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),
+    deletedMessages: new DeletedMessages(),
     recentReaction: new RecentReaction(),
     navigation: new Navigation(),
     notificationSettings: new NotificationSettingsClient(bridge.notifications),

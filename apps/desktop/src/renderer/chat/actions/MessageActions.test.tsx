@@ -16,6 +16,8 @@ import { CONFIRM_GRACE_MS } from './useOverlay';
 const row = (id: number) =>
   document.querySelector<HTMLElement>(`[data-key="message-${id}"]`) as HTMLElement;
 const inRow = (id: number) => within(row(id));
+/** The muted row a deleted message leaves. */
+const placeholder = (id: number) => document.querySelector(`[data-key="deleted-${id}"]`);
 const composer = () => screen.getByRole('textbox', { name: 'Message #general' });
 const changes = (requests: readonly Request[]) =>
   requests.filter((request) => request.method !== 'GET' && !request.path.endsWith('/read'));
@@ -158,11 +160,13 @@ describe('deleting', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     );
     expect(row(1)).toBeNull();
+    expect(placeholder(1)?.textContent).toBe('Message deleted');
     expect(document.activeElement).toBe(row(2));
     await settle();
     expect(changes(api.requests)).toMatchObject([{ method: 'DELETE', path: '/messages/1' }]);
     await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
     expect(row(1)).toBeNull();
+    expect(placeholder(1)?.textContent).toBe('Message deleted');
   });
 
   it('deletes without asking on Shift+click, and restores the message if the server refuses', async () => {
@@ -177,9 +181,11 @@ describe('deleting', () => {
     fireEvent.click(inRow(1).getByRole('button', { name: 'Delete' }), { shiftKey: true });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(row(1)).toBeNull();
+    expect(placeholder(1)).not.toBeNull();
     await act(async () => refuse({ status: 500, body: { error: 'internal' } }));
     await settle();
     expect(row(1).textContent).toContain('stays');
+    expect(placeholder(1)).toBeNull();
     expect(screen.getByRole('alert').textContent).toMatch(/^The message was not deleted\. /);
   });
 

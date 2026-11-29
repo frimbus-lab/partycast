@@ -114,6 +114,15 @@
   vertical-align: -0.125rem;
 }
 
+.message--deleted {
+  color: var(--color-ink-muted);
+  font-style: italic;
+}
+
+.message--deleted:hover {
+  background: none;
+}
+
 .message--pending .message__content {
   color: var(--color-ink-muted);
 }

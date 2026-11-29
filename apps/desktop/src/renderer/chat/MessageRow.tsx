@@ -47,6 +47,8 @@ export function RowItem({ row, place }: { row: Row; place: FeedPlace }) {
       return <UnreadDivider />;
     case 'message':
       return <MessageItem message={row.message} head={row.head} place={place} />;
+    case 'deleted':
+      return <DeletedItem rowKey={row.key} />;
     default:
       return <PendingItem pending={row.pending} head={row.head} place={place} />;
   }
@@ -66,6 +68,16 @@ function UnreadDivider() {
   return (
     <li className="divider divider--unread" data-key="unread" role="none">
       <span className="divider__label">{t('chat.newDivider')}</span>
+    </li>
+  );
+}
+
+/** Where a message was deleted while shown: a muted line, not an article of the feed. */
+function DeletedItem({ rowKey }: { rowKey: string }) {
+  const { t } = useI18n();
+  return (
+    <li className="message message--deleted" data-key={rowKey} role="none">
+      <p className="message__content">{t('chat.deleted')}</p>
     </li>
   );
 }
