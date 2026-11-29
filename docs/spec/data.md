@@ -65,20 +65,20 @@ Secrets (session tokens, invitation codes) are stored only as SHA-256
 hashes, so a copy of the database cannot be used to sign in or join.
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 7.
+applied. This document describes schema version 8.
 
 ### `members`
 
 One per person who joined, across all of their devices. A member who is
 kicked, banned or leaves is deleted (chat.md §9).
 
-| Column      | Type    | Meaning                                                                          |
-| ----------- | ------- | -------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused. |
-| `nickname`  | TEXT    | Display name in this community.                                                  |
-| `role`      | TEXT    | `owner`, `admin`, `moderator` or `member` (chat.md §1).                          |
-| `joined_at` | INTEGER | When the member joined.                                                          |
-| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                           |
+| Column      | Type    | Meaning                                                                                 |
+| ----------- | ------- | --------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused.        |
+| `nickname`  | TEXT    | Display name in this community.                                                         |
+| `role`      | TEXT    | `owner`, `admin`, `moderator`, `member` or, from migration 8, `newMember` (chat.md §1). |
+| `joined_at` | INTEGER | When the member joined.                                                                 |
+| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                                  |
 
 The `role` CHECK, here and in `invitations`, also allows `newMember`, so a
 later release can add that role without rebuilding the tables and losing
@@ -134,13 +134,13 @@ Signed-in devices. Deleting a key deletes its sessions.
 
 ### `channels`
 
-| Column       | Type    | Meaning                                            |
-| ------------ | ------- | -------------------------------------------------- |
-| `id`         | INTEGER | Channel id. Migration 2 creates `general` as id 1. |
-| `name`       | TEXT    | Channel name.                                      |
-| `kind`       | TEXT    | `text` or, from migration 5, `voice`.              |
-| `position`   | INTEGER | Sort order, ascending; ties sort by id.            |
-| `created_at` | INTEGER | When it was created.                               |
+| Column       | Type    | Meaning                                                                                      |
+| ------------ | ------- | -------------------------------------------------------------------------------------------- |
+| `id`         | INTEGER | Channel id. Migration 2 creates `general` as id 1; migration 8 creates `welcome` at the top. |
+| `name`       | TEXT    | Channel name.                                                                                |
+| `kind`       | TEXT    | `text` or, from migration 5, `voice`.                                                        |
+| `position`   | INTEGER | Sort order, ascending; ties sort by id.                                                      |
+| `created_at` | INTEGER | When it was created.                                                                         |
 
 ### `messages`
 
@@ -226,10 +226,11 @@ its keys.
 
 The community's own profile (chat.md §8): exactly one row, with `id` 1.
 
-| Column | Type    | Meaning                                             |
-| ------ | ------- | --------------------------------------------------- |
-| `id`   | INTEGER | Always 1.                                           |
-| `icon` | TEXT    | Digest of the server's icon in `blobs`; NULL: none. |
+| Column               | Type    | Meaning                                                                                  |
+| -------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `id`                 | INTEGER | Always 1.                                                                                |
+| `icon`               | TEXT    | Digest of the server's icon in `blobs`; NULL: none.                                      |
+| `welcome_channel_id` | INTEGER | From migration 8: the welcome channel; NULL: none. Deleting the channel sets it to NULL. |
 
 ### `blobs`
 

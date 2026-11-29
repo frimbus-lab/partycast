@@ -17,16 +17,20 @@ import { Select } from '../ui/controls';
 import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { MemberRemoval } from './MemberRemoval';
+import { NewMembers } from './NewMembers';
 import { adminRoleLabel, assignableRoles, canManageServer } from './roles';
 import type { TabProps } from './server';
 import { useRequest } from './useRequest';
 
 export function MembersTab({ server }: TabProps) {
   const { t } = useI18n();
-  const members = useSteadyOrder([...server.state.members.values()]);
+  const all = [...server.state.members.values()];
+  const waiting = all.filter((member) => member.role === 'newMember');
+  const members = useSteadyOrder(all.filter((member) => member.role !== 'newMember'));
   const hint = canManageServer(server.state.me) ? 'fixedHint' : 'removeHint';
   return (
     <>
+      <NewMembers server={server} members={waiting} />
       <p className="field-hint">{t(`admin.members.${hint}`)}</p>
       <ul className="admin-list">
         {members.map((member) => (

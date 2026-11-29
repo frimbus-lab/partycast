@@ -1,8 +1,17 @@
 // Creating an invitation (docs/spec/chat.md §1): for `member` by default, or for a role
-// below one's own, with unlimited uses for 7 days unless the member changes them.
+// below one's own, with unlimited uses for 7 days unless the member changes them. On a
+// server with approval (ADR 0023), a member invited needs approval unless a moderator or
+// above turns it off: they join as a new member, who sees only the welcome channel.
 
 import type { CreateInvitation, Member, Role } from '@partycast/protocol';
-import { type ChangeEvent, type FormEvent, useEffect, useId, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -12,7 +21,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { Select } from '../ui/controls';
 import { createInvitation } from './api';
 import { FailureNote } from './Feedback';
-import { invitableRoles } from './roles';
+import { canSkipApproval, invitableRoles } from './roles';
 import { useRequest } from './useRequest';
 
 const HOUR = 3600;
@@ -36,15 +45,22 @@ interface Choices {
   readonly role: Role;
   readonly uses: number;
   readonly expiry: Expiry;
+  /** A member invited joins as a new member, until a moderator approves them. */
+  readonly approval: boolean;
 }
 
-export const DEFAULT_CHOICES: Choices = { role: 'member', uses: 0, expiry: 'week' };
+export const DEFAULT_CHOICES: Choices = {
+  role: 'member',
+  uses: 0,
+  expiry: 'week',
+  approval: true,
+};
 
 /** The request for `choices`, leaving out the limits that are not set. */
-export function invitationRequest({ role, uses, expiry }: Choices): CreateInvitation {
+export function invitationRequest({ role, uses, expiry, approval }: Choices): CreateInvitation {
   const expiresIn = EXPIRY[expiry];
   return {
-    role,
+    role: role === 'member' && approval ? 'newMember' : role,
     ...(uses > 0 ? { maxUses: uses } : {}),
     ...(expiresIn === undefined ? {} : { expiresIn }),
   };
@@ -83,6 +99,9 @@ export function InviteForm(props: InviteFormProps) {
           change={(expiry) => form.change({ expiry })}
         />
       </div>
+      {form.approval.offered ? (
+        <ApprovalField approval={form.approval} change={(approval) => form.change({ approval })} />
+      ) : null}
       <FailureNote text={form.refused} />
       <FormButtons pending={form.pending} {...(cancel ? { cancel } : {})} />
     </form>
@@ -99,17 +118,65 @@ function useInviteForm({ connection, me, on }: InviteFormProps) {
   const request = useRequest();
   const roles = invitableRoles(me);
   const role = roles.includes(choices.role) ? choices.role : 'member';
+  const approval = useApproval(connection, me, role, choices.approval);
   const { busy } = on;
   useEffect(() => busy?.(request.pending), [busy, request.pending]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body = invitationRequest({ ...choices, role });
+    const body = invitationRequest({ ...choices, role, approval: approval.needed });
     request.run(() => createInvitation(connection.rest, connection.server, body), on.created);
   };
   const refused =
     request.failure && t('admin.invite.failed', { reason: failureMessage(t, request.failure) });
   const change = (update: Partial<Choices>) => setChoices({ ...choices, ...update });
-  return { choices, roles, role, change, submit, refused, pending: request.pending };
+  return { choices, roles, role, approval, change, submit, refused, pending: request.pending };
+}
+
+interface Approval {
+  /** Whether the choice shows: the server has approval, and a member is invited. */
+  readonly offered: boolean;
+  /** Whether the invitation needs approval. */
+  readonly needed: boolean;
+  /** Whether the member may turn it off. */
+  readonly optional: boolean;
+}
+
+/** Whether a `role` invitation needs approval, which only moderators and above may skip. */
+function useApproval(
+  connection: ServerConnection,
+  me: Member | undefined,
+  role: Role,
+  chosen: boolean,
+): Approval {
+  const server = useSyncExternalStore(connection.subscribe, () => connection.getState().approvals);
+  const optional = canSkipApproval(me);
+  const offered = server && role === 'member';
+  return { offered, optional, needed: offered && (chosen || !optional) };
+}
+
+/** "Needs approval", on by default; fixed on for members, with why. */
+function ApprovalField(props: { approval: Approval; change(approval: boolean): void }) {
+  const { t } = useI18n();
+  const id = useId();
+  const { approval, change } = props;
+  return (
+    <div className="invite-form__approval">
+      <label className="invite-form__check" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          checked={approval.needed}
+          disabled={!approval.optional}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => change(event.target.checked)}
+        />
+        {t('admin.invite.approval')}
+      </label>
+      <p id={`${id}-hint`} className="field-hint">
+        {t(approval.optional ? 'admin.invite.approvalHint' : 'admin.invite.approvalFixed')}
+      </p>
+    </div>
+  );
 }
 
 /** Cancel, when the form offers it, and Create link, disabled while it is sent. */

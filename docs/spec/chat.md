@@ -16,13 +16,18 @@ RFC 2119.
 
 ## 1. Roles
 
-Roles rank owner > admin > moderator > member. A role may do everything the
-roles below it may.
+Roles rank owner > admin > moderator > member > new member (`newMember`). A
+role may do everything the roles below it may. A new member sees only the
+welcome channel (§8) until a moderator approves them
+([ADR 0023](../adr/0023-new-members-wait-in-the-welcome-channel.md)): channels
+they cannot see, and messages in them, are `not_found` to them, and are left
+out of what they list and of their realtime events.
 
 | Action                                      | Lowest role | Limit                                              |
 | ------------------------------------------- | ----------- | -------------------------------------------------- |
-| Read and send messages, react, mark read    | member      |                                                    |
-| Create invitations                          | member      | For `member`, or for a role below one's own        |
+| Read and send messages, react, mark read    | new member  | New members: in the welcome channel only           |
+| Create invitations                          | member      | For a role below one's own (see below)             |
+| Approve a new member: make them `member`    | moderator   |                                                    |
 | Edit a message                              | member      | Only one's own                                     |
 | Delete a message                            | member      | One's own; moderators delete anyone's              |
 | Create, rename, reorder and delete channels | admin       |                                                    |
@@ -32,7 +37,13 @@ roles below it may.
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
 | Kick or ban a member, list and lift bans    | moderator   | A role below one's own; owners act on anyone else  |
 | Change the server's icon                    | admin       |                                                    |
-| Leave the server                            | member      | Not the last owner (`403 last_owner`)              |
+| Change the welcome channel                  | admin       |                                                    |
+| Join voice                                  | member      |                                                    |
+| Leave the server                            | new member  | Not the last owner (`403 last_owner`)              |
+
+Members create invitations for `newMember`, which need approval; moderators
+and above may also create them for `member`, which do not. A member who asks
+for a `member` invitation gets a `newMember` one.
 
 An additional owner can only be made from the host's command line
 (`partycast-server invite create --role owner`). An owner may kick or ban
@@ -150,7 +161,8 @@ invitation, channel or message acted on. `detail` is the new role for
 ([`profiles.md`](profiles.md) §2), the nickname the member had for
 `memberKicked`, `memberBanned` and `memberLeft`, the banned nickname for
 `memberUnbanned`, whose `targetId` is the ban, and the field that changed
-(`icon`) for `serverUpdated`. `memberLeft`'s actor is the member who left.
+(`icon` or `welcomeChannel`) for `serverUpdated`. `memberLeft`'s actor is
+the member who left.
 
 `actorId` is absent when the host acted from the command line. It stays
 when the actor is no longer a member, and the entry then adds
@@ -323,13 +335,21 @@ answers `404` (one that predates this endpoint).
 ## 8. Server profile
 
 `GET /server` returns the community's own profile: `icon`, the digest of its
-icon, or absent ([ADR 0023](../adr/0023-the-server-icon-is-an-avatar-blob.md)).
+icon, or absent ([ADR 0023](../adr/0023-the-server-icon-is-an-avatar-blob.md));
+and `welcomeChannelId`, the text channel new members land in and the only one
+they see, or absent for none (§1). A new server's welcome channel is `welcome`,
+at the top.
 The name stays the host's to configure, in the discovery document.
 
 Admins change the icon with `PATCH /server` and `{ "icon": <digest> }`, a
 digest from `POST /avatars` ([`profiles.md`](profiles.md) §1), and remove it
 with `DELETE /server/icon`. A value that is not a digest, `null` included, is
-a `bad_request`; a digest of no stored picture is `not_found`. Members fetch
+a `bad_request`; a digest of no stored picture is `not_found`. They change
+the welcome channel with `{ "welcomeChannelId": <id> }`, a text channel, or
+`null` for none; a missing channel is `not_found` and a voice channel a
+`bad_request`. Deleting the welcome channel leaves none, and announces
+`serverUpdated`. When the welcome channel changes, new members' realtime
+connections close with `4008` ([`realtime.md`](realtime.md) §3). Members fetch
 the icon at `GET /avatars/{digest}`. A change is recorded in the audit log as
 `serverUpdated` and announced to every member as `serverUpdated` with the
 whole profile ([`realtime.md`](realtime.md)); a request that changes nothing

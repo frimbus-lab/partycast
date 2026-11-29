@@ -228,6 +228,17 @@ export async function setServerIcon(
   return checked(await rest.request('PATCH', '/server', { icon }), isServerProfile);
 }
 
+/** Makes `channel` the welcome channel, or with `null` leaves none (ADR 0023). */
+export async function setWelcomeChannel(
+  rest: RestClient,
+  channel: number | null,
+): Promise<RestResult<ServerProfile>> {
+  return checked(
+    await rest.request('PATCH', '/server', { welcomeChannelId: channel }),
+    isServerProfile,
+  );
+}
+
 export async function removeServerIcon(rest: RestClient): Promise<RestResult<ServerProfile>> {
   return checked(await rest.request('DELETE', '/server/icon'), isServerProfile);
 }

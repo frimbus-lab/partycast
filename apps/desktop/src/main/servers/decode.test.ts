@@ -117,7 +117,7 @@ describe('decodeSession', () => {
   });
 
   test.prop([wire.arbitrary('Session')])('reads a role it does not know as member', (body) => {
-    const roles: readonly string[] = ['owner', 'admin', 'moderator', 'member'];
+    const roles: readonly string[] = ['owner', 'admin', 'moderator', 'member', 'newMember'];
     const role = roles.includes(body.member.role) ? body.member.role : 'member';
     expect(decodeSession(body)?.member.role).toBe(role);
   });

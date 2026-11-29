@@ -82,9 +82,19 @@ upgrade with HTTP `429 rate_limited` and `Retry-After`.
 | 4005 | The member was kicked. Do not reconnect; joining needs an invitation. |
 | 4006 | The member was banned. Do not reconnect.                              |
 | 4007 | The member left, possibly from another device. Do not reconnect.      |
+| 4008 | What the member may see changed. Reconnect; the stream starts over.   |
 
 4005 to 4007 follow a `memberRemoved` event for the member, on the same
-connection.
+connection. 4008 follows the event that changed what the member may see
+(chat.md §1): a `memberUpdated` that approves them or makes them a new member,
+or, for a new member, a `serverUpdated` with another welcome channel. The
+server does not resume a stream from before that event, so the client
+refetches.
+
+A new member's connection carries only events about the welcome channel and
+events about no channel (members, presence, the server); never voice events,
+and `ready` lists no `voice`. Their `typing` frames for other channels are
+ignored.
 
 The server pings every 30 seconds and checks the session at the same time,
 so signing out or revocation closes connections within 30 seconds. It drops

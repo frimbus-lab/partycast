@@ -32,6 +32,7 @@ import { VoiceView } from '../voice/view/VoiceView';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
+import { NewMemberNotes } from './NewMemberNotes';
 import { ServerIcon } from './ServerIcon';
 import { ServerMenuButton, useChannelMenu } from './ShellMenus';
 import { StatusBadge } from './StatusBadge';
@@ -125,6 +126,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
       <Notice text={moves.notice} dismiss={moves.dismiss} />
       <Notice {...profileNotice} />
       <Notice {...administration.leaving} />
+      <NewMemberNotes server={server} admin={admin} />
       {channelMenu.element}
       <VoiceChannels server={server} admin={admin} />
     </nav>

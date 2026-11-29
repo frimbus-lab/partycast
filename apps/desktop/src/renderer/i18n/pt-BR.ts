@@ -120,6 +120,15 @@ export const ptBR: Dictionary = {
     leaveFailed: 'Você não saiu do servidor. {reason}',
     forget: 'Esquecer este servidor',
     forgetFailed: 'O servidor não foi esquecido. {reason}',
+    newMember: 'Você entrou como membro novo: vê só este canal até um moderador aprovar você.',
+    newMemberWaiting: 'Você entrou como membro novo. Um moderador vai aprovar você em breve.',
+    waitingForApproval:
+      'Boas-vindas! Um moderador vai aprovar você em breve, e aí você verá todos os canais.',
+    waiting: {
+      one: '{count} membro novo está esperando aprovação.',
+      other: '{count} membros novos estão esperando aprovação.',
+    },
+    review: 'Revisar',
   },
   chat: {
     messages: 'Mensagens em #{name}',
@@ -285,6 +294,7 @@ export const ptBR: Dictionary = {
     admin: 'Admin',
     moderator: 'Moderador',
     member: 'Membro',
+    newMember: 'Membro novo',
   },
   admin: ptBRAdmin,
   failure: {

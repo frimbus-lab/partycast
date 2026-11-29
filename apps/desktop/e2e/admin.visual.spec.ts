@@ -21,6 +21,9 @@ test.skip(process.platform !== 'linux', 'baselines are rendered on Linux');
 
 process.env.TZ = 'UTC';
 
+/** Someone who joins while the settings are open, waiting for approval (ADR 0023). */
+const NEWCOMER = { id: 6, nickname: 'Nina', role: 'newMember', joinedAt: 1_768_478_400 };
+
 /** The first button of the native join question. */
 const JOIN = 0;
 
@@ -57,6 +60,7 @@ const labels = {
     revoke: 'Revoke',
     everything: 'That is everything recorded.',
     kickCarla: 'Kick Carla',
+    approveNina: 'Approve Nina',
     cancel: 'Cancel',
     bans: 'Bans',
     liftFabi: 'Lift the ban on Fabi',
@@ -78,6 +82,7 @@ const labels = {
     revoke: 'Revogar',
     everything: 'Isso é tudo o que foi registrado.',
     kickCarla: 'Expulsar Carla',
+    approveNina: 'Aprovar Nina',
     cancel: 'Cancelar',
     bans: 'Banimentos',
     liftFabi: 'Retirar o banimento de Fabi',
@@ -139,7 +144,10 @@ async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.serverMenu }).click();
   await page.getByRole('menuitem', { name: ui.settings }).click();
   const dialog = page.getByRole('dialog', { name: ui.settings });
-  await expect(dialog.getByRole('combobox')).toHaveCount(4);
+  server.push({ type: 'memberJoined', member: NEWCOMER });
+  await expect(dialog.getByRole('button', { name: ui.approveNina })).toBeVisible();
+  // The welcome channel, then the roles of Bruno, Carla, Diego and Elis.
+  await expect(dialog.getByRole('combobox')).toHaveCount(5);
   await shot('settings-members');
   await dialog.getByRole('button', { name: ui.kickCarla }).click();
   await expect(dialog.getByRole('button', { name: ui.cancel })).toBeFocused();

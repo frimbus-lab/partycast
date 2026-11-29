@@ -36,6 +36,17 @@
   gap: var(--space-3);
 }
 
+.invite-form__approval {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.invite-form__check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
 .invite-form__field {
   display: grid;
   gap: var(--space-1);

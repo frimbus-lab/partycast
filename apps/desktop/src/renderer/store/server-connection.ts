@@ -302,7 +302,8 @@ export class ServerConnection {
     fetchServerProfile(this.rest).then(
       (result) => {
         if (result.ok && seen === this.profiles) {
-          this.update({ ...this.state, server: result.value });
+          const approvals = result.value !== undefined;
+          this.update({ ...this.state, server: result.value ?? {}, approvals });
         }
       },
       (error: unknown) => console.error('Could not load the server’s profile', error),
