@@ -1,4 +1,4 @@
-# 22. The server icon is an avatar blob
+# 23. The server icon is an avatar blob
 
 - **Status:** Accepted
 - **Date:** 2026-11-29

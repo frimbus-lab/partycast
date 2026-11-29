@@ -1,4 +1,4 @@
-//! Kicking and banning members, and lifting bans (ADR 0021).
+//! Kicking and banning members, and lifting bans (ADR 0022).
 
 use axum::Json;
 use axum::extract::State;

@@ -233,7 +233,7 @@ What each file in `blobs/` is (ADR 0010). The bytes are at
 
 Member pictures and the server's icon are PNG files the server encoded
 itself, square, at most 512 pixels a side, without metadata (profiles.md,
-ADR 0022). A picture that no member shows and that is not the icon is deleted
+ADR 0023). A picture that no member shows and that is not the icon is deleted
 when it is replaced or removed; a member's uploads that were never shown
 stay, at most five (ADR 0013), until the member is deleted.
 

@@ -1,5 +1,5 @@
 //! Bans: the keys of members a moderator removed for good, which no
-//! invitation lets join again until the ban is lifted (ADR 0021).
+//! invitation lets join again until the ban is lifted (ADR 0022).
 
 use partycast_protocol::{Ban, Member, Role};
 use rusqlite::{Connection, OptionalExtension, Row, params};

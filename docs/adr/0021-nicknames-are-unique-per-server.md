@@ -1,4 +1,4 @@
-# 20. Nicknames are unique per server
+# 21. Nicknames are unique per server
 
 - **Status:** Accepted
 - **Date:** 2026-11-29

@@ -1,4 +1,4 @@
-//! Kicking, banning and leaving (ADR 0021): who may remove whom, what a
+//! Kicking, banning and leaving (ADR 0022): who may remove whom, what a
 //! removed member can still reach, and what every client hears.
 
 use axum::http::{Method, StatusCode};

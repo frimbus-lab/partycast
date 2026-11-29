@@ -1,4 +1,4 @@
-# 21. Kicking, banning and leaving
+# 22. Kicking, banning and leaving
 
 - **Status:** Accepted
 - **Date:** 2026-11-29

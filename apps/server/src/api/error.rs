@@ -74,7 +74,7 @@ impl ApiError {
         )
     }
 
-    /// Another member's nickname matches (ADR 0020).
+    /// Another member's nickname matches (ADR 0021).
     pub fn nickname_taken() -> Self {
         Self::new(
             StatusCode::CONFLICT,
@@ -83,7 +83,7 @@ impl ApiError {
         )
     }
 
-    /// The key is banned (ADR 0021).
+    /// The key is banned (ADR 0022).
     pub fn banned() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

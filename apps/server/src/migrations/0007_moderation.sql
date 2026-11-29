@@ -43,7 +43,7 @@ CREATE TABLE banned_keys (
 CREATE INDEX banned_keys_by_ban ON banned_keys (ban_id);
 
 -- The community's own profile (chat.md §8): one row. The icon is an avatar
--- blob, encoded like a member's picture (ADR 0022); NULL shows initials.
+-- blob, encoded like a member's picture (ADR 0023); NULL shows initials.
 CREATE TABLE server_profile (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     icon TEXT REFERENCES blobs (digest)

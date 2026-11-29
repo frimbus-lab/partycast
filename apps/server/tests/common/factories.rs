@@ -93,7 +93,7 @@ impl NewMember<'_> {
     }
 
     /// Joins through a single-use host invitation and signs in. A generated
-    /// nickname that another member's matches (ADR 0020) is generated again.
+    /// nickname that another member's matches (ADR 0021) is generated again.
     pub async fn create(self) -> Client {
         let server = self.server;
         let device = self

@@ -1,4 +1,4 @@
-//! The community's own profile: its icon (ADR 0022). The name stays the
+//! The community's own profile: its icon (ADR 0023). The name stays the
 //! host's to configure.
 
 use axum::Json;

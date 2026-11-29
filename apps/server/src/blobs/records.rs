@@ -91,7 +91,7 @@ pub fn get(connection: &Connection, digest: &str) -> rusqlite::Result<Option<Blo
 }
 
 /// An avatar blob nothing shows: no member's picture and not the server's
-/// icon (ADR 0022). `blobs.digest` is the blob in question.
+/// icon (ADR 0023). `blobs.digest` is the blob in question.
 const UNSHOWN: &str = "blobs.kind = 'avatar' \
      AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = blobs.digest) \
      AND NOT EXISTS (SELECT 1 FROM server_profile WHERE server_profile.icon = blobs.digest)";

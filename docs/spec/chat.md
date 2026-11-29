@@ -38,7 +38,7 @@ An additional owner can only be made from the host's command line
 (`partycast-server invite create --role owner`), and only the host removes
 one.
 
-Nicknames are unique on a server ([ADR 0020](../adr/0020-nicknames-are-unique-per-server.md)):
+Nicknames are unique on a server ([ADR 0021](../adr/0021-nicknames-are-unique-per-server.md)):
 joining or renaming with a nickname that matches another member's is a
 `409 nickname_taken`. Two nicknames match when they are equal after trimming,
 NFKC, Unicode full case folding and removing the combining marks of the
@@ -315,7 +315,7 @@ answers `404` (one that predates this endpoint).
 ## 8. Server profile
 
 `GET /server` returns the community's own profile: `icon`, the digest of its
-icon, or absent ([ADR 0022](../adr/0022-the-server-icon-is-an-avatar-blob.md)).
+icon, or absent ([ADR 0023](../adr/0023-the-server-icon-is-an-avatar-blob.md)).
 The name stays the host's to configure, in the discovery document.
 
 Admins change the icon with `PATCH /server` and `{ "icon": <digest> }`, a
@@ -331,7 +331,7 @@ announces nothing. An icon nothing shows any more is deleted.
 
 A member stops being one when they are kicked (`DELETE /members/{id}`),
 banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
-[`profiles.md`](profiles.md) §2) ([ADR 0021](../adr/0021-kicking-banning-and-leaving.md)).
+[`profiles.md`](profiles.md) §2) ([ADR 0022](../adr/0022-kicking-banning-and-leaving.md)).
 
 - The member is deleted with their keys and sessions, reactions, mentions,
   read states and pictures nothing else shows. Their messages stay, without

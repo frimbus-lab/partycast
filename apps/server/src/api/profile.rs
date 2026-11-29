@@ -211,7 +211,7 @@ fn changes_avatar(before: &Member, change: &AvatarChange) -> bool {
 }
 
 /// Renames the member, and records the nickname they had in the audit log.
-/// A nickname another member's matches is refused (ADR 0020).
+/// A nickname another member's matches is refused (ADR 0021).
 fn rename(transaction: &Transaction<'_>, before: &Member, nickname: &str) -> Result<(), ApiError> {
     if nicknames::is_taken(transaction, nickname, Some(before.id))? {
         return Err(ApiError::nickname_taken());

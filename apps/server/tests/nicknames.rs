@@ -1,4 +1,4 @@
-//! Nicknames are unique on a server (ADR 0020): joining and renaming are
+//! Nicknames are unique on a server (ADR 0021): joining and renaming are
 //! refused when another member's nickname matches, ignoring letter case,
 //! accents and compatibility forms. Members who already share one keep it.
 
@@ -82,7 +82,7 @@ async fn members_who_already_share_a_nickname_keep_it_until_one_renames() {
 }
 
 /// Gives member `id` a nickname without the API's checks, as a server before
-/// ADR 0020 could have.
+/// ADR 0021 could have.
 fn rename_behind_the_servers_back(server: &Server, id: u64, nickname: &str) {
     let connection = Connection::open(server.dir.path().join("partycast.db")).unwrap();
     let rename = "UPDATE members SET nickname = ?2 WHERE id = ?1";

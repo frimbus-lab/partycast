@@ -1,4 +1,4 @@
-//! Nicknames are unique on a server (ADR 0020): two match when their keys are
+//! Nicknames are unique on a server (ADR 0021): two match when their keys are
 //! equal. A key ignores surrounding whitespace, compatibility forms (NFKC),
 //! letter case (Unicode full case folding) and the generic combining
 //! diacritics, so "José", "JOSE" and "ｊｏｓｅ" are one name. Only new joins

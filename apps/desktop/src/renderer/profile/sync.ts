@@ -39,7 +39,7 @@ const RETRIED = new Set(['busy', 'rate_limited']);
 
 /**
  * What the person is told about the picture they chose when joining a server, or about a
- * default nickname the server refused because someone there already uses it (ADR 0020).
+ * default nickname the server refused because someone there already uses it (ADR 0021).
  */
 export type ProfileNotice = 'pictureRefused' | 'pictureNotSent' | 'nicknameTaken';
 
