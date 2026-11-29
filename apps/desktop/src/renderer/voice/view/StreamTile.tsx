@@ -29,6 +29,7 @@ export function StreamTile({ tile, stats }: { tile: Tile; stats: VideoStats | un
   const [statsOpen, setStatsOpen] = useState(false);
   const muted = watch.audible.has(tile.key) && streamAudio(watch, tile.key).muted;
   const showStats = statsOpen && tile.layout !== 'thumbnail';
+  const toggleStats = () => setStatsOpen(!statsOpen);
   return (
     <li
       ref={element}
@@ -42,15 +43,7 @@ export function StreamTile({ tile, stats }: { tile: Tile; stats: VideoStats | un
         {muted ? <span className="stream-tile__muted">{t('voice.stream.muted')}</span> : null}
         {showStats ? <StatsPanel stats={stats} /> : null}
       </div>
-      <StreamBar
-        tile={tile}
-        state={{
-          stats,
-          fullscreen,
-          statsOpen: showStats,
-          toggleStats: () => setStatsOpen(!statsOpen),
-        }}
-      />
+      <StreamBar tile={tile} state={{ stats, fullscreen, statsOpen: showStats, toggleStats }} />
     </li>
   );
 }

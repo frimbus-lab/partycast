@@ -17,20 +17,9 @@ type AudioKind = 'microphone' | 'speaker';
 
 export function DeviceMenu({ kind }: { kind: AudioKind }) {
   const { t } = useI18n();
-  const { media } = useServices();
-  const [open, setOpen] = useState<{ at: MenuPlacement; listed: readonly ListedDevice[] }>();
+  const { open, show, close } = useOpenMenu();
   const entries = useEntries(kind, open?.listed ?? []);
   const label = t(`voice.view.devices.${kind}`);
-  const show = (button: HTMLElement) => {
-    const { left, top } = button.getBoundingClientRect();
-    media
-      .list()
-      .then((listed) => setOpen({ at: { x: left, y: top }, listed }))
-      .catch((error: unknown) => {
-        console.error('Could not list the media devices', error);
-        setOpen({ at: { x: left, y: top }, listed: [] });
-      });
-  };
   return (
     <>
       <button
@@ -44,11 +33,26 @@ export function DeviceMenu({ kind }: { kind: AudioKind }) {
       >
         <ChevronDownIcon />
       </button>
-      {open ? (
-        <Menu options={{ label, entries, at: open.at, close: () => setOpen(undefined) }} />
-      ) : null}
+      {open ? <Menu options={{ label, entries, at: open.at, close }} /> : null}
     </>
   );
+}
+
+/** The menu, open above its button with the devices listed then, or closed. */
+function useOpenMenu() {
+  const { media } = useServices();
+  const [open, setOpen] = useState<{ at: MenuPlacement; listed: readonly ListedDevice[] }>();
+  const show = (button: HTMLElement) => {
+    const { left, top } = button.getBoundingClientRect();
+    media
+      .list()
+      .then((listed) => setOpen({ at: { x: left, y: top }, listed }))
+      .catch((error: unknown) => {
+        console.error('Could not list the media devices', error);
+        setOpen({ at: { x: left, y: top }, listed: [] });
+      });
+  };
+  return { open, show, close: () => setOpen(undefined) };
 }
 
 /** The system default, each device of `kind` connected, and the voice settings. */
@@ -62,21 +66,15 @@ function useEntries(kind: AudioKind, listed: readonly ListedDevice[]): MenuEntry
       .catch((error: unknown) => console.error(`Could not change the ${kind}`, error));
   };
   const devices = listed.filter((device) => device.kind === kind && !isSystemEntry(device));
+  const entry = (key: string, label: string, device: RememberedDevice | null) =>
+    radio({ key, label, checked: (chosen?.id ?? null) === (device?.id ?? null) }, () =>
+      choose(device),
+    );
   return [
     { kind: 'heading', key: 'heading', label: t(`voice.view.devices.${kind}`) },
-    radio(
-      { key: 'default', label: t('voice.view.devices.default'), checked: chosen === null },
-      () => choose(null),
-    ),
+    entry('default', t('voice.view.devices.default'), null),
     ...devices.map((device) =>
-      radio(
-        {
-          key: device.deviceId,
-          label: deviceLabel(t, device),
-          checked: chosen?.id === device.deviceId,
-        },
-        () => choose({ id: device.deviceId, label: device.label }),
-      ),
+      entry(device.deviceId, deviceLabel(t, device), { id: device.deviceId, label: device.label }),
     ),
     { kind: 'separator', key: 'separator' },
     {
