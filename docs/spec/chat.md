@@ -19,7 +19,7 @@ RFC 2119.
 Roles rank owner > admin > moderator > member > new member (`newMember`). A
 role may do everything the roles below it may. A new member sees only the
 welcome channel (§8) until a moderator approves them
-([ADR 0023](../adr/0023-new-members-wait-in-the-welcome-channel.md)): channels
+([ADR 0024](../adr/0024-new-members-wait-in-the-welcome-channel.md)): channels
 they cannot see, and messages in them, are `not_found` to them, and are left
 out of what they list and of their realtime events.
 

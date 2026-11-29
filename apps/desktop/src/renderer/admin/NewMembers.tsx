@@ -1,4 +1,4 @@
-// The new members waiting for approval (ADR 0023), at the top of the members tab: Approve
+// The new members waiting for approval (ADR 0024), at the top of the members tab: Approve
 // makes one a member, who then sees every channel; Kick and Ban are there too. The list
 // is the store's, so an approval by anyone moves the person down at once.
 

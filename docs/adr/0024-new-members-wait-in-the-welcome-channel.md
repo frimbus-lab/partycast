@@ -1,4 +1,4 @@
-# 23. New members wait in the welcome channel
+# 24. New members wait in the welcome channel
 
 - **Status:** Accepted
 - **Date:** 2026-11-29

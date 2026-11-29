@@ -228,7 +228,7 @@ export async function setServerIcon(
   return checked(await rest.request('PATCH', '/server', { icon }), isServerProfile);
 }
 
-/** Makes `channel` the welcome channel, or with `null` leaves none (ADR 0023). */
+/** Makes `channel` the welcome channel, or with `null` leaves none (ADR 0024). */
 export async function setWelcomeChannel(
   rest: RestClient,
   channel: number | null,

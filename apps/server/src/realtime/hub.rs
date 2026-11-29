@@ -80,7 +80,7 @@ struct State {
     recent: VecDeque<Arc<Event>>,
     presences: Presences,
     voice: VoiceStates,
-    /// Resume floors (ADR 0023): a member whose access changed at this event
+    /// Resume floors (ADR 0024): a member whose access changed at this event
     /// cannot resume from a cursor before it, and must refetch.
     floors: HashMap<u64, u64>,
     /// The same, for every new member, after the welcome channel changed.

@@ -119,7 +119,7 @@ fn change_role(
 
 /// Tells everyone of `member`'s new role. When they became or stopped being a
 /// new member (`crossed`), what they may see changed, and a new member leaves
-/// voice (ADR 0023): returns what LiveKit is asked to do.
+/// voice (ADR 0024): returns what LiveKit is asked to do.
 fn announce_role(hub: &Hub, member: &Member, crossed: bool) -> Vec<Action> {
     let updated = member.clone();
     hub.broadcast(|seq| ServerFrame::MemberUpdated {

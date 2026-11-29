@@ -1,4 +1,4 @@
-//! New members (ADR 0023): someone who joins through an invitation that needs
+//! New members (ADR 0024): someone who joins through an invitation that needs
 //! approval sees only the welcome channel, over HTTP and realtime, until a
 //! moderator approves them. Every endpoint enforces it; the client is not
 //! trusted.

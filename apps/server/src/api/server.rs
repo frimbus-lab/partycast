@@ -1,5 +1,5 @@
-//! The community's own profile: its icon (ADR 0022) and its welcome channel
-//! (ADR 0023). The name stays the host's to configure.
+//! The community's own profile: its icon (ADR 0023) and its welcome channel
+//! (ADR 0024). The name stays the host's to configure.
 
 use axum::Json;
 use axum::extract::State;

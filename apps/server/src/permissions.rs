@@ -72,7 +72,7 @@ pub const fn can_invite_as(actor: Role, role: Role) -> bool {
 
 /// The role an invitation `actor` asks for with `requested` grants: a member
 /// who asks for `member`, as clients that predate approval do, gets an
-/// invitation that needs approval instead (ADR 0023).
+/// invitation that needs approval instead (ADR 0024).
 pub const fn invitation_role(actor: Role, requested: Role) -> Role {
     if matches!(requested, Role::Member) && !can_invite_as(actor, Role::Member) {
         Role::NewMember

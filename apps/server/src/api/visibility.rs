@@ -1,4 +1,4 @@
-//! What a member may see (ADR 0023): new members see only the welcome channel,
+//! What a member may see (ADR 0024): new members see only the welcome channel,
 //! so every request about a channel or a message checks it first. A channel a
 //! member cannot see is `not_found`, as if it did not exist.
 

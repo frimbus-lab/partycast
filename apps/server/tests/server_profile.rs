@@ -1,6 +1,6 @@
-//! The server's icon (ADR 0022): admins set and remove it with a picture
+//! The server's icon (ADR 0023): admins set and remove it with a picture
 //! from the avatar pipeline, and every member hears the change. A new server
-//! has `welcome`, channel 2, as its welcome channel (ADR 0023).
+//! has `welcome`, channel 2, as its welcome channel (ADR 0024).
 
 use axum::http::{Method, StatusCode};
 use image::ImageFormat;

@@ -1,4 +1,4 @@
-// Which text channel new members land in, or none (ADR 0023), for admins and owners in
+// Which text channel new members land in, or none (ADR 0024), for admins and owners in
 // the server settings. Choosing sends the change at once; the server's `serverUpdated`
 // then shows it everywhere, this select included. Shown only by servers with approval.
 

@@ -212,7 +212,7 @@ fn delete(
         channel_id: id,
     });
     if welcome {
-        // The welcome channel went with it (ADR 0023).
+        // The welcome channel went with it (ADR 0024).
         let server = server_profile::get(connection)?;
         hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
     }

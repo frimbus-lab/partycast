@@ -1,6 +1,6 @@
 // Creating an invitation (docs/spec/chat.md §1): for `member` by default, or for a role
 // below one's own, with unlimited uses for 7 days unless the member changes them. On a
-// server with approval (ADR 0023), a member invited needs approval unless a moderator or
+// server with approval (ADR 0024), a member invited needs approval unless a moderator or
 // above turns it off: they join as a new member, who sees only the welcome channel.
 
 import type { CreateInvitation, Member, Role } from '@partycast/protocol';

@@ -1,4 +1,4 @@
-//! What one connection may receive (ADR 0023). A new member sees only the
+//! What one connection may receive (ADR 0024). A new member sees only the
 //! welcome channel: no events about other channels, and no voice. When what a
 //! member may see changes, because they were approved, made a new member, or
 //! the welcome channel changed, their connection closes with `ACCESS_CHANGED`

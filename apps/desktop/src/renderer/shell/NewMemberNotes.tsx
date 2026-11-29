@@ -1,4 +1,4 @@
-// Notes about new members in a server's sidebar (ADR 0023). A new member is told why
+// Notes about new members in a server's sidebar (ADR 0024). A new member is told why
 // they see only the welcome channel, or none. Moderators and above are told when people
 // wait for approval, with a way to review them in the server settings.
 

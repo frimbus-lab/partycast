@@ -47,7 +47,7 @@ async function createChannel(page: Page, name: string): Promise<void> {
 
 /**
  * Creates a member invitation that needs no approval, so the friend sees every channel
- * at once (ADR 0023), and copies it; returns the clipboard.
+ * at once (ADR 0024), and copies it; returns the clipboard.
  */
 async function inviteAndCopy(page: Page, app: ElectronApplication): Promise<string> {
   await page.getByRole('button', { name: 'Server options' }).click();

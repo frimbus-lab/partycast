@@ -1,4 +1,4 @@
-// New members against a real partycast-server (ADR 0023): the owner invites a friend
+// New members against a real partycast-server (ADR 0024): the owner invites a friend
 // with a link that needs approval; the friend sees only the welcome channel until the
 // owner approves them from the notice in the sidebar, and then every channel, live.
 // `mise run test:desktop-server` starts the server and passes the invitations.

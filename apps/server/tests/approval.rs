@@ -1,4 +1,4 @@
-//! Approving new members (ADR 0023): invitations that need approval, the
+//! Approving new members (ADR 0024): invitations that need approval, the
 //! moderators who approve, and the realtime stream a new member gets, which
 //! starts over when what they may see changes.
 

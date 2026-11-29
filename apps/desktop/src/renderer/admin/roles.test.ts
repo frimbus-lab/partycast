@@ -39,7 +39,7 @@ describe('admin permissions (chat.md §1)', () => {
     expect(invitableRoles(undefined)).toEqual([]);
   });
 
-  it('lets moderators and above skip approval and approve new members (ADR 0023)', () => {
+  it('lets moderators and above skip approval and approve new members (ADR 0024)', () => {
     expect(canSkipApproval(as('moderator'))).toBe(true);
     expect(canSkipApproval(as('member'))).toBe(false);
     expect(canApprove(as('moderator'), as('newMember'))).toBe(true);

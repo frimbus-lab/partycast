@@ -21,7 +21,7 @@ test.skip(process.platform !== 'linux', 'baselines are rendered on Linux');
 
 process.env.TZ = 'UTC';
 
-/** Someone who joins while the settings are open, waiting for approval (ADR 0023). */
+/** Someone who joins while the settings are open, waiting for approval (ADR 0024). */
 const NEWCOMER = { id: 6, nickname: 'Nina', role: 'newMember', joinedAt: 1_768_478_400 };
 
 /** The first button of the native join question. */
@@ -133,7 +133,7 @@ async function channels(page: Page, ui: Labels, shot: Shot): Promise<void> {
 async function invite(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.serverMenu }).click();
   await page.getByRole('menuitem', { name: ui.invite }).click();
-  // The choices, with Needs approval on (ADR 0023).
+  // The choices, with Needs approval on (ADR 0024).
   await expect(page.getByRole('switch')).toBeChecked();
   await shot('invite-form');
   await page.getByRole('button', { name: ui.createLink }).click();
