@@ -8,4 +8,8 @@ export type UpdateServerProfile = {
 /**
  * The digest `POST /api/v1/avatars` returned.
  */
-icon?: string, };
+icon?: string, 
+/**
+ * A text channel to make the welcome channel, or `null` for none.
+ */
+welcomeChannelId?: number | null, };

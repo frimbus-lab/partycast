@@ -3,4 +3,4 @@
 /**
  * Built-in roles, from most to least privileged.
  */
-export type Role = "owner" | "admin" | "moderator" | "member";
+export type Role = "owner" | "admin" | "moderator" | "member" | "newMember";

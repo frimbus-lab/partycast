@@ -15,6 +15,7 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until, timeout
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::access::Access;
 use super::hub::{Event, Hub, Subscription};
 use super::presence::{StatusThrottle, Throttle};
 use super::send::{End, finish, forward, send, transmit};
@@ -72,16 +73,24 @@ async fn upgrade(
 }
 
 async fn run(state: AppState, mut socket: WebSocket) {
-    let (member, token, subscription) = match hello(&state, &mut socket).await {
+    let (member, token, cursor) = match hello(&state, &mut socket).await {
         Ok(signed_in) => signed_in,
         Err(end) => return finish(socket, end).await,
+    };
+    let access = Access::open(&state, &member).await;
+    let Some(subscription) = state
+        .hub
+        .connect(member.id, cursor.as_ref(), access.new_member)
+    else {
+        let end = Some((close::TOO_MANY_CONNECTIONS, "too many connections"));
+        return finish(socket, end).await;
     };
     let online = Online {
         hub: Arc::clone(&state.hub),
         member_id: member.id,
         connection: subscription.connection,
     };
-    let served = serve(&state, &mut socket, member, &token, subscription).await;
+    let served = serve(&state, &mut socket, (member, access), &token, subscription).await;
     finish(socket, served.err().flatten()).await;
     // Only now, with the close frame sent, may shutdown stop waiting for it.
     drop(online);
@@ -101,8 +110,11 @@ impl Drop for Online {
     }
 }
 
-/// Waits for `hello`, then signs the connection in.
-async fn hello(state: &AppState, socket: &mut WebSocket) -> Result<SignedIn, End> {
+/// Waits for `hello` and checks its session token.
+async fn hello(
+    state: &AppState,
+    socket: &mut WebSocket,
+) -> Result<(Member, String, Option<Cursor>), End> {
     let protocol = Some((close::PROTOCOL, "expected hello"));
     let Ok(Some(Ok(WsMessage::Text(text)))) = timeout(HELLO_TIMEOUT, socket.recv()).await else {
         return Err(protocol);
@@ -110,56 +122,25 @@ async fn hello(state: &AppState, socket: &mut WebSocket) -> Result<SignedIn, End
     let Ok(ClientFrame::Hello { token, resume }) = serde_json::from_str(&text) else {
         return Err(protocol);
     };
-    sign_in(state, token, resume).await
-}
-
-/// The member a connection is for, its session token and its subscription.
-type SignedIn = (Member, String, Subscription);
-
-/// Checks the session token and subscribes while holding the database, as
-/// removals do when they publish. A member removed meanwhile is therefore
-/// either refused here or sent their removal on this connection.
-async fn sign_in(state: &AppState, token: String, cursor: Option<Cursor>) -> Result<SignedIn, End> {
-    let hub = Arc::clone(&state.hub);
-    let signed_in = state
-        .db
-        .call(move |connection| {
-            let member = sessions::authenticate(connection, &token, unix_time())?;
-            Ok::<_, anyhow::Error>(member.map(|member| {
-                let subscription = hub.connect(member.id, cursor.as_ref());
-                subscription.map(|subscription| (member, token, subscription))
-            }))
-        })
-        .await;
-    match signed_in {
-        Ok(Some(Some(signed_in))) => Ok(signed_in),
-        Ok(Some(None)) => Err(Some((close::TOO_MANY_CONNECTIONS, "too many connections"))),
-        Ok(None) | Err(_) => Err(Some((close::UNAUTHORIZED, "invalid session"))),
+    match authenticate(state, &token).await {
+        Some(member) => Ok((member, token, resume)),
+        None => Err(Some((close::UNAUTHORIZED, "invalid session"))),
     }
 }
 
 async fn serve(
     state: &AppState,
     socket: &mut WebSocket,
-    member: Member,
+    (member, access): (Member, Access),
     token: &str,
     subscription: Subscription,
 ) -> Result<(), End> {
-    let (member_id, connection) = (member.id, subscription.connection);
-    let mut receiver = greet(socket, member, subscription).await?;
+    let connection = subscription.connection;
+    let mut receiver = greet(socket, (member, &access), subscription).await?;
     let mut heartbeat = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
     heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut closing = state.hub.closing();
-    let mut client = Peer {
-        state,
-        member_id,
-        connection,
-        token,
-        heard_at: Instant::now(),
-        typed_at: None,
-        status: StatusThrottle::default(),
-        switches: Throttle::new(SWITCH_INTERVAL),
-    };
+    let mut client = Peer::new(state, (access, connection), token);
     loop {
         // In this order, so a `pong` never overtakes an event queued before its `ping`.
         tokio::select! {
@@ -167,7 +148,7 @@ async fn serve(
             () = shutting_down(&mut closing) => {
                 return Err(Some((GOING_AWAY, "server shutting down")));
             }
-            event = receiver.recv() => forward(socket, member_id, event).await?,
+            event = receiver.recv() => forward(socket, &access, event).await?,
             frame = socket.recv() => answer(socket, client.receive(frame).await?).await?,
             () = until(client.status.due()) => client.report_due(),
             () = until(client.switches.due()) => client.switch(None),
@@ -195,7 +176,7 @@ async fn until(due: Option<Instant>) {
 /// Sends `ready` and the missed events, and returns the live event stream.
 async fn greet(
     socket: &mut WebSocket,
-    member: Member,
+    (member, access): (Member, &Access),
     subscription: Subscription,
 ) -> Result<broadcast::Receiver<Arc<Event>>, End> {
     let Subscription {
@@ -207,7 +188,6 @@ async fn greet(
         voice,
         ..
     } = subscription;
-    let member_id = member.id;
     let ready = ServerFrame::Ready {
         member,
         online: presences
@@ -220,9 +200,8 @@ async fn greet(
         voice,
     };
     send(socket, &ready).await?;
-    // A replayed removal closes the connection, as a live one would.
-    for event in replay {
-        forward(socket, member_id, Ok(event)).await?;
+    for event in replay.iter().filter(|event| access.sees(event)) {
+        send(socket, &event.frame).await?;
     }
     Ok(receiver)
 }
@@ -237,6 +216,7 @@ async fn shutting_down(closing: &mut watch::Receiver<bool>) {
 struct Peer<'a> {
     state: &'a AppState,
     member_id: u64,
+    access: Access,
     connection: u64,
     token: &'a str,
     heard_at: Instant,
@@ -245,7 +225,21 @@ struct Peer<'a> {
     switches: Throttle<Switches>,
 }
 
-impl Peer<'_> {
+impl<'a> Peer<'a> {
+    fn new(state: &'a AppState, (access, connection): (Access, u64), token: &'a str) -> Self {
+        Self {
+            state,
+            member_id: access.member_id,
+            access,
+            connection,
+            token,
+            heard_at: Instant::now(),
+            typed_at: None,
+            status: StatusThrottle::default(),
+            switches: Throttle::new(SWITCH_INTERVAL),
+        }
+    }
+
     /// Handles one client frame, returning the frame to answer it with, if any.
     async fn receive(
         &mut self,
@@ -284,10 +278,8 @@ impl Peer<'_> {
     }
 
     async fn typing(&mut self, channel_id: u64) {
-        if self
-            .typed_at
-            .is_some_and(|at| at.elapsed() < TYPING_INTERVAL)
-        {
+        let throttled = (self.typed_at).is_some_and(|at| at.elapsed() < TYPING_INTERVAL);
+        if throttled || !self.access.sees_channel(channel_id) {
             return;
         }
         self.typed_at = Some(Instant::now());

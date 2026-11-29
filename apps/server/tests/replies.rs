@@ -13,7 +13,9 @@ async fn unread_mentions(server: &Server, client: &Client) -> u64 {
         .act(client, Method::GET, "/read-states", Value::Null)
         .await;
     assert_eq!(code, StatusCode::OK, "{states}");
-    states[0]["mentions"].as_u64().unwrap()
+    let mut states = states.as_array().unwrap().iter();
+    let general = states.find(|state| state["channelId"] == 1).unwrap();
+    general["mentions"].as_u64().unwrap()
 }
 
 #[tokio::test]

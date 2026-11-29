@@ -6,8 +6,8 @@ use partycast_protocol::{ChannelKind, VoiceToken};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::visibility::visible_channel;
 use super::{ApiError, ApiPath, Authenticated, ErrorBody, Id};
-use crate::channels;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
@@ -40,11 +40,11 @@ async fn voice_token(
 ) -> Result<Json<VoiceToken>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let voice = (state.voice.clone()).ok_or_else(|| ApiError::feature_disabled("voice"))?;
+    let member_id = session.member.id;
     let channel = state
         .db
-        .call(move |connection| Ok::<_, ApiError>(channels::get(connection, id)?))
-        .await?
-        .ok_or_else(|| ApiError::missing("channel"))?;
+        .call(move |connection| visible_channel(connection, member_id, id))
+        .await?;
     if channel.kind != ChannelKind::Voice {
         return Err(ApiError::bad_request("not a voice channel"));
     }

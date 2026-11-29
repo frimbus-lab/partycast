@@ -121,7 +121,7 @@ async fn voice_channels_stay_but_refuse_joins_while_voice_is_off() {
     let (_, channels) = chat_only
         .act(&admin, Method::GET, "/channels", Value::Null)
         .await;
-    assert_eq!(channels[1]["kind"], "voice", "{channels}");
+    assert_eq!(channels[2]["kind"], "voice", "{channels}");
     assert_eq!(
         error(chat_only.voice_token(&admin, channel.id).await),
         disabled()

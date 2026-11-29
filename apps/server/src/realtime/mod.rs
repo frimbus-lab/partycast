@@ -1,6 +1,7 @@
 //! The realtime WebSocket: everything that changes on the server, pushed to
 //! every connected client, plus presence and typing.
 
+mod access;
 mod hub;
 mod presence;
 mod send;

@@ -94,7 +94,7 @@ fn closed_copies_keep_their_description() {
     let role = &document["components"]["schemas"]["UpdateMember"]["properties"]["role"];
     assert_eq!(
         role["enum"],
-        serde_json::json!(["owner", "admin", "moderator", "member"])
+        serde_json::json!(["owner", "admin", "moderator", "member", "newMember"])
     );
     assert!(
         role["description"]

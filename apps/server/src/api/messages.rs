@@ -12,6 +12,7 @@ use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::visibility::{visible_channel, visible_message};
 use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, ErrorBody, Id, current_role};
 use crate::db::unix_time;
 use crate::http::AppState;
@@ -98,17 +99,18 @@ struct ReactionPath {
 )]
 async fn history(
     State(state): State<AppState>,
-    _session: Authenticated,
+    session: Authenticated,
     ApiPath(Id { id: channel_id }): ApiPath<Id>,
     ApiQuery(query): ApiQuery<HistoryQuery>,
 ) -> Result<Json<Vec<Message>>, ApiError> {
     let (page, limit) = query.page()?;
+    let member_id = session.member.id;
     let list = state
         .db
         .call(move |connection| {
-            channels::get(connection, channel_id)?.ok_or(ApiError::missing("channel"))?;
+            visible_channel(connection, member_id, channel_id)?;
             if let Page::Around(id) = page {
-                let (target_channel, _) = locate(connection, id)?;
+                let (target_channel, _) = visible_message(connection, member_id, id)?;
                 if target_channel != channel_id {
                     return Err(ApiError::missing("message"));
                 }
@@ -163,7 +165,7 @@ fn store(
     now: i64,
 ) -> Result<Message, ApiError> {
     let transaction = connection.transaction()?;
-    let channel = channels::get(&transaction, channel_id)?.ok_or(ApiError::missing("channel"))?;
+    let channel = visible_channel(&transaction, author_id, channel_id)?;
     if channel.kind != ChannelKind::Text {
         return Err(ApiError::bad_request("only text channels hold messages"));
     }
@@ -215,7 +217,7 @@ async fn edit(
     let message = state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
-            let (_, author_id) = locate(&transaction, id)?;
+            let (_, author_id) = visible_message(&transaction, member_id, id)?;
             if author_id != Some(member_id) {
                 return Err(ApiError::forbidden());
             }
@@ -254,7 +256,7 @@ async fn remove(
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
-            let (channel_id, author_id) = locate(&transaction, id)?;
+            let (channel_id, author_id) = visible_message(&transaction, member_id, id)?;
             let role = current_role(&transaction, member_id)?;
             let moderator = permissions::allows(role, Permission::ManageMessages);
             if author_id != Some(member_id) && !moderator {
@@ -337,7 +339,7 @@ async fn change_reaction(
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
-            locate(&transaction, id)?;
+            visible_message(&transaction, member_id, id)?;
             if add {
                 if !messages::react(&transaction, id, &emoji, member_id, now)? {
                     return Err(ApiError::reaction_limit());
@@ -391,9 +393,4 @@ fn check_reply(
             "replyTo must be a message in this channel",
         )),
     }
-}
-
-/// The channel and author of a message that must exist.
-fn locate(connection: &Connection, id: u64) -> Result<(u64, Option<u64>), ApiError> {
-    messages::locate(connection, id)?.ok_or(ApiError::missing("message"))
 }

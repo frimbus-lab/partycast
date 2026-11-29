@@ -12,6 +12,7 @@ mod moderation;
 mod profile;
 mod server;
 mod version;
+mod visibility;
 mod voice;
 
 use axum::Router;

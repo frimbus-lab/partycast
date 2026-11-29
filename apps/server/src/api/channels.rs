@@ -11,6 +11,7 @@ use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::visibility::{Sight, visible_channel};
 use super::{ApiError, ApiJson, ApiPath, Authenticated, ErrorBody, Id};
 use crate::db::unix_time;
 use crate::http::AppState;
@@ -20,7 +21,7 @@ use crate::openapi::{Forbidden, InvalidChannelName, NotFound, RateLimited};
 use crate::permissions::Permission;
 use crate::realtime::Hub;
 use crate::text;
-use crate::{audit, channels};
+use crate::{audit, channels, server_profile};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -30,7 +31,8 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(read_states))
 }
 
-/// Every channel, in display order.
+/// Every channel the member sees, in display order: new members see only the
+/// welcome channel.
 #[utoipa::path(
     get, path = "/channels",
     operation_id = "listChannels", tag = "channels",
@@ -39,11 +41,17 @@ pub fn routes() -> OpenApiRouter<AppState> {
 )]
 async fn list(
     State(state): State<AppState>,
-    _session: Authenticated,
+    session: Authenticated,
 ) -> Result<Json<Vec<Channel>>, ApiError> {
+    let member_id = session.member.id;
     let list = state
         .db
-        .call(|connection| Ok::<_, ApiError>(channels::list(connection)?))
+        .call(move |connection| {
+            let sight = Sight::of(connection, member_id)?;
+            let mut list = channels::list(connection)?;
+            list.retain(|channel| sight.sees(channel.id));
+            Ok::<_, ApiError>(list)
+        })
         .await?;
     Ok(Json(list))
 }
@@ -188,6 +196,7 @@ fn delete(
 ) -> Result<ChannelKind, ApiError> {
     let transaction = connection.transaction()?;
     let channel = channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+    let welcome = server_profile::welcome_channel(&transaction)? == Some(id);
     channels::delete(&transaction, id)?;
     record(
         &transaction,
@@ -202,6 +211,11 @@ fn delete(
         seq,
         channel_id: id,
     });
+    if welcome {
+        // The welcome channel went with it (ADR 0023).
+        let server = server_profile::get(connection)?;
+        hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
+    }
     Ok(channel.kind)
 }
 
@@ -274,7 +288,7 @@ async fn mark_read(
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
-            channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
+            visible_channel(&transaction, member_id, id)?;
             let before = channels::read_state(&transaction, member_id, id)?;
             channels::mark_read(&transaction, member_id, id, request.message_id)?;
             let read_state = channels::read_state(&transaction, member_id, id)?;
@@ -307,7 +321,12 @@ async fn read_states(
     let member_id = session.member.id;
     let list = state
         .db
-        .call(move |connection| Ok::<_, ApiError>(channels::read_states(connection, member_id)?))
+        .call(move |connection| {
+            let sight = Sight::of(connection, member_id)?;
+            let mut list = channels::read_states(connection, member_id)?;
+            list.retain(|read| sight.sees(read.channel_id));
+            Ok::<_, ApiError>(list)
+        })
         .await?;
     Ok(Json(list))
 }

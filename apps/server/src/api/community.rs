@@ -21,6 +21,7 @@ use crate::limits::{Client, Limit};
 use crate::openapi::{Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
+use crate::voice::state::Action;
 use crate::{audit, members};
 
 pub fn routes() -> OpenApiRouter<AppState> {
@@ -52,7 +53,10 @@ async fn list_members(
 
 /// Changes a member's role.
 ///
-/// Needs admin. The current and new role must rank below one's own.
+/// Needs admin, and the current and new role must rank below one's own; or,
+/// to approve a new member by making them a member, moderator. A member who
+/// becomes or stops being a new member has their realtime connections closed
+/// with `4008`, to reconnect with what they may now see.
 #[utoipa::path(
     patch, path = "/members/{id}",
     operation_id = "updateMember", tag = "community",
@@ -75,9 +79,12 @@ async fn update_member(
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let role = known(update.role)?;
     let (actor_id, now) = (session.member.id, unix_time());
-    let member = state
+    let (member, voice) = state
         .write(move |connection, hub| change_role(connection, hub, (actor_id, id), role, now))
         .await?;
+    if let Some(service) = &state.voice {
+        service.perform(voice);
+    }
     Ok(Json(member))
 }
 
@@ -88,7 +95,7 @@ fn change_role(
     (actor_id, id): (u64, u64),
     role: Role,
     now: i64,
-) -> Result<Member, ApiError> {
+) -> Result<(Member, Vec<Action>), ApiError> {
     let transaction = connection.transaction()?;
     let actor = current_role(&transaction, actor_id)?;
     let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
@@ -104,13 +111,29 @@ fn change_role(
     };
     audit::record(&transaction, change, now)?;
     transaction.commit()?;
+    let crossed = (member.role == Role::NewMember) != (role == Role::NewMember);
     let member = Member { role, ..member };
+    let voice = announce_role(hub, &member, crossed);
+    Ok((member, voice))
+}
+
+/// Tells everyone of `member`'s new role. When they became or stopped being a
+/// new member (`crossed`), what they may see changed, and a new member leaves
+/// voice (ADR 0023): returns what LiveKit is asked to do.
+fn announce_role(hub: &Hub, member: &Member, crossed: bool) -> Vec<Action> {
     let updated = member.clone();
     hub.broadcast(|seq| ServerFrame::MemberUpdated {
         seq,
         member: updated,
     });
-    Ok(member)
+    if crossed {
+        hub.access_changed(member.id);
+    }
+    if member.role == Role::NewMember {
+        hub.voice(|voice| voice.remove(member.id, tokio::time::Instant::now()))
+    } else {
+        Vec::new()
+    }
 }
 
 /// Usable invitations, newest first. Needs admin.
@@ -138,8 +161,9 @@ async fn list_invitations(
 
 /// Creates an invitation.
 ///
-/// The role is `member` or one below the creator's own. The link is
-/// returned only here.
+/// The role is one below the creator's own: `newMember` (joins needing
+/// approval) for members, and `member` too for moderators and above. A member
+/// who asks for `member` gets `newMember`. The link is returned only here.
 #[utoipa::path(
     post, path = "/invitations",
     operation_id = "createInvitation", tag = "community",
@@ -158,25 +182,11 @@ async fn create_invitation(
 ) -> Result<(StatusCode, Json<CreatedInvitation>), ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let now = unix_time();
-    let new = new_invitation(&request, now)?;
-    let role = new.role;
+    let requested = new_invitation(&request, now)?;
     let creator = session.member.id;
     let (invitation, code) = state
         .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            if !permissions::can_invite_as(current_role(&transaction, creator)?, role) {
-                return Err(ApiError::forbidden());
-            }
-            let created = invitations::create(&transaction, &new, Some(creator), now)?;
-            audit::record(
-                &transaction,
-                invitations::created(&created.0, Some(creator)),
-                now,
-            )?;
-            transaction.commit()?;
-            Ok(created)
-        })
+        .call(move |connection| store_invitation(connection, creator, requested, now))
         .await?;
     let link = state.identity.invitation_link(&code);
     Ok((
@@ -188,6 +198,27 @@ async fn create_invitation(
 /// The most uses, or seconds, an invitation may be given: the `int32` range the API
 /// documents, which clients may hold in a signed 32-bit integer.
 const MAX_INVITATION_LIMIT: u32 = 2_147_483_647;
+
+/// Stores the invitation `creator` asked for, with the role they may grant.
+fn store_invitation(
+    connection: &mut Connection,
+    creator: u64,
+    requested: NewInvitation,
+    now: i64,
+) -> Result<(Invitation, String), ApiError> {
+    let transaction = connection.transaction()?;
+    let actor = current_role(&transaction, creator)?;
+    let role = permissions::invitation_role(actor, requested.role);
+    if !permissions::can_invite_as(actor, role) {
+        return Err(ApiError::forbidden());
+    }
+    let new = NewInvitation { role, ..requested };
+    let created = invitations::create(&transaction, &new, Some(creator), now)?;
+    let change = invitations::created(&created.0, Some(creator));
+    audit::record(&transaction, change, now)?;
+    transaction.commit()?;
+    Ok(created)
+}
 
 fn new_invitation(request: &CreateInvitation, now: i64) -> Result<NewInvitation, ApiError> {
     let fits = |limit: Option<u32>| limit.is_none_or(|n| (1..=MAX_INVITATION_LIMIT).contains(&n));

@@ -105,15 +105,11 @@ mod tests {
             MediaSource::ScreenShare,
             MediaSource::ScreenShareAudio,
         ];
-        for role in [
-            Role::Owner,
-            Role::Admin,
-            Role::Moderator,
-            Role::Member,
-            Role::Unknown,
-        ] {
+        for role in [Role::Owner, Role::Admin, Role::Moderator, Role::Member] {
             assert_eq!(sources(role, MediaFeatures::ALL), all, "{role:?}");
         }
+        // New members publish nothing (ADR 0024).
+        assert_eq!(sources(Role::NewMember, MediaFeatures::ALL), []);
         let voice_only = MediaFeatures {
             voice: true,
             camera: false,

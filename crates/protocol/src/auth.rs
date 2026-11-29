@@ -106,6 +106,9 @@ pub enum Role {
     Admin,
     Moderator,
     Member,
+    /// Joined through an invitation that needs approval: sees only the welcome
+    /// channel until a moderator makes them a member (`docs/spec/chat.md` §1).
+    NewMember,
     /// A role added by a newer server. Clients treat it as `member`.
     #[serde(other)]
     #[ts(skip)]
@@ -120,14 +123,21 @@ impl Role {
             Self::Admin => "admin",
             Self::Moderator => "moderator",
             Self::Member | Self::Unknown => "member",
+            Self::NewMember => "newMember",
         }
     }
 
     /// Parses a name produced by [`Role::as_str`].
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Owner, Self::Admin, Self::Moderator, Self::Member]
-            .into_iter()
-            .find(|role| role.as_str() == name)
+        [
+            Self::Owner,
+            Self::Admin,
+            Self::Moderator,
+            Self::Member,
+            Self::NewMember,
+        ]
+        .into_iter()
+        .find(|role| role.as_str() == name)
     }
 }
 
@@ -201,7 +211,13 @@ mod tests {
 
     #[test]
     fn roles_round_trip_through_their_names() {
-        for role in [Role::Owner, Role::Admin, Role::Moderator, Role::Member] {
+        for role in [
+            Role::Owner,
+            Role::Admin,
+            Role::Moderator,
+            Role::Member,
+            Role::NewMember,
+        ] {
             assert_eq!(Role::from_name(role.as_str()), Some(role));
             assert_eq!(
                 serde_json::to_value(role).unwrap(),

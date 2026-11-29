@@ -288,3 +288,29 @@ fn a_deleted_members_id_is_never_handed_out_again() {
         .unwrap();
     assert_eq!(id, 4);
 }
+
+#[test]
+fn upgrading_gives_a_0_1_0_community_a_welcome_channel_at_the_top() {
+    let dir = tempfile::tempdir().unwrap();
+    community_from_0_1_0(dir.path());
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, name, position FROM channels ORDER BY position")
+        .unwrap();
+    let channels: Vec<(i64, String, i64)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        channels,
+        [(2, "welcome".to_owned(), 0), (1, "general".to_owned(), 1)]
+    );
+    let welcome: Option<i64> = connection
+        .query_row("SELECT welcome_channel_id FROM server_profile", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(welcome, Some(2), "the new channel is the welcome channel");
+}

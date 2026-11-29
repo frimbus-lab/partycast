@@ -1,0 +1,91 @@
+//! What one connection may receive (ADR 0023). A new member sees only the
+//! welcome channel: no events about other channels, and no voice. When what a
+//! member may see changes, because they were approved, made a new member, or
+//! the welcome channel changed, their connection closes with `ACCESS_CHANGED`
+//! and the client reconnects into a stream that does not resume, refetching
+//! what it shows.
+
+use partycast_protocol::{Member, Role, ServerFrame, close};
+
+use super::hub::Event;
+use crate::http::AppState;
+use crate::server_profile;
+
+/// Who is on a connection, and what they may see, as when it opened.
+#[derive(Debug, Clone, Copy)]
+pub struct Access {
+    pub member_id: u64,
+    pub new_member: bool,
+    pub welcome: Option<u64>,
+}
+
+impl Access {
+    /// The access of a connection `member` opens now.
+    pub async fn open(state: &AppState, member: &Member) -> Self {
+        let welcome = state
+            .db
+            .call(|connection| Ok::<_, anyhow::Error>(server_profile::welcome_channel(connection)?))
+            .await
+            .unwrap_or_default();
+        Self::new(member.id, member.role, welcome)
+    }
+
+    pub fn new(member_id: u64, role: Role, welcome: Option<u64>) -> Self {
+        Self {
+            member_id,
+            new_member: role == Role::NewMember,
+            welcome,
+        }
+    }
+
+    /// Whether the member sees channel `channel_id`, such as to type in it.
+    pub fn sees_channel(&self, channel_id: u64) -> bool {
+        !self.new_member || self.welcome == Some(channel_id)
+    }
+
+    /// Whether the connection receives `event`.
+    pub fn sees(&self, event: &Event) -> bool {
+        event.is_for(self.member_id) && (!self.new_member || self.sees_frame(&event.frame))
+    }
+
+    /// The close code that ends the connection after `event`, if any.
+    pub fn closing(&self, event: &Event) -> Option<u16> {
+        let changed = self.changes_access(&event.frame);
+        (event.closing(self.member_id)).or(changed.then_some(close::ACCESS_CHANGED))
+    }
+
+    /// What a new member sees: frames about the welcome channel, and every
+    /// frame that is about no channel (members, presence, the server).
+    fn sees_frame(&self, frame: &ServerFrame) -> bool {
+        let welcome = |channel_id: u64| self.sees_channel(channel_id);
+        match frame {
+            ServerFrame::MessageCreated { message, .. }
+            | ServerFrame::MessageUpdated { message, .. } => welcome(message.channel_id),
+            ServerFrame::ChannelCreated { channel, .. }
+            | ServerFrame::ChannelUpdated { channel, .. } => welcome(channel.id),
+            ServerFrame::MessageDeleted { channel_id, .. }
+            | ServerFrame::ChannelDeleted { channel_id, .. }
+            | ServerFrame::Typing { channel_id, .. } => welcome(*channel_id),
+            ServerFrame::VoiceJoined { .. }
+            | ServerFrame::VoiceUpdated { .. }
+            | ServerFrame::VoiceLeft { .. } => false,
+            _ => true,
+        }
+    }
+
+    /// Whether `frame` changes what this connection's member may see.
+    fn changes_access(&self, frame: &ServerFrame) -> bool {
+        match frame {
+            ServerFrame::MemberUpdated { member, .. } if member.id == self.member_id => {
+                (member.role == Role::NewMember) != self.new_member
+            }
+            ServerFrame::ServerUpdated { server, .. } => {
+                self.new_member && server.welcome_channel_id != self.welcome
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,7 @@
 //! Fans events out to every connected client, numbers them, and keeps the
 //! recent ones so a client that reconnects can resume without refetching.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use partycast_protocol::{
@@ -80,6 +80,11 @@ struct State {
     recent: VecDeque<Arc<Event>>,
     presences: Presences,
     voice: VoiceStates,
+    /// Resume floors (ADR 0023): a member whose access changed at this event
+    /// cannot resume from a cursor before it, and must refetch.
+    floors: HashMap<u64, u64>,
+    /// The same, for every new member, after the welcome channel changed.
+    new_member_floor: u64,
 }
 
 impl Default for Hub {
@@ -127,6 +132,22 @@ impl Hub {
         let mut state = self.lock();
         let frame = |seq| ServerFrame::MemberRemoved { seq, member_id };
         self.publish_event(&mut state, (None, Some((member_id, code))), true, frame);
+    }
+
+    /// Announces a change of the welcome channel: every new member's view
+    /// changes, so none of them resumes from before it.
+    pub fn welcome_changed(&self, frame: impl FnOnce(u64) -> ServerFrame) {
+        let mut state = self.lock();
+        self.publish_locked(&mut state, None, true, frame);
+        state.new_member_floor = state.seq;
+    }
+
+    /// Records that what `member_id` may see changed with the latest event,
+    /// such as their approval: they do not resume from before it.
+    pub fn access_changed(&self, member_id: u64) {
+        let mut state = self.lock();
+        let seq = state.seq;
+        state.floors.insert(member_id, seq);
     }
 
     /// Sends an event to one member's connections only.
@@ -191,13 +212,22 @@ impl Hub {
     /// events since then are still kept, and announces the member online.
     /// Returns `None` when the member already has
     /// [`MAX_CONNECTIONS`](super::presence::MAX_CONNECTIONS).
-    pub fn connect(&self, member_id: u64, cursor: Option<&Cursor>) -> Option<Subscription> {
+    /// A new member's connection gets no voice states, and resumes only from
+    /// after the last change of the welcome channel.
+    pub fn connect(
+        &self,
+        member_id: u64,
+        cursor: Option<&Cursor>,
+        new_member: bool,
+    ) -> Option<Subscription> {
         let mut state = self.lock();
         let (connection, changed) = state.presences.connect(member_id)?;
         self.announce(&mut state, member_id, changed);
         // Subscribing and copying the replay under the lock means no event
         // is both replayed and received, and none falls in between.
         let receiver = self.sender.subscribe();
+        let floor = state.floor(member_id, new_member);
+        let cursor = cursor.filter(|cursor| cursor.seq >= floor);
         let (replay, resumed) = state.replay_after(&self.epoch, cursor, member_id);
         let cursor = Cursor {
             epoch: self.epoch.clone(),
@@ -209,7 +239,7 @@ impl Hub {
             resumed,
             cursor,
             presences: state.presences.snapshot(),
-            voice: self.voice.then(|| state.voice.snapshot()),
+            voice: (self.voice && !new_member).then(|| state.voice.snapshot()),
             connection,
         })
     }
@@ -291,6 +321,16 @@ fn voice_frame(seq: u64, change: Change) -> ServerFrame {
 }
 
 impl State {
+    /// The oldest cursor `member_id` may resume from.
+    fn floor(&self, member_id: u64, new_member: bool) -> u64 {
+        let own = self.floors.get(&member_id).copied().unwrap_or(0);
+        if new_member {
+            own.max(self.new_member_floor)
+        } else {
+            own
+        }
+    }
+
     fn replay_after(
         &self,
         epoch: &str,
