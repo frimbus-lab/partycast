@@ -33,7 +33,7 @@ export function VoicePanel() {
   return (
     <section className="voice-panel" aria-label={t('voice.panel.label')}>
       <div className="voice-panel__status">
-        <p className="voice-panel__state" role="status">
+        <p className="voice-panel__state" role="status" data-phase={view.phase}>
           {t(`voice.panel.${view.phase}`)}
         </p>
         {where ? <p className="voice-panel__where">{where}</p> : null}

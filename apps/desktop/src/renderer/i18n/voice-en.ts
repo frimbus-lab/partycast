@@ -137,6 +137,12 @@ export const voiceEn = {
     controls: 'Voice controls',
     settings: 'Voice settings',
     dismiss: 'Dismiss',
+    devices: {
+      microphone: 'Choose a microphone',
+      speaker: 'Choose speakers',
+      default: 'System default',
+      unnamed: 'Unnamed device',
+    },
   },
   stream: {
     mute: 'Mute {video}',

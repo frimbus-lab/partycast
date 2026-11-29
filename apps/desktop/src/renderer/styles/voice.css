@@ -77,9 +77,9 @@ button.voice-member__row:hover {
   min-width: 0;
 }
 
-/* Speaking: a ring around the chip, in the accent, without motion. */
+/* Speaking: a ring around the chip, in the healthy green, apart from LIVE's accent. */
 .voice-member--speaking .chip {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-live);
 }
 
 .voice-member--speaking .voice-member__name {
@@ -103,6 +103,12 @@ button.voice-member__row:hover {
   margin: 0;
   color: var(--color-live);
   font-weight: 700;
+}
+
+/* Joining and reconnecting are not yet well: the accent's amber, not the healthy green. */
+.voice-panel__state[data-phase="joining"],
+.voice-panel__state[data-phase="reconnecting"] {
+  color: var(--color-accent-ink);
 }
 
 .voice-panel__where,

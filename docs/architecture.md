@@ -88,9 +88,11 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   served from `app://renderer` with a strict Content Security Policy and no
   remote code.
 - The main process denies every permission except the microphone and camera
-  for the app's own pages, and one screen capture just after the person
-  chooses a source in the main process's own picker window, which the app's
-  pages can open but never answer. (Electron's permission request does not
+  for the app's own pages, full screen for them (a watched stream, entered
+  only on a click; [ADR 0018](adr/0018-the-voice-view-and-watching-several-streams.md)),
+  and one screen capture just after the person chooses a source in the main
+  process's own picker window, which the app's pages can open but never answer
+  ([ADR 0019](adr/0019-the-share-picker.md)). (Electron's permission request does not
   name its source, so a compromised page could spend that one capture on
   another source, with audio only if audio was chosen; the person's own share
   then fails.) It denies every navigation, pop-up and webview,
@@ -114,8 +116,18 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 ## Media policy
 
 - **Screen sharing:** H.264, one layer, dynacast, `contentHint = "motion"`,
-  `degradationPreference = "maintain-framerate"`, presets of 8, 12 and 20 Mbps
-  changeable while live. Viewers subscribe explicitly, up to four streams.
+  `degradationPreference = "maintain-framerate"`, Full HD at 60 frames a
+  second, at presets of 8, 12 and 20 Mbps (Balanced, High, Maximum) chosen in
+  the share picker, remembered, and changeable while live
+  ([ADR 0019](adr/0019-the-share-picker.md)).
+- **Watching:** in the voice view, viewers subscribe explicitly, up to four
+  videos (screen shares and cameras together); stopping, an ended track or
+  going back to chat unsubscribes. Cameras shown in participant cards are
+  subscribed while shown, at the layer their size picks. Each share's sound
+  has its own volume and local mute, kept for the session; muting keeps it
+  subscribed. The app warns, never acts, when the videos watched look like
+  more than the downlink sustains
+  ([ADR 0018](adr/0018-the-voice-view-and-watching-several-streams.md)).
 - **Cameras:** captured at up to 720p and 30 frames a second, simulcast in
   three layers (720p, 360p, 180p), quality chosen by tile size. A camera is on
   only after the member turns it on. Off stops the device, never just mutes

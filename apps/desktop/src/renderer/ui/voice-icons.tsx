@@ -72,16 +72,6 @@ export function ScreenShareOffIcon() {
   );
 }
 
-/** An eye: watch someone's screen. */
-export function WatchIcon() {
-  return (
-    <Icon>
-      <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
-      <circle cx="8" cy="8" r="2" />
-    </Icon>
-  );
-}
-
 /** A video camera: turn it on, or someone's camera is on. */
 export function CameraIcon() {
   return (

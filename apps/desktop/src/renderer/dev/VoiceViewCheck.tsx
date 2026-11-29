@@ -1,13 +1,15 @@
-// The voice view with fixed people and videos, for the visual suite and for developers
-// (#/dev/voice-view/people, #/dev/voice-view/streams): the real view and voice session,
-// over a demo room that shows stills (demo-room.ts) and a server state written here, so
-// every run renders the same pixels without LiveKit. No server is joined.
+// The voice view with fixed people and videos, beside the voice panel, for the visual
+// suite and for developers (#/dev/voice-view/people, #/dev/voice-view/streams): the real
+// view, panel and voice session, over a demo room that shows stills (demo-room.ts) and a
+// server state written here, so every run renders the same pixels without LiveKit. No
+// server is joined.
 
 import type { Member, VoiceState } from '@partycast/protocol';
 import { useEffect, useState } from 'react';
 
 import { type Services, ServicesContext, useServices } from '../app/services';
 import { initialState, type ServerState } from '../store/server-state';
+import { VoicePanel } from '../voice/VoicePanel';
 import { VoiceView } from '../voice/view/VoiceView';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
 import { DemoRoom } from './demo-room';
@@ -82,6 +84,9 @@ export function VoiceViewCheck({ scenario }: { scenario: VoiceViewScenario }) {
   return (
     <ServicesContext value={demo}>
       <div className="dev-page voice-view-check">
+        <div className="voice-view-check__sidebar">
+          <VoicePanel />
+        </div>
         <VoiceView server={{ origin: ORIGIN, state: demoState() }} />
       </div>
     </ServicesContext>

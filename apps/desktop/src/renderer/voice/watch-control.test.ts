@@ -33,17 +33,18 @@ function control() {
 }
 
 describe('the watch control', () => {
-  it('plays a share muted, at its volume, and at full volume once no longer watched', () => {
+  it('plays a share at its gain, muted or not, and keeps it while not watched', () => {
     const { videos, room } = control();
     expect(videos.watch('screen:2', true)).toBe(true);
     videos.setAudio('screen:2', { muted: true });
     expect(room().setStreamVolume).toHaveBeenLastCalledWith('2', 0);
     videos.setAudio('screen:2', { volume: 0.5 });
-    expect(room().setStreamVolume).toHaveBeenCalledTimes(1);
-    videos.setAudio('screen:2', { muted: false });
     expect(room().setStreamVolume).toHaveBeenLastCalledWith('2', 0.5);
+    videos.setAudio('screen:2', { muted: true });
     videos.watch('screen:2', false);
-    expect(room().setStreamVolume).toHaveBeenLastCalledWith('2', 1);
+    videos.watch('screen:2', true);
+    expect(room().setStreamVolume).toHaveBeenLastCalledWith('2', 0);
+    expect(room().setStreamVolume).toHaveBeenCalledTimes(3);
   });
 
   it('says whether a video is watched, refusing a fifth', () => {

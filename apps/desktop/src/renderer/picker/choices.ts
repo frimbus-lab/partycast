@@ -17,6 +17,12 @@ export function firstKind(sources: readonly CaptureSource[]): CaptureKind {
   return sources.some((source) => source.kind === 'window') ? 'window' : 'screen';
 }
 
+/** The source the picker starts at: the first window, most likely what is played, or screen. */
+export function firstSource(sources: readonly CaptureSource[]): CaptureSource | undefined {
+  const kind = firstKind(sources);
+  return sources.find((source) => source.kind === kind);
+}
+
 /** A preset's cost: megabits per second, gigabytes uploaded an hour, and the upload it needs. */
 export function presetCost(quality: ShareQuality) {
   const { bitrate } = SHARE_PRESETS[quality];

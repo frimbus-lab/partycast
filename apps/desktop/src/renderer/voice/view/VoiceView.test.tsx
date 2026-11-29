@@ -224,6 +224,29 @@ describe('the dock and the preview', () => {
     expect(services.overlays.get()).toEqual({ kind: 'settings', section: 'voice' });
   });
 
+  it('switches the microphone from the dock, as the settings would', async () => {
+    const { services, room } = await joinLounge();
+    services.media.plug([
+      { kind: 'microphone', deviceId: 'usb', label: 'USB microphone' },
+      { kind: 'speaker', deviceId: 'hdmi', label: 'Monitor' },
+    ]);
+    const dock = within(voiceView().getByRole('group', { name: 'Voice controls' }));
+    fireEvent.click(dock.getByRole('button', { name: 'Choose a microphone' }));
+    await settle();
+    const menu = within(screen.getByRole('menu', { name: 'Choose a microphone' }));
+    expect(
+      menu.getByRole('menuitemradio', { name: 'System default' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(menu.queryByRole('menuitemradio', { name: 'Monitor' })).toBeNull();
+    fireEvent.click(menu.getByRole('menuitemradio', { name: 'USB microphone' }));
+    await settle();
+    expect(services.settings.get().devices.microphone).toEqual({
+      id: 'usb',
+      label: 'USB microphone',
+    });
+    expect(room.switchDevice).toHaveBeenCalledWith('microphone', 'usb');
+  });
+
   it('previews the member’s own share, silent, and hides it', async () => {
     const { room } = await joinLounge();
     fireEvent.click(panel().getByRole('button', { name: 'Share your screen' }));

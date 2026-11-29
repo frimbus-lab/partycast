@@ -38,7 +38,11 @@ export interface WatchView {
   readonly focused: string | undefined;
   /** The watched video in native full screen, as the document reports it. */
   readonly fullscreen: string | undefined;
-  /** The sound of watched videos whose member changed it; the others play as they come. */
+  /**
+   * The sound of videos whose member changed it, by key, kept for the voice session even
+   * while not watched, so a share watched again sounds as it was left; the others play as
+   * they come.
+   */
   readonly audio: ReadonlyMap<string, StreamAudio>;
   /** A video was refused because the member already watches `MAX_WATCHED`; until dismissed. */
   readonly refused: boolean;
@@ -110,14 +114,27 @@ export function withFullscreen(watch: WatchView, key: string | undefined): Watch
   return watch.watching.includes(key) ? { ...watch, fullscreen: key, focused: key } : watch;
 }
 
-/** Mutes, unmutes or sets the volume of a watched screen share that has sound. */
+/**
+ * Mutes, unmutes or sets the volume of a watched screen share that has sound. A volume of
+ * 0 is muted, and any other unmutes; unmuting at 0 comes back at full volume.
+ */
 export function withAudio(watch: WatchView, key: string, change: Partial<StreamAudio>): WatchView {
   if (!watch.watching.includes(key) || !watch.audible.has(key)) {
     return watch;
   }
-  const volume = Math.min(1, Math.max(0, change.volume ?? streamAudio(watch, key).volume));
-  const next = { ...streamAudio(watch, key), ...change, volume };
-  return { ...watch, audio: new Map(watch.audio).set(key, next) };
+  return {
+    ...watch,
+    audio: new Map(watch.audio).set(key, changed(streamAudio(watch, key), change)),
+  };
+}
+
+function changed(audio: StreamAudio, change: Partial<StreamAudio>): StreamAudio {
+  if (change.volume !== undefined) {
+    const volume = Math.min(1, Math.max(0, change.volume));
+    return { muted: volume === 0, volume };
+  }
+  const muted = change.muted ?? audio.muted;
+  return { muted, volume: !muted && audio.volume === 0 ? 1 : audio.volume };
 }
 
 /** How a watched video sounds now. */
@@ -128,16 +145,13 @@ export function streamAudio(watch: WatchView, key: string): StreamAudio {
 /** The gain a video's sound plays at: 0 while muted. */
 export const gainOf = (audio: StreamAudio): number => (audio.muted ? 0 : audio.volume);
 
-/** Keeps the watched videos `keep` accepts, and the focus, full screen and sound of each. */
+/** Keeps the watched videos `keep` accepts, with their focus and full screen. */
 function keepWatching(watch: WatchView, keep: (key: string) => boolean): WatchView {
-  const watching = watch.watching.filter(keep);
   const still = (key: string | undefined) => (key !== undefined && keep(key) ? key : undefined);
-  const audio = new Map([...watch.audio].filter(([key]) => watching.includes(key)));
   return {
     ...watch,
-    watching,
+    watching: watch.watching.filter(keep),
     focused: still(watch.focused),
     fullscreen: still(watch.fullscreen),
-    audio,
   };
 }

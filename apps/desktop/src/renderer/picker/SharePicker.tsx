@@ -11,7 +11,7 @@ import { useI18n } from '../i18n/context';
 import { CloseIcon } from '../ui/icons';
 import { ScreenShareIcon } from '../ui/voice-icons';
 import { AudioChooser } from './AudioChooser';
-import { firstKind, summary } from './choices';
+import { firstKind, firstSource, summary } from './choices';
 import { QualityChooser } from './QualityChooser';
 import { SourceChooser } from './SourceChooser';
 
@@ -49,11 +49,14 @@ export function SharePicker({ request, choose }: SharePickerProps) {
   );
 }
 
-/** The source, its kind's tab, the sound and the quality chosen so far. */
+/**
+ * The source, its kind's tab, the sound and the quality chosen so far: at first the first
+ * window, or screen, the computer's sound where it can be shared, and the last quality.
+ */
 function usePickerState(request: SharePickerProps['request']) {
   const [kind, showKind] = useState<CaptureKind>(() => firstKind(request.sources));
-  const [chosen, choose] = useState<string>();
-  const [audio, setAudio] = useState(false);
+  const [chosen, choose] = useState(() => firstSource(request.sources)?.id);
+  const [audio, setAudio] = useState(request.audio === 'available');
   const [quality, setQuality] = useState<ShareQuality>(request.quality);
   return { kind, showKind, chosen, choose, audio, setAudio, quality, setQuality };
 }

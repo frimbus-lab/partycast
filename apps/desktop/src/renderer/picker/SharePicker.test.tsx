@@ -76,20 +76,29 @@ describe('SharePicker', () => {
     expect(screen.getByText('Nothing of this kind to share.')).toBeTruthy();
   });
 
-  it('goes live with the source, sound and quality chosen, summed up first', () => {
+  it('starts at the first window, the system’s sound and the last quality', () => {
     const choose = renderPicker({ quality: 'high' });
-    const live = screen.getByRole('button', { name: 'Go live' });
-    expect(live).toHaveProperty('disabled', true);
-    expect(screen.getByText('Choose a source to go live')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Hades II' }));
+    expect(screen.getByRole('radio', { name: 'Hades II' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: /^Full system sound/ })).toHaveProperty(
+      'checked',
+      true,
+    );
     expect(screen.getByRole('radio', { name: /^High/ })).toHaveProperty('checked', true);
-    fireEvent.click(screen.getByRole('radio', { name: /^Full system sound/ }));
+    expect(screen.getByText('Hades II · 12 Mbps · 1080p60')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    expect(choose).toHaveBeenCalledWith({ sourceId: 'window:7:0', audio: true, quality: 'high' });
+  });
+
+  it('goes live with the source, sound and quality chosen, summed up first', () => {
+    const choose = renderPicker();
+    fireEvent.click(screen.getByRole('radio', { name: 'Editor' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Don’t share sound/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^Maximum/ }));
-    expect(screen.getByText('Hades II · 20 Mbps · 1080p60')).toBeTruthy();
-    fireEvent.click(live);
+    expect(screen.getByText('Editor · 20 Mbps · 1080p60')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
     expect(choose).toHaveBeenCalledWith({
-      sourceId: 'window:7:0',
-      audio: true,
+      sourceId: 'window:8:0',
+      audio: false,
       quality: 'highest',
     });
   });
@@ -110,7 +119,7 @@ describe('SharePicker', () => {
     fireEvent.doubleClick(screen.getByText('Editor'));
     expect(choose).toHaveBeenLastCalledWith({
       sourceId: 'window:8:0',
-      audio: false,
+      audio: true,
       quality: 'standard',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -151,7 +160,7 @@ describe('SharePicker', () => {
     fireEvent.click(live);
     expect(choose).toHaveBeenCalledWith({
       sourceId: 'window:8:0',
-      audio: false,
+      audio: true,
       quality: 'standard',
     });
   });

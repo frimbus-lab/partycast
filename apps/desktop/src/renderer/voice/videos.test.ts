@@ -127,17 +127,17 @@ describe('the cap on videos watched', () => {
 });
 
 describe('a video that ends', () => {
-  it('goes with its focus, full screen and sound, leaving the others', () => {
+  it('goes with its focus and full screen, leaving the others; its sound is kept', () => {
     let watch = withFullscreen(watching('screen:2', 'screen:3'), 'screen:3');
     watch = withAudio(watch, 'screen:3', { muted: true });
-    watch = withAudio(watch, 'screen:2', { volume: 0.5 });
     const ended = withAvailable(watch, 'screen', new Set([2]));
     expect(ended).toMatchObject({
       watching: ['screen:2'],
       focused: undefined,
       fullscreen: undefined,
     });
-    expect([...ended.audio.keys()]).toEqual(['screen:2']);
+    const back = withWatching(withAvailable(ended, 'screen', new Set([2, 3])), 'screen:3', true);
+    expect(streamAudio(back, 'screen:3').muted).toBe(true);
   });
 });
 
@@ -158,6 +158,19 @@ describe('the sound of each share', () => {
     expect(streamAudio(withAudio(loud, 'screen:2', { volume: -1 }), 'screen:2').volume).toBe(0);
   });
 
+  it('is muted at a volume of 0, and unmuting from there comes back at full volume', () => {
+    const silent = withAudio(watching('screen:2'), 'screen:2', { volume: 0 });
+    expect(streamAudio(silent, 'screen:2')).toEqual({ muted: true, volume: 0 });
+    const unmuted = withAudio(silent, 'screen:2', { muted: false });
+    expect(streamAudio(unmuted, 'screen:2')).toEqual({ muted: false, volume: 1 });
+    const quiet = withAudio(silent, 'screen:2', { volume: 0.3 });
+    expect(streamAudio(quiet, 'screen:2')).toEqual({ muted: false, volume: 0.3 });
+    const again = withAudio(withAudio(quiet, 'screen:2', { muted: true }), 'screen:2', {
+      muted: false,
+    });
+    expect(streamAudio(again, 'screen:2').volume).toBe(0.3);
+  });
+
   it('changes nothing for a share without sound, a camera, or a video not watched', () => {
     const silent: WatchView = withWatching(publishing(2), 'screen:2', true);
     expect(withAudio(silent, 'screen:2', { muted: true })).toBe(silent);
@@ -165,10 +178,10 @@ describe('the sound of each share', () => {
     expect(withAudio(notWatched, 'screen:3', { muted: true })).toBe(notWatched);
   });
 
-  it('forgets a share’s sound once it is no longer watched', () => {
-    const muted = withAudio(watching('screen:2'), 'screen:2', { muted: true });
-    const again = withWatching(withWatching(muted, 'screen:2', false), 'screen:2', true);
-    expect(streamAudio(again, 'screen:2').muted).toBe(false);
+  it('keeps a share’s sound, by member and kind, across stopping and watching again', () => {
+    const quiet = withAudio(watching('screen:2'), 'screen:2', { volume: 0.25 });
+    const again = withWatching(withWatching(quiet, 'screen:2', false), 'screen:2', true);
+    expect(streamAudio(again, 'screen:2')).toEqual({ muted: false, volume: 0.25 });
   });
 });
 

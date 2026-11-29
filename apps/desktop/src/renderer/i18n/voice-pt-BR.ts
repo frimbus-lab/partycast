@@ -141,6 +141,12 @@ export const voicePtBR: Dictionary['voice'] = {
     controls: 'Controles de voz',
     settings: 'Configurações de voz',
     dismiss: 'Dispensar',
+    devices: {
+      microphone: 'Escolher um microfone',
+      speaker: 'Escolher alto-falantes',
+      default: 'Padrão do sistema',
+      unnamed: 'Dispositivo sem nome',
+    },
   },
   stream: {
     mute: 'Silenciar a {video}',
