@@ -17,36 +17,53 @@ export interface AudioChoice {
 
 export function AudioChooser({ choice }: { choice: AudioChoice }) {
   const { t } = useI18n();
+  return (
+    <Column text={{ title: t('voice.picker.audio'), hint: t('voice.picker.audioHint') }}>
+      {(titleId) => (
+        <div className="picker__choices" role="radiogroup" aria-labelledby={titleId}>
+          <SystemSound choice={choice} />
+          <ChoiceCard
+            option={{
+              name: 'audio',
+              title: t('voice.picker.silent'),
+              hint: t('voice.picker.silentHint'),
+              icon: <SpeakerOffIcon />,
+            }}
+            state={{
+              checked: !systemChecked(choice),
+              disabled: false,
+              pick: () => choice.change(false),
+            }}
+          />
+        </div>
+      )}
+    </Column>
+  );
+}
+
+const systemChecked = (choice: AudioChoice) => choice.audio === 'available' && choice.checked;
+
+/** The computer's whole sound, or, disabled, why it cannot be shared here. */
+function SystemSound({ choice }: { choice: AudioChoice }) {
+  const { t } = useI18n();
   const available = choice.audio === 'available';
   const why =
     choice.audio === 'notAllowed'
       ? 'voice.picker.audioNotAllowed'
       : 'voice.picker.audioUnsupported';
-  const system = { checked: available && choice.checked, disabled: !available };
-  const option = (title: string, hint: string) => ({ name: 'audio', title, hint });
   return (
-    <Column text={{ title: t('voice.picker.audio'), hint: t('voice.picker.audioHint') }}>
-      {(titleId) => (
-        <div className="picker__choices" role="radiogroup" aria-labelledby={titleId}>
-          <ChoiceCard
-            option={{
-              ...option(
-                t('voice.picker.system'),
-                available ? t('voice.picker.systemHint') : t(why),
-              ),
-              icon: <SpeakerIcon />,
-            }}
-            state={{ ...system, pick: () => choice.change(true) }}
-          />
-          <ChoiceCard
-            option={{
-              ...option(t('voice.picker.silent'), t('voice.picker.silentHint')),
-              icon: <SpeakerOffIcon />,
-            }}
-            state={{ checked: !system.checked, disabled: false, pick: () => choice.change(false) }}
-          />
-        </div>
-      )}
-    </Column>
+    <ChoiceCard
+      option={{
+        name: 'audio',
+        title: t('voice.picker.system'),
+        hint: available ? t('voice.picker.systemHint') : t(why),
+        icon: <SpeakerIcon />,
+      }}
+      state={{
+        checked: systemChecked(choice),
+        disabled: !available,
+        pick: () => choice.change(true),
+      }}
+    />
   );
 }

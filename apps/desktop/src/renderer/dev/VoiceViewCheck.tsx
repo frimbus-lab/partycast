@@ -137,7 +137,7 @@ export function VoiceViewCheck({ scenario }: { scenario: VoiceViewScenario }) {
       <div className="dev-page voice-view-check" data-scenario={scenario}>
         <div className="voice-view-check__sidebar">
           <VoiceChannels server={{ connection: DEMO_SERVER, state: demoState() }} admin={ADMIN} />
-          <VoicePanel />
+          <VoicePanel here={ORIGIN} />
         </div>
         <VoiceView server={{ origin: ORIGIN, state: demoState() }} />
       </div>

@@ -112,6 +112,20 @@ describe('the stream bar', () => {
   });
 });
 
+describe('a tile’s picture', () => {
+  it('waits for the picture again when its track is replaced', async () => {
+    const { tile } = await watchingTwo();
+    const video = tile('screen:2')?.querySelector('video');
+    const waiting = () =>
+      within(tile('screen:2') as HTMLElement).queryByText('Waiting for the picture…');
+    expect(waiting()).toBeTruthy();
+    fireEvent.playing(video as HTMLVideoElement);
+    expect(waiting()).toBeNull();
+    fireEvent.emptied(video as HTMLVideoElement);
+    expect(waiting()).toBeTruthy();
+  });
+});
+
 describe('stopping a stream', () => {
   it('moves focus to the next stream’s Stop, or to the view once none is left', async () => {
     const { stage } = await watchingTwo();
@@ -136,5 +150,21 @@ describe('the dock’s device menu', () => {
     fireEvent.click(menu.getByRole('menuitem', { name: 'Voice settings' }));
     expect(services.overlays.get()).toEqual({ kind: 'settings', section: 'voice' });
     expect(error).toHaveBeenCalled();
+  });
+
+  it('gives focus back on Escape, and closes on a second press of its button', async () => {
+    await joinLounge();
+    const button = voiceView().getByRole('button', { name: 'Choose a microphone' });
+    fireEvent.click(button);
+    await settle();
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Choose a microphone' }), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    await settle();
+    fireEvent.pointerDown(button);
+    fireEvent.click(button);
+    await settle();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

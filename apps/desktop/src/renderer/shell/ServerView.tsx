@@ -86,7 +86,7 @@ function Sidebar({ server, selected, select }: SidebarProps) {
         administration={administration}
         current={{ selected, select }}
       />
-      <VoicePanel />
+      <VoicePanel here={server.connection.server.origin} />
       <Me state={server.state} />
       <AdminDialogs
         server={server}

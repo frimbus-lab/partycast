@@ -55,10 +55,15 @@ export function SharePicker({ request, choose }: SharePickerProps) {
 /**
  * The source, its kind's tab, the sound and the quality chosen so far: at first the first
  * window, or screen, the computer's sound where it can be shared, and the last quality.
+ * The source counts only while its tab shows.
  */
 function usePickerState(request: SharePickerProps['request']) {
   const [kind, showKind] = useState<CaptureKind>(() => firstKind(request.sources));
-  const [chosen, choose] = useState(() => firstSource(request.sources)?.id);
+  const [picked, choose] = useState(() => firstSource(request.sources)?.id);
+  // A source picked on another tab waits there: only what the tab shows can go live.
+  const chosen = request.sources.some((source) => source.id === picked && source.kind === kind)
+    ? picked
+    : undefined;
   const [audio, setAudio] = useState(request.audio === 'available');
   const [quality, setQuality] = useState<ShareQuality>(request.quality);
   return { kind, showKind, chosen, choose, audio, setAudio, quality, setQuality };

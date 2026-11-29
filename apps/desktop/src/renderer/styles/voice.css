@@ -185,9 +185,13 @@ button.voice-member__row:hover {
   transform: scaleX(-1);
 }
 
+/* In the sharing note's green, the choice still reads as a field. */
 .voice-panel__quality {
   flex: 1 1 8rem;
   min-width: 0;
+  min-height: 2.25rem;
+  color: var(--color-ink);
+  font-weight: 400;
 }
 
 .volume-dialog__row {

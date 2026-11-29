@@ -111,6 +111,22 @@ describe('SharePicker', () => {
     });
   });
 
+  it('goes live only with a source on the tab shown', () => {
+    const choose = renderPicker();
+    fireEvent.click(tab(/^Screens/));
+    const live = screen.getByRole('button', { name: 'Go live' });
+    expect(live).toHaveProperty('disabled', true);
+    fireEvent.click(live);
+    expect(choose).not.toHaveBeenCalled();
+    fireEvent.click(tab(/^Windows/));
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    expect(choose).toHaveBeenCalledWith({
+      sourceId: 'window:7:0',
+      audio: true,
+      quality: 'standard',
+    });
+  });
+
   it('prices each preset in upload', () => {
     renderPicker();
     expect(screen.getByRole('radio', { name: /^Balanced/ }).closest('label')?.textContent).toBe(

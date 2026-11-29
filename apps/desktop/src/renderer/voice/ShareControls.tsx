@@ -6,6 +6,7 @@ import { useId, useSyncExternalStore } from 'react';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { inChannel } from '../store/voice-state';
+import { Select } from '../ui/controls';
 import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
 import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
@@ -79,9 +80,9 @@ function QualitySelect({ quality }: { quality: ShareQuality }) {
       <label htmlFor={id} className="visually-hidden">
         {t('voice.share.quality')}
       </label>
-      <select
+      <Select
         id={id}
-        className="field voice-panel__quality"
+        className="voice-panel__quality"
         value={quality}
         onChange={({ target }) =>
           isShareQuality(target.value) && voice.setShareQuality(target.value)
@@ -92,7 +93,7 @@ function QualitySelect({ quality }: { quality: ShareQuality }) {
             {t(`voice.share.qualities.${option}`)}
           </option>
         ))}
-      </select>
+      </Select>
     </>
   );
 }

@@ -10,6 +10,7 @@ import { useVoiceView } from '../hooks';
 import type { VideoStats } from '../stream-stats';
 import { streamAudio } from '../videos';
 import { useFullscreen } from './fullscreen';
+import { standalone } from './labels';
 import { StreamBar } from './StreamBar';
 import { StatsPanel } from './StreamStatsView';
 
@@ -66,8 +67,10 @@ function TileVideo({ tile }: { tile: Tile }) {
         autoPlay
         playsInline
         muted
-        aria-label={tile.label}
+        aria-label={standalone(tile.label)}
         onPlaying={() => setPlaying(true)}
+        onEmptied={() => setPlaying(false)}
+        onWaiting={() => setPlaying(false)}
       />
       {playing ? null : <p className="stream-tile__waiting">{t('voice.watch.waiting')}</p>}
     </>

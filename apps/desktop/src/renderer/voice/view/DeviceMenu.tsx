@@ -10,16 +10,18 @@ import type { ListedDevice } from '../../devices/media';
 import { useI18n } from '../../i18n/context';
 import type { Translate } from '../../i18n/types';
 import { useSettings } from '../../store/hooks';
+import { useMenuOpen } from '../../ui/DropdownMenu';
 import { ChevronDownIcon } from '../../ui/icons';
-import { Menu, type MenuEntry, type MenuPlacement } from '../../ui/Menu';
+import { Menu, type MenuEntry } from '../../ui/Menu';
 import { Tooltip } from '../../ui/Tooltip';
 
 type AudioKind = 'microphone' | 'speaker';
 
 export function DeviceMenu({ kind }: { kind: AudioKind }) {
   const { t } = useI18n();
-  const { open, show, close } = useOpenMenu();
-  const entries = useEntries(kind, open?.listed ?? []);
+  const menu = useMenuOpen();
+  const [listed, list] = useListedDevices();
+  const entries = useEntries(kind, listed);
   const label = t(`voice.view.devices.${kind}`);
   return (
     <>
@@ -29,32 +31,27 @@ export function DeviceMenu({ kind }: { kind: AudioKind }) {
           className="icon-button voice-dock__more"
           aria-label={label}
           aria-haspopup="menu"
-          aria-expanded={open !== undefined}
-          onClick={(event) => show(event.currentTarget)}
+          aria-expanded={menu.at !== undefined}
+          onClick={(event) => menu.toggle(event.currentTarget, list)}
         >
           <ChevronDownIcon />
         </button>
       </Tooltip>
-      {open ? <Menu options={{ label, entries, at: open.at, close }} /> : null}
+      {menu.at ? <Menu options={{ label, entries, at: menu.at, close: menu.close }} /> : null}
     </>
   );
 }
 
-/** The menu, open above its button with the devices listed then, or closed. */
-function useOpenMenu() {
+/** The devices connected, as last listed, and listing them again; none if that fails. */
+function useListedDevices() {
   const { media } = useServices();
-  const [open, setOpen] = useState<{ at: MenuPlacement; listed: readonly ListedDevice[] }>();
-  const show = (button: HTMLElement) => {
-    const { left, top } = button.getBoundingClientRect();
-    media
-      .list()
-      .then((listed) => setOpen({ at: { x: left, y: top }, listed }))
-      .catch((error: unknown) => {
-        console.error('Could not list the media devices', error);
-        setOpen({ at: { x: left, y: top }, listed: [] });
-      });
-  };
-  return { open, show, close: () => setOpen(undefined) };
+  const [listed, setListed] = useState<readonly ListedDevice[]>([]);
+  const list = () =>
+    media.list().then(setListed, (error: unknown) => {
+      console.error('Could not list the media devices', error);
+      setListed([]);
+    });
+  return [listed, list] as const;
 }
 
 /** The system default, each device of `kind` connected, and the voice settings. */

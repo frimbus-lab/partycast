@@ -24,7 +24,8 @@ import { keyLabel } from './keys';
 import { ShareButton, SharingNote } from './ShareControls';
 import type { VoiceProblem, VoiceView } from './voice-session';
 
-export function VoicePanel() {
+/** The voice panel, in the sidebar of the server at `here`. */
+export function VoicePanel({ here }: { here: string }) {
   const { t } = useI18n();
   const view = useVoiceView();
   const where = useVoiceWhere(view);
@@ -43,7 +44,7 @@ export function VoicePanel() {
       <SharingNote view={view} />
       <CameraPreview view={view} />
       <Controls view={view} />
-      <VoiceViewButton view={view} />
+      <VoiceViewButton view={view} here={here} />
       {view.problem ? <ProblemNote problem={view.problem} /> : null}
     </section>
   );
@@ -98,22 +99,23 @@ function Controls({ view }: { view: VoiceView }) {
 
 /**
  * Shows the voice view on the server the member is in voice on, going there first; or,
- * pressed, goes back to the chat there.
+ * pressed, goes back to the chat there. It is pressed only on that server.
  */
-function VoiceViewButton({ view }: { view: VoiceView }) {
+function VoiceViewButton({ view, here }: { view: VoiceView; here: string }) {
   const { t } = useI18n();
   const { navigation } = useServices();
   const origin = view.channel?.origin ?? '';
   const shown = useSyncExternalStore(navigation.subscribe, () => navigation.voiceView(origin));
+  const pressed = shown && here === origin;
   const open = () => {
     navigation.showServer(origin);
-    navigation.showVoice(origin, !shown);
+    navigation.showVoice(origin, !pressed);
   };
   return (
     <button
       type="button"
       className="button button--small voice-panel__view"
-      aria-pressed={shown}
+      aria-pressed={pressed}
       onClick={open}
     >
       <GridIcon />

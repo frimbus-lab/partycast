@@ -49,8 +49,12 @@ export function DropdownMenu({ trigger, label, entries }: DropdownMenuProps) {
   );
 }
 
-/** Where the menu is open, if it is, and opening and closing it from its button. */
-function useMenuOpen() {
+/**
+ * Where the menu is open, if it is, and opening and closing it from its button. `before`,
+ * if given, runs first when opening, such as listing what the menu offers; the menu opens
+ * once it settles, either way.
+ */
+export function useMenuOpen() {
   const [open, setOpen] = useState<{ at: MenuPlacement; opener: HTMLElement }>();
   const closedAt = useRef(Number.NEGATIVE_INFINITY);
   const close = (restore: boolean) => {
@@ -60,10 +64,16 @@ function useMenuOpen() {
       open?.opener.focus();
     }
   };
-  const toggle = (opener: HTMLElement) => {
-    if (performance.now() - closedAt.current > REOPEN_AFTER) {
-      setOpen((was) => (was ? undefined : { at: placementBelow(opener), opener }));
+  const toggle = (opener: HTMLElement, before?: () => Promise<void>) => {
+    if (performance.now() - closedAt.current <= REOPEN_AFTER) {
+      return;
     }
+    if (open || !before) {
+      setOpen((was) => (was ? undefined : { at: placementBelow(opener), opener }));
+      return;
+    }
+    const show = () => setOpen({ at: placementBelow(opener), opener });
+    void before().then(show, show);
   };
   return { at: open?.at, toggle, close };
 }

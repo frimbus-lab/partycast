@@ -43,7 +43,7 @@ async function pushToTalkServices() {
 
 describe('VoicePanel', () => {
   it('shows nothing outside voice, and a problem until dismissed', async () => {
-    const { container, services } = renderWith(<VoicePanel />);
+    const { container, services } = renderWith(<VoicePanel here={ORIGIN} />);
     expect(container.textContent).toBe('');
     services.rooms.prepare = (room) => {
       room.connectResult = Promise.reject(new Error('down'));
@@ -57,7 +57,7 @@ describe('VoicePanel', () => {
   });
 
   it('says when the member can only listen, with the microphone off', async () => {
-    const { services } = renderWith(<VoicePanel />);
+    const { services } = renderWith(<VoicePanel here={ORIGIN} />);
     await inVoice(services, []);
     expect(screen.getByText('You can only listen in this channel', { selector: 'p' })).toBeTruthy();
     const mute = screen.getByRole('button', { name: 'Mute' });
@@ -68,13 +68,27 @@ describe('VoicePanel', () => {
 
   it('says to hold the key in push-to-talk mode, and when talking', async () => {
     const services = await pushToTalkServices();
-    renderWith(<VoicePanel />, 'en', services);
+    renderWith(<VoicePanel here={ORIGIN} />, 'en', services);
     await inVoice(services);
     expect(screen.getByText('Hold ` to talk')).toBeTruthy();
     act(() => services.voice.talk(true));
     expect(screen.getByText('Talking')).toBeTruthy();
     act(() => services.rooms.last.events.state('reconnecting'));
     expect(screen.getByRole('status').textContent).toBe('Reconnecting voice…');
+  });
+
+  it('goes to the voice view from another server, never pressed there', async () => {
+    const services = testServices();
+    renderWith(<VoicePanel here="https://other.example.com" />, 'en', services);
+    await inVoice(services);
+    const opened: string[] = [];
+    services.navigation.onOpen((origin) => opened.push(origin));
+    act(() => services.navigation.showVoice(ORIGIN, true));
+    const button = screen.getByRole('button', { name: 'Voice view' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(button);
+    expect(opened).toEqual([ORIGIN]);
+    expect(services.navigation.voiceView(ORIGIN)).toBe(true);
   });
 
   it('words every problem', () => {

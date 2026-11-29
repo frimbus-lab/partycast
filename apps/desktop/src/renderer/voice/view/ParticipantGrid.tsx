@@ -15,7 +15,7 @@ import { HeadphonesOffIcon, MicrophoneOffIcon } from '../../ui/voice-icons';
 import { useVoiceView } from '../hooks';
 import { videoKey } from '../videos';
 import type { VoiceView } from '../voice-view';
-import { memberName, videoLabel } from './labels';
+import { memberName, standalone, videoLabel } from './labels';
 import type { ViewServer } from './VoiceView';
 import { WatchVideoButton } from './WatchVideoButton';
 
@@ -132,7 +132,7 @@ function CardCamera({ person }: { person: { key: string; me: boolean; label: str
       autoPlay
       playsInline
       muted
-      aria-label={person.label}
+      aria-label={standalone(person.label)}
     />
   );
 }
