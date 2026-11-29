@@ -1,4 +1,5 @@
-// One server: its channels beside the main area, and its members.
+// One server: its channels beside the main area, and its members where there is room
+// (members-panel.ts).
 
 import type { Channel } from '@partycast/protocol';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -28,18 +29,22 @@ import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
 import { ServerMenuButton, useChannelMenu } from './ShellMenus';
 import { StatusBadge } from './StatusBadge';
+import { MembersPanelContext, useMembersPanel } from './useMembersPanel';
 
 export function ServerView({ connection }: { connection: ServerConnection }) {
   const state = useServerState(connection);
   const { chosen, select } = useChosenChannel(connection.server.origin);
   const channel = state.channels.find((c) => c.id === chosen) ?? state.channels[0];
   useViewing(connection.server.origin, channel?.id);
+  const members = useMembersPanel(connection.server.origin);
   return (
     <PictureOrigin value={connection.server.origin}>
-      <div className="server">
+      <div className={`server server--members-${members.view}`}>
         <Sidebar server={{ connection, state }} selected={channel?.id} select={select} />
-        <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
-        <MemberList state={state} />
+        <MembersPanelContext value={members}>
+          <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
+        </MembersPanelContext>
+        {members.view === 'hidden' ? null : <MemberList state={state} close={members.close} />}
       </div>
     </PictureOrigin>
   );

@@ -33,6 +33,15 @@ describe('app shortcuts', () => {
     expect(shortcutOf(press(',', { ctrlKey: true }), true)).toBeUndefined();
   });
 
+  it('show or hide the member list with Ctrl+U, or Cmd+U on macOS', () => {
+    expect(shortcutOf(press('u', { ctrlKey: true }), false)).toBe('members');
+    expect(shortcutOf(press('U', { metaKey: true }), true)).toBe('members');
+    expect(shortcutOf(press('г', { code: 'KeyU', ctrlKey: true }), false)).toBe('members');
+    expect(shortcutOf(press('u', { ctrlKey: true, shiftKey: true }), false)).toBeUndefined();
+    expect(shortcutOf(press('u', { ctrlKey: true, altKey: true }), false)).toBeUndefined();
+    expect(shortcutOf(press('u'), false)).toBeUndefined();
+  });
+
   it('find the key by its place on keyboards whose letters are not Latin', () => {
     expect(shortcutOf(press('л', { code: 'KeyK', ctrlKey: true }), false)).toBe('switcher');
     expect(shortcutOf(press('.', { code: 'Slash', metaKey: true }), true)).toBe('sheet');

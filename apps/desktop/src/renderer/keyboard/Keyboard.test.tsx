@@ -177,3 +177,23 @@ describe('keyboard navigation', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('the member list shortcut', () => {
+  it('shows and hides the member list with Ctrl+U, but not under an overlay', async () => {
+    await connectChat({ channels, readStates, messages });
+    const list = () => screen.queryByRole('complementary');
+    expect(list()).not.toBeNull();
+    key({ key: 'u', ctrlKey: true });
+    await settle();
+    expect(list()).toBeNull();
+    key({ key: 'u', ctrlKey: true });
+    await settle();
+    expect(list()).not.toBeNull();
+    key({ key: '/', ctrlKey: true });
+    key({ key: 'u', ctrlKey: true });
+    await settle();
+    const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(sheet).getByText('Show or hide the member list')).toBeDefined();
+    expect(list()).not.toBeNull();
+  });
+});

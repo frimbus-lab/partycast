@@ -1,12 +1,14 @@
 // Shortcuts that work anywhere in the app (shortcuts.ts): the quick switcher, the
-// shortcut sheet, the User Settings, and moving to the next or previous unread channel.
-// The switcher and the sheet are shown here; the settings by Root.
+// shortcut sheet, the User Settings, the member list, and moving to the next or previous
+// unread channel. The switcher and the sheet are shown here; the settings by Root, and
+// the member list by the server shown.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { Overlays } from '../app/overlays';
 import { useServices } from '../app/services';
 import { nextUnread, type ServerChannels } from '../navigation/unread-channels';
+import { membersShortcut } from '../shell/members-panel';
 import type { ServerConnections } from '../store/server-connections';
 import { isTextChannel, isUnread } from '../store/server-state';
 import { QuickSwitcher } from '../switcher/QuickSwitcher';
@@ -65,6 +67,13 @@ function useShortcutKeys(mac: boolean) {
         return;
       }
       event.preventDefault();
+      if (shortcut === 'members') {
+        // Not under an overlay, where the list cannot be seen.
+        if (!overlays.get()) {
+          membersShortcut.emit();
+        }
+        return;
+      }
       if (openOverlay(overlays, shortcut)) {
         return;
       }

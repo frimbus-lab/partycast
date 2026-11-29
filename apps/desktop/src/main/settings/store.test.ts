@@ -70,6 +70,11 @@ describe('SettingsStore', () => {
     ['a profile with extra fields', { profile: { ...DEFAULT_SETTINGS.profile, picture: 'x' } }],
     ['Enter as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Enter' } }],
     ['Tab as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Tab' } }],
+    ['a hidden member list of no server', { layout: { membersHidden: ['amigos'] } }],
+    [
+      'a server whose member list is hidden twice',
+      { layout: { membersHidden: ['https://a.example', 'https://a.example'] } },
+    ],
   ])('rejects %s as a change, writing nothing', async (_, change) => {
     const { storage } = memoryStorage();
     const store = await SettingsStore.load(storage);

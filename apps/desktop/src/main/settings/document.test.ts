@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
+  DEFAULT_LAYOUT,
   DEFAULT_SETTINGS,
   DEFAULT_UPDATES,
   DEFAULT_VOICE,
@@ -248,10 +249,21 @@ describe('migrations', () => {
         voice: DEFAULT_VOICE,
         updates: DEFAULT_UPDATES,
         window: DEFAULT_WINDOW,
+        layout: DEFAULT_LAYOUT,
       },
       state: 'migrated',
     });
     expect(upgrade({ theme: 'dark' }, 1).appearance.theme).toBe('partycast-dark');
+  });
+
+  it('keeps the servers whose member list was hidden, dropping what does not fit', () => {
+    const hidden = ['https://a.example', 'nope', 'https://a.example', 42, 'https://b.example'];
+    const stored = JSON.stringify({ version: 6, layout: { membersHidden: hidden } });
+    expect(readDocument(stored).settings.layout).toEqual({
+      membersHidden: ['https://a.example', 'https://b.example'],
+    });
+    const damaged = JSON.stringify({ version: 6, layout: 'wide' });
+    expect(readDocument(damaged).settings.layout).toEqual(DEFAULT_LAYOUT);
   });
 
   it('starts a new install in PartyCast Classic, and keeps the theme a stored file names', () => {
@@ -360,6 +372,7 @@ describe('migrations', () => {
       voice: DEFAULT_VOICE,
       updates: DEFAULT_UPDATES,
       window: DEFAULT_WINDOW,
+      layout: DEFAULT_LAYOUT,
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
   });

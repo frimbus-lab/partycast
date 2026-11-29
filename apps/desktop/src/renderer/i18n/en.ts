@@ -111,6 +111,8 @@ export const en = {
     offline: 'Offline — {count}',
     you: '{name} (you)',
     memberSince: 'Member since {date}',
+    showMembers: 'Show the member list',
+    hideMembers: 'Hide the member list',
   },
   chat: {
     messages: 'Messages in #{name}',
@@ -254,6 +256,7 @@ export const en = {
     previousUnread: 'Previous unread channel',
     settings: 'Open the User Settings',
     sheet: 'Show these shortcuts',
+    members: 'Show or hide the member list',
     markRead: 'Mark the channel read and jump to the present',
     editLast: 'Edit your last message, from an empty composer',
     mention: 'Mention someone',

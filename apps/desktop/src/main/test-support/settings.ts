@@ -97,6 +97,7 @@ export const settings: fc.Arbitrary<Settings> = fc.record({
   voice,
   updates: fc.record({ automatic: fc.boolean() }),
   window: fc.record({ closeToTray: fc.boolean() }),
+  layout: fc.record({ membersHidden: fc.uniqueArray(origin, { maxLength: 3 }) }),
 });
 
 /** A settings storage in memory, recording writes and backups. */

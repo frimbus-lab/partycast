@@ -150,8 +150,18 @@ export interface WindowSettings {
   readonly closeToTray: boolean;
 }
 
+/** How the app is laid out on this device. */
+export interface LayoutSettings {
+  /**
+   * The servers, by origin, whose member list the person hid. The others show it beside
+   * the conversation wherever the window leaves the conversation room enough.
+   */
+  readonly membersHidden: readonly string[];
+}
+
 export const DEFAULT_UPDATES: UpdateSettings = { automatic: true };
 export const DEFAULT_WINDOW: WindowSettings = { closeToTray: true };
+export const DEFAULT_LAYOUT: LayoutSettings = { membersHidden: [] };
 
 export interface Settings {
   readonly locale: LocaleChoice;
@@ -162,6 +172,7 @@ export interface Settings {
   readonly voice: VoiceSettings;
   readonly updates: UpdateSettings;
   readonly window: WindowSettings;
+  readonly layout: LayoutSettings;
 }
 
 /** A change to the settings: each key given replaces that setting whole. */
@@ -192,4 +203,5 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: DEFAULT_VOICE,
   updates: DEFAULT_UPDATES,
   window: DEFAULT_WINDOW,
+  layout: DEFAULT_LAYOUT,
 };

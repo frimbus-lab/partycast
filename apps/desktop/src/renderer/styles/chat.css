@@ -8,9 +8,10 @@
   padding: 0;
 }
 
-.chat > .main__title {
+.chat > .main__title,
+.chat > .main__header {
   margin: 0 var(--space-6);
-  padding: var(--space-5) 0 var(--space-4);
+  padding: var(--space-4) 0 var(--space-3);
 }
 
 .chat__body {

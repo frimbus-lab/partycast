@@ -22,7 +22,7 @@
 .rail {
   padding: var(--space-4) 0;
   overflow-y: auto;
-  background: var(--color-night);
+  background: var(--color-rail);
 }
 
 .rail__list {
@@ -59,6 +59,8 @@
   border: 2px solid var(--color-indicator);
   border-radius: var(--radius-lg);
   background: var(--color-accent);
+  /* The open server glows faintly in the accent: on air. */
+  box-shadow: 0 0 1.5rem var(--glow);
   color: var(--color-on-accent);
 }
 
@@ -85,9 +87,19 @@
 /* One server */
 
 .server {
+  position: relative;
   display: grid;
   min-height: 0;
-  grid-template-columns: var(--sidebar-width) 1fr var(--members-width);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--members-width);
+}
+
+/*
+ * Without the member column (members-panel.ts): hidden on this server, or a narrow
+ * window, where the list shows over the conversation's end when asked for.
+ */
+.server--members-hidden,
+.server--members-overlay {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 }
 
 .sidebar {
@@ -186,6 +198,9 @@
   color: var(--color-ink-muted);
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .channel:hover {
@@ -194,7 +209,7 @@
 }
 
 .channel[aria-current="page"] {
-  background: var(--color-raised);
+  background: var(--color-accent-soft);
   color: var(--color-ink);
   font-weight: 700;
 }
@@ -284,13 +299,37 @@
 .main__title {
   display: flex;
   gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
   padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--color-line);
   font-size: var(--text-lg);
 }
 
-.main__title span {
+.main__title span,
+.main__title > .icon {
   color: var(--color-accent-ink);
+}
+
+/* A channel's header: its name, and its actions at the end. */
+.main__header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.main__header > .main__title {
+  overflow: hidden;
+  padding-bottom: 0;
+  border-bottom: 0;
+  white-space: nowrap;
+}
+
+.main__header .icon-button[aria-pressed="true"] {
+  color: var(--color-ink);
 }
 
 .main__empty {
@@ -308,6 +347,20 @@
   overflow-y: auto;
   border-left: 1px solid var(--color-line);
   background: var(--color-surface);
+}
+
+.server--members-overlay > .members {
+  position: absolute;
+  z-index: 5;
+  width: var(--members-width);
+  border-left-color: var(--color-line);
+  box-shadow: var(--shadow-dock);
+  inset: 0 0 0 auto;
+  transition: translate var(--duration-panel) var(--ease-out);
+
+  @starting-style {
+    translate: 100% 0;
+  }
 }
 
 .members > .section-title {
@@ -371,4 +424,9 @@
 .channel--muted > .icon {
   flex: none;
   color: var(--color-ink-muted);
+}
+
+/* Compact rows, as in the earlier prototype: 32 pixels a channel. */
+:root[data-density="compact"] .channel {
+  min-height: 2rem;
 }

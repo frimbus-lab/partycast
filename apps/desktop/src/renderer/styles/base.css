@@ -188,12 +188,20 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   background: transparent;
   color: var(--color-ink-muted);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
 }
 
 .icon-button:hover,
 .icon-button[aria-expanded="true"] {
-  border-color: var(--color-field-border);
+  background: var(--color-accent-soft);
   color: var(--color-ink);
+}
+
+.icon-button:active {
+  scale: 0.94;
 }
 
 .lede {
@@ -231,12 +239,17 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   font-weight: 700;
   cursor: pointer;
   transition:
-    background-color var(--duration),
-    border-color var(--duration);
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
 }
 
 .button:hover:not(:disabled) {
   border-color: var(--color-ink-muted);
+}
+
+.button:active:not(:disabled) {
+  translate: 0 1px;
 }
 
 .button:disabled {

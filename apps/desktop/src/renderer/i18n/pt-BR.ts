@@ -113,6 +113,8 @@ export const ptBR: Dictionary = {
     offline: 'Offline — {count}',
     you: '{name} (você)',
     memberSince: 'Membro desde {date}',
+    showMembers: 'Mostrar a lista de membros',
+    hideMembers: 'Ocultar a lista de membros',
   },
   chat: {
     messages: 'Mensagens em #{name}',
@@ -256,6 +258,7 @@ export const ptBR: Dictionary = {
     previousUnread: 'Canal não lido anterior',
     settings: 'Abrir as configurações de usuário',
     sheet: 'Mostrar estes atalhos',
+    members: 'Mostrar ou ocultar a lista de membros',
     markRead: 'Marcar o canal como lido e ir para o presente',
     editLast: 'Editar sua última mensagem, com o campo vazio',
     mention: 'Mencionar alguém',

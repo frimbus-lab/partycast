@@ -7,7 +7,13 @@ import type { Translate } from '../i18n/types';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { Avatar } from './Avatar';
 
-export function MemberList({ state }: { state: ServerState }) {
+export interface MemberListProps {
+  readonly state: ServerState;
+  /** Closes the list where it shows over the conversation: on Escape. */
+  readonly close?: () => void;
+}
+
+export function MemberList({ state, close }: MemberListProps) {
   const { t, locale } = useI18n();
   const members = [...state.members.values()].sort((a, b) =>
     a.nickname.localeCompare(b.nickname, locale),
@@ -20,7 +26,16 @@ export function MemberList({ state }: { state: ServerState }) {
     { key: 'offline', title: t('shell.offline', { count: offline.length }), members: offline },
   ];
   return (
-    <aside className="members" aria-labelledby="members-title">
+    <aside
+      id="members"
+      className="members"
+      aria-labelledby="members-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && close) {
+          close();
+        }
+      }}
+    >
       <h2 id="members-title" className="section-title">
         {t('shell.members')}{' '}
         <span className="section-title__count">

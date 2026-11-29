@@ -3,7 +3,13 @@
 // and the comma are also found by their place (`code`), so the shortcuts work on
 // keyboards whose layout has no Latin letters.
 
-export type Shortcut = 'switcher' | 'sheet' | 'settings' | 'nextUnread' | 'previousUnread';
+export type Shortcut =
+  | 'switcher'
+  | 'sheet'
+  | 'settings'
+  | 'members'
+  | 'nextUnread'
+  | 'previousUnread';
 
 export interface KeyPress {
   readonly key: string;
@@ -30,6 +36,10 @@ export function shortcutOf(
   const k = event.key.toLowerCase() === 'k' || event.code === 'KeyK';
   if (mod && !event.altKey && !event.shiftKey && k) {
     return 'switcher';
+  }
+  const u = event.key.toLowerCase() === 'u' || event.code === 'KeyU';
+  if (mod && !event.altKey && !event.shiftKey && u) {
+    return 'members';
   }
   const comma = event.key === ',' || event.code === 'Comma';
   if (mod && !event.altKey && !event.shiftKey && comma) {
