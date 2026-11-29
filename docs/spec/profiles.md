@@ -53,20 +53,25 @@ avatars are `404`; blobs of other kinds are never served as pictures.
 `{ "nickname"?: string, "avatar"?: <digest> }` changes only what is present:
 
 - `nickname` follows the nickname rules of [`joining.md`](joining.md) §2, and
-  is stored normalized. A change is recorded in the audit log as
+  is stored normalized. One that matches another member's nickname
+  ([`chat.md`](chat.md) §1) is `409 nickname_taken`; a member may change the
+  case or accents of their own. A change is recorded in the audit log as
   `memberRenamed`, with the former nickname as `detail`
   ([`chat.md`](chat.md) §4).
 - `avatar` is a digest from `POST /avatars`. A value that is not a digest,
   `null` included, is a `bad_request`; a digest of no stored avatar is
   `not_found`.
 
+`DELETE /me` leaves the server: the member is deleted as [`chat.md`](chat.md)
+§9 describes, and answers `204`. The last owner cannot leave (`forbidden`).
+
 `DELETE /me/avatar` removes the picture. Both return the member as stored.
 When something changed, every connected member, the changed one included,
 receives `memberUpdated` with it ([`realtime.md`](realtime.md)); a request
 that changes nothing is answered without an event.
 
-A picture that is replaced or removed, and that no member shows any more, is
-deleted with its blob. Pictures that were uploaded and never shown stay
+A picture that is replaced or removed, and that no member shows any more and
+is not the server's icon ([`chat.md`](chat.md) §8), is deleted with its blob. Pictures that were uploaded and never shown stay
 until the member shows one of them; the limit of §1 keeps them few.
 
 `Member.avatar` is the digest of the member's picture, or absent. A client
@@ -80,6 +85,7 @@ without the picture, or with a member that has none, shows initials.
 | 400    | `invalid_nickname` | The nickname breaks the rules of joining §2                      |
 | 400    | `bad_request`      | `avatar` is not a digest, or the upload broke off                |
 | 404    | `not_found`        | No stored avatar has that digest                                 |
+| 409    | `nickname_taken`   | Another member's nickname matches (chat.md §1)                   |
 | 409    | `too_many_uploads` | Five uploaded pictures are not shown; show one first             |
 | 413    | `invalid_image`    | Over 5 MiB, or over 2048 pixels on a side                        |
 | 415    | `invalid_image`    | Not sent as `image/*`, or not PNG, JPEG or WebP                  |
@@ -134,5 +140,9 @@ chosen by the owner on 2026-11-27).
   made is the one the server keeps.
 - A client retries `busy` and `rate_limited` after a delay, and tells the
   person when a change of the default could not be sent.
+- When a server refuses the default nickname as `nickname_taken`, the
+  client sends it again only after the default changes, and tells the person
+  that this server already has someone by that name, so they can set a
+  custom nickname there.
 - Clients MUST treat pictures as untrusted: decode them only as images, and
   never render them as anything else.

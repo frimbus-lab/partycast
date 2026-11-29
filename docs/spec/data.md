@@ -65,19 +65,20 @@ Secrets (session tokens, invitation codes) are stored only as SHA-256
 hashes, so a copy of the database cannot be used to sign in or join.
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 6.
+applied. This document describes schema version 7.
 
 ### `members`
 
-One per person who joined, across all of their devices.
+One per person who joined, across all of their devices. A member who is
+kicked, banned or leaves is deleted (chat.md §9).
 
-| Column      | Type    | Meaning                                                 |
-| ----------- | ------- | ------------------------------------------------------- |
-| `id`        | INTEGER | Member id, used by the protocol.                        |
-| `nickname`  | TEXT    | Display name in this community.                         |
-| `role`      | TEXT    | `owner`, `admin`, `moderator` or `member` (chat.md §1). |
-| `joined_at` | INTEGER | When the member joined.                                 |
-| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.  |
+| Column      | Type    | Meaning                                                                          |
+| ----------- | ------- | -------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused. |
+| `nickname`  | TEXT    | Display name in this community.                                                  |
+| `role`      | TEXT    | `owner`, `admin`, `moderator` or `member` (chat.md §1).                          |
+| `joined_at` | INTEGER | When the member joined.                                                          |
+| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                           |
 
 ### `member_keys`
 
@@ -175,14 +176,44 @@ Administrative changes (chat.md §4), written in the same transaction as the
 change.
 Rows are never updated.
 
-| Column      | Type    | Meaning                                                                                                                                                             |
-| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                          |
-| `at`        | INTEGER | When.                                                                                                                                                               |
-| `actor_id`  | INTEGER | Who; NULL for the host's command line, or once that member is deleted.                                                                                              |
-| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted` or `memberRenamed`. |
-| `target_id` | INTEGER | The member, invitation, channel or message acted on.                                                                                                                |
-| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                        |
+| Column      | Type    | Meaning                                                                                                                                                                                                                                              |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                           |
+| `at`        | INTEGER | When.                                                                                                                                                                                                                                                |
+| `actor_id`  | INTEGER | Who; NULL for the host's command line, or once that member is deleted.                                                                                                                                                                               |
+| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned` or `serverUpdated`. |
+| `target_id` | INTEGER | The member, invitation, channel, message or ban acted on; none for `serverUpdated`.                                                                                                                                                                  |
+| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                         |
+
+### `bans`
+
+Members a moderator banned (chat.md §9). Lifting a ban deletes its row and
+its keys.
+
+| Column      | Type    | Meaning                                                          |
+| ----------- | ------- | ---------------------------------------------------------------- |
+| `id`        | INTEGER | Ban id, `AUTOINCREMENT`.                                         |
+| `member_id` | INTEGER | The id the member had. Not a foreign key: the member is deleted. |
+| `nickname`  | TEXT    | The nickname they had.                                           |
+| `role`      | TEXT    | The role they had, which decides who may lift the ban.           |
+| `banned_by` | INTEGER | The member who banned them; NULL once that member is deleted.    |
+| `banned_at` | INTEGER | When.                                                            |
+
+### `banned_keys`
+
+| Column       | Type    | Meaning                                      |
+| ------------ | ------- | -------------------------------------------- |
+| `public_key` | TEXT    | A key the banned member signed in with, key. |
+| `ban_id`     | INTEGER | The ban. Deleting the ban deletes its keys.  |
+
+### `server_profile`
+
+The community's own profile (chat.md §8): exactly one row, with `id` 1.
+
+| Column | Type    | Meaning                                             |
+| ------ | ------- | --------------------------------------------------- |
+| `id`   | INTEGER | Always 1.                                           |
+| `icon` | TEXT    | Digest of the server's icon in `blobs`; NULL: none. |
 
 ### `blobs`
 
@@ -200,10 +231,11 @@ What each file in `blobs/` is (ADR 0010). The bytes are at
 | `uploaded_by` | INTEGER | The member who uploaded it; NULL once that member is deleted. |
 | `created_at`  | INTEGER | When it was first stored.                                     |
 
-Member pictures are PNG files the server encoded itself, square, at most 512
-pixels a side, without metadata (profiles.md). A picture that no member shows
-any more is deleted when it is replaced or removed; a member's uploads that
-were never shown stay, at most five (ADR 0013).
+Member pictures and the server's icon are PNG files the server encoded
+itself, square, at most 512 pixels a side, without metadata (profiles.md,
+ADR 0022). A picture that no member shows and that is not the icon is deleted
+when it is replaced or removed; a member's uploads that were never shown
+stay, at most five (ADR 0013), until the member is deleted.
 
 ## 3. Archives
 

@@ -108,6 +108,11 @@ and the desktop client test against it.
 A body that is not valid JSON of this shape is rejected with `bad_request`
 before the challenge is looked up, so it does not use the challenge.
 
+A key that is banned is refused with `banned`, with or without `join`. A
+join whose nickname matches another member's (chat.md §1) is refused with
+`nickname_taken`, and does not use the invitation: the client asks for
+another nickname.
+
 Response: `{ "token", "expiresAt", "member" }`. The token is opaque and lasts
 24 hours; clients sign in again to get a new one. Joining and the first
 session happen atomically: a failed join does not use the invitation.
@@ -142,8 +147,10 @@ text for developers.
 | 401    | `unauthorized`          | The session token is missing, unknown or expired                  |
 | 403    | `not_a_member`          | The key is valid but not a member; join with an invitation        |
 | 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up            |
+| 403    | `banned`                | The key is banned from this server (chat.md §9)                   |
 | 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)       |
 | 404    | `not_found`             | No such endpoint                                                  |
+| 409    | `nickname_taken`        | Another member's nickname matches this one (chat.md §1)           |
 | 405    | `bad_request`           | The endpoint does not support the method                          |
 | 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |
 | 500    | `internal`              | An unexpected server error; details are in the server log         |
