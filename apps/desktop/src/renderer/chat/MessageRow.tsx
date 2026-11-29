@@ -218,10 +218,11 @@ function MessageItem({
   const me = state.me?.id;
   const key = `message-${message.id}`;
   const editing = actions.editing?.id === message.id;
+  const mentioned = me !== undefined && message.mentions.includes(me);
   const classes = [
     'message',
     head ? 'message--head' : '',
-    me !== undefined && message.mentions.includes(me) ? 'message--mention' : '',
+    mentioned ? 'message--mention' : '',
     highlighted === message.id ? 'message--highlight' : '',
     editing ? 'message--editing' : '',
   ];
@@ -233,6 +234,7 @@ function MessageItem({
       {message.replyTo === undefined ? null : <ReplyPreview id={message.replyTo} />}
       <Author author={author} />
       <div className="message__content" id={`${key}-content`}>
+        {mentioned ? <span className="visually-hidden">{t('chat.mentionsYou')} </span> : null}
         {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
         {editing ? null : <MessageFlags message={message} />}
       </div>

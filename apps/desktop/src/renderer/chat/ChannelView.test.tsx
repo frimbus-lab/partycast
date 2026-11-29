@@ -12,6 +12,8 @@ import {
   scrollList,
   settle,
 } from '../test-support/chat';
+import { ANNOUNCE_DELAY_MS } from './announce';
+import { TYPING_ANNOUNCE_MS } from './ChatAnnouncer';
 import { MAX_MESSAGE_LENGTH } from './composer/message-rules';
 import { MARK_READ_INTERVAL_MS } from './read-marker';
 
@@ -178,6 +180,37 @@ describe('around the list', () => {
     await push({ type: 'typing', channelId: 2, memberId: 3 });
     act(() => services.clock.advance(TYPING_TTL_MS));
     expect(line()).toBe('');
+  });
+
+  it('announces others’ new messages in batches, and who is typing at most every 10 seconds', async () => {
+    const members = [
+      build('Member', { id: 1, nickname: 'Ana' }),
+      build('Member', { id: 2, nickname: 'Bruno' }),
+      build('Member', { id: 3, nickname: 'Carla' }),
+    ];
+    const { push, services } = await connectChat({ members, messages: [chatMessage(1)] });
+    const [arrivals, typing] = document.querySelectorAll('main.chat > [aria-live="polite"]');
+    const spoken = () => [...(arrivals?.querySelectorAll('p') ?? [])].map((p) => p.textContent);
+    await push({ type: 'messageCreated', message: chatMessage(2, { content: 'hello' }) });
+    await push({ type: 'messageCreated', message: chatMessage(3, { authorId: 1 }) });
+    await push({ type: 'messageCreated', message: { ...chatMessage(4), channelId: 2 } });
+    const mention = chatMessage(5, { authorId: 3, content: 'look <@1>', mentions: [1] });
+    await push({ type: 'messageCreated', message: mention });
+    expect(spoken()).toEqual([]);
+    act(() => services.clock.advance(ANNOUNCE_DELAY_MS));
+    expect(spoken()).toEqual(['Bruno: hello', 'Carla mentioned you: look @Ana']);
+    const row = document.querySelector('[data-key="message-5"] .message__content');
+    expect(row?.querySelector('.visually-hidden')?.textContent).toBe('Mentions you. ');
+    await push({ type: 'typing', channelId: 1, memberId: 2 });
+    expect(typing?.textContent).toBe('Bruno is typing…');
+    await push({ type: 'typing', channelId: 1, memberId: 3 });
+    expect(document.querySelector('.typing')?.textContent).toBe('Bruno and Carla are typing…');
+    expect(typing?.textContent).toBe('Bruno is typing…');
+    act(() => services.clock.advance(TYPING_TTL_MS));
+    expect(document.querySelector('.typing')?.textContent).toBe('');
+    expect(typing?.textContent).toBe('Bruno is typing…');
+    act(() => services.clock.advance(TYPING_ANNOUNCE_MS - TYPING_TTL_MS));
+    expect(typing?.textContent).toBe('');
   });
 
   it('marks read as messages reach the viewport while the window has focus, throttled', async () => {

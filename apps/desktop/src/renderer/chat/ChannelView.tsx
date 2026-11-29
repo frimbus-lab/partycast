@@ -10,6 +10,7 @@ import { ConnectionBanner } from '../network/ConnectionBanner';
 import type { ServerState } from '../store/server-state';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
+import { ChatAnnouncer } from './ChatAnnouncer';
 import { Composer } from './composer/Composer';
 import { MessageList } from './MessageList';
 import { TypingIndicator } from './TypingIndicator';
@@ -33,6 +34,7 @@ export function ChannelView({ source }: { source: ChatSource }) {
             <Composer />
             <TypingIndicator />
           </footer>
+          <ChatAnnouncer />
         </main>
       </FormattingContext>
     </ChatContext>
