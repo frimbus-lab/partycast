@@ -106,10 +106,13 @@ button.voice-member__row:hover {
   font-weight: 700;
 }
 
-/* Joining and reconnecting are not yet well: the accent's amber, not the healthy green. */
+/*
+ * Joining and reconnecting are not yet well: the theme's warning colour, not the healthy
+ * green. Until every build has the warning role, the accent stands in for it.
+ */
 .voice-panel__state[data-phase="joining"],
 .voice-panel__state[data-phase="reconnecting"] {
-  color: var(--color-accent-ink);
+  color: var(--color-warning, var(--color-accent-ink));
 }
 
 .voice-panel__where,
@@ -177,7 +180,7 @@ button.voice-member__row:hover {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
-  background: var(--color-night);
+  background: var(--color-video);
   object-fit: cover;
   /* As in a mirror, the way people expect to see themselves. */
   transform: scaleX(-1);

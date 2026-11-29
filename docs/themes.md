@@ -85,6 +85,7 @@ This table is generated from the token table in
 | `background.raised`    | `--color-raised`            | —                     | Buttons, fields, menus and dialogs.                                                                       |
 | `background.line`      | `--color-line`              | —                     | Dividers and quiet borders.                                                                               |
 | `background.rail`      | `--color-rail`              | —                     | The server rail, when it differs from the window. Left out, it is `background.app`.                       |
+| `background.video`     | `--color-video`             | —                     | Around a stream or camera that does not fill its tile. Dark in light themes too.                          |
 | `text.normal`          | `--color-ink`               | 4.5:1                 | Body text. AA (4.5:1) on every background.                                                                |
 | `text.muted`           | `--color-ink-muted`         | 4.5:1, 3:1            | Secondary text: times, hints, labels. AA on every background.                                             |
 | `text.accent`          | `--color-accent-ink`        | 4.5:1                 | Links and accent-coloured text. AA on every background.                                                   |
@@ -141,7 +142,8 @@ passes `mise run theme:check`, and a test checks that too.
       "main": "#152033",
       "raised": "#1d2a42",
       "line": "#2c3b57",
-      "rail": "#0b1220"
+      "rail": "#0b1220",
+      "video": "#0a0f1a"
     },
     "text": {
       "normal": "#f2edfa",

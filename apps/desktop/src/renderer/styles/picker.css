@@ -239,6 +239,8 @@
 }
 
 .picker__choice[data-disabled="true"] {
+  border-style: dashed;
+  background: transparent;
   cursor: not-allowed;
 }
 

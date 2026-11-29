@@ -19,6 +19,7 @@ function control() {
     setWatch: (next) => {
       watch = next;
     },
+    reconnecting: () => false,
   });
   videos.events.shares(['2', '3']);
   videos.events.audible(['2']);
@@ -57,8 +58,6 @@ describe('the watch control', () => {
     expect(watch().refused).toBe(true);
     videos.dismissRefusal();
     expect(watch().refused).toBe(false);
-    videos.stopWatching();
-    expect(watch().watching).toEqual([]);
   });
 
   it('measures the videos the room reports, starting afresh with another room', async () => {

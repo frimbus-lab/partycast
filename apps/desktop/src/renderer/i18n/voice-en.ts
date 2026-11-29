@@ -93,9 +93,12 @@ export const voiceEn = {
     quality: 'Stream quality',
     qualityHint: 'Full HD · 60 fps',
     presets: {
-      standard: { name: 'Balanced', hint: 'the baseline · ~{hourly} GB/h up' },
-      high: { name: 'High', hint: 'sharper in fast motion · ~{hourly} GB/h up' },
-      highest: { name: 'Maximum', hint: 'needs ~{upload} Mbps upload · ~{hourly} GB/h up' },
+      standard: { name: 'Balanced', hint: 'the baseline · ~{hourly}\u00a0GB/h up' },
+      high: { name: 'High', hint: 'sharper in fast motion · ~{hourly}\u00a0GB/h up' },
+      highest: {
+        name: 'Maximum',
+        hint: 'needs ~{upload}\u00a0Mbps upload · ~{hourly}\u00a0GB/h up',
+      },
     },
     mbps: '{value} Mbps',
     qualityNote:

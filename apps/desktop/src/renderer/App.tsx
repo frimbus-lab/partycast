@@ -8,7 +8,7 @@ import { type Services, ServicesContext, useServices } from './app/services';
 import { usePresenceReporting } from './app/usePresence';
 import { useAppearance } from './appearance/useAppearance';
 import { StreamCheck } from './dev/StreamCheck';
-import { VOICE_VIEW_ROUTE, VoiceViewCheck } from './dev/VoiceViewCheck';
+import { isVoiceViewScenario, VOICE_VIEW_ROUTE, VoiceViewCheck } from './dev/VoiceViewCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
 import { createTranslator, type Translator } from './i18n/translate';
@@ -56,9 +56,9 @@ function Routed({ route }: { route: string }) {
   if (route === STREAM_CHECK_ROUTE) {
     return <StreamCheckPage />;
   }
-  const scenario = route.startsWith(VOICE_VIEW_ROUTE) && route.slice(VOICE_VIEW_ROUTE.length);
-  if (scenario === 'people' || scenario === 'streams') {
-    return <VoiceViewCheck scenario={scenario} />;
+  const scenario = route.startsWith(VOICE_VIEW_ROUTE) ? route.slice(VOICE_VIEW_ROUTE.length) : '';
+  if (isVoiceViewScenario(scenario)) {
+    return <VoiceViewCheck key={scenario} scenario={scenario} />;
   }
   return <Root />;
 }

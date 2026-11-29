@@ -61,15 +61,25 @@ export const NO_WATCH: WatchView = {
   previewHidden: false,
 };
 
-/** Who publishes a video of `kind` now; a watched video that ended goes, leaving no tile. */
+/**
+ * Who publishes a video of `kind` now; a watched video that ended goes, leaving no tile.
+ * While voice reconnects (`hold`), LiveKit reports everyone gone and back again, so what
+ * is watched stays until `withPublished` settles it.
+ */
 export function withAvailable(
   watch: WatchView,
   kind: VideoKind,
   memberIds: ReadonlySet<number>,
+  hold = false,
 ): WatchView {
   const others = [...watch.available].filter((key) => parseVideoKey(key).kind !== kind);
   const available = new Set([...others, ...[...memberIds].map((id) => videoKey(kind, id))]);
-  return keepWatching({ ...watch, available }, (key) => available.has(key));
+  return hold ? { ...watch, available } : withPublished({ ...watch, available });
+}
+
+/** Keeps watching only the videos published now. */
+export function withPublished(watch: WatchView): WatchView {
+  return keepWatching(watch, (key) => watch.available.has(key));
 }
 
 /** Which members' screen shares carry their sound. */
@@ -145,13 +155,18 @@ export function streamAudio(watch: WatchView, key: string): StreamAudio {
 /** The gain a video's sound plays at: 0 while muted. */
 export const gainOf = (audio: StreamAudio): number => (audio.muted ? 0 : audio.volume);
 
-/** Keeps the watched videos `keep` accepts, with their focus and full screen. */
+/**
+ * Keeps the watched videos `keep` accepts, with their focus and full screen; a refusal
+ * no longer holds once a video goes.
+ */
 function keepWatching(watch: WatchView, keep: (key: string) => boolean): WatchView {
   const still = (key: string | undefined) => (key !== undefined && keep(key) ? key : undefined);
+  const watching = watch.watching.filter(keep);
   return {
     ...watch,
-    watching: watch.watching.filter(keep),
+    watching,
     focused: still(watch.focused),
     fullscreen: still(watch.fullscreen),
+    refused: watch.refused && watching.length === watch.watching.length,
   };
 }

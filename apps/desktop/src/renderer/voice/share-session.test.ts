@@ -214,9 +214,28 @@ describe('watching videos', () => {
     expect(room.shown.has('camera:3')).toBe(false);
     room.events.cameras([]);
     expect(session.getView().watch).toMatchObject({ watching: ['screen:2'], focused: undefined });
-    session.videos.stopWatching();
+    session.videos.watch('screen:2', false);
     expect(session.getView().watch.watching).toEqual([]);
     await session.leave();
     expect(session.videos.show('screen:2', video)).toBeTypeOf('function');
+  });
+
+  it('keeps the videos watched through a reconnect, and lets go of those gone after it', async () => {
+    const { session, room } = await inVoice();
+    room.events.shares(['2', '3']);
+    session.videos.watch('screen:2', true);
+    session.videos.watch('screen:3', true);
+    session.videos.focus('screen:3');
+    room.events.state('reconnecting');
+    room.events.shares([]);
+    expect(session.getView().watch).toMatchObject({
+      watching: ['screen:2', 'screen:3'],
+      focused: 'screen:3',
+    });
+    room.events.shares(['2']);
+    room.events.state('connected');
+    expect(session.getView().watch).toMatchObject({ watching: ['screen:2'], focused: undefined });
+    room.events.shares([]);
+    expect(session.getView().watch.watching).toEqual([]);
   });
 });

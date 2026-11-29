@@ -3,43 +3,50 @@
 // that cannot work here stays, disabled, with the reason. Sharing one application's sound
 // alone needs a native helper and comes later.
 
-import { useId } from 'react';
-
 import type { CaptureAudio } from '../../shared/capture';
 import { useI18n } from '../i18n/context';
 import { SpeakerIcon, SpeakerOffIcon } from '../ui/voice-icons';
 import { ChoiceCard } from './ChoiceCard';
+import { Column } from './Column';
 
-export function AudioChooser(props: {
-  audio: CaptureAudio;
-  checked: boolean;
-  change: (audio: boolean) => void;
-}) {
+export interface AudioChoice {
+  readonly audio: CaptureAudio;
+  readonly checked: boolean;
+  change(audio: boolean): void;
+}
+
+export function AudioChooser({ choice }: { choice: AudioChoice }) {
   const { t } = useI18n();
-  const titleId = useId();
-  const available = props.audio === 'available';
+  const available = choice.audio === 'available';
   const why =
-    props.audio === 'notAllowed' ? 'voice.picker.audioNotAllowed' : 'voice.picker.audioUnsupported';
+    choice.audio === 'notAllowed'
+      ? 'voice.picker.audioNotAllowed'
+      : 'voice.picker.audioUnsupported';
+  const system = { checked: available && choice.checked, disabled: !available };
+  const option = (title: string, hint: string) => ({ name: 'audio', title, hint });
   return (
-    <section className="picker__column" aria-labelledby={titleId}>
-      <h2 id={titleId} className="picker__heading">
-        {t('voice.picker.audio')}
-      </h2>
-      <p className="picker__hint">{t('voice.picker.audioHint')}</p>
-      <div className="picker__choices" role="radiogroup" aria-labelledby={titleId}>
-        <ChoiceCard
-          option={{ name: 'audio', icon: <SpeakerIcon />, title: t('voice.picker.system') }}
-          hint={available ? t('voice.picker.systemHint') : t(why)}
-          state={{ checked: available && props.checked, disabled: !available }}
-          pick={() => props.change(true)}
-        />
-        <ChoiceCard
-          option={{ name: 'audio', icon: <SpeakerOffIcon />, title: t('voice.picker.silent') }}
-          hint={t('voice.picker.silentHint')}
-          state={{ checked: !available || !props.checked, disabled: false }}
-          pick={() => props.change(false)}
-        />
-      </div>
-    </section>
+    <Column text={{ title: t('voice.picker.audio'), hint: t('voice.picker.audioHint') }}>
+      {(titleId) => (
+        <div className="picker__choices" role="radiogroup" aria-labelledby={titleId}>
+          <ChoiceCard
+            option={{
+              ...option(
+                t('voice.picker.system'),
+                available ? t('voice.picker.systemHint') : t(why),
+              ),
+              icon: <SpeakerIcon />,
+            }}
+            state={{ ...system, pick: () => choice.change(true) }}
+          />
+          <ChoiceCard
+            option={{
+              ...option(t('voice.picker.silent'), t('voice.picker.silentHint')),
+              icon: <SpeakerOffIcon />,
+            }}
+            state={{ checked: !system.checked, disabled: false, pick: () => choice.change(false) }}
+          />
+        </div>
+      )}
+    </Column>
   );
 }

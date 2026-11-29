@@ -95,7 +95,10 @@ function Controls({ view }: { view: VoiceView }) {
   );
 }
 
-/** Shows the voice view on the server the member is in voice on, going there first. */
+/**
+ * Shows the voice view on the server the member is in voice on, going there first; or,
+ * pressed, goes back to the chat there.
+ */
 function VoiceViewButton({ view }: { view: VoiceView }) {
   const { t } = useI18n();
   const { navigation } = useServices();
@@ -103,7 +106,7 @@ function VoiceViewButton({ view }: { view: VoiceView }) {
   const shown = useSyncExternalStore(navigation.subscribe, () => navigation.voiceView(origin));
   const open = () => {
     navigation.showServer(origin);
-    navigation.showVoice(origin, true);
+    navigation.showVoice(origin, !shown);
   };
   return (
     <button

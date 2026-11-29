@@ -15,6 +15,14 @@ export function videoLabel(t: Translate, kind: VideoKind, name: string): string 
   return t(`voice.watch.video.${kind}`, { name });
 }
 
+/**
+ * A label standing on its own, as a title or a chip, starting with a capital: in Portuguese
+ * "tela de Bruno" reads within a sentence, "Tela de Bruno" alone.
+ */
+export function standalone(label: string): string {
+  return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+}
+
 /** The label of the video `key` names. */
 export function labelOfKey(t: Translate, state: ServerState, key: string): string {
   const { kind, memberId } = parseVideoKey(key);

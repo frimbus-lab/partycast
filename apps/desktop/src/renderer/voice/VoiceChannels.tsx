@@ -9,12 +9,11 @@ import { type MouseEvent, type ReactNode, useId, useState } from 'react';
 
 import { type Administration, channelAdminEntries } from '../admin/menu-entries';
 import { canManageChannels } from '../admin/roles';
-import type { AdminServer } from '../admin/server';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { Avatar } from '../shell/Avatar';
-import { offersVoice, presenceOf } from '../store/server-state';
+import { offersVoice, presenceOf, type ServerState } from '../store/server-state';
 import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
@@ -24,10 +23,16 @@ import { VolumeDialog } from './VolumeDialog';
 import { VIDEO_KINDS, type VideoKind, videoKey } from './videos';
 import { videoLabel } from './view/labels';
 import { WatchVideoButton } from './view/WatchVideoButton';
-import type { VoiceView } from './voice-session';
+import type { VoiceServer, VoiceView } from './voice-session';
+
+/** What the voice channels need of their server: a connection voice can join through. */
+export interface VoiceChannelsServer {
+  readonly connection: VoiceServer;
+  readonly state: ServerState;
+}
 
 export interface VoiceChannelsProps {
-  readonly server: AdminServer;
+  readonly server: VoiceChannelsServer;
   readonly admin: Administration;
 }
 
@@ -81,7 +86,7 @@ function VoiceHeading({ admin, titleId }: { admin: Administration; titleId: stri
 }
 
 interface ItemContext {
-  readonly server: AdminServer;
+  readonly server: VoiceChannelsServer;
   readonly view: VoiceView;
   readonly menu: (channel: Channel, at: MenuPlacement, opener: HTMLElement) => void;
   readonly volume: (memberId: number) => void;

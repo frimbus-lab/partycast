@@ -4,7 +4,7 @@
 import { useI18n } from '../../i18n/context';
 import { useVoiceView } from '../hooks';
 import { parseVideoKey } from '../videos';
-import { labelOfKey } from './labels';
+import { labelOfKey, standalone } from './labels';
 import type { ViewServer } from './VoiceView';
 import { WatchVideoButton } from './WatchVideoButton';
 
@@ -34,7 +34,7 @@ function AlsoLiveVideo({ server, videoKey }: { server: ViewServer; videoKey: str
   const label = labelOfKey(t, server.state, videoKey);
   return (
     <WatchVideoButton origin={server.origin} video={{ key: videoKey, label }}>
-      {label}
+      {standalone(label)}
     </WatchVideoButton>
   );
 }

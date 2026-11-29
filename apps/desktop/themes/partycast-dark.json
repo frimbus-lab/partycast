@@ -11,7 +11,8 @@
       "main": "#211c2d",
       "raised": "#2b2540",
       "line": "#3d3554",
-      "rail": "#120f19"
+      "rail": "#120f19",
+      "video": "#0b0910"
     },
     "text": {
       "normal": "#f2edfa",

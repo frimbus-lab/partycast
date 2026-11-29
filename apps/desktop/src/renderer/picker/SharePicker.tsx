@@ -38,8 +38,10 @@ export function SharePicker({ request, choose }: SharePickerProps) {
       <PickerHeader close={() => choose(null)} />
       <div className="picker__columns">
         <SourceChooser sources={request.sources} choice={{ ...state, share }} />
-        <AudioChooser audio={request.audio} checked={state.audio} change={state.setAudio} />
-        <QualityChooser quality={state.quality} change={state.setQuality} />
+        <AudioChooser
+          choice={{ audio: request.audio, checked: state.audio, change: state.setAudio }}
+        />
+        <QualityChooser choice={{ quality: state.quality, change: state.setQuality }} />
       </div>
       <PickerFooter
         summary={summary(t, source, state.quality)}

@@ -67,6 +67,14 @@ describe('SharePicker', () => {
     expect(screen.getByRole('radio', { name: 'Entire screen' })).toBeTruthy();
     fireEvent.keyDown(tab(/^Screens/), { key: 'ArrowRight' });
     expect(tab(/^Windows/).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tab(/^Windows/), { key: 'End' });
+    expect(document.activeElement).toBe(tab(/^Screens/));
+    fireEvent.keyDown(tab(/^Screens/), { key: 'Home' });
+    expect(document.activeElement).toBe(tab(/^Windows/));
+    fireEvent.keyDown(tab(/^Windows/), { key: 'ArrowLeft' });
+    expect(tab(/^Screens/).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tab(/^Screens/), { key: 'a' });
+    expect(tab(/^Screens/).getAttribute('aria-selected')).toBe('true');
   });
 
   it('opens at the screens when there is no window', () => {
@@ -106,10 +114,10 @@ describe('SharePicker', () => {
   it('prices each preset in upload', () => {
     renderPicker();
     expect(screen.getByRole('radio', { name: /^Balanced/ }).closest('label')?.textContent).toBe(
-      'Balanced8 Mbpsthe baseline · ~3.6 GB/h up',
+      'Balanced8 Mbpsthe baseline · ~3.6\u00a0GB/h up',
     );
     expect(screen.getByRole('radio', { name: /^Maximum/ }).closest('label')?.textContent).toContain(
-      'needs ~25 Mbps upload · ~9 GB/h up',
+      'needs ~25\u00a0Mbps upload · ~9\u00a0GB/h up',
     );
   });
 

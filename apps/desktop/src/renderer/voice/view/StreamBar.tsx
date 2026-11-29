@@ -8,6 +8,7 @@ import { CloseIcon } from '../../ui/icons';
 import { ExitFullscreenIcon, FocusIcon, FullscreenIcon, GridIcon } from '../../ui/voice-icons';
 import type { VideoStats } from '../stream-stats';
 import type { FullscreenControl } from './fullscreen';
+import { standalone } from './labels';
 import { StreamAudioControls } from './StreamAudioControls';
 import { StatsButton } from './StreamStatsView';
 import type { Tile } from './StreamTile';
@@ -20,13 +21,10 @@ export interface BarState {
 }
 
 export function StreamBar({ tile, state }: { tile: Tile; state: BarState }) {
-  const { t } = useI18n();
-  const { voice } = useServices();
   const thumbnail = tile.layout === 'thumbnail' && !state.fullscreen.active;
-  const stop = t('voice.watch.stop', { video: tile.label });
   return (
     <div className="stream-bar">
-      <span className="stream-bar__name">{tile.label}</span>
+      <span className="stream-bar__name">{standalone(tile.label)}</span>
       {thumbnail ? null : (
         <StatsButton
           video={tile.label}
@@ -39,16 +37,37 @@ export function StreamBar({ tile, state }: { tile: Tile; state: BarState }) {
       {thumbnail || !state.fullscreen.supported ? null : (
         <FullscreenButton label={tile.label} fullscreen={state.fullscreen} />
       )}
-      <button
-        type="button"
-        className="icon-button stream-bar__button"
-        aria-label={stop}
-        title={stop}
-        onClick={() => voice.videos.watch(tile.key, false)}
-      >
-        <CloseIcon />
-      </button>
+      <RemoveButton tile={tile} />
     </div>
+  );
+}
+
+/**
+ * Stop watching. Focus then goes to the next stream's own Stop, or the one before, or, with
+ * none left, to the voice view itself, rather than to the page's start.
+ */
+function RemoveButton({ tile }: { tile: Tile }) {
+  const { t } = useI18n();
+  const { voice } = useServices();
+  const stop = t('voice.watch.stop', { video: tile.label });
+  const remove = (button: HTMLElement) => {
+    const item = button.closest('li');
+    const neighbour = item?.nextElementSibling ?? item?.previousElementSibling;
+    const next = neighbour?.querySelector<HTMLElement>('.stream-bar__remove');
+    const view = button.closest<HTMLElement>('main');
+    voice.videos.watch(tile.key, false);
+    (next ?? view)?.focus();
+  };
+  return (
+    <button
+      type="button"
+      className="icon-button stream-bar__button stream-bar__remove"
+      aria-label={stop}
+      title={stop}
+      onClick={(event) => remove(event.currentTarget)}
+    >
+      <CloseIcon />
+    </button>
   );
 }
 

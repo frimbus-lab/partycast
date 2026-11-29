@@ -20,6 +20,26 @@ describe('the voice view', () => {
     expect(open.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(open);
     expect(voiceView().getByText('Lounge')).toBeTruthy();
+    expect(open.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(open);
+    expect(screen.queryByRole('main', { name: 'Voice view' })).toBeNull();
+  });
+
+  it('shows what is watched again from LIVE after going back to chat, still watching it', async () => {
+    const { room } = await joinLounge();
+    await act(async () => room.events.shares(['2']));
+    fireEvent.click(voiceView().getByRole('button', { name: 'Watch Bruno’s screen' }));
+    fireEvent.click(voiceView().getByRole('button', { name: 'Back to chat' }));
+    expect(room.shown.has('screen:2')).toBe(false);
+    const live = sidebar().getByRole('button', { name: 'Watch Bruno’s screen' });
+    expect(live.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(live);
+    expect(room.shown.has('screen:2')).toBe(true);
+    expect(
+      sidebar()
+        .getByRole('button', { name: 'Stop watching Bruno’s screen' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('shows each member’s picture on this server, in the cards and the channel list', async () => {

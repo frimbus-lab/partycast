@@ -19,6 +19,7 @@ import {
   Track,
 } from 'livekit-client';
 
+import { onlyChanges } from './identities';
 import { LiveKitCamera } from './livekit-camera';
 import { LiveKitShares } from './livekit-shares';
 import { LiveKitVideos } from './livekit-videos';
@@ -194,6 +195,7 @@ class Playback {
 }
 
 function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () => boolean) {
+  const speakers = onlyChanges(events.speakers);
   room
     .on(RoomEvent.ConnectionStateChanged, (state) => {
       if (state !== ConnectionState.Disconnected) {
@@ -204,8 +206,8 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
       playback.stopAll();
       events.state('disconnected', leaving() ? undefined : endOf(reason));
     })
-    .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
-      events.speakers(speakers.map((speaker) => speaker.identity)),
+    .on(RoomEvent.ActiveSpeakersChanged, (active: Participant[]) =>
+      speakers(active.map((speaker) => speaker.identity)),
     )
     .on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
       if (participant.isLocal) {

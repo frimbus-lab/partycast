@@ -5,15 +5,15 @@
 import { useId, useState } from 'react';
 
 import { volumeKey } from '../../shared/settings';
-import type { AdminServer } from '../admin/server';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { useSettings } from '../store/hooks';
 import { Dialog } from '../ui/Dialog';
+import type { VoiceChannelsServer } from './VoiceChannels';
 import { DEFAULT_VOLUME, volumeOf, withVolume } from './volumes';
 
 export interface VolumeDialogProps {
-  readonly server: AdminServer;
+  readonly server: VoiceChannelsServer;
   readonly memberId: number;
   readonly close: () => void;
 }

@@ -16,17 +16,22 @@ export function useVoiceShown(origin: string): boolean {
   return shown && view.phase !== 'idle' && voice.isIn(origin);
 }
 
-/** Watching the video `key` on the server at `origin`, or stopping. */
+/**
+ * Watching the video `key` on the server at `origin`, or stopping. A video watched while
+ * the voice view is hidden plays nowhere, so pressing it then shows the view again rather
+ * than stopping it.
+ */
 export function useWatchToggle(origin: string, key: string) {
   const { voice, navigation } = useServices();
   const { watching } = useVoiceView().watch;
-  const watched = watching.includes(key);
+  const shown = useVoiceShown(origin);
+  const listed = watching.includes(key);
   const toggle = () => {
     // Refused or not, the voice view opens: it shows the video, or why it could not.
-    voice.videos.watch(key, !watched);
-    if (!watched) {
-      navigation.showVoice(origin, true);
+    if (!listed || shown) {
+      voice.videos.watch(key, !listed);
     }
+    navigation.showVoice(origin, true);
   };
-  return { watched, full: !watched && watching.length >= MAX_WATCHED, toggle };
+  return { watched: listed && shown, full: !listed && watching.length >= MAX_WATCHED, toggle };
 }

@@ -4,7 +4,7 @@
 // watches it.
 
 import type { VoiceState } from '@partycast/protocol';
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
@@ -163,17 +163,21 @@ function CardLabel({
         ) : null}
       </span>
       {person.selfMute && !person.selfDeaf ? (
-        <span className="voice-card__switch" title={t('voice.member.muted')}>
-          <MicrophoneOffIcon />
-          <span className="visually-hidden">{t('voice.member.muted')}</span>
-        </span>
+        <CardSwitch text={t('voice.member.muted')} icon={<MicrophoneOffIcon />} />
       ) : null}
       {person.selfDeaf ? (
-        <span className="voice-card__switch" title={t('voice.member.deafened')}>
-          <HeadphonesOffIcon />
-          <span className="visually-hidden">{t('voice.member.deafened')}</span>
-        </span>
+        <CardSwitch text={t('voice.member.deafened')} icon={<HeadphonesOffIcon />} />
       ) : null}
     </div>
+  );
+}
+
+/** A switch on a card, as an icon with its words for screen readers. */
+function CardSwitch({ text, icon }: { text: string; icon: ReactNode }) {
+  return (
+    <span className="voice-card__switch" title={text}>
+      {icon}
+      <span className="visually-hidden">{text}</span>
+    </span>
   );
 }

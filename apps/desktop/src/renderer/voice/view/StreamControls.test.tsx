@@ -112,6 +112,18 @@ describe('the stream bar', () => {
   });
 });
 
+describe('stopping a stream', () => {
+  it('moves focus to the next stream’s Stop, or to the view once none is left', async () => {
+    const { stage } = await watchingTwo();
+    const remove = (name: string) => stage.getByRole('button', { name: `Stop watching ${name}` });
+    remove('Bruno’s screen').focus();
+    fireEvent.click(remove('Bruno’s screen'));
+    expect(document.activeElement).toBe(remove('Member 3’s screen'));
+    fireEvent.click(remove('Member 3’s screen'));
+    expect(document.activeElement).toBe(screen.getByRole('main', { name: 'Voice view' }));
+  });
+});
+
 describe('the dock’s device menu', () => {
   it('still opens when the devices cannot be listed, and opens the voice settings', async () => {
     const { services } = await joinLounge();

@@ -102,9 +102,9 @@ export class LiveKitVideos {
 
   /**
    * Stops showing a video in `video`, unsubscribing once no element shows it. The check
-   * waits for the end of the task: React removes an element before it adds the one that
-   * replaces it (a card's camera becoming a stream's tile), and unsubscribing between the
-   * two would only make LiveKit start the video over.
+   * waits for a microtask: React runs the cleanup of an element it removes and the effect
+   * of the one that replaces it (a card's camera becoming a stream's tile) in one commit,
+   * so by then the new one counts, and LiveKit does not start the video over.
    */
   private unwatch(identity: string, kind: VideoKind, video: HTMLVideoElement): void {
     const key = keyOf(identity, kind);

@@ -72,6 +72,7 @@ export class VoiceSession {
       room,
       watch: () => this.view.watch,
       setWatch: (watch) => this.set({ watch }),
+      reconnecting: () => this.view.phase === 'reconnecting',
     });
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
@@ -81,10 +82,7 @@ export class VoiceSession {
 
   readonly subscribe = this.listeners.add;
 
-  /**
-   * Whether the member is in, or joining, voice on the server at `origin`, and in its
-   * channel `channelId` if one is given.
-   */
+  /** Whether the member is in, or joining, voice at `origin`, in `channelId` if given. */
   isIn(origin: string, channelId?: number): boolean {
     const { channel } = this.view;
     return (
@@ -275,7 +273,8 @@ export class VoiceSession {
 
   /**
    * Follows the room: a resume or reconnect shows as reconnecting; a reconnect, which
-   * starts over, also turns the camera off until the member turns it on again.
+   * starts over, also turns the camera off until the member turns it on again. Videos
+   * watched are kept through it, and settled once connected again.
    */
   private stateChanged(state: RoomState, end: RoomEnd | undefined): void {
     if (state === 'disconnected') {
@@ -292,6 +291,9 @@ export class VoiceSession {
     }
     if (state === 'reconnecting') {
       void this.camera.stop('cameraPaused');
+    }
+    if (state === 'connected') {
+      this.videos.settled();
     }
   }
 

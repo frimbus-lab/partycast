@@ -126,6 +126,20 @@ describe('the cap on videos watched', () => {
   });
 });
 
+describe('a refusal', () => {
+  it('no longer holds once a video goes', () => {
+    const refused = withWatching(
+      watching('screen:2', 'screen:3', 'screen:4', 'screen:5'),
+      'screen:6',
+      true,
+    );
+    expect(refused.refused).toBe(true);
+    expect(withWatching(refused, 'screen:2', false).refused).toBe(false);
+    expect(withAvailable(refused, 'screen', new Set([3, 4, 5, 6])).refused).toBe(false);
+    expect(withFocus(refused, 'screen:2').refused).toBe(true);
+  });
+});
+
 describe('a video that ends', () => {
   it('goes with its focus and full screen, leaving the others; its sound is kept', () => {
     let watch = withFullscreen(watching('screen:2', 'screen:3'), 'screen:3');

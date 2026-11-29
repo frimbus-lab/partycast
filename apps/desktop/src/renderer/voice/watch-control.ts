@@ -17,6 +17,7 @@ import {
   withAvailable,
   withFocus,
   withFullscreen,
+  withPublished,
   withWatching,
 } from './videos';
 
@@ -25,6 +26,8 @@ export interface WatchHost {
   room(): VoiceRoom | undefined;
   watch(): WatchView;
   setWatch(watch: WatchView): void;
+  /** Voice is reconnecting, so LiveKit's reports of who publishes are passing. */
+  reconnecting(): boolean;
 }
 
 export class WatchControl {
@@ -39,12 +42,6 @@ export class WatchControl {
     const next = withWatching(this.host.watch(), key, on);
     this.change(next);
     return next.watching.includes(key);
-  }
-
-  stopWatching(): void {
-    for (const key of this.host.watch().watching) {
-      this.watch(key, false);
-    }
   }
 
   focus(key: string | undefined): void {
@@ -93,8 +90,14 @@ export class WatchControl {
     audible: (identities) => this.change(withAudible(this.host.watch(), memberIds(identities))),
   };
 
+  /** Voice connected again: stops watching what is no longer published. */
+  settled(): void {
+    this.change(withPublished(this.host.watch()));
+  }
+
   private available(kind: VideoKind, identities: readonly string[]): void {
-    this.change(withAvailable(this.host.watch(), kind, memberIds(identities)));
+    const ids = memberIds(identities);
+    this.change(withAvailable(this.host.watch(), kind, ids, this.host.reconnecting()));
   }
 
   /** Sets the view, and plays each share whose sound changed at its new gain. */

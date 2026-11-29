@@ -26,6 +26,10 @@ export const COLOR_GROUPS = {
     raised: token('raised', 'Buttons, fields, menus and dialogs.'),
     line: token('line', 'Dividers and quiet borders.'),
     rail: token('rail', 'The server rail, when it differs from the window.', 'background.app'),
+    video: token(
+      'video',
+      'Around a stream or camera that does not fill its tile. Dark in light themes too.',
+    ),
   },
   text: {
     normal: token('ink', 'Body text. AA (4.5:1) on every background.'),

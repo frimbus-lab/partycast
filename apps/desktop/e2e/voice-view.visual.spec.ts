@@ -37,6 +37,8 @@ for (const scenario of scenarios) {
         const shot = screenshotter(page, scenario);
         await showCheck(page, 'people');
         await shot('voice-people');
+        await showCheck(page, 'reconnecting');
+        await shot('voice-reconnecting');
         await showCheck(page, 'streams');
         await expect(page.locator('.stream-bar__signal[data-level="good"]')).toHaveCount(1);
         await shot('voice-streams');
@@ -47,12 +49,63 @@ for (const scenario of scenarios) {
   });
 }
 
+/**
+ * The layouts of streams, which do not change with the theme or language: grids of two to
+ * four, focus on the first and the second of three, and both on a narrow and an
+ * ultrawide stage.
+ */
+test('the layouts of streams (dark, en)', async () => {
+  const scenario = scenarios[0];
+  await withApp(
+    profile,
+    async (page, app) => {
+      await applyScenario(page, scenario);
+      const shot = screenshotter(page, scenario);
+      for (const name of ['grid-2', 'grid-3', 'grid-4', 'focus-second'] as const) {
+        await showCheck(page, name);
+        await shot(`voice-${name}`);
+      }
+      await resize(app, { width: 800, height: 900 });
+      await shot('voice-focus-second-narrow');
+      await showCheck(page, 'grid-3');
+      await shot('voice-grid-3-narrow');
+      await resize(app, { width: 2400, height: 700 });
+      await showCheck(page, 'streams');
+      await shot('voice-streams-ultrawide');
+      await showCheck(page, 'grid-4');
+      await shot('voice-grid-4-ultrawide');
+    },
+    RENDERING,
+  );
+});
+
+/** Sizes the app's window, and waits for the page to take it. */
+async function resize(app: ElectronApplication, size: { width: number; height: number }) {
+  await app.evaluate(({ BrowserWindow }, { width, height }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(width, height);
+  }, size);
+  const page = await app.firstWindow();
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(size.width);
+}
+
+type CheckScenario =
+  | 'people'
+  | 'reconnecting'
+  | 'streams'
+  | 'focus-second'
+  | 'grid-2'
+  | 'grid-3'
+  | 'grid-4';
+
 /** Opens the voice view check at `scenario`, once every video shows its still. */
-async function showCheck(page: Page, scenario: 'people' | 'streams'): Promise<void> {
+async function showCheck(page: Page, scenario: CheckScenario): Promise<void> {
   await page.evaluate((hash) => {
     window.location.hash = hash;
   }, `#/dev/voice-view/${scenario}`);
-  await expect(page.locator('.voice-view')).toHaveAttribute('data-layout', scenario);
+  const streaming = !['people', 'reconnecting'].includes(scenario);
+  const view = page.locator(`.voice-view-check[data-scenario="${scenario}"] .voice-view`);
+  await expect(view).toHaveAttribute('data-layout', streaming ? 'streams' : 'people');
+  await expect(page.locator('.watch-video--screen').first()).toBeVisible();
   await expect
     .poll(() =>
       page.$$eval('video', (videos) =>
@@ -101,6 +154,8 @@ async function sharePicker(page: Page, app: ElectronApplication, scenario: Visua
   const picker = await opened;
   const shot = screenshotter(picker, scenario);
   await expect(picker.getByRole('radiogroup').first()).toBeVisible();
+  // Armed: the picker takes no choice for its first half second, and looks it.
+  await expect(picker.locator('.picker__share')).toBeEnabled();
   await shot('share-picker');
   await picker.getByRole('radio').first().check();
   await picker.getByRole('radio').last().check();

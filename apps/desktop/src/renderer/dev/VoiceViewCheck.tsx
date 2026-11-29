@@ -7,8 +7,10 @@
 import type { Member, VoiceState } from '@partycast/protocol';
 import { useEffect, useState } from 'react';
 
+import type { Administration } from '../admin/menu-entries';
 import { type Services, ServicesContext, useServices } from '../app/services';
 import { initialState, type ServerState } from '../store/server-state';
+import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { VoiceView } from '../voice/view/VoiceView';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
@@ -16,7 +18,53 @@ import { DemoRoom } from './demo-room';
 
 export const VOICE_VIEW_ROUTE = '#/dev/voice-view/';
 
-export type VoiceViewScenario = 'people' | 'streams';
+/** What each scenario watches, focuses and does; the people are always the same. */
+const SCENARIOS = {
+  people: { watch: [], focus: undefined, share: false, reconnecting: false },
+  reconnecting: { watch: [], focus: undefined, share: false, reconnecting: true },
+  streams: {
+    watch: ['screen:2', 'screen:5', 'camera:3'],
+    focus: 'screen:2',
+    share: true,
+    reconnecting: false,
+  },
+  'focus-second': {
+    watch: ['screen:2', 'screen:5', 'camera:3'],
+    focus: 'screen:5',
+    share: false,
+    reconnecting: false,
+  },
+  'grid-2': {
+    watch: ['screen:2', 'screen:5'],
+    focus: undefined,
+    share: false,
+    reconnecting: false,
+  },
+  'grid-3': {
+    watch: ['screen:2', 'screen:5', 'camera:3'],
+    focus: undefined,
+    share: false,
+    reconnecting: false,
+  },
+  'grid-4': {
+    watch: ['screen:2', 'screen:5', 'camera:3', 'camera:4'],
+    focus: undefined,
+    share: false,
+    reconnecting: false,
+  },
+} satisfies Record<string, Scenario>;
+
+interface Scenario {
+  readonly watch: readonly string[];
+  readonly focus: string | undefined;
+  readonly share: boolean;
+  readonly reconnecting: boolean;
+}
+
+export type VoiceViewScenario = keyof typeof SCENARIOS;
+
+export const isVoiceViewScenario = (name: string): name is VoiceViewScenario =>
+  Object.hasOwn(SCENARIOS, name);
 
 const ORIGIN = 'https://voice-view.invalid';
 const LOUNGE = { id: 10, name: 'Lounge', kind: 'voice', position: 0 } as const;
@@ -40,14 +88,17 @@ const inLounge = (memberId: number, flags: Partial<VoiceState> = {}): VoiceState
   ...flags,
 });
 
-/** Ana's server: Bruno and Elis share, Carla's camera is on, Diego is muted, Elis deafened. */
+/**
+ * Ana's server: Bruno and Elis share, Carla's and Diego's cameras are on, Diego is muted,
+ * Elis deafened.
+ */
 function demoState(): ServerState {
   const members = NAMES.map(member);
   const voice = [
     inLounge(1),
     inLounge(2, { screen: true }),
     inLounge(3, { video: true }),
-    inLounge(4, { selfMute: true }),
+    inLounge(4, { selfMute: true, video: true }),
     inLounge(5, { screen: true, selfMute: true, selfDeaf: true }),
   ];
   return {
@@ -83,8 +134,9 @@ export function VoiceViewCheck({ scenario }: { scenario: VoiceViewScenario }) {
   }
   return (
     <ServicesContext value={demo}>
-      <div className="dev-page voice-view-check">
+      <div className="dev-page voice-view-check" data-scenario={scenario}>
         <div className="voice-view-check__sidebar">
+          <VoiceChannels server={{ connection: DEMO_SERVER, state: demoState() }} admin={ADMIN} />
           <VoicePanel />
         </div>
         <VoiceView server={{ origin: ORIGIN, state: demoState() }} />
@@ -120,20 +172,33 @@ function useDemoSession(services: Services, scenario: VoiceViewScenario) {
   return demo;
 }
 
-/** What LiveKit would report in Lounge, and, for `streams`, what Ana watches and shares. */
-async function stage(voice: VoiceSession, room: DemoRoom, scenario: VoiceViewScenario) {
+/** Nobody here administers anything. */
+const ADMIN: Administration = {
+  me: undefined,
+  channels: [],
+  open: () => undefined,
+  move: () => undefined,
+};
+
+/** What LiveKit would report in Lounge, and what Ana watches, focuses and shares. */
+async function stage(voice: VoiceSession, room: DemoRoom, name: VoiceViewScenario) {
+  const scenario: Scenario = SCENARIOS[name];
   room.events.shares(['2', '5']);
   room.events.audible(['2', '5']);
-  room.events.cameras(['3']);
+  room.events.cameras(['3', '4']);
   room.events.speakers(['2']);
-  if (scenario === 'people') {
-    return;
-  }
-  for (const key of ['screen:2', 'screen:5', 'camera:3']) {
+  for (const key of scenario.watch) {
     voice.videos.watch(key, true);
   }
-  voice.videos.focus('screen:2');
-  voice.videos.setAudio('screen:5', { muted: true });
-  await voice.share();
-  room.events.sharing(true);
+  voice.videos.focus(scenario.focus);
+  if (scenario.watch.includes('screen:5')) {
+    voice.videos.setAudio('screen:5', { muted: true });
+  }
+  if (scenario.share) {
+    await voice.share();
+    room.events.sharing(true);
+  }
+  if (scenario.reconnecting) {
+    room.events.state('resuming');
+  }
 }

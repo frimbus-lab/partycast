@@ -94,11 +94,14 @@ export const voicePtBR: Dictionary['voice'] = {
     quality: 'Qualidade da transmissão',
     qualityHint: 'Full HD · 60 qps',
     presets: {
-      standard: { name: 'Equilibrada', hint: 'o padrão · ~{hourly} GB/h de envio' },
-      high: { name: 'Alta', hint: 'mais nítida em movimento rápido · ~{hourly} GB/h de envio' },
+      standard: { name: 'Equilibrada', hint: 'o padrão · ~{hourly}\u00a0GB/h de envio' },
+      high: {
+        name: 'Alta',
+        hint: 'mais nítida em movimento rápido · ~{hourly}\u00a0GB/h de envio',
+      },
       highest: {
         name: 'Máxima',
-        hint: 'precisa de ~{upload} Mbps de envio · ~{hourly} GB/h de envio',
+        hint: 'precisa de ~{upload}\u00a0Mbps de envio · ~{hourly}\u00a0GB/h de envio',
       },
     },
     mbps: '{value} Mbps',
