@@ -6,7 +6,7 @@
 // their time in the gutter on hover or focus, and name the author for screen readers.
 
 import type { Message } from '@partycast/protocol';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -22,6 +22,7 @@ import { MessageToolbar } from './actions/MessageToolbar';
 import { canDelete, canEdit } from './actions/permissions';
 import type { MenuTarget } from './actions/useMessageActions';
 import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
+import { localMentions } from './mentions/mention-text';
 import { authorName } from './names';
 import { isRetriable, type PendingMessage } from './outbox';
 import { Reactions } from './reactions/Reactions';
@@ -253,11 +254,21 @@ function PendingItem({ pending, head, place }: PendingItemProps) {
     <Article article={{ rowKey: pending.localId, classes, place, target }}>
       <Author author={author} />
       <div className="message__content" id={`${pending.localId}-content`}>
-        <MessageText message={{ content: pending.content, mentions: [] }} />
+        <PendingText content={pending.content} />
       </div>
       <SendStatus pending={pending} />
     </Article>
   );
+}
+
+/** A pending message's text, its mentions resolved from the members this device knows. */
+function PendingText({ content }: { content: string }) {
+  const { members } = useChatModel().state;
+  const message = useMemo(
+    () => ({ content, mentions: localMentions(content, (id) => members.has(id)) }),
+    [content, members],
+  );
+  return <MessageText message={message} />;
 }
 
 function SendStatus({ pending }: { pending: PendingMessage }) {

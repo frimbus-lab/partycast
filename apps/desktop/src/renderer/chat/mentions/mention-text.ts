@@ -12,6 +12,9 @@ export interface MentionRef {
   readonly start: number;
 }
 
+/** A `<@id>` token as sent, with the id in its one group (docs/spec/chat.md §6.2). */
+const MENTION_TOKEN = /<@([1-9]\d{0,14})>/g;
+
 /** Where a mention's `@name` ends. */
 const endOf = (ref: MentionRef) => ref.start + ref.name.length + 1;
 
@@ -45,7 +48,7 @@ export function fromWire(
   const mentions: MentionRef[] = [];
   let text = '';
   let index = 0;
-  for (const match of content.matchAll(/<@([1-9]\d{0,14})>/g)) {
+  for (const match of content.matchAll(MENTION_TOKEN)) {
     const id = Number(match[1]);
     const name = mentioned.includes(id) ? nickname(id) : undefined;
     if (name !== undefined) {
@@ -56,6 +59,23 @@ export function fromWire(
     }
   }
   return { text: text + content.slice(index), mentions };
+}
+
+/**
+ * The members that sent content mentions, as this device knows them, for a message the
+ * server has not created yet: each `<@id>` of a member in `isMember`, once. The server
+ * decides for good when it creates the message (docs/spec/chat.md §3); until then a
+ * pending message shows `@Nickname` rather than the raw token.
+ */
+export function localMentions(content: string, isMember: (id: number) => boolean): number[] {
+  const ids = new Set<number>();
+  for (const match of content.matchAll(MENTION_TOKEN)) {
+    const id = Number(match[1]);
+    if (isMember(id)) {
+      ids.add(id);
+    }
+  }
+  return [...ids];
 }
 
 /**

@@ -1,7 +1,7 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { fromWire, shiftMentions, toWire } from './mention-text';
+import { fromWire, localMentions, shiftMentions, toWire } from './mention-text';
 
 const NAMES = new Map([
   [1, 'Ana'],
@@ -53,6 +53,12 @@ describe('mentions in the composer', () => {
       { id: 1, name: 'Ana', start: 39 },
     ]);
     expect(toWire(text, mentions)).toBe('<@1> and <@3>, not <@9> or <@2>; <@1>');
+  });
+
+  it('resolve the mentions of unsent content from the members known, each once', () => {
+    const known = (id: number) => NAMES.has(id);
+    expect(localMentions('<@3> hi <@1>, <@9>, <@1> and <@0>', known)).toEqual([3, 1]);
+    expect(localMentions('no mentions here', known)).toEqual([]);
   });
 
   it('keep text that only looks like a mention', () => {
