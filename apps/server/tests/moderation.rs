@@ -8,7 +8,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 mod common;
 
-use common::realtime::{close_code, connect, listen, next_event};
+use common::realtime::{Socket, close_code, connect, listen, next_event};
 use common::{Client, Device, Server, error, expected, join};
 
 const ROLES: [Role; 4] = [Role::Owner, Role::Admin, Role::Moderator, Role::Member];
@@ -73,22 +73,26 @@ async fn nobody_removes_themselves_through_moderation() {
     assert_eq!(error(missing), expected(StatusCode::NOT_FOUND, "not_found"));
 }
 
+/// The removal event, then `code`: what a removed member's connection gets.
+async fn assert_removed(socket: &mut Socket, member_id: u64, code: u16) {
+    let removed = json!({ "type": "memberRemoved", "memberId": member_id });
+    assert_eq!(without_seq(next_event(socket).await), removed);
+    assert_eq!(close_code(socket).await, Some(CloseCode::from(code)));
+}
+
+async fn ban(server: &Server, actor: &Client, member: &Client) -> (StatusCode, Value) {
+    let body = json!({ "memberId": member.id });
+    server.act(actor, Method::POST, "/bans", body).await
+}
+
 #[tokio::test]
-async fn a_kicked_member_is_cut_off_at_once_and_may_return_with_a_new_invitation() {
+async fn a_kicked_member_is_cut_off_at_once() {
     let server = Server::new();
     let address = listen(&server).await;
     let moderator = server.new_member().role(Role::Moderator).create().await;
-    let device = Device::new(&server, 42);
-    let member = server
-        .new_member()
-        .nickname("Kicked")
-        .device(device)
-        .create()
-        .await;
-    server.new_message(&member).create().await;
+    let member = server.new_member().create().await;
     let (mut watcher, _) = connect(address, &moderator, Value::Null).await;
     let (mut kicked, _) = connect(address, &member, Value::Null).await;
-
     let path = format!("/members/{}", member.id);
     let (status, _) = server
         .act(&moderator, Method::DELETE, &path, Value::Null)
@@ -96,67 +100,59 @@ async fn a_kicked_member_is_cut_off_at_once_and_may_return_with_a_new_invitation
     assert_eq!(status, StatusCode::NO_CONTENT);
     let removed = json!({ "type": "memberRemoved", "memberId": member.id });
     assert_eq!(without_seq(next_event(&mut watcher).await), removed);
-    assert_eq!(without_seq(next_event(&mut kicked).await), removed);
-    assert_eq!(
-        close_code(&mut kicked).await,
-        Some(CloseCode::from(close::KICKED))
-    );
+    assert_removed(&mut kicked, member.id, close::KICKED).await;
     let response = server.act(&member, Method::GET, "/me", Value::Null).await;
-    assert_eq!(
-        error(response),
-        expected(StatusCode::UNAUTHORIZED, "unauthorized")
-    );
+    let refusal = expected(StatusCode::UNAUTHORIZED, "unauthorized");
+    assert_eq!(error(response), refusal);
     assert!(!members(&server, &moderator).await.contains(&member.id));
-    let admin = server.new_member().role(Role::Admin).create().await;
-    assert_audit(&server, &admin, ("memberKicked", member.id, "Kicked")).await;
+}
 
+#[tokio::test]
+async fn a_kicked_member_may_return_with_a_new_invitation() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let member = server.member(Role::Member, 42, "Kicked").await;
+    let path = format!("/members/{}", member.id);
+    server.act(&admin, Method::DELETE, &path, Value::Null).await;
+    assert_audit(&server, &admin, ("memberKicked", member.id, "Kicked")).await;
     let code = server.invite(Role::Member, Some(1), None).await;
-    let (status, session) = Device::new(&server, 42)
-        .sign_in(&server, join(&code, "Back"))
-        .await;
+    let device = Device::new(&server, 42);
+    let (status, session) = device.sign_in(&server, join(&code, "Back")).await;
     assert_eq!(status, StatusCode::OK, "{session}");
     assert_ne!(session["member"]["id"], member.id, "a new membership");
 }
 
 #[tokio::test]
-async fn a_banned_key_cannot_join_again_until_the_ban_is_lifted() {
+async fn a_banned_member_is_cut_off_and_cannot_join_again() {
     let server = Server::new();
     let address = listen(&server).await;
     let admin = server.new_member().role(Role::Admin).create().await;
     let target = server.member(Role::Moderator, 7, "Banned").await;
     let (mut banned, _) = connect(address, &target, Value::Null).await;
-
-    let (status, ban) = server
-        .act(
-            &admin,
-            Method::POST,
-            "/bans",
-            json!({ "memberId": target.id }),
-        )
-        .await;
+    let (status, ban) = ban(&server, &admin, &target).await;
     assert_eq!(status, StatusCode::CREATED, "{ban}");
+    let named = (&ban["memberId"], &ban["nickname"], &ban["role"]);
     assert_eq!(
-        (&ban["memberId"], &ban["nickname"]),
-        (&json!(target.id), &json!("Banned"))
+        named,
+        (&json!(target.id), &json!("Banned"), &json!("moderator"))
     );
-    assert_eq!(
-        (&ban["role"], &ban["bannedBy"]),
-        (&json!("moderator"), &json!(admin.id))
-    );
-    assert_eq!(next_event(&mut banned).await["type"], "memberRemoved");
-    assert_eq!(
-        close_code(&mut banned).await,
-        Some(CloseCode::from(close::BANNED))
-    );
+    assert_eq!(ban["bannedBy"], admin.id);
+    assert_removed(&mut banned, target.id, close::BANNED).await;
     assert_audit(&server, &admin, ("memberBanned", target.id, "Banned")).await;
-
     let code = server.invite(Role::Member, None, None).await;
     let device = Device::new(&server, 7);
     let refused = device.sign_in(&server, join(&code, "Again")).await;
     assert_eq!(error(refused), expected(StatusCode::FORBIDDEN, "banned"));
     let signing_in = device.sign_in(&server, Value::Null).await;
     assert_eq!(error(signing_in), expected(StatusCode::FORBIDDEN, "banned"));
+}
 
+#[tokio::test]
+async fn lifting_a_ban_lets_the_key_join_again() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let target = server.member(Role::Member, 7, "Banned").await;
+    let (_, ban) = ban(&server, &admin, &target).await;
     let (_, list) = server.act(&admin, Method::GET, "/bans", Value::Null).await;
     assert_eq!(list, json!([ban]));
     let path = format!("/bans/{}", ban["id"]);
@@ -164,7 +160,10 @@ async fn a_banned_key_cannot_join_again_until_the_ban_is_lifted() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let lifted = ("memberUnbanned", ban["id"].as_u64().unwrap(), "Banned");
     assert_audit(&server, &admin, lifted).await;
-    let (status, _) = device.sign_in(&server, join(&code, "Again")).await;
+    let code = server.invite(Role::Member, None, None).await;
+    let (status, _) = Device::new(&server, 7)
+        .sign_in(&server, join(&code, "Again"))
+        .await;
     assert_eq!(status, StatusCode::OK);
     let gone = server.act(&admin, Method::DELETE, &path, Value::Null).await;
     assert_eq!(error(gone), expected(StatusCode::NOT_FOUND, "not_found"));
@@ -177,19 +176,10 @@ async fn bans_are_for_moderators_and_lifted_only_from_above_the_banned_role() {
     let moderator = server.new_member().role(Role::Moderator).create().await;
     let member = server.new_member().create().await;
     let admin = server.new_member().role(Role::Admin).create().await;
+    let forbidden = expected(StatusCode::FORBIDDEN, "forbidden");
     let response = server.act(&member, Method::GET, "/bans", Value::Null).await;
-    assert_eq!(
-        error(response),
-        expected(StatusCode::FORBIDDEN, "forbidden")
-    );
-    let (_, ban) = server
-        .act(
-            &owner,
-            Method::POST,
-            "/bans",
-            json!({ "memberId": admin.id }),
-        )
-        .await;
+    assert_eq!(error(response), forbidden);
+    let (_, ban) = ban(&server, &owner, &admin).await;
     let path = format!("/bans/{}", ban["id"]);
     let (status, _) = server
         .act(&moderator, Method::GET, "/bans", Value::Null)
@@ -198,10 +188,7 @@ async fn bans_are_for_moderators_and_lifted_only_from_above_the_banned_role() {
     let response = server
         .act(&moderator, Method::DELETE, &path, Value::Null)
         .await;
-    assert_eq!(
-        error(response),
-        expected(StatusCode::FORBIDDEN, "forbidden")
-    );
+    assert_eq!(error(response), forbidden);
     let (status, _) = server.act(&owner, Method::DELETE, &path, Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }

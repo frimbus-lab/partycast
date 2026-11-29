@@ -59,15 +59,7 @@ async fn members_who_already_share_a_nickname_keep_it_until_one_renames() {
         .create()
         .await;
     let second = server.new_member().nickname("gran").create().await;
-    // As a server before ADR 0020 could have left them.
-    let connection = Connection::open(server.dir.path().join("partycast.db")).unwrap();
-    connection
-        .execute(
-            "UPDATE members SET nickname = 'granwithlasers' WHERE id = ?1",
-            [second.id],
-        )
-        .unwrap();
-    drop(connection);
+    rename_behind_the_servers_back(&server, second.id, "granwithlasers");
 
     let same = json!({ "nickname": "granwithlasers" });
     let (status, _) = server.act(&second, Method::PATCH, "/me", same).await;
@@ -87,4 +79,14 @@ async fn members_who_already_share_a_nickname_keep_it_until_one_renames() {
     let cased = json!({ "nickname": "GranWithLasers" });
     let (status, _) = server.act(&first, Method::PATCH, "/me", cased).await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// Gives member `id` a nickname without the API's checks, as a server before
+/// ADR 0020 could have.
+fn rename_behind_the_servers_back(server: &Server, id: u64, nickname: &str) {
+    let connection = Connection::open(server.dir.path().join("partycast.db")).unwrap();
+    let rename = "UPDATE members SET nickname = ?2 WHERE id = ?1";
+    connection
+        .execute(rename, rusqlite::params![id, nickname])
+        .unwrap();
 }

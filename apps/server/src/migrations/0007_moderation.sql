@@ -1,10 +1,32 @@
+-- Members can now be deleted (kicked, banned or leaving), and their ids stay
+-- in messages' history, the audit log and bans, so an id must never be
+-- handed out again: the table is rebuilt with AUTOINCREMENT. The runner turns
+-- foreign keys off around migrations and checks them before committing, so
+-- rows that refer to members stay.
+CREATE TABLE members_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nickname TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'moderator', 'member')),
+    joined_at INTEGER NOT NULL,
+    avatar TEXT REFERENCES blobs (digest)
+) STRICT;
+
+INSERT INTO members_new (id, nickname, role, joined_at, avatar)
+    SELECT id, nickname, role, joined_at, avatar FROM members;
+
+DROP TABLE members;
+ALTER TABLE members_new RENAME TO members;
+
+CREATE INDEX members_by_avatar ON members (avatar);
+
 -- Bans (chat.md §1): a banned member is deleted like a kicked one, and every
 -- key they signed in with is kept here so no invitation lets it join again.
 -- `member_id` is the id they had, not a foreign key: ids are never reused.
 -- `role` is the one they had, which decides who may lift the ban; it has no
 -- CHECK so that a later role needs no rebuild of this table.
 CREATE TABLE bans (
-    id INTEGER PRIMARY KEY,
+    -- AUTOINCREMENT: the audit log names lifted bans by id.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     member_id INTEGER NOT NULL,
     nickname TEXT NOT NULL,
     role TEXT NOT NULL,

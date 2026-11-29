@@ -264,3 +264,27 @@ fn upgrading_a_0_1_0_database_keeps_every_member_as_they_were() {
         .unwrap();
     assert_eq!(version, MIGRATIONS.len());
 }
+
+#[test]
+fn a_deleted_members_id_is_never_handed_out_again() {
+    let dir = tempfile::tempdir().unwrap();
+    community_from_0_1_0(dir.path());
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let author: i64 = connection
+        .query_row("SELECT author_id FROM messages", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(author, 2, "messages keep their authors across the rebuild");
+    connection
+        .execute("DELETE FROM members WHERE id = 3", [])
+        .unwrap();
+    let id: i64 = connection
+        .query_row(
+            "INSERT INTO members (nickname, role, joined_at) VALUES ('New', 'member', 5) \
+             RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(id, 4);
+}

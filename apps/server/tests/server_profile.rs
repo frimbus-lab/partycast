@@ -11,10 +11,14 @@ mod common;
 use common::avatars::{blob_path, uploaded};
 use common::images::picture;
 use common::realtime::{connect, listen, next_event};
-use common::{Server, error, expected};
+use common::{Client, Server, error, expected};
+
+async fn patch(server: &Server, client: &Client, body: Value) -> (StatusCode, Value) {
+    server.act(client, Method::PATCH, "/server", body).await
+}
 
 #[tokio::test]
-async fn an_admin_sets_and_removes_the_icon_and_everyone_hears_it() {
+async fn an_admin_sets_the_icon_and_everyone_hears_it() {
     let server = Server::new();
     let address = listen(&server).await;
     let admin = server.new_member().role(Role::Admin).create().await;
@@ -24,12 +28,8 @@ async fn an_admin_sets_and_removes_the_icon_and_everyone_hears_it() {
         .act(&member, Method::GET, "/server", Value::Null)
         .await;
     assert_eq!(empty, json!({}));
-
     let icon = uploaded(&server, &admin, picture(80, 60, ImageFormat::Png)).await;
-    let set = json!({ "icon": icon });
-    let (status, profile) = server
-        .act(&admin, Method::PATCH, "/server", set.clone())
-        .await;
+    let (status, profile) = patch(&server, &admin, json!({ "icon": icon })).await;
     assert_eq!(
         (status, &profile),
         (StatusCode::OK, &json!({ "icon": icon }))
@@ -43,15 +43,28 @@ async fn an_admin_sets_and_removes_the_icon_and_everyone_hears_it() {
         .act(&member, Method::GET, "/server", Value::Null)
         .await;
     assert_eq!(read, profile);
-    // Setting the same icon again changes nothing and tells nobody.
-    let (status, _) = server.act(&admin, Method::PATCH, "/server", set).await;
-    assert_eq!(status, StatusCode::OK);
+}
 
+#[tokio::test]
+async fn removing_the_icon_deletes_it_and_tells_everyone() {
+    let server = Server::new();
+    let address = listen(&server).await;
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let icon = uploaded(&server, &admin, picture(32, 32, ImageFormat::Png)).await;
+    patch(&server, &admin, json!({ "icon": icon })).await;
+    let (mut watcher, _) = connect(address, &admin, Value::Null).await;
+    // Setting the same icon again changes nothing and tells nobody.
+    let (status, _) = patch(&server, &admin, json!({ "icon": icon })).await;
+    assert_eq!(status, StatusCode::OK);
     let (status, removed) = server
         .act(&admin, Method::DELETE, "/server/icon", Value::Null)
         .await;
     assert_eq!((status, &removed), (StatusCode::OK, &json!({})));
-    assert_eq!(next_event(&mut watcher).await["server"], json!({}));
+    let frame = next_event(&mut watcher).await;
+    assert_eq!(
+        (&frame["type"], &frame["server"]),
+        (&json!("serverUpdated"), &json!({}))
+    );
     assert!(
         !blob_path(&server, &icon).exists(),
         "an icon nothing shows is deleted"
@@ -59,39 +72,31 @@ async fn an_admin_sets_and_removes_the_icon_and_everyone_hears_it() {
 }
 
 #[tokio::test]
-async fn only_admins_change_the_icon_and_only_to_a_stored_picture() {
+async fn only_admins_change_the_icon() {
     let server = Server::new();
     let moderator = server.new_member().role(Role::Moderator).create().await;
-    let admin = server.new_member().role(Role::Admin).create().await;
     let icon = uploaded(&server, &moderator, picture(32, 32, ImageFormat::Png)).await;
-    let response = server
-        .act(
-            &moderator,
-            Method::PATCH,
-            "/server",
-            json!({ "icon": icon }),
-        )
-        .await;
-    assert_eq!(
-        error(response),
-        expected(StatusCode::FORBIDDEN, "forbidden")
-    );
+    let forbidden = expected(StatusCode::FORBIDDEN, "forbidden");
+    let response = patch(&server, &moderator, json!({ "icon": icon })).await;
+    assert_eq!(error(response), forbidden);
     let response = server
         .act(&moderator, Method::DELETE, "/server/icon", Value::Null)
         .await;
-    assert_eq!(
-        error(response),
-        expected(StatusCode::FORBIDDEN, "forbidden")
-    );
-    for (body, code) in [
-        (json!({ "icon": null }), "bad_request"),
-        (json!({ "icon": "x" }), "bad_request"),
-    ] {
-        let response = server.act(&admin, Method::PATCH, "/server", body).await;
-        assert_eq!(error(response), expected(StatusCode::BAD_REQUEST, code));
+    assert_eq!(error(response), forbidden);
+}
+
+#[tokio::test]
+async fn the_icon_must_be_a_stored_picture() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    for body in [json!({ "icon": null }), json!({ "icon": "x" })] {
+        let response = patch(&server, &admin, body).await;
+        assert_eq!(
+            error(response),
+            expected(StatusCode::BAD_REQUEST, "bad_request")
+        );
     }
-    let unknown = json!({ "icon": "0".repeat(64) });
-    let response = server.act(&admin, Method::PATCH, "/server", unknown).await;
+    let response = patch(&server, &admin, json!({ "icon": "0".repeat(64) })).await;
     assert_eq!(
         error(response),
         expected(StatusCode::NOT_FOUND, "not_found")
