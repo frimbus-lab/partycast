@@ -59,7 +59,7 @@ describe('VoicePanel', () => {
   it('says when the member can only listen, with the microphone off', async () => {
     const { services } = renderWith(<VoicePanel />);
     await inVoice(services, []);
-    expect(screen.getByText('You can only listen in this channel')).toBeTruthy();
+    expect(screen.getByText('You can only listen in this channel', { selector: 'p' })).toBeTruthy();
     const mute = screen.getByRole('button', { name: 'Mute' });
     expect(mute.hasAttribute('disabled')).toBe(true);
     expect(mute.getAttribute('aria-pressed')).toBe('true');

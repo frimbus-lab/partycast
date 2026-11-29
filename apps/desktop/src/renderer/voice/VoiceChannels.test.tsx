@@ -117,7 +117,7 @@ describe('voice channels', () => {
 
   it('set how loud someone plays, kept by server and member', async () => {
     const { services } = await withVoice();
-    fireEvent.click(screen.getByTitle('Volume for Bruno'));
+    fireEvent.click(screen.getByRole('button', { description: 'Volume for Bruno' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Volume for Bruno' }));
     const slider = dialog.getByRole('slider');
     fireEvent.change(slider, { target: { value: '150' } });

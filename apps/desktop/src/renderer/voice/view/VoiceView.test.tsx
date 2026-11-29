@@ -121,10 +121,10 @@ describe('watching streams', () => {
     const fifth = voiceView().getByRole('button', { name: 'Watch Member 6’s screen' });
     expect(fifth.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(fifth);
-    const note = voiceView().getByText(/You can watch up to 4 videos at once/);
+    const note = voiceView().getByText(/You can watch up to 4 videos at once/, { selector: 'p' });
     expect(room.shown.has('screen:6')).toBe(false);
     fireEvent.click(within(note).getByRole('button', { name: 'Dismiss' }));
-    expect(voiceView().queryByText(/You can watch up to 4 videos/)).toBeNull();
+    expect(voiceView().queryByText(/You can watch up to 4 videos/, { selector: 'p' })).toBeNull();
   });
 
   it('mutes and sets the volume of one share, with a MUTED badge', async () => {

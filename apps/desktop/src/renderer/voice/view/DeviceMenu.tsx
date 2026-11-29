@@ -12,6 +12,7 @@ import type { Translate } from '../../i18n/types';
 import { useSettings } from '../../store/hooks';
 import { ChevronDownIcon } from '../../ui/icons';
 import { Menu, type MenuEntry, type MenuPlacement } from '../../ui/Menu';
+import { Tooltip } from '../../ui/Tooltip';
 
 type AudioKind = 'microphone' | 'speaker';
 
@@ -22,17 +23,18 @@ export function DeviceMenu({ kind }: { kind: AudioKind }) {
   const label = t(`voice.view.devices.${kind}`);
   return (
     <>
-      <button
-        type="button"
-        className="icon-button voice-dock__more"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open !== undefined}
-        title={label}
-        onClick={(event) => show(event.currentTarget)}
-      >
-        <ChevronDownIcon />
-      </button>
+      <Tooltip content={label}>
+        <button
+          type="button"
+          className="icon-button voice-dock__more"
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open !== undefined}
+          onClick={(event) => show(event.currentTarget)}
+        >
+          <ChevronDownIcon />
+        </button>
+      </Tooltip>
       {open ? <Menu options={{ label, entries, at: open.at, close }} /> : null}
     </>
   );

@@ -6,6 +6,7 @@ import { useId, useSyncExternalStore } from 'react';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { inChannel } from '../store/voice-state';
+import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
 import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
 import type { VoiceView } from './voice-session';
@@ -23,19 +24,20 @@ export function ShareButton({ view }: { view: VoiceView }) {
   const label = sharing ? t('voice.share.stop') : t('voice.share.start');
   const run = sharing ? () => voice.stopSharing() : () => voice.share();
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={sharing}
-      aria-label={t('voice.share.start')}
-      title={full && !sharing ? t('voice.share.full') : label}
-      disabled={(full && !sharing) || view.phase !== 'connected'}
-      onClick={() => {
-        run().catch((error: unknown) => console.error('Could not share the screen', error));
-      }}
-    >
-      {sharing ? <ScreenShareOffIcon /> : <ScreenShareIcon />}
-    </button>
+    <Tooltip content={full && !sharing ? t('voice.share.full') : label}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={sharing}
+        aria-label={t('voice.share.start')}
+        disabled={(full && !sharing) || view.phase !== 'connected'}
+        onClick={() => {
+          run().catch((error: unknown) => console.error('Could not share the screen', error));
+        }}
+      >
+        {sharing ? <ScreenShareOffIcon /> : <ScreenShareIcon />}
+      </button>
+    </Tooltip>
   );
 }
 

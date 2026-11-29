@@ -5,6 +5,7 @@
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
 import { CloseIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { ExitFullscreenIcon, FocusIcon, FullscreenIcon, GridIcon } from '../../ui/voice-icons';
 import type { VideoStats } from '../stream-stats';
 import type { FullscreenControl } from './fullscreen';
@@ -59,15 +60,16 @@ function RemoveButton({ tile }: { tile: Tile }) {
     (next ?? view)?.focus();
   };
   return (
-    <button
-      type="button"
-      className="icon-button stream-bar__button stream-bar__remove"
-      aria-label={stop}
-      title={stop}
-      onClick={(event) => remove(event.currentTarget)}
-    >
-      <CloseIcon />
-    </button>
+    <Tooltip content={stop}>
+      <button
+        type="button"
+        className="icon-button stream-bar__button stream-bar__remove"
+        aria-label={stop}
+        onClick={(event) => remove(event.currentTarget)}
+      >
+        <CloseIcon />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -78,15 +80,16 @@ function FocusButton({ tile }: { tile: Tile }) {
   const focused = tile.layout === 'focused';
   const label = focused ? t('voice.watch.all') : t('voice.watch.focus', { video: tile.label });
   return (
-    <button
-      type="button"
-      className="icon-button stream-bar__button"
-      aria-label={label}
-      title={label}
-      onClick={() => voice.videos.focus(focused ? undefined : tile.key)}
-    >
-      {focused ? <GridIcon /> : <FocusIcon />}
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className="icon-button stream-bar__button"
+        aria-label={label}
+        onClick={() => voice.videos.focus(focused ? undefined : tile.key)}
+      >
+        {focused ? <GridIcon /> : <FocusIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -96,14 +99,15 @@ function FullscreenButton({ label, fullscreen }: { label: string; fullscreen: Fu
     ? t('voice.stream.exitFullscreen')
     : t('voice.stream.fullscreen', { video: label });
   return (
-    <button
-      type="button"
-      className="icon-button stream-bar__button"
-      aria-label={text}
-      title={text}
-      onClick={fullscreen.toggle}
-    >
-      {fullscreen.active ? <ExitFullscreenIcon /> : <FullscreenIcon />}
-    </button>
+    <Tooltip content={text}>
+      <button
+        type="button"
+        className="icon-button stream-bar__button"
+        aria-label={text}
+        onClick={fullscreen.toggle}
+      >
+        {fullscreen.active ? <ExitFullscreenIcon /> : <FullscreenIcon />}
+      </button>
+    </Tooltip>
   );
 }

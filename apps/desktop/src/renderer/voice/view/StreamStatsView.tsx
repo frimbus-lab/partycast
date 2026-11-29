@@ -3,6 +3,7 @@
 
 import { useI18n } from '../../i18n/context';
 import type { Translate } from '../../i18n/types';
+import { Tooltip } from '../../ui/Tooltip';
 import { SignalIcon } from '../../ui/voice-icons';
 import type { VideoStats } from '../stream-stats';
 
@@ -17,17 +18,18 @@ export function StatsButton({ video, stats, open }: StatsButtonProps) {
   const level = stats?.level ?? 'measuring';
   const label = t('voice.stream.quality', { video, level: t(`voice.stream.levels.${level}`) });
   return (
-    <button
-      type="button"
-      className="icon-button stream-bar__button stream-bar__signal"
-      data-level={level}
-      aria-expanded={open.open}
-      aria-label={label}
-      title={label}
-      onClick={open.toggle}
-    >
-      <SignalIcon />
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className="icon-button stream-bar__button stream-bar__signal"
+        data-level={level}
+        aria-expanded={open.open}
+        aria-label={label}
+        onClick={open.toggle}
+      >
+        <SignalIcon />
+      </button>
+    </Tooltip>
   );
 }
 

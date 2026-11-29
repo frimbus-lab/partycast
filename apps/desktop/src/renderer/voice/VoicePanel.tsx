@@ -9,6 +9,7 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { useSettings } from '../store/hooks';
+import { Tooltip } from '../ui/Tooltip';
 import {
   GridIcon,
   HeadphonesIcon,
@@ -130,17 +131,18 @@ export function MuteButton({ view }: { view: VoiceView }) {
     ? t('voice.panel.listenOnly')
     : t(muted ? 'voice.panel.unmute' : 'voice.panel.mute');
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={muted}
-      aria-label={t('voice.panel.mute')}
-      title={title}
-      disabled={view.listenOnly}
-      onClick={() => voice.setMute(!muted)}
-    >
-      {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={muted}
+        aria-label={t('voice.panel.mute')}
+        disabled={view.listenOnly}
+        onClick={() => voice.setMute(!muted)}
+      >
+        {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -148,16 +150,17 @@ export function DeafenButton({ deafened }: { deafened: boolean }) {
   const { t } = useI18n();
   const { voice } = useServices();
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={deafened}
-      aria-label={t('voice.panel.deafen')}
-      title={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}
-      onClick={() => voice.setDeaf(!deafened)}
-    >
-      {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
-    </button>
+    <Tooltip content={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={deafened}
+        aria-label={t('voice.panel.deafen')}
+        onClick={() => voice.setDeaf(!deafened)}
+      >
+        {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -168,15 +171,16 @@ function LeaveButton() {
     voice.leave().catch((error: unknown) => console.error('Could not leave voice', error));
   };
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button voice-panel__leave"
-      aria-label={t('voice.panel.leave')}
-      title={t('voice.panel.leave')}
-      onClick={leave}
-    >
-      <LeaveIcon />
-    </button>
+    <Tooltip content={t('voice.panel.leave')}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button voice-panel__leave"
+        aria-label={t('voice.panel.leave')}
+        onClick={leave}
+      >
+        <LeaveIcon />
+      </button>
+    </Tooltip>
   );
 }
 

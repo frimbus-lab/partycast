@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TitleBar } from '../app/TitleBar';
 import { type ChatFixture, connectChat, settle } from '../test-support/chat';
+import { described } from '../test-support/described';
 import { renderWith } from '../test-support/render';
 
 const LOUNGE = build('Channel', { id: 5, name: 'Lounge', kind: 'voice', position: 1 });
@@ -83,7 +84,7 @@ describe('sharing a screen from the voice panel', () => {
     await inLounge({ voice: sharing });
     const share = panel().getByRole('button', { name: 'Share your screen' });
     expect(share).toHaveProperty('disabled', true);
-    expect(share.getAttribute('title')).toBe('Four people are already sharing in this channel');
+    expect(described(share)).toBe('Four people are already sharing in this channel');
   });
 
   it('says when the share is starting, and when it fails', async () => {

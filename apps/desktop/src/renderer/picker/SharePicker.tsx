@@ -9,6 +9,7 @@ import { type KeyboardEvent, useEffect, useState } from 'react';
 import type { CaptureKind, PickerChoice, PickerRequest, ShareQuality } from '../../shared/capture';
 import { useI18n } from '../i18n/context';
 import { CloseIcon } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon } from '../ui/voice-icons';
 import { AudioChooser } from './AudioChooser';
 import { firstKind, firstSource, summary } from './choices';
@@ -81,15 +82,16 @@ function PickerHeader({ close }: { close: () => void }) {
         <h1 className="picker__title">{t('voice.picker.title')}</h1>
         <p className="picker__subtitle">{t('voice.picker.subtitle')}</p>
       </div>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t('voice.picker.close')}
-        title={t('voice.picker.close')}
-        onClick={close}
-      >
-        <CloseIcon />
-      </button>
+      <Tooltip content={t('voice.picker.close')}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('voice.picker.close')}
+          onClick={close}
+        >
+          <CloseIcon />
+        </button>
+      </Tooltip>
     </header>
   );
 }

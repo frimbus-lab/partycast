@@ -17,6 +17,7 @@ import { offersVoice, presenceOf, type ServerState } from '../store/server-state
 import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
+import { Tooltip } from '../ui/Tooltip';
 import { CameraIcon, HeadphonesOffIcon, MicrophoneOffIcon, SpeakerIcon } from '../ui/voice-icons';
 import { useVoiceView } from './hooks';
 import { VolumeDialog } from './VolumeDialog';
@@ -71,15 +72,16 @@ function VoiceHeading({ admin, titleId }: { admin: Administration; titleId: stri
         {t('voice.channels')}
       </h2>
       {canManageChannels(admin.me) ? (
-        <button
-          type="button"
-          className="icon-button channels-heading__add"
-          aria-label={label}
-          title={label}
-          onClick={() => admin.open({ kind: 'createChannel', voice: true })}
-        >
-          <PlusIcon />
-        </button>
+        <Tooltip content={label}>
+          <button
+            type="button"
+            className="icon-button channels-heading__add"
+            aria-label={label}
+            onClick={() => admin.open({ kind: 'createChannel', voice: true })}
+          >
+            <PlusIcon />
+          </button>
+        </Tooltip>
       ) : null}
     </div>
   );
@@ -195,9 +197,11 @@ function MemberRow({
     return <span className="voice-member__row">{children}</span>;
   }
   return (
-    <button type="button" className="voice-member__row" title={title} onClick={volume}>
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button type="button" className="voice-member__row" onClick={volume}>
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 

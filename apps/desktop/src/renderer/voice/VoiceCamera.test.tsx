@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TitleBar } from '../app/TitleBar';
 import { type ChatFixture, connectChat, settle } from '../test-support/chat';
+import { described } from '../test-support/described';
 import { renderWith } from '../test-support/render';
 
 const LOUNGE = build('Channel', { id: 5, name: 'Lounge', kind: 'voice', position: 1 });
@@ -46,7 +47,7 @@ describe('the camera from the voice panel', () => {
     expect(room.previews.has(preview as HTMLVideoElement)).toBe(true);
     const toggle = panel().getByRole('button', { name: 'Turn on camera' });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle.getAttribute('title')).toBe('Turn off camera');
+    expect(described(toggle)).toBe('Turn off camera');
     fireEvent.click(toggle);
     await settle();
     expect(room.setCamera).toHaveBeenLastCalledWith(undefined);
