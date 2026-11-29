@@ -129,10 +129,13 @@ async function channels(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-/** A new invitation's link, ready to copy. */
+/** A new invitation's choices, then its link, ready to copy. */
 async function invite(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.serverMenu }).click();
   await page.getByRole('menuitem', { name: ui.invite }).click();
+  // The choices, with Needs approval on (ADR 0023).
+  await expect(page.getByRole('checkbox')).toBeChecked();
+  await shot('invite-form');
   await page.getByRole('button', { name: ui.createLink }).click();
   await expect(page.getByLabel(ui.link)).toHaveValue(/\/i\/watchparty#pc1-/);
   await shot('invite-link');
