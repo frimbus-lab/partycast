@@ -85,6 +85,8 @@ const services: Services = {
   systemLanguages: navigator.languages,
 };
 
+services.deletedMessages.follow(services.connections);
+
 // The settings and themes load first, so the app opens in the chosen theme and language.
 Promise.all([services.settings.load(), services.appearance.load()])
   .then(() => importLegacyPreferences(localStorageIfAvailable(), services.settings))

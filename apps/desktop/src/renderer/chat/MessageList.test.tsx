@@ -131,6 +131,48 @@ describe('the message list', () => {
     expect(rows[1]?.textContent).toBe('Message deleted');
   });
 
+  it('shows remembered deletions in a reopened channel only once its history loads', async () => {
+    const clips = build('Channel', { id: 2, name: 'clips', kind: 'text', position: 1 });
+    const messages = [chatMessage(1), chatMessage(2), chatMessage(3)];
+    const { api, push } = await connectChat({ messages, channels: [general(3), clips] });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 2 });
+    fireEvent.click(screen.getByRole('button', { name: /^clips/ }));
+    await settle();
+    const answers: ((answer: Answer) => void)[] = [];
+    api.answer((request) =>
+      request.path === '/channels/1/messages'
+        ? new Promise<Answer>((resolve) => answers.push(resolve))
+        : undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^general/ }));
+    await settle();
+    expect(screen.getByText('Loading messages…')).toBeDefined();
+    expect(screen.queryByText('Message deleted')).toBeNull();
+    await act(async () => answers.shift()?.({ status: 500, body: { error: 'internal' } }));
+    await settle();
+    expect(within(list()).getByRole('button', { name: 'Try again' })).toBeDefined();
+    expect(screen.queryByText('Message deleted')).toBeNull();
+    fireEvent.click(within(list()).getByRole('button', { name: 'Try again' }));
+    await settle();
+    await act(async () => answers.shift()?.({ status: 200, body: [messages[0], messages[2]] }));
+    await settle();
+    expect(within(list()).getByText('Message deleted')).toBeDefined();
+  });
+
+  it('forgets a channel’s deleted messages once it is deleted, and a server’s once it is left', async () => {
+    const { push, services } = await connectChat({ messages: [chatMessage(1)] });
+    const store = services.deletedMessages;
+    const stop = store.follow(services.connections);
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
+    store.add(ORIGIN, 2, { id: 7, createdAt: 70 });
+    await push({ type: 'channelDeleted', channelId: 1 });
+    expect(store.get(ORIGIN, 1)).toEqual([]);
+    expect(store.get(ORIGIN, 2)).toHaveLength(1);
+    act(() => services.connections.sync([]));
+    expect(store.get(ORIGIN, 2)).toEqual([]);
+    stop();
+  });
+
   it('keeps the place of a channel’s only message once it is deleted', async () => {
     const { push } = await connectChat({ messages: [chatMessage(1)], channels: [general(1)] });
     await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });

@@ -89,7 +89,7 @@ describe('buildRows', () => {
       const deleted = messages.filter((_, index) => deletions[index]);
       const kept = messages.filter((_, index) => !deletions[index]);
       const places = deleted.map(({ id, createdAt }) => ({ id, createdAt }));
-      const rows = buildRows(kept, [], { ...options, deleted: places });
+      const rows = buildRows(kept, [], { ...options, deleted: places, loaded: true });
       const shown = rows.flatMap((row) => {
         if (row.kind === 'message') {
           return [row.key];
@@ -111,8 +111,8 @@ describe('buildRows', () => {
   it('shows deleted messages only within the loaded stretch, and never over a loaded one', () => {
     const loaded = [3, 6].map((id) => build('Message', { id, authorId: 2, createdAt: 1000 }));
     const deleted = [1, 4, 6, 8].map((id) => ({ id, createdAt: 1000 }));
-    const keys = (more: { hasOlder: boolean; hasNewer: boolean }) =>
-      buildRows(loaded, [], { ...options, ...more, deleted })
+    const keys = (more: { hasOlder: boolean; hasNewer: boolean; loaded?: boolean }) =>
+      buildRows(loaded, [], { ...options, loaded: true, ...more, deleted })
         .filter((row) => row.kind !== 'day')
         .map((row) => row.key);
     expect(keys({ hasOlder: false, hasNewer: false })).toEqual([
@@ -125,6 +125,11 @@ describe('buildRows', () => {
     expect(keys({ hasOlder: true, hasNewer: true })).toEqual([
       'message-3',
       'deleted-4',
+      'message-6',
+    ]);
+    // Before the history has loaded, nothing places them.
+    expect(keys({ hasOlder: false, hasNewer: false, loaded: false })).toEqual([
+      'message-3',
       'message-6',
     ]);
   });

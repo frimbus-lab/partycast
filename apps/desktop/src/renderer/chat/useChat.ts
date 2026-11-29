@@ -93,12 +93,9 @@ export function useChat({ connection, channel, state }: ChatSource): ChatModel {
   const replied = useReferences(connection, channelId, history.timeline);
   const reference = useDeletedReferences(replied, deleted);
   const { unreadAfter, mode, dispatch, place } = scroll;
-  const view = useRows(
-    { timeline: useShownTimeline(history.timeline, overlay, state.me?.id), deleted },
-    outbox.pending,
-    unreadAfter,
-    state.me?.id,
-  );
+  const timeline = useShownTimeline(history.timeline, overlay, state.me?.id);
+  const loaded = history.load.kind === 'ready';
+  const view = useRows({ timeline, deleted, loaded }, outbox.pending, unreadAfter, state.me?.id);
   const jumps = useJumps({ history, dispatch }, unreadAfter, view.dividerLoaded);
   const base = { connection, channel, state, history, outbox, unreadAfter, reference, place };
   return { ...base, ...changes, ...view, ...jumps, mode, dispatch };
@@ -192,9 +189,17 @@ function useDeletedReferences(
   }, [reference, deleted]);
 }
 
+/** The history as shown: changes applied, and the deleted messages it had. */
+interface ShownHistory {
+  readonly timeline: Timeline;
+  readonly deleted: readonly DeletedMessage[];
+  /** The history has loaded; until then no deleted message shows. */
+  readonly loaded: boolean;
+}
+
 /** The rows to show, and what the reader has not seen. */
 function useRows(
-  { timeline, deleted }: { timeline: Timeline; deleted: readonly DeletedMessage[] },
+  { timeline, deleted, loaded }: ShownHistory,
   pending: readonly PendingMessage[],
   unreadAfter: number,
   me: number | undefined,
@@ -202,14 +207,15 @@ function useRows(
   return useMemo(() => {
     const { messages, hasOlder, hasNewer, after } = timeline;
     const dayOf = calendarDay();
-    const options = { unreadAfter, me, hasOlder, hasNewer, deleted, startsAfter: after, dayOf };
+    const known = { hasOlder, hasNewer, deleted, loaded, startsAfter: after };
+    const options = { unreadAfter, me, ...known, dayOf };
     const rows = buildRows(messages, pending, options);
     return {
       rows,
       unread: unreadSummary(timeline, unreadAfter, me),
       dividerLoaded: rows.some((row) => row.kind === 'unread'),
     };
-  }, [timeline, deleted, pending, unreadAfter, me]);
+  }, [timeline, deleted, loaded, pending, unreadAfter, me]);
 }
 
 interface JumpTarget {

@@ -40,6 +40,8 @@ export interface RowOptions {
   readonly hasNewer?: boolean;
   /** Messages deleted while loaded, ascending by id; those among the loaded ones show. */
   readonly deleted?: readonly DeletedMessage[];
+  /** The history has loaded, so deleted messages can be placed among it. */
+  readonly loaded?: boolean;
   /** The read position the loaded messages begin right after, if they do (`fromAfter`). */
   readonly startsAfter?: number | undefined;
   /** The calendar day of a Unix time, in the reader's time zone, as a comparable key. */
@@ -57,68 +59,85 @@ export function buildRows(
   outbox: readonly PendingMessage[],
   options: RowOptions,
 ): Row[] {
-  const rows: Row[] = [];
-  let previous: Entry | undefined;
+  const writer = new RowWriter(options.dayOf);
   const unreadIndex = firstUnread(messages, options);
-  const push = (entry: Entry, divider: boolean, row: (head: boolean) => Row) => {
-    const day = options.dayOf(entry.createdAt);
-    const newDay = previous === undefined || options.dayOf(previous.createdAt) !== day;
-    if (newDay) {
-      rows.push({ kind: 'day', key: `day-${day}`, unix: entry.createdAt });
-    }
-    if (divider) {
-      rows.push({ kind: 'unread', key: 'unread' });
-    }
-    rows.push(row(newDay || divider || startsGroup(previous, entry)));
-    previous = entry;
-  };
   for (const item of inOrder(messages, shownDeleted(messages, options))) {
-    if ('index' in item) {
+    if (item.kind === 'message') {
       const { message, index } = item;
-      push(message, index === unreadIndex, (head) => messageRow(message, head));
+      writer.push(message, index === unreadIndex, (head) => messageRow(message, head));
     } else {
-      push(item, false, () => ({
+      const { id, createdAt } = item.place;
+      writer.push(item.place, false, () => ({
         kind: 'deleted',
-        key: `deleted-${item.id}`,
-        unix: item.createdAt,
+        key: `deleted-${id}`,
+        unix: createdAt,
       }));
     }
   }
   for (const pending of outbox) {
     const entry = { authorId: options.me, createdAt: pending.createdAt };
-    push(entry, false, (head) => ({ kind: 'pending', key: pending.localId, pending, head }));
+    writer.push(entry, false, (head) => ({ kind: 'pending', key: pending.localId, pending, head }));
   }
-  return rows;
+  return writer.rows;
+}
+
+/** Writes rows in order, with a day divider before each new day and groups by author. */
+class RowWriter {
+  readonly rows: Row[] = [];
+  private previous: Entry | undefined;
+
+  constructor(private readonly dayOf: (unix: number) => string) {}
+
+  /** Writes `row` for `entry`, after the unread divider when `divider`. */
+  push(entry: Entry, divider: boolean, row: (head: boolean) => Row): void {
+    const { previous, dayOf } = this;
+    const day = dayOf(entry.createdAt);
+    const newDay = previous === undefined || dayOf(previous.createdAt) !== day;
+    if (newDay) {
+      this.rows.push({ kind: 'day', key: `day-${day}`, unix: entry.createdAt });
+    }
+    if (divider) {
+      this.rows.push({ kind: 'unread', key: 'unread' });
+    }
+    this.rows.push(row(newDay || divider || startsGroup(previous, entry)));
+    this.previous = entry;
+  }
 }
 
 function messageRow(message: Message, head: boolean): Row {
   return { kind: 'message', key: `message-${message.id}`, message, head };
 }
 
+type Item =
+  | { readonly kind: 'message'; readonly message: Message; readonly index: number }
+  | { readonly kind: 'deleted'; readonly place: DeletedMessage };
+
 /** Loaded messages with their index, and deleted ones, merged in order of id. */
-function inOrder(
-  messages: readonly Message[],
-  deleted: readonly DeletedMessage[],
-): (DeletedMessage | { readonly message: Message; readonly index: number })[] {
-  const items: (DeletedMessage | { message: Message; index: number })[] = [];
-  let next = 0;
+function inOrder(messages: readonly Message[], deleted: readonly DeletedMessage[]): Item[] {
+  const items: Item[] = [];
+  const waiting = [...deleted];
   messages.forEach((message, index) => {
-    for (; next < deleted.length && (deleted[next] as DeletedMessage).id < message.id; next += 1) {
-      items.push(deleted[next] as DeletedMessage);
+    while (waiting[0] !== undefined && waiting[0].id < message.id) {
+      items.push({ kind: 'deleted', place: waiting[0] });
+      waiting.shift();
     }
-    items.push({ message, index });
+    items.push({ kind: 'message', message, index });
   });
-  return [...items, ...deleted.slice(next)];
+  return [...items, ...waiting.map((place) => ({ kind: 'deleted', place }) as const)];
 }
 
 /**
  * The deleted messages that stood among the loaded ones: within the loaded stretch, or
  * beyond an end that is the channel's own. One shown again, its deletion refused, is not.
+ * None shows before the history has loaded, so they never stand in for "Loading…".
  */
 function shownDeleted(
   messages: readonly Message[],
-  { deleted = [], hasOlder, hasNewer = false }: RowOptions,
+  { deleted = [], loaded: ready = false, hasOlder, hasNewer = false }: RowOptions,
 ): readonly DeletedMessage[] {
+  if (!ready) {
+    return [];
+  }
   const first = messages[0]?.id ?? Number.POSITIVE_INFINITY;
   const last = messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
   const loaded = new Set(messages.map(({ id }) => id));
