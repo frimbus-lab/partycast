@@ -167,10 +167,14 @@ export interface Settings {
 /** A change to the settings: each key given replaces that setting whole. */
 export type SettingsUpdate = { readonly [K in keyof Settings]?: Settings[K] };
 
+/**
+ * New installs start in PartyCast Classic. Settings already stored keep the theme they
+ * name, so the default changing never changes anyone's theme.
+ */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  theme: 'partycast-dark',
+  theme: 'partycast-classic',
   followSystem: false,
-  darkTheme: 'partycast-dark',
+  darkTheme: 'partycast-classic',
   lightTheme: 'partycast-light',
   accent: null,
   uiFont: 'theme',

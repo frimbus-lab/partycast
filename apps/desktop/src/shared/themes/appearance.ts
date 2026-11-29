@@ -30,7 +30,9 @@ export function chosenTheme(
   );
 }
 
-const TEXT_BACKGROUNDS = ['app', 'sidebar', 'main', 'raised'] as const;
+/** Where accent text sits; the indicator sits on all but the raised ones. */
+const TEXT_BACKGROUNDS = ['app', 'rail', 'sidebar', 'main', 'raised'] as const;
+const INDICATOR_BACKGROUNDS = ['app', 'rail', 'sidebar', 'main'] as const;
 
 /** `color` adjusted until it contrasts with every one of `backgrounds`. */
 function readableOn(color: Hex, backgrounds: readonly Hex[], ratio: number): Hex {
@@ -50,12 +52,13 @@ function readableOn(color: Hex, backgrounds: readonly Hex[], ratio: number): Hex
 export function withAccent(colors: ThemeColors, accent: Hex): ThemeColors {
   const { background, mention } = colors;
   const backgrounds = TEXT_BACKGROUNDS.map((key) => background[key] as Hex);
+  const below = INDICATOR_BACKGROUNDS.map((key) => background[key] as Hex);
   const text = readableOn(
     accent,
     [...backgrounds, mention.surface as Hex, mention.message as Hex],
     AA_TEXT,
   );
-  const indicator = readableOn(accent, backgrounds.slice(0, 3), AA_NON_TEXT);
+  const indicator = readableOn(accent, below, AA_NON_TEXT);
   return {
     ...colors,
     text: { ...colors.text, accent: text, onAccent: onColor(accent) },

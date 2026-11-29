@@ -7,9 +7,16 @@ export interface ColorToken {
   /** The CSS custom property, without `--color-`. */
   readonly css: string;
   readonly description: string;
+  /**
+   * A role added after themes were first written: a theme that leaves it out takes this
+   * role's value from the same theme, as `group.role`, so it keeps the contrast that
+   * role was checked for and the theme's own palette.
+   */
+  readonly inherits?: string;
 }
 
-const token = (css: string, description: string): ColorToken => ({ css, description });
+const token = (css: string, description: string, inherits?: string): ColorToken =>
+  inherits === undefined ? { css, description } : { css, description, inherits };
 
 export const COLOR_GROUPS = {
   background: {
@@ -18,6 +25,7 @@ export const COLOR_GROUPS = {
     main: token('stage', 'The conversation and other main content.'),
     raised: token('raised', 'Buttons, fields, menus and dialogs.'),
     line: token('line', 'Dividers and quiet borders.'),
+    rail: token('rail', 'The server rail, when it differs from the window.', 'background.app'),
   },
   text: {
     normal: token('ink', 'Body text. AA (4.5:1) on every background.'),
@@ -30,6 +38,11 @@ export const COLOR_GROUPS = {
     indicator: token('indicator', 'Selected tabs and channels, badges. 3:1 on backgrounds.'),
     onIndicator: token('on-indicator', 'Text on the indicator, such as badge counts. AA on it.'),
     focus: token('focus', 'The keyboard focus ring. 3:1 on every background and the title bar.'),
+    soft: token(
+      'accent-soft',
+      'A quiet accent tint behind the selected channel and chosen rows.',
+      'background.raised',
+    ),
   },
   field: {
     border: token('field-border', 'Borders of inputs and other controls. 3:1 on backgrounds.'),
@@ -38,6 +51,16 @@ export const COLOR_GROUPS = {
     online: token('live', 'Online presence and a healthy connection. AA on backgrounds.'),
     danger: token('danger', 'Errors and destructive actions. AA on backgrounds.'),
     dangerSurface: token('danger-surface', 'Behind error notes and banners.'),
+    warning: token(
+      'warning',
+      'Warnings and states in between, such as reconnecting. AA on backgrounds.',
+      'status.danger',
+    ),
+    live: token(
+      'on-air',
+      'Live streams: LIVE badges and who is sharing. AA on backgrounds.',
+      'status.danger',
+    ),
   },
   mention: {
     surface: token('mention-surface', 'Behind a mention of the reader.'),
@@ -84,4 +107,9 @@ export function colorRoles(): [group: ColorGroup, role: string, token: ColorToke
       value,
     ]),
   );
+}
+
+/** The role, as `group.role`, that `path` takes its value from when a theme leaves it out. */
+export function inheritedFrom(path: string): string | undefined {
+  return colorRoles().find(([group, role]) => `${group}.${role}` === path)?.[2].inherits;
 }

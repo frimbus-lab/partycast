@@ -35,6 +35,11 @@ describe('mise run theme:check', () => {
     );
   });
 
+  it('names the roles that follow others of the same theme', async () => {
+    const report = await checkThemeFile(await write({}));
+    expect(report.lines.join('\n')).toMatch(/status\.warning \(as status\.danger\)/);
+  });
+
   it('fails on contrast, listing each pair', async () => {
     const report = await checkThemeFile(await write({ colors: { text: { muted: '#333333' } } }));
     expect(report.code).toBe(1);

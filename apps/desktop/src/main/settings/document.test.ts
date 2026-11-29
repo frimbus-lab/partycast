@@ -254,6 +254,13 @@ describe('migrations', () => {
     expect(upgrade({ theme: 'dark' }, 1).appearance.theme).toBe('partycast-dark');
   });
 
+  it('starts a new install in PartyCast Classic, and keeps the theme a stored file names', () => {
+    expect(readDocument(undefined).settings.appearance.theme).toBe('partycast-classic');
+    const appearance = { ...DEFAULT_APPEARANCE, theme: 'partycast-dark' };
+    const stored = serializeDocument({ ...DEFAULT_SETTINGS, appearance });
+    expect(readDocument(stored).settings.appearance.theme).toBe('partycast-dark');
+  });
+
   it('keeps in version 6 what a version 5 file decided for each server, field by field', () => {
     const sent = { nickname: 'Ana', picture: null };
     const servers = {

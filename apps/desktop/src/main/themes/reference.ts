@@ -25,7 +25,8 @@ function contrastNote(path: RolePath): string {
 export function tokenReference(): string {
   const rows = colorRoles().map(([group, role, token]) => {
     const path = `${group}.${role}` as RolePath;
-    return `| \`${path}\` | \`--color-${token.css}\` | ${contrastNote(path)} | ${token.description} |`;
+    const fallback = token.inherits ? ` Left out, it is \`${token.inherits}\`.` : '';
+    return `| \`${path}\` | \`--color-${token.css}\` | ${contrastNote(path)} | ${token.description}${fallback} |`;
   });
   return [
     '| Role | CSS property | Contrast it must meet | What it colours |',

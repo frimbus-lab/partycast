@@ -8,7 +8,7 @@ import { checkThemeValue } from './validate';
 export { BASE_THEMES };
 
 /** PartyCast's own themes first, then the rest by name. */
-const FIRST = ['partycast-dark', 'partycast-light', 'high-contrast'];
+const FIRST = ['partycast-classic', 'partycast-dark', 'partycast-light', 'high-contrast'];
 const rank = (path: string) => {
   const index = FIRST.findIndex((id) => path.endsWith(`/${id}.json`));
   return index === -1 ? FIRST.length : index;

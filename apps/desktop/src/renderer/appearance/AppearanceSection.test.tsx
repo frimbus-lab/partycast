@@ -25,7 +25,7 @@ describe('Appearance', () => {
     const { bridge } = await openAppearance();
     const picker = screen.getByRole('group', { name: 'Theme' });
     expect(within(picker).getAllByRole('radio').length).toBeGreaterThanOrEqual(13);
-    expect(within(picker).getByRole('radio', { name: 'PartyCast Dark' })).toHaveProperty(
+    expect(within(picker).getByRole('radio', { name: 'PartyCast Classic' })).toHaveProperty(
       'checked',
       true,
     );
@@ -139,7 +139,9 @@ describe('Appearance', () => {
     const { bridge } = await openAppearance();
     fireEvent.click(screen.getByRole('button', { name: 'Export this theme…' }));
     expect(await screen.findByText('Theme saved.')).toBeDefined();
-    expect(bridge.themes.export).toHaveBeenCalledWith(BASE_THEMES.dark);
+    expect(bridge.themes.export).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'partycast-classic', density: 'compact' }),
+    );
   });
 
   it('adds fonts, says why one was refused, and removes them', async () => {
@@ -182,6 +184,6 @@ describe('Appearance', () => {
     await openAppearance('pt-BR');
     expect(screen.getByRole('group', { name: 'Tema' })).toBeDefined();
     expect(screen.getByLabelText('Cor de destaque')).toBeDefined();
-    expect(DEFAULT_APPEARANCE.theme).toBe('partycast-dark');
+    expect(DEFAULT_APPEARANCE.theme).toBe('partycast-classic');
   });
 });

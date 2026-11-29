@@ -1,6 +1,7 @@
 // A theme document resolved into a complete theme: every role and setting it leaves out
-// comes from the built-in theme of its scheme, so themes written for an older version
-// keep working as roles are added (ADR 0011). Its text sizes must still grow, smallest
+// comes from the built-in theme of its scheme, or, for a role added later that inherits
+// another, from that role in the same theme. So themes written for an older version keep
+// working as roles are added (ADR 0011). Its text sizes must still grow, smallest
 // first.
 
 import {
@@ -11,7 +12,7 @@ import {
   TYPE_STEPS,
   type TypeStep,
 } from './theme';
-import { COLOR_GROUPS, type ColorGroup, type ThemeColors } from './tokens';
+import { COLOR_GROUPS, type ColorToken, type ThemeColors } from './tokens';
 
 type Partial2<T> = { readonly [K in keyof T]?: { readonly [R in keyof T[K]]?: string } };
 
@@ -37,28 +38,41 @@ export interface Resolved {
 
 export class ThemeOrderError extends Error {}
 
-/** The colours of `input`, each missing role from `base`, and which roles were missing. */
+type Palette = Record<string, Record<string, string>>;
+
+/**
+ * The colours of `input`, and which roles it left out. A missing role comes from `base`,
+ * except one that inherits another role (tokens.ts): that takes the other role's value
+ * in this theme, once every role it may name is filled in.
+ */
 function resolveColors(
   input: ThemeInput,
   base: Theme,
 ): { colors: ThemeColors; inherited: string[] } {
   const inherited: string[] = [];
-  const colors = Object.fromEntries(
-    Object.entries(COLOR_GROUPS).map(([group, roles]) => {
-      const own = input.colors?.[group as ColorGroup] as
-        | Readonly<Record<string, string>>
-        | undefined;
-      const fallback = base.colors[group as ColorGroup] as Readonly<Record<string, string>>;
-      const entries = Object.keys(roles).map((role) => {
-        if (own?.[role] === undefined) {
-          inherited.push(`${group}.${role}`);
-        }
-        return [role, own?.[role] ?? fallback[role]];
-      });
-      return [group, Object.fromEntries(entries)];
-    }),
-  ) as unknown as ThemeColors;
-  return { colors, inherited };
+  const derived: [group: string, role: string, from: string][] = [];
+  const own = (input.colors ?? {}) as Readonly<Record<string, Readonly<Record<string, string>>>>;
+  const fallback = base.colors as unknown as Palette;
+  const colors: Palette = {};
+  for (const [group, roles] of Object.entries(COLOR_GROUPS)) {
+    colors[group] = {};
+    for (const [role, token] of Object.entries(roles) as [string, ColorToken][]) {
+      const value = own[group]?.[role];
+      if (value === undefined) {
+        inherited.push(`${group}.${role}`);
+      }
+      if (value === undefined && token.inherits !== undefined) {
+        derived.push([group, role, token.inherits]);
+      } else {
+        colors[group][role] = value ?? (fallback[group]?.[role] as string);
+      }
+    }
+  }
+  for (const [group, role, from] of derived) {
+    const [fromGroup, fromRole] = from.split('.') as [string, string];
+    (colors[group] as Record<string, string>)[role] = colors[fromGroup]?.[fromRole] as string;
+  }
+  return { colors: colors as unknown as ThemeColors, inherited };
 }
 
 export function resolveTheme(input: ThemeInput, base: Theme): Resolved {

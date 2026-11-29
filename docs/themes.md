@@ -28,7 +28,9 @@ check the keys as you type.
    system's preference, with one dark and one light theme. If yours suits both, ship a
    pair, as Catppuccin Mocha and Latte do.
 4. **Leave out what you do not change.** Every role and setting is optional. A missing
-   one comes from PartyCast Dark or PartyCast Light, matching the `scheme`. So a theme
+   one comes from PartyCast Dark or PartyCast Light, matching the `scheme`. Roles added
+   later, such as `status.warning`, instead take the value of a role your theme already
+   has (the table says which), so they keep its palette and its contrast. A theme
    written today keeps working when new roles are added.
 
 ## Checking a theme
@@ -75,43 +77,47 @@ This table is generated from the token table in
 
 <!-- tokens:start -->
 
-| Role                   | CSS property                | Contrast it must meet | What it colours                                                     |
-| ---------------------- | --------------------------- | --------------------- | ------------------------------------------------------------------- |
-| `background.app`       | `--color-night`             | —                     | Behind everything: the server rail and the window itself.           |
-| `background.sidebar`   | `--color-surface`           | —                     | Channel and member lists, settings navigation.                      |
-| `background.main`      | `--color-stage`             | —                     | The conversation and other main content.                            |
-| `background.raised`    | `--color-raised`            | —                     | Buttons, fields, menus and dialogs.                                 |
-| `background.line`      | `--color-line`              | —                     | Dividers and quiet borders.                                         |
-| `text.normal`          | `--color-ink`               | 4.5:1                 | Body text. AA (4.5:1) on every background.                          |
-| `text.muted`           | `--color-ink-muted`         | 4.5:1, 3:1            | Secondary text: times, hints, labels. AA on every background.       |
-| `text.accent`          | `--color-accent-ink`        | 4.5:1                 | Links and accent-coloured text. AA on every background.             |
-| `text.onAccent`        | `--color-on-accent`         | 4.5:1                 | Text on the accent fill. AA on it.                                  |
-| `accent.fill`          | `--color-accent`            | —                     | Primary buttons and the server token of the open server.            |
-| `accent.indicator`     | `--color-indicator`         | 3:1                   | Selected tabs and channels, badges. 3:1 on backgrounds.             |
-| `accent.onIndicator`   | `--color-on-indicator`      | 4.5:1                 | Text on the indicator, such as badge counts. AA on it.              |
-| `accent.focus`         | `--color-focus`             | 3:1                   | The keyboard focus ring. 3:1 on every background and the title bar. |
-| `field.border`         | `--color-field-border`      | 3:1                   | Borders of inputs and other controls. 3:1 on backgrounds.           |
-| `status.online`        | `--color-live`              | 4.5:1, 3:1            | Online presence and a healthy connection. AA on backgrounds.        |
-| `status.danger`        | `--color-danger`            | 4.5:1, 3:1            | Errors and destructive actions. AA on backgrounds.                  |
-| `status.dangerSurface` | `--color-danger-surface`    | —                     | Behind error notes and banners.                                     |
-| `mention.surface`      | `--color-mention-surface`   | —                     | Behind a mention of the reader.                                     |
-| `mention.message`      | `--color-mention-message`   | —                     | Behind a message that mentions the reader.                          |
-| `mention.highlight`    | `--color-highlight-surface` | —                     | Behind a message jumped to.                                         |
-| `pill.background`      | `--color-pill`              | —                     | The "new messages" pill.                                            |
-| `pill.text`            | `--color-on-pill`           | 4.5:1                 | Text on the pill. AA on it.                                         |
-| `code.surface`         | `--color-code-surface`      | —                     | Behind inline code and code blocks.                                 |
-| `code.keyword`         | `--color-code-keyword`      | 4.5:1                 | Keywords. AA on the code surface.                                   |
-| `code.string`          | `--color-code-string`       | 4.5:1                 | Strings. AA on the code surface.                                    |
-| `code.number`          | `--color-code-number`       | 4.5:1                 | Numbers and literals. AA on the code surface.                       |
-| `code.comment`         | `--color-code-comment`      | 4.5:1                 | Comments. AA on the code surface.                                   |
-| `code.title`           | `--color-code-title`        | 4.5:1                 | Function and class names. AA on the code surface.                   |
-| `code.type`            | `--color-code-type`         | 4.5:1                 | Types and built-ins. AA on the code surface.                        |
-| `code.attribute`       | `--color-code-attribute`    | 4.5:1                 | Attributes and properties. AA on the code surface.                  |
-| `code.meta`            | `--color-code-meta`         | 4.5:1                 | Preprocessor and meta. AA on the code surface.                      |
-| `code.addition`        | `--color-code-addition`     | 4.5:1                 | Added lines in a diff. AA on the code surface.                      |
-| `code.deletion`        | `--color-code-deletion`     | 4.5:1                 | Removed lines in a diff. AA on the code surface.                    |
-| `titleBar.background`  | `--color-titlebar`          | —                     | The window header and behind the native window buttons.             |
-| `titleBar.symbol`      | `--color-titlebar-symbol`   | 3:1                   | The native window buttons. 3:1 on the title bar.                    |
+| Role                   | CSS property                | Contrast it must meet | What it colours                                                                                           |
+| ---------------------- | --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `background.app`       | `--color-night`             | —                     | Behind everything: the server rail and the window itself.                                                 |
+| `background.sidebar`   | `--color-surface`           | —                     | Channel and member lists, settings navigation.                                                            |
+| `background.main`      | `--color-stage`             | —                     | The conversation and other main content.                                                                  |
+| `background.raised`    | `--color-raised`            | —                     | Buttons, fields, menus and dialogs.                                                                       |
+| `background.line`      | `--color-line`              | —                     | Dividers and quiet borders.                                                                               |
+| `background.rail`      | `--color-rail`              | —                     | The server rail, when it differs from the window. Left out, it is `background.app`.                       |
+| `text.normal`          | `--color-ink`               | 4.5:1                 | Body text. AA (4.5:1) on every background.                                                                |
+| `text.muted`           | `--color-ink-muted`         | 4.5:1, 3:1            | Secondary text: times, hints, labels. AA on every background.                                             |
+| `text.accent`          | `--color-accent-ink`        | 4.5:1                 | Links and accent-coloured text. AA on every background.                                                   |
+| `text.onAccent`        | `--color-on-accent`         | 4.5:1                 | Text on the accent fill. AA on it.                                                                        |
+| `accent.fill`          | `--color-accent`            | —                     | Primary buttons and the server token of the open server.                                                  |
+| `accent.indicator`     | `--color-indicator`         | 3:1                   | Selected tabs and channels, badges. 3:1 on backgrounds.                                                   |
+| `accent.onIndicator`   | `--color-on-indicator`      | 4.5:1                 | Text on the indicator, such as badge counts. AA on it.                                                    |
+| `accent.focus`         | `--color-focus`             | 3:1                   | The keyboard focus ring. 3:1 on every background and the title bar.                                       |
+| `accent.soft`          | `--color-accent-soft`       | —                     | A quiet accent tint behind the selected channel and chosen rows. Left out, it is `background.raised`.     |
+| `field.border`         | `--color-field-border`      | 3:1                   | Borders of inputs and other controls. 3:1 on backgrounds.                                                 |
+| `status.online`        | `--color-live`              | 4.5:1, 3:1            | Online presence and a healthy connection. AA on backgrounds.                                              |
+| `status.danger`        | `--color-danger`            | 4.5:1, 3:1            | Errors and destructive actions. AA on backgrounds.                                                        |
+| `status.dangerSurface` | `--color-danger-surface`    | —                     | Behind error notes and banners.                                                                           |
+| `status.warning`       | `--color-warning`           | 4.5:1, 3:1            | Warnings and states in between, such as reconnecting. AA on backgrounds. Left out, it is `status.danger`. |
+| `status.live`          | `--color-on-air`            | 4.5:1                 | Live streams: LIVE badges and who is sharing. AA on backgrounds. Left out, it is `status.danger`.         |
+| `mention.surface`      | `--color-mention-surface`   | —                     | Behind a mention of the reader.                                                                           |
+| `mention.message`      | `--color-mention-message`   | —                     | Behind a message that mentions the reader.                                                                |
+| `mention.highlight`    | `--color-highlight-surface` | —                     | Behind a message jumped to.                                                                               |
+| `pill.background`      | `--color-pill`              | —                     | The "new messages" pill.                                                                                  |
+| `pill.text`            | `--color-on-pill`           | 4.5:1                 | Text on the pill. AA on it.                                                                               |
+| `code.surface`         | `--color-code-surface`      | —                     | Behind inline code and code blocks.                                                                       |
+| `code.keyword`         | `--color-code-keyword`      | 4.5:1                 | Keywords. AA on the code surface.                                                                         |
+| `code.string`          | `--color-code-string`       | 4.5:1                 | Strings. AA on the code surface.                                                                          |
+| `code.number`          | `--color-code-number`       | 4.5:1                 | Numbers and literals. AA on the code surface.                                                             |
+| `code.comment`         | `--color-code-comment`      | 4.5:1                 | Comments. AA on the code surface.                                                                         |
+| `code.title`           | `--color-code-title`        | 4.5:1                 | Function and class names. AA on the code surface.                                                         |
+| `code.type`            | `--color-code-type`         | 4.5:1                 | Types and built-ins. AA on the code surface.                                                              |
+| `code.attribute`       | `--color-code-attribute`    | 4.5:1                 | Attributes and properties. AA on the code surface.                                                        |
+| `code.meta`            | `--color-code-meta`         | 4.5:1                 | Preprocessor and meta. AA on the code surface.                                                            |
+| `code.addition`        | `--color-code-addition`     | 4.5:1                 | Added lines in a diff. AA on the code surface.                                                            |
+| `code.deletion`        | `--color-code-deletion`     | 4.5:1                 | Removed lines in a diff. AA on the code surface.                                                          |
+| `titleBar.background`  | `--color-titlebar`          | —                     | The window header and behind the native window buttons.                                                   |
+| `titleBar.symbol`      | `--color-titlebar-symbol`   | 3:1                   | The native window buttons. 3:1 on the title bar.                                                          |
 
 <!-- tokens:end -->
 
@@ -134,7 +140,8 @@ passes `mise run theme:check`, and a test checks that too.
       "sidebar": "#111a2b",
       "main": "#152033",
       "raised": "#1d2a42",
-      "line": "#2c3b57"
+      "line": "#2c3b57",
+      "rail": "#0b1220"
     },
     "text": {
       "normal": "#f2edfa",
@@ -146,7 +153,8 @@ passes `mise run theme:check`, and a test checks that too.
       "fill": "#4cc2a0",
       "indicator": "#4cc2a0",
       "onIndicator": "#06140f",
-      "focus": "#8fd3ff"
+      "focus": "#8fd3ff",
+      "soft": "#1d2a42"
     },
     "field": {
       "border": "#8a80a8"
@@ -154,7 +162,9 @@ passes `mise run theme:check`, and a test checks that too.
     "status": {
       "online": "#6ad8a8",
       "danger": "#ff9486",
-      "dangerSurface": "#3a1c24"
+      "dangerSurface": "#3a1c24",
+      "warning": "#f5b866",
+      "live": "#ff8fb3"
     },
     "mention": {
       "surface": "#3a3216",
@@ -222,7 +232,9 @@ its `id`.
 
 ## Built-in themes
 
-PartyCast Dark, PartyCast Light and High Contrast are PartyCast's own. High Contrast
-meets WCAG AAA (7:1) for body text. The others adapt popular terminal colour schemes:
-only the colours that missed AA were adjusted. Each file's `credit` names its source
+PartyCast Classic, PartyCast Dark, PartyCast Light and High Contrast are PartyCast's
+own. PartyCast Classic, the default for new installs, brings back the violet palette of
+an earlier prototype: compact, in the system's own font. High Contrast meets WCAG AAA
+(7:1) for body text. The others adapt popular terminal colour schemes: only the colours
+that missed AA were adjusted. Each file's `credit` names its source
 and license, and [`NOTICE`](../NOTICE) carries the copyright notices.

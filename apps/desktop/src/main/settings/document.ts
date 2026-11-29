@@ -34,13 +34,11 @@ type Migration = (document: Document) => Document;
  */
 export const MIGRATIONS: readonly Migration[] = [
   ({ locale, theme }) => ({ locale, theme, profile: DEFAULT_SETTINGS.profile }),
-  // Version 2: the dark or light theme became one of many themes, with tweaks.
+  // Version 2: the dark or light theme became one of many themes, with tweaks. Each is
+  // named, not taken from today's defaults, which are for new installs only.
   ({ theme, ...rest }) => ({
     ...rest,
-    appearance: {
-      ...DEFAULT_APPEARANCE,
-      theme: theme === 'light' ? DEFAULT_APPEARANCE.lightTheme : DEFAULT_APPEARANCE.darkTheme,
-    },
+    appearance: { ...DEFAULT_APPEARANCE, ...(VERSION_1_THEMES.get(theme) ?? {}) },
   }),
   // Version 3: the microphone, speakers and camera, each "System default".
   (document) => ({ ...document, devices: DEFAULT_DEVICES }),
@@ -52,6 +50,12 @@ export const MIGRATIONS: readonly Migration[] = [
   // each default field lost waits to be confirmed on its own (ADR 0016).
   ({ profile, ...rest }) => ({ ...rest, profile: profileByField(profile) }),
 ];
+
+/** The theme of version 1's dark or light setting, from version 2 on. */
+const VERSION_1_THEMES = new Map<unknown, { theme: string }>([
+  ['dark', { theme: 'partycast-dark' }],
+  ['light', { theme: 'partycast-light' }],
+]);
 
 /**
  * A version 5 profile as version 6 keeps it. A record that already lists its fields, or

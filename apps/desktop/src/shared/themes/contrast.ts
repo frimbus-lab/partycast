@@ -21,6 +21,7 @@ export const AAA_TEXT = 7;
 
 const BACKGROUNDS: readonly RolePath[] = [
   'background.app',
+  'background.rail',
   'background.sidebar',
   'background.main',
   'background.raised',
@@ -51,10 +52,19 @@ const on = (foregrounds: readonly RolePath[], backgrounds: readonly RolePath[], 
 
 const TEXT_RULES: readonly ContrastRule[] = [
   ...on(
-    ['text.normal', 'text.muted', 'text.accent', 'status.danger', 'status.online'],
+    [
+      'text.normal',
+      'text.muted',
+      'text.accent',
+      'status.danger',
+      'status.online',
+      'status.warning',
+      'status.live',
+    ],
     BACKGROUNDS,
     AA_TEXT,
   ),
+  ...on(['text.normal', 'text.muted'], ['accent.soft'], AA_TEXT),
   rule('text.onAccent', 'accent.fill', AA_TEXT),
   rule('accent.onIndicator', 'accent.indicator', AA_TEXT),
   rule('text.normal', 'status.dangerSurface', AA_TEXT),
@@ -73,13 +83,21 @@ const NON_TEXT_RULES: readonly ContrastRule[] = [
   ...on(['field.border'], PANELS, AA_NON_TEXT),
   ...on(
     ['accent.indicator'],
-    ['background.app', 'background.sidebar', 'background.main'],
+    ['background.app', 'background.rail', 'background.sidebar', 'background.main'],
     AA_NON_TEXT,
   ),
   rule('field.border', 'mention.message', AA_NON_TEXT),
-  ...on(['status.online', 'status.danger', 'text.muted'], ['background.sidebar'], AA_NON_TEXT),
+  ...on(
+    ['status.online', 'status.danger', 'status.warning', 'text.muted'],
+    ['background.sidebar'],
+    AA_NON_TEXT,
+  ),
   // The ring shows on every surface a control can sit on, the title bar's included.
-  ...on(['accent.focus'], [...PANELS, 'background.app', 'titleBar.background'], AA_NON_TEXT),
+  ...on(
+    ['accent.focus'],
+    [...PANELS, 'background.app', 'background.rail', 'accent.soft', 'titleBar.background'],
+    AA_NON_TEXT,
+  ),
   rule('titleBar.symbol', 'titleBar.background', AA_NON_TEXT),
 ];
 

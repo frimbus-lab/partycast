@@ -3,6 +3,8 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 
+import type { Theme } from '../../shared/themes/theme';
+import { inheritedFrom } from '../../shared/themes/tokens';
 import { BASE_THEMES } from './builtins';
 import { themeJsonSchema } from './reference';
 import { checkTheme } from './validate';
@@ -21,13 +23,8 @@ export async function checkThemeFile(path: string): Promise<Report> {
       lines: [`${path} is not a valid theme:`, ...check.errors.map((error) => `  ${error}`)],
     };
   }
-  const { theme, inherited, contrast } = check;
-  const lines = [`${path}: ${theme.name} (${theme.scheme}) is a valid theme.`];
-  if (inherited.length > 0) {
-    lines.push(
-      `  ${inherited.length} roles come from partycast-${theme.scheme}: ${inherited.join(', ')}`,
-    );
-  }
+  const { theme, contrast } = check;
+  const lines = [`${path}: ${theme.name} (${theme.scheme}) is a valid theme.`, ...origins(check)];
   if (contrast.length === 0) {
     return { code: 0, lines: [...lines, '  Every contrast rule meets WCAG AA.'] };
   }
@@ -42,6 +39,21 @@ export async function checkThemeFile(path: string): Promise<Report> {
       ),
     ],
   };
+}
+
+/** Where the roles a theme left out come from: the base theme, or its own other roles. */
+function origins({ theme, inherited }: { theme: Theme; inherited: readonly string[] }): string[] {
+  const derived = inherited.filter((path) => inheritedFrom(path) !== undefined);
+  const based = inherited.filter((path) => inheritedFrom(path) === undefined);
+  const lines: string[] = [];
+  if (based.length > 0) {
+    lines.push(`  ${based.length} roles come from partycast-${theme.scheme}: ${based.join(', ')}`);
+  }
+  if (derived.length > 0) {
+    const pairs = derived.map((path) => `${path} (as ${inheritedFrom(path)})`);
+    lines.push(`  ${derived.length} roles follow others of this theme: ${pairs.join(', ')}`);
+  }
+  return lines;
 }
 
 /** Rewrites the committed JSON Schema from the schema in code. */

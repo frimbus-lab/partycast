@@ -11,8 +11,9 @@ const minimal = { format: 1, id: 'mine', name: 'Mine', scheme: 'dark' } as const
 const check = (value: unknown) => checkThemeValue(value, BASE_THEMES);
 
 describe('the built-in themes', () => {
-  it('include PartyCast Dark and Light, high contrast, and at least four of each scheme', () => {
+  it('include PartyCast Classic, Dark and Light, high contrast, and four of each scheme', () => {
     const ids = BUILT_IN_THEMES.map((theme) => theme.id);
+    expect(ids[0]).toBe('partycast-classic');
     expect(ids).toEqual(
       expect.arrayContaining(['partycast-dark', 'partycast-light', 'high-contrast']),
     );
@@ -51,8 +52,33 @@ describe('the built-in themes', () => {
 describe('a theme file', () => {
   it('may name only its scheme, taking everything else from the built-in base', () => {
     const result = check(minimal);
-    expect(result.ok && result.theme.colors).toEqual(BASE_THEMES.dark.colors);
+    const { background, accent, status } = BASE_THEMES.dark.colors;
+    expect(result.ok && result.theme.colors).toEqual({
+      ...BASE_THEMES.dark.colors,
+      background: { ...background, rail: background.app },
+      accent: { ...accent, soft: background.raised },
+      status: { ...status, warning: status.danger, live: status.danger },
+    });
     expect(result.ok && result.inherited).toHaveLength(colorRoles().length);
+  });
+
+  it('fills a role added later from the role it inherits, in the same theme', () => {
+    const result = check({
+      ...minimal,
+      colors: { background: { app: '#000000', raised: '#202020' }, status: { danger: '#ff8080' } },
+    });
+    const colors = result.ok ? result.theme.colors : undefined;
+    expect(colors?.background.rail).toBe('#000000');
+    expect(colors?.accent.soft).toBe('#202020');
+    expect(colors?.status.warning).toBe('#ff8080');
+    expect(colors?.status.live).toBe('#ff8080');
+    expect(result.ok && result.contrast).toEqual([]);
+  });
+
+  it('keeps a role added later when the theme sets it', () => {
+    const result = check({ ...minimal, colors: { status: { warning: '#ffb84d' } } });
+    expect(result.ok && result.theme.colors.status.warning).toBe('#ffb84d');
+    expect(result.ok && result.inherited).not.toContain('status.warning');
   });
 
   it('may use an id that only starts like a reserved name', () => {
