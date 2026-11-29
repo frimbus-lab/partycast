@@ -15,7 +15,7 @@ import {
 } from './connection-support';
 import { joinAsMember, type RestMember } from './rest-member';
 import { crash, restart, restartable, stopRestarted } from './server-process';
-import { removeProfile, temporaryProfile, withApp } from './support';
+import { openChannel, removeProfile, temporaryProfile, withApp } from './support';
 
 const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
 const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
@@ -43,6 +43,7 @@ async function join(page: Page, app: ElectronApplication): Promise<void> {
   await page.getByLabel('Your nickname').fill('Ana');
   await page.getByRole('button', { name: 'Join server' }).click();
   await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
+  await openChannel(page, 'general');
   await recordBanners(page);
   await recordInterruptions(app);
 }
