@@ -44,9 +44,16 @@ function readyFrame(): ServerFrame {
   };
 }
 
-async function connect(locale: Locale = 'en') {
+/** An answer that never comes, so what asked for it stays loading. */
+const PENDING = Symbol('pending');
+
+async function connect(locale: Locale = 'en', overrides: Record<string, unknown> = {}) {
   const services = testServices(locale);
-  const fetch = vi.fn((url: string) => Promise.resolve(ok(routes[new URL(url).pathname] ?? [])));
+  const answers = { ...routes, ...overrides };
+  const fetch = vi.fn((url: string) => {
+    const body = answers[new URL(url).pathname];
+    return body === PENDING ? new Promise<never>(() => {}) : Promise.resolve(ok(body ?? []));
+  });
   const ports = {
     fetch,
     openSocket: services.sockets.open,
@@ -85,6 +92,26 @@ describe('ServerView', () => {
     expect(screen.getByRole('heading', { name: 'Offline — 1' })).toBeDefined();
     expect(screen.getByText('Ana (you)').closest('li')?.getAttribute('title')).toBe(
       'Member since Jan 15, 2026',
+    );
+  });
+
+  it('shows skeleton messages while the channel’s history loads', async () => {
+    await connect('en', { '/api/v1/channels/1/messages': PENDING });
+    const loading = screen
+      .getAllByRole('status')
+      .find((region) => region.textContent === 'Loading messages…');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.querySelectorAll('.skeleton__row').length).toBeGreaterThan(0);
+  });
+
+  it('says when the server has no channels, in the sidebar and the main area', async () => {
+    await connect('en', { '/api/v1/channels': [] });
+    const channels = screen.getByRole('navigation', { name: 'Text channels' });
+    expect(channels.querySelector('.empty-state')?.textContent).toBe(
+      'This server has no channels yet.',
+    );
+    expect(screen.getByRole('main').querySelector('.empty-state')?.textContent).toBe(
+      'Pick a channel to start talking.',
     );
   });
 

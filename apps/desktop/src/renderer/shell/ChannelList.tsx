@@ -3,6 +3,7 @@
 // click, the Menu key or Shift+F10.
 
 import type { Channel } from '@partycast/protocol';
+import { Hash } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
 import { resolve } from '../../shared/notifications';
@@ -11,6 +12,7 @@ import type { Translate } from '../i18n/types';
 import { isUnread, type ServerState } from '../store/server-state';
 import { HashIcon, MutedIcon } from '../ui/icons';
 import { type MenuPlacement, placementBelow } from '../ui/Menu';
+import { EmptyState } from '../ui/placeholders';
 import { useEntryContext } from './ShellMenus';
 
 export interface ChannelEvents {
@@ -30,7 +32,7 @@ export function ChannelList({ server, selected, on }: ChannelListProps) {
   const { origin, state } = server;
   const { settings, now } = useEntryContext();
   if (state.synced && state.channels.length === 0) {
-    return <p className="sidebar__empty">{t('shell.noChannels')}</p>;
+    return <EmptyState icon={Hash} title={t('shell.noChannels')} />;
   }
   return (
     <ul className="channels">

@@ -2,6 +2,7 @@
 // (members-panel.ts).
 
 import type { Channel } from '@partycast/protocol';
+import { MessageSquareText } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { AdminDialogs, useAdministration } from '../admin/AdminDialogs';
@@ -21,6 +22,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
+import { EmptyState } from '../ui/placeholders';
 import { Tooltip } from '../ui/Tooltip';
 import { useWatchingOn, VideoStage } from '../voice/VideoStage';
 import { VoiceChannels } from '../voice/VoiceChannels';
@@ -199,9 +201,9 @@ function MainArea(props: { connection: ServerConnection; state: ServerState; cha
   }
   if (!channel) {
     return (
-      <main id="content" className="main connection-anchor" tabIndex={-1}>
+      <main id="content" className="main main--empty connection-anchor" tabIndex={-1}>
         <ConnectionBanner connection={connection} />
-        <p className="main__empty">{t('shell.noChannelPlaceholder')}</p>
+        <EmptyState icon={MessageSquareText} title={t('shell.noChannelPlaceholder')} />
       </main>
     );
   }

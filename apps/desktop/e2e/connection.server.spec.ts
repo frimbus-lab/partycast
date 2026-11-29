@@ -42,7 +42,7 @@ const composer = (page: Page) => page.getByRole('textbox', { name: 'Message #gen
 async function join(page: Page, app: ElectronApplication): Promise<void> {
   await page.getByLabel('Your nickname').fill('Ana');
   await page.getByRole('button', { name: 'Join server' }).click();
-  await expect(page.getByRole('status')).toHaveText('Connected', { timeout: 15_000 });
+  await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
   await recordBanners(page);
   await recordInterruptions(app);
 }
@@ -80,7 +80,7 @@ async function blip(page: Page): Promise<void> {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(GRACE_MS);
     expect(await bannersSeen(page)).toEqual([]);
-    await expect(page.getByRole('status')).toHaveText('Connected');
+    await expect(page.getByRole('status').first()).toHaveText('Connected');
   });
 }
 
@@ -93,7 +93,7 @@ async function outage(page: Page, witness: RestMember): Promise<void> {
     const lostAt = Date.now();
     await expect(banner(page)).toContainText(`Can’t reach ${NAME}.`, { timeout: 10_000 });
     expect(Date.now() - lostAt).toBeGreaterThanOrEqual(GRACE_MS - 100);
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting…');
+    await expect(page.getByRole('status').first()).toHaveText('Connection lost. Reconnecting…');
     expect(await scroller.boundingBox()).toEqual(before);
   });
   await test.step('messages written meanwhile wait, visibly', async () => {

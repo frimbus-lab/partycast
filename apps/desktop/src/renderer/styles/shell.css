@@ -131,14 +131,13 @@
   overflow-y: auto;
 }
 
-.sidebar__nav .section-title,
-.sidebar__empty {
+.sidebar__nav .section-title {
   padding: 0 var(--space-2);
 }
 
-.sidebar__empty {
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
+/* No channels: the empty state sized for the narrow column. */
+.sidebar__nav .empty-state {
+  padding: var(--space-4) var(--space-2);
 }
 
 .status {
@@ -295,6 +294,11 @@
   box-shadow: none;
 }
 
+/* No channel to show: its empty state in the middle of the stage. */
+.main--empty {
+  align-content: center;
+}
+
 .main__title {
   display: flex;
   gap: var(--space-1);
@@ -329,10 +333,6 @@
 
 .main__header .icon-button[aria-pressed="true"] {
   color: var(--color-ink);
-}
-
-.main__empty {
-  color: var(--color-ink-muted);
 }
 
 /* Members */

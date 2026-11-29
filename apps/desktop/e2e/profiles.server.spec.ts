@@ -83,7 +83,7 @@ async function joinWithLink(page: Page, app: ElectronApplication, link: string, 
   }
   await page.getByRole('button', { name: 'Join server' }).click();
   await expect(page.getByRole('heading', { level: 1, name: COMMUNITY })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Connected', { timeout: 15_000 });
+  await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
 }
 
 /** Gives the server a nickname of its own from its menu. */

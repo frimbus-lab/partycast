@@ -1,11 +1,12 @@
-// Feedback the administration views share: for data a settings tab loads, a note while
-// loading, the reason and a retry when loading failed, and the data once it is there;
+// Feedback the administration views share: for data a settings tab loads, skeleton rows
+// while loading, the reason and a retry when loading failed, and the data once it is there;
 // and why the server refused a change.
 
 import type { ReactNode } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Skeleton } from '../ui/placeholders';
 import type { Loaded } from './useAdminData';
 
 export interface LoadingProps<T> {
@@ -17,7 +18,7 @@ export interface LoadingProps<T> {
 export function Loading<T>({ loaded, retry, children }: LoadingProps<T>) {
   const { t } = useI18n();
   if (loaded.state === 'loading') {
-    return <p className="field-hint">{t('admin.loading')}</p>;
+    return <Skeleton kind="row" label={t('admin.loading')} count={3} />;
   }
   if (loaded.state === 'failed') {
     return (

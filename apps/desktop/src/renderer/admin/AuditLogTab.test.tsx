@@ -60,6 +60,15 @@ describe('the audit log tab', () => {
     expect(within(dialog).getByRole('button', { name: 'Load older entries' })).toBeDefined();
   });
 
+  it('shows skeleton rows while the log loads', async () => {
+    const { dialog } = await auditTab((request) =>
+      request.path === '/audit-log' ? new Promise<Answer>(() => undefined) : undefined,
+    );
+    const loading = within(dialog).getByText('Loading…').closest('[role="status"]');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(within(dialog).queryByRole('list')).toBeNull();
+  });
+
   it('says when the log could not be loaded, and starts again on retry', async () => {
     let fail = true;
     const { dialog } = await auditTab((request) =>

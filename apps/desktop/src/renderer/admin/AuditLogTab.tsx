@@ -1,10 +1,12 @@
 // The audit log, read-only and newest first, a page at a time (chat.md §4).
 
 import type { AuditEntry } from '@partycast/protocol';
+import { ScrollText } from 'lucide-react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { ServerState } from '../store/server-state';
+import { EmptyState } from '../ui/placeholders';
 import { describeEntry } from './audit-text';
 import { FailureNote, Loading } from './Feedback';
 import type { TabProps } from './server';
@@ -20,7 +22,7 @@ export function AuditLogTab({ server }: TabProps) {
     <Loading loaded={log} retry={retry}>
       {({ entries, more }) =>
         entries.length === 0 ? (
-          <p className="field-hint">{t('admin.audit.none')}</p>
+          <EmptyState icon={ScrollText} title={t('admin.audit.none')} />
         ) : (
           <>
             <ol className="admin-list" aria-label={t('admin.audit.entries')}>

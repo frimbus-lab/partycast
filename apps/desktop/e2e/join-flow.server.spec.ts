@@ -32,7 +32,7 @@ test.afterAll(async () => {
 /** The server view: the community's name as the page heading, and the connection state. */
 async function expectConnected(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: COMMUNITY })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Connected', { timeout: 15_000 });
+  await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
 }
 
 test('joins from a deep link by typing only a nickname', async () => {

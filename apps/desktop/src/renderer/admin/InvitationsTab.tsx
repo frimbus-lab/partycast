@@ -4,9 +4,11 @@
 // `not_found` that the reloaded list resolves.
 
 import type { Invitation } from '@partycast/protocol';
+import { Ticket } from 'lucide-react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
+import { EmptyState } from '../ui/placeholders';
 import { Loading } from './Feedback';
 import { InvitationRow } from './InvitationRow';
 import { type Created, CreatedResult } from './InviteDialog';
@@ -59,7 +61,11 @@ function InvitationList({ server, invitations, on }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
   const settled = useFocusAfterRevoke(invitations, list, on.heading);
   if (invitations.length === 0) {
-    return <p className="field-hint">{t('admin.invitations.none')}</p>;
+    return (
+      <EmptyState icon={Ticket} title={t('admin.invitations.none')}>
+        <p>{t('admin.invitations.noneHint')}</p>
+      </EmptyState>
+    );
   }
   return (
     <ul ref={list} className="admin-list">

@@ -94,6 +94,7 @@ export const enAdmin = {
     create: 'New invitation',
     active: 'Active invitations',
     none: 'No invitations are active.',
+    noneHint: 'Create one above to bring people in.',
     uses: 'Uses: {uses}, no limit',
     usesOf: 'Uses: {uses} of {max}',
     expires: 'Expires {date}',
