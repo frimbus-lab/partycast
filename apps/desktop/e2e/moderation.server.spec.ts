@@ -67,9 +67,10 @@ test('a taken nickname, a kick, and a ban lifted again', async () => {
       await withApp(friendProfile, async (friend, friendApp) => {
         await answerDialogs(friendApp, JOIN);
         await startJoining(friend, memberInvitation, ' ANA ');
-        await expect(friend.getByRole('alert')).toHaveText(
-          'Someone on this server already uses that nickname. Pick another one.',
-        );
+        // The join form says so at the field; a keyring banner may be an alert too.
+        await expect(
+          friend.getByRole('alert').filter({ hasText: 'already uses that nickname' }),
+        ).toHaveText('Someone on this server already uses that nickname. Pick another one.');
         await friend.getByLabel('Your nickname').fill('Caio');
         await friend.getByRole('button', { name: 'Join server' }).click();
         await expectConnected(friend);
