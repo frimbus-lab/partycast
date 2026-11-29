@@ -1,19 +1,24 @@
-// The share picker (main/capture.ts): the screens and windows that can be shared, and
-// the computer's audio where it can be, in a window of the main process's own. Nothing is
-// shared until the person chooses a source and presses Share, no sooner than half a
-// second after the picker shows; Escape or closing the window shares nothing.
+// The share picker (main/capture.ts, ADR 0019): a window of the main process's own, in
+// three columns: the window or screen to share, the sound to share with it, and the
+// stream quality; a footer sums the choice up beside Cancel and Go live. Nothing is
+// shared until the person chooses a source and goes live, no sooner than half a second
+// after the picker shows; Escape, Close or closing the window share nothing.
 
-import { type KeyboardEvent, useEffect, useId, useState } from 'react';
+import { type KeyboardEvent, useEffect, useState } from 'react';
 
-import type { CaptureKind, CaptureSource, PickerChoice, PickerRequest } from '../../shared/capture';
+import type { CaptureKind, PickerChoice, PickerRequest, ShareQuality } from '../../shared/capture';
 import { useI18n } from '../i18n/context';
+import { CloseIcon } from '../ui/icons';
+import { ScreenShareIcon } from '../ui/voice-icons';
+import { AudioChooser } from './AudioChooser';
+import { firstKind, summary } from './choices';
+import { QualityChooser } from './QualityChooser';
+import { SourceChooser } from './SourceChooser';
 
 export interface SharePickerProps {
-  readonly request: Pick<PickerRequest, 'sources' | 'audio'>;
+  readonly request: Pick<PickerRequest, 'sources' | 'audio' | 'quality'>;
   readonly choose: (choice: PickerChoice | null) => void;
 }
-
-const KINDS: readonly CaptureKind[] = ['screen', 'window'];
 
 /** How long the picker takes no choice after it shows, so a stray double click cannot share. */
 export const ARM_DELAY_MS = 500;
@@ -21,27 +26,36 @@ export const ARM_DELAY_MS = 500;
 export function SharePicker({ request, choose }: SharePickerProps) {
   const { t } = useI18n();
   const armed = useArmed();
-  const [chosen, setChosen] = useState<string>();
-  const [audio, setAudio] = useState(false);
-  const share = () => armed && chosen && choose({ sourceId: chosen, audio });
+  const state = usePickerState(request);
+  const share = () =>
+    armed &&
+    state.chosen &&
+    choose({ sourceId: state.chosen, audio: state.audio, quality: state.quality });
   const cancelOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && choose(null);
+  const source = request.sources.find((candidate) => candidate.id === state.chosen);
   return (
     <main className="picker" onKeyDown={cancelOnEscape}>
-      <h1 className="picker__title">{t('voice.picker.title')}</h1>
-      <div className="picker__sources">
-        {KINDS.map((kind) => (
-          <SourceGroup
-            key={kind}
-            kind={kind}
-            sources={request.sources.filter((source) => source.kind === kind)}
-            choice={{ chosen, choose: setChosen, share }}
-          />
-        ))}
+      <PickerHeader close={() => choose(null)} />
+      <div className="picker__columns">
+        <SourceChooser sources={request.sources} choice={{ ...state, share }} />
+        <AudioChooser audio={request.audio} checked={state.audio} change={state.setAudio} />
+        <QualityChooser quality={state.quality} change={state.setQuality} />
       </div>
-      <AudioChoice audio={request.audio} checked={audio} change={setAudio} />
-      <PickerButtons share={armed && chosen ? share : undefined} cancel={() => choose(null)} />
+      <PickerFooter
+        summary={summary(t, source, state.quality)}
+        actions={{ share: armed && state.chosen ? share : undefined, cancel: () => choose(null) }}
+      />
     </main>
   );
+}
+
+/** The source, its kind's tab, the sound and the quality chosen so far. */
+function usePickerState(request: SharePickerProps['request']) {
+  const [kind, showKind] = useState<CaptureKind>(() => firstKind(request.sources));
+  const [chosen, choose] = useState<string>();
+  const [audio, setAudio] = useState(false);
+  const [quality, setQuality] = useState<ShareQuality>(request.quality);
+  return { kind, showKind, chosen, choose, audio, setAudio, quality, setQuality };
 }
 
 /** Whether `ARM_DELAY_MS` has passed since the picker showed. */
@@ -54,91 +68,55 @@ function useArmed(): boolean {
   return armed;
 }
 
-/** Cancel, and Share once a source is chosen. */
-function PickerButtons({ share, cancel }: { share: (() => void) | undefined; cancel: () => void }) {
+function PickerHeader({ close }: { close: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="button-row picker__buttons">
-      <button type="button" className="button button--quiet" onClick={cancel}>
-        {t('voice.picker.cancel')}
-      </button>
-      <button type="button" className="button button--primary" disabled={!share} onClick={share}>
-        {t('voice.picker.share')}
-      </button>
-    </div>
-  );
-}
-
-interface GroupChoice {
-  readonly chosen: string | undefined;
-  readonly choose: (id: string) => void;
-  /** Shares the chosen source at once, on a double click. */
-  readonly share: () => void;
-}
-
-/** The screens, or the windows, as pictures to choose from. */
-function SourceGroup(props: { kind: CaptureKind; sources: CaptureSource[]; choice: GroupChoice }) {
-  const { t } = useI18n();
-  const titleId = useId();
-  const { kind, sources, choice } = props;
-  if (sources.length === 0) {
-    return null;
-  }
-  return (
-    <section className="picker__group" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        {t(kind === 'screen' ? 'voice.picker.screens' : 'voice.picker.windows')}
-      </h2>
-      <div className="picker__grid" role="radiogroup" aria-labelledby={titleId}>
-        {sources.map((source) => (
-          <SourceOption key={source.id} source={source} choice={choice} />
-        ))}
+    <header className="picker__header">
+      <div>
+        <h1 className="picker__title">{t('voice.picker.title')}</h1>
+        <p className="picker__subtitle">{t('voice.picker.subtitle')}</p>
       </div>
-    </section>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t('voice.picker.close')}
+        title={t('voice.picker.close')}
+        onClick={close}
+      >
+        <CloseIcon />
+      </button>
+    </header>
   );
 }
 
-/** A screen or window: its picture and name, chosen like a radio button. */
-function SourceOption({ source, choice }: { source: CaptureSource; choice: GroupChoice }) {
-  return (
-    <label className="picker__source" onDoubleClick={choice.share}>
-      <input
-        type="radio"
-        name="source"
-        className="visually-hidden"
-        checked={choice.chosen === source.id}
-        onChange={() => choice.choose(source.id)}
-      />
-      <span className="picker__thumbnail">
-        {source.thumbnail ? <img src={source.thumbnail} alt="" /> : null}
-      </span>
-      <span className="picker__name">{source.name}</span>
-    </label>
-  );
+interface FooterActions {
+  /** Goes live, once a source is chosen and the picker is armed. */
+  readonly share: (() => void) | undefined;
+  readonly cancel: () => void;
 }
 
-/** Sharing the computer's audio, or why it cannot be shared. */
-function AudioChoice(props: {
-  audio: PickerRequest['audio'];
-  checked: boolean;
-  change: (checked: boolean) => void;
-}) {
+/** The choice summed up, Cancel, and Go live. */
+function PickerFooter({ summary: text, actions }: { summary: string; actions: FooterActions }) {
   const { t } = useI18n();
-  if (props.audio === 'notAllowed' || props.audio === 'unsupported') {
-    const why = props.audio === 'notAllowed' ? 'audioNotAllowed' : 'audioUnsupported';
-    return <p className="field-hint picker__audio">{t(`voice.picker.${why}`)}</p>;
-  }
   return (
-    <label className="user-settings__choice picker__audio">
-      <input
-        type="checkbox"
-        checked={props.checked}
-        onChange={(event) => props.change(event.target.checked)}
-      />
-      <span>
-        {t('voice.picker.audio')}
-        <span className="field-hint">{t('voice.picker.audioHint')}</span>
-      </span>
-    </label>
+    <footer className="picker__footer">
+      <p className="picker__summary" aria-live="polite">
+        {text}
+      </p>
+      <div className="button-row">
+        <button type="button" className="button button--quiet" onClick={actions.cancel}>
+          {t('voice.picker.cancel')}
+        </button>
+        <button
+          type="button"
+          className="button button--primary picker__share"
+          disabled={!actions.share}
+          onClick={actions.share}
+        >
+          <ScreenShareIcon />
+          {t('voice.picker.share')}
+        </button>
+      </div>
+    </footer>
   );
 }

@@ -1,6 +1,6 @@
 // Screen sharing against a real partycast-server and a real LiveKit, with two apps: Ana
 // shares the virtual display, chosen in the main process's picker; the server marks her
-// sharing; Bruno watches her share on the stage; when she stops, his stage closes and her
+// LIVE; Bruno watches her share in his voice view; when she stops, his stream goes and her
 // capture ends; and when Bruno leaves voice while sharing, his capture ends too.
 // `mise run test:desktop-voice` starts LiveKit and the server.
 
@@ -9,7 +9,7 @@ import { type ElectronApplication, expect, type Page, test } from '@playwright/t
 import { displayMedia, nextPicker, shareFirstScreen } from './picker';
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile } from './support';
-import { inVoiceChannel, MEDIA_TIMEOUT, member, stage, voicePanel } from './voice-app';
+import { inVoiceChannel, liveMark, MEDIA_TIMEOUT, member, streams, voicePanel } from './voice-app';
 
 const invitation = process.env.PARTYCAST_E2E_SHARE_INVITATION ?? '';
 
@@ -72,26 +72,25 @@ test('shares a screen chosen in the picker, which another member watches', async
         });
         expect(await captureStates(ana)).toContain('live');
       });
-      await test.step('the server marks her sharing, and Bruno watches', async () => {
-        await expect(member(bruno, 'Ana').getByTitle('Sharing their screen')).toBeVisible({
-          timeout: MEDIA_TIMEOUT,
-        });
-        await bruno.getByRole('button', { name: 'Watch Ana’s screen' }).click();
-        const video = stage(bruno).getByLabel('Ana');
+      await test.step('the server marks her LIVE, and Bruno watches', async () => {
+        await expect(liveMark(bruno, 'Ana', 'screen')).toBeVisible({ timeout: MEDIA_TIMEOUT });
+        await bruno
+          .getByRole('region', { name: 'Voice channels' })
+          .getByRole('button', { name: 'Watch Ana’s screen' })
+          .click();
+        const video = streams(bruno).getByLabel('Ana’s screen');
         await expect
           .poll(() => video.evaluate((element: HTMLVideoElement) => element.videoWidth), {
             timeout: MEDIA_TIMEOUT,
           })
           .toBeGreaterThan(0);
       });
-      await test.step('when she stops, his stage closes and her capture ends', async () => {
+      await test.step('when she stops, his stream goes and her capture ends', async () => {
         // From the title bar, which shows the share on every screen.
         const titleBar = ana.getByRole('banner').filter({ hasText: 'Sharing your screen' });
         await titleBar.getByRole('button', { name: 'Stop sharing' }).click();
-        await expect(stage(bruno)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
-        await expect(member(bruno, 'Ana').getByTitle('Sharing their screen')).toHaveCount(0, {
-          timeout: MEDIA_TIMEOUT,
-        });
+        await expect(streams(bruno)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
+        await expect(liveMark(bruno, 'Ana', 'screen')).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
         await expect.poll(() => captureStates(ana)).not.toContain('live');
       });
       await test.step('leaving voice ends a share too', async () => {
@@ -99,9 +98,7 @@ test('shares a screen chosen in the picker, which another member watches', async
         const picker = nextPicker(brunoApp);
         await voicePanel(bruno).getByRole('button', { name: 'Share your screen' }).click();
         await shareFirstScreen(await picker);
-        await expect(member(ana, 'Bruno').getByTitle('Sharing their screen')).toBeVisible({
-          timeout: MEDIA_TIMEOUT,
-        });
+        await expect(liveMark(ana, 'Bruno', 'screen')).toBeVisible({ timeout: MEDIA_TIMEOUT });
         await voicePanel(bruno).getByRole('button', { name: 'Leave voice' }).click();
         await expect.poll(() => captureStates(bruno)).not.toContain('live');
         await expect(member(ana, 'Bruno')).toHaveCount(0, { timeout: MEDIA_TIMEOUT });

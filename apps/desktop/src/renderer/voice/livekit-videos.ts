@@ -13,7 +13,7 @@ import {
 } from 'livekit-client';
 
 import type { RoomEvents, VoiceRoom } from './room';
-import { type VideoKind, videoKey } from './videos';
+import { parseVideoKey, type VideoKind, videoKey } from './videos';
 
 /** The sources each kind of video brings: a screen share comes with its audio. */
 const SOURCES: Readonly<Record<VideoKind, readonly Track.Source[]>> = {
@@ -36,7 +36,7 @@ export class LiveKitVideos {
 
   constructor(
     private readonly room: Room,
-    private readonly events: Pick<RoomEvents, 'shares' | 'cameras'>,
+    private readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'audible'>,
   ) {
     room
       .on(RoomEvent.TrackPublished, (publication, participant) =>
@@ -49,19 +49,41 @@ export class LiveKitVideos {
       );
   }
 
-  port(): Pick<VoiceRoom, 'watchVideo'> {
-    return { watchVideo: (identity, kind, video) => this.watch(identity, kind, video) };
+  port(): Pick<VoiceRoom, 'watchVideo' | 'videoStats'> {
+    return {
+      watchVideo: (identity, kind, video) => this.watch(identity, kind, video),
+      videoStats: () => this.stats(),
+    };
   }
 
-  /** Tells who publishes which video; called once connected, then on every change. */
+  /** Tells who publishes which video, and which shares have sound; on every change. */
   report(): void {
     const participants = [...this.room.remoteParticipants.values()];
-    const publishing = (kind: VideoKind) =>
+    const publishing = (source: Track.Source) =>
       participants
-        .filter((participant) => participant.getTrackPublication(VIDEO[kind]))
+        .filter((participant) => participant.getTrackPublication(source))
         .map((participant) => participant.identity);
-    this.events.shares(publishing('screen'));
-    this.events.cameras(publishing('camera'));
+    this.events.shares(publishing(VIDEO.screen));
+    this.events.audible(publishing(Track.Source.ScreenShareAudio));
+    this.events.cameras(publishing(VIDEO.camera));
+  }
+
+  /** The stats reports of each video shown and subscribed, by its key. */
+  private async stats(): Promise<ReadonlyMap<string, Iterable<unknown>>> {
+    const shown = [...this.viewers.keys()].flatMap((key) => {
+      const { kind, memberId } = parseVideoKey(key);
+      const track = this.room.remoteParticipants
+        .get(String(memberId))
+        ?.getTrackPublication(VIDEO[kind])?.videoTrack;
+      return track ? [{ key, track }] : [];
+    });
+    const reports = await Promise.all(
+      shown.map(async ({ key, track }) => {
+        const report = await track.getRTCStatsReport();
+        return [key, [...(report?.values() ?? [])]] as const;
+      }),
+    );
+    return new Map(reports);
   }
 
   private watch(identity: string, kind: VideoKind, video: HTMLVideoElement): () => void {

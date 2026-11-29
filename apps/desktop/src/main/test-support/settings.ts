@@ -3,6 +3,7 @@
 import { fc } from '@fast-check/vitest';
 import { vi } from 'vitest';
 
+import { SHARE_QUALITIES } from '../../shared/capture';
 import { LOCALES } from '../../shared/locale';
 import { checkNickname } from '../../shared/nickname';
 import {
@@ -63,6 +64,7 @@ export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
     fc.integer({ min: 0, max: MAX_VOLUME }),
     { maxKeys: 8 },
   ),
+  shareQuality: fc.constantFrom(...SHARE_QUALITIES),
 });
 
 const sentProfile = fc.record(

@@ -31,6 +31,7 @@ export interface ScreenCaptureOptions {
   /** The window the picker is modal over. */
   readonly parent: () => BrowserWindow | undefined;
   readonly look: PickerPorts['look'];
+  readonly quality: PickerPorts['quality'];
 }
 
 /** Starts answering screen capture requests; returns the gate and the picker. */
@@ -42,6 +43,7 @@ export function startScreenCapture(options: ScreenCaptureOptions) {
       sources: listSources,
       look: options.look,
       systemAudio: process.platform === 'win32',
+      quality: options.quality,
       show: (request) => window.show(request),
       close: () => window.close(),
     },
@@ -71,7 +73,7 @@ async function listSources(): Promise<CaptureSource[]> {
   const listed = desktopCapturer.getSources({
     types: ['screen', 'window'],
     thumbnailSize: THUMBNAIL,
-    fetchWindowIcons: false,
+    fetchWindowIcons: true,
   });
   const sources = await Promise.race([listed, stalled]).finally(() => clearTimeout(timer));
   return sources
@@ -81,6 +83,7 @@ async function listSources(): Promise<CaptureSource[]> {
       name: source.name,
       kind: source.id.startsWith('screen:') ? 'screen' : 'window',
       thumbnail: source.thumbnail.isEmpty() ? '' : source.thumbnail.toDataURL(),
+      icon: source.appIcon && !source.appIcon.isEmpty() ? source.appIcon.toDataURL() : '',
     }));
 }
 
@@ -127,10 +130,10 @@ class PickerWindow {
     const parent = this.options.parent();
     const window = new BrowserWindow({
       ...(parent ? { parent, modal: true } : {}),
-      width: 760,
-      height: 560,
-      minWidth: 560,
-      minHeight: 420,
+      width: 1120,
+      height: 720,
+      minWidth: 720,
+      minHeight: 520,
       show: false,
       minimizable: false,
       maximizable: false,

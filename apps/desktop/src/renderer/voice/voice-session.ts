@@ -13,6 +13,7 @@ import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats
 import { ShareControl } from './share-control';
 import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
 import { mayPublish } from './sources';
+import type { VideoKind } from './videos';
 import {
   IDLE,
   microphoneOpen,
@@ -197,9 +198,11 @@ export class VoiceSession {
     return this.camera.stop();
   }
 
-  /** Shows the member's own camera in `video`; returns how to stop. */
-  previewCamera(video: HTMLVideoElement): () => void {
-    return this.room?.previewCamera(video) ?? (() => undefined);
+  /** Shows the member's own camera or screen share in `video`; returns how to stop. */
+  preview(kind: VideoKind, video: HTMLVideoElement): () => void {
+    const room = this.room;
+    const stop = kind === 'camera' ? room?.previewCamera(video) : room?.previewShare(video);
+    return stop ?? (() => undefined);
   }
 
   /** The voice statistics, while connected. */
@@ -258,6 +261,7 @@ export class VoiceSession {
       quality: (quality) => current() && this.set({ quality }),
       sharing: (sharing) => current() && this.shares.events.sharing(sharing),
       shares: (identities) => current() && this.videos.events.shares(identities),
+      audible: (identities) => current() && this.videos.events.audible(identities),
       cameraLost: () => current() && this.camera.events.cameraLost(),
       cameras: (identities) => current() && this.videos.events.cameras(identities),
       sources: (sources) => {
@@ -388,7 +392,6 @@ export class VoiceSession {
   }
 }
 
-/** Whether a token lets the member publish their microphone (voice.md §2, sources). */
 /** Disconnects a room that is done with, if any. */
 async function disconnect(room: VoiceRoom | undefined): Promise<void> {
   await room?.disconnect().catch((error: unknown) => console.error('Could not leave voice', error));

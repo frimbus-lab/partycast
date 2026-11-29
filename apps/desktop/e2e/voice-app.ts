@@ -18,11 +18,17 @@ export const MEDIA_TIMEOUT = 20_000;
 const FAKE_DEVICES = ['--use-fake-device-for-media-stream=device-count=2'];
 
 export const voicePanel = (page: Page) => page.getByRole('region', { name: 'Voice', exact: true });
-export const stage = (page: Page) => page.getByRole('main', { name: 'Screens and cameras' });
+/** The voice view, the main area while in voice. */
+export const stage = (page: Page) => page.getByRole('main', { name: 'Voice view' });
+/** The streams watched in the voice view, while any is. */
+export const streams = (page: Page) => stage(page).getByRole('list', { name: /^Watching \d/ });
 export const member = (page: Page, name: string) =>
   page.getByRole('region', { name: 'Voice channels' }).locator('[data-voice-member]', {
     hasText: name,
   });
+/** The LIVE badge or the camera mark beside a member in the sidebar: watchable or not. */
+export const liveMark = (page: Page, name: string, kind: 'screen' | 'camera') =>
+  member(page, name).locator(`.watch-video--${kind}`);
 
 export interface VoiceAppOptions {
   readonly profile: string;

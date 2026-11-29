@@ -45,7 +45,7 @@ export function CameraPreview({ view }: { view: VoiceView }) {
   const { state } = view.camera;
   useEffect(() => {
     const element = video.current;
-    return element && state === 'on' ? voice.previewCamera(element) : undefined;
+    return element && state === 'on' ? voice.preview('camera', element) : undefined;
   }, [voice, state]);
   if (state === 'off' || state === 'stopping') {
     return null;

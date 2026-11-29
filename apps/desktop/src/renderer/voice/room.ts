@@ -4,6 +4,7 @@
 
 import type { MediaSource } from '@partycast/protocol';
 
+import type { SharePreset } from '../../shared/capture';
 import type { VideoKind } from './videos';
 
 /**
@@ -38,6 +39,8 @@ export interface RoomEvents {
   sharing(sharing: boolean): void;
   /** Identities of the other participants sharing a screen. */
   shares(identities: readonly string[]): void;
+  /** Of those sharing a screen, the identities whose share carries its sound. */
+  audible(identities: readonly string[]): void;
   /** The member's own camera stopped by itself: unplugged, or taken by the system. */
   cameraLost(): void;
   /** Identities of the other participants with their camera on. */
@@ -49,8 +52,8 @@ export interface RoomEvents {
 /** A screen share to publish: the source chosen in the picker, with its audio or not. */
 export interface ScreenShare {
   readonly audio: boolean;
-  /** Bits per second, one of the media policy's presets. */
-  readonly bitrate: number;
+  /** The quality preset chosen in the picker: the capture's size and rate, and the bitrate. */
+  readonly preset: SharePreset;
 }
 
 /** What the voice statistics section of the network panel shows. */
@@ -75,6 +78,11 @@ export interface VoiceRoom {
   switchDevice(kind: AudioDevice, deviceId: string): Promise<void>;
   /** How loud a participant plays, 0 to 2; kept for participants who arrive later. */
   setVolume(identity: string, volume: number): void;
+  /**
+   * How loud a participant's screen share plays, 0 to 1, with 0 for muted; kept while the
+   * room lasts. The sound stays subscribed while muted (ADR 0018), so unmuting is instant.
+   */
+  setStreamVolume(identity: string, volume: number): void;
   /** Silences or restores everyone the member hears. */
   setDeafened(deafened: boolean): void;
   stats(): Promise<VoiceStats>;
@@ -93,12 +101,19 @@ export interface VoiceRoom {
   setCamera(deviceId: string | undefined): Promise<void>;
   /** Shows the member's own camera in `video` while it is on; returns how to stop. */
   previewCamera(video: HTMLVideoElement): () => void;
+  /** Shows the member's own screen share in `video`, without sound; returns how to stop. */
+  previewShare(video: HTMLVideoElement): () => void;
   /**
    * Shows a participant's screen share, with its audio, or camera in `video`, subscribing
    * while any element shows it (media policy: viewers subscribe explicitly). Returns the
    * function that stops showing it there.
    */
   watchVideo(identity: string, kind: VideoKind, video: HTMLVideoElement): () => void;
+  /**
+   * The WebRTC stats reports of the videos shown now and subscribed, by `videoKey` with the
+   * identity, for the stream statistics and the downlink warning (stream-stats.ts).
+   */
+  videoStats(): Promise<ReadonlyMap<string, Iterable<unknown>>>;
 }
 
 /** The devices a room starts with: device ids, `default` for the system's. */

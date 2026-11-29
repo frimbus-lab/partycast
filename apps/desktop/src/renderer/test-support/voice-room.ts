@@ -18,6 +18,10 @@ export class FakeRoom implements VoiceRoom {
   readonly shown = new Map<string, HTMLVideoElement>();
   /** The elements showing the member's own camera. */
   readonly previews = new Set<HTMLVideoElement>();
+  /** The elements showing the member's own screen share. */
+  readonly sharePreviews = new Set<HTMLVideoElement>();
+  /** What `videoStats` reports, by `<kind>:<identity>`. */
+  videoReports = new Map<string, Iterable<unknown>>();
 
   constructor(
     readonly events: RoomEvents,
@@ -29,6 +33,7 @@ export class FakeRoom implements VoiceRoom {
   readonly setMicrophone = vi.fn<VoiceRoom['setMicrophone']>(() => this.microphoneResult());
   readonly switchDevice = vi.fn<VoiceRoom['switchDevice']>(() => Promise.resolve());
   readonly setVolume = vi.fn<VoiceRoom['setVolume']>();
+  readonly setStreamVolume = vi.fn<VoiceRoom['setStreamVolume']>();
   readonly setDeafened = vi.fn<VoiceRoom['setDeafened']>();
   readonly stats = vi.fn<VoiceRoom['stats']>(() => Promise.resolve(this.statsResult));
   readonly setScreenShare = vi.fn<VoiceRoom['setScreenShare']>((share) =>
@@ -42,10 +47,15 @@ export class FakeRoom implements VoiceRoom {
     this.previews.add(video);
     return () => this.previews.delete(video);
   });
+  readonly previewShare = vi.fn<VoiceRoom['previewShare']>((video) => {
+    this.sharePreviews.add(video);
+    return () => this.sharePreviews.delete(video);
+  });
   readonly watchVideo = vi.fn<VoiceRoom['watchVideo']>((identity, kind, video) => {
     this.shown.set(`${kind}:${identity}`, video);
     return () => this.shown.delete(`${kind}:${identity}`);
   });
+  readonly videoStats = vi.fn<VoiceRoom['videoStats']>(() => Promise.resolve(this.videoReports));
 
   /** The device the camera was last turned on with, or `undefined` once off. */
   get camera(): string | undefined {

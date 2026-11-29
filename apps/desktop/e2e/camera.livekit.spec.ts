@@ -1,14 +1,15 @@
 // Cameras against a real partycast-server and a real LiveKit, with two apps and
 // Chromium's fake camera: Cora's camera opens only when she turns it on; she sees her
 // preview and the title bar says so; the server marks her camera on, and Davi watches it
-// on the stage; switching camera keeps one capture open; turning it off ends the capture
-// and closes his stage, and leaving voice with it on ends it too. `mise run test:desktop-voice` starts LiveKit and the server.
+// in his voice view; switching camera keeps one capture open; turning it off ends the
+// capture and drops his stream, and leaving voice with it on ends it too.
+// `mise run test:desktop-voice` starts LiveKit and the server.
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile } from './support';
-import { inVoiceChannel, MEDIA_TIMEOUT, member, stage, voicePanel } from './voice-app';
+import { inVoiceChannel, liveMark, MEDIA_TIMEOUT, member, streams, voicePanel } from './voice-app';
 
 const invitation = process.env.PARTYCAST_E2E_CAMERA_INVITATION ?? '';
 
@@ -109,11 +110,13 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     expect(await cameraStates(ana)).toEqual(['live']);
   });
   await test.step('the server marks her camera on, and Davi watches it', async () => {
-    await expect(member(bruno, 'Cora').getByTitle('Camera on')).toBeVisible({
-      timeout: MEDIA_TIMEOUT,
-    });
-    await bruno.getByRole('button', { name: 'Watch Cora’s camera' }).click();
-    const video = stage(bruno).getByLabel('Cora’s camera');
+    await expect(liveMark(bruno, 'Cora', 'camera')).toBeVisible({ timeout: MEDIA_TIMEOUT });
+    // In Davi's voice view, her card shows her camera; watching it makes it a stream.
+    await bruno
+      .getByRole('region', { name: 'Voice channels' })
+      .getByRole('button', { name: 'Watch Cora’s camera' })
+      .click();
+    const video = streams(bruno).getByLabel('Cora’s camera');
     await expect.poll(() => pictureWidth(video), { timeout: MEDIA_TIMEOUT }).toBeGreaterThan(0);
   });
   await test.step('switching camera keeps one capture open, still watched', async () => {
@@ -122,17 +125,15 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     // Settle: a second report of the same change must not open another camera.
     await ana.waitForTimeout(1_000);
     expect(await liveCameras(ana)).toBe(1);
-    const video = stage(bruno).getByLabel('Cora’s camera');
+    const video = streams(bruno).getByLabel('Cora’s camera');
     await expect.poll(() => pictureWidth(video), { timeout: MEDIA_TIMEOUT }).toBeGreaterThan(0);
   });
-  await test.step('turning it off ends the capture and closes his stage', async () => {
+  await test.step('turning it off ends the capture and drops the stream he watched', async () => {
     await cameraButton(ana).click();
     await expect.poll(() => liveCameras(ana)).toBe(0);
     await expect(ana.getByRole('banner').filter({ hasText: /camera/i })).toHaveCount(0);
-    await expect(stage(bruno)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
-    await expect(member(bruno, 'Cora').getByTitle('Camera on')).toHaveCount(0, {
-      timeout: MEDIA_TIMEOUT,
-    });
+    await expect(streams(bruno)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
+    await expect(liveMark(bruno, 'Cora', 'camera')).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
   });
   await test.step('leaving voice with the camera on ends it too', async () => {
     await cameraButton(ana).click();

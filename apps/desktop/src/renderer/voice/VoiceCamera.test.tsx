@@ -103,19 +103,3 @@ describe('the camera from the voice panel', () => {
     );
   });
 });
-
-describe('watching cameras', () => {
-  it('marks who has their camera on, and watches it on the stage', async () => {
-    const { room } = await inLounge();
-    expect(screen.getByTitle('Camera on')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Watch/ })).toBeNull();
-    await act(async () => room.events.cameras(['2']));
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Bruno’s camera' }));
-    const stage = within(screen.getByRole('main', { name: 'Screens and cameras' }));
-    const video = stage.getByLabelText('Bruno’s camera');
-    expect(room.shown.get('camera:2')).toBe(video);
-    fireEvent.click(stage.getByRole('button', { name: 'Stop watching Bruno’s camera' }));
-    expect(screen.queryByRole('main', { name: 'Screens and cameras' })).toBeNull();
-    expect(room.shown.has('camera:2')).toBe(false);
-  });
-});

@@ -104,8 +104,16 @@ describe('isPermissionGranted (ADR 0008: narrow capture permission)', () => {
     expect(granted('media', 'https://evil.example', APP_ORIGIN, ['audio'])).toBe(false);
   });
 
+  it('grants full screen to the app itself, for a stream, and to no other origin', () => {
+    expect(granted('fullscreen', `${APP_ORIGIN}/index.html`, APP_ORIGIN)).toBe(true);
+    expect(granted('fullscreen', 'https://evil.example', APP_ORIGIN)).toBe(false);
+    expect(granted('fullscreen', undefined, APP_ORIGIN)).toBe(false);
+  });
+
   test.prop([
-    fc.string().filter((permission) => permission !== 'display-capture' && permission !== 'media'),
+    fc
+      .string()
+      .filter((permission) => !['display-capture', 'media', 'fullscreen'].includes(permission)),
   ])('denies every other permission', (permission) => {
     expect(granted(permission, APP_ORIGIN, APP_ORIGIN)).toBe(false);
   });

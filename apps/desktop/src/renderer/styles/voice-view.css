@@ -1,0 +1,546 @@
+/*
+ * The voice view (ADR 0018): the people in the channel as cards, the streams watched,
+ * tiled or one focused over thumbnails, the member's own share as a preview, and the dock
+ * of voice controls in a row of its own beneath them.
+ */
+
+.server--voice {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.voice-view {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.voice-view__header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.voice-view__title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.voice-view__title > .icon {
+  flex: none;
+  color: var(--color-accent-ink);
+}
+
+.voice-view__title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-view__back {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* The notes are a live region that is always there; empty, it takes no room. */
+.voice-view__notes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.voice-view__notes:empty {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.voice-view__note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-accent-ink);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+}
+
+.voice-view__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+/* People */
+
+.voice-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-auto-rows: minmax(9rem, 1fr);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.voice-grid[data-columns="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.voice-grid[data-columns="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.voice-grid[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.voice-grid[data-columns="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.voice-grid[data-columns="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.voice-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  container-type: size;
+}
+
+.voice-card[data-speaking="true"] {
+  border-color: var(--color-live);
+  box-shadow: inset 0 0 0 2px var(--color-live);
+}
+
+.voice-card__avatar .chip {
+  width: min(6rem, 40cqmin);
+  height: min(6rem, 40cqmin);
+  border-radius: 50%;
+  font-size: min(2rem, 14cqmin);
+}
+
+.voice-card__avatar .avatar__presence {
+  right: 4%;
+  bottom: 4%;
+  width: 1rem;
+  height: 1rem;
+  border-width: 3px;
+}
+
+/* Speaking: a ring around the picture, apart from it, in the healthy green. */
+.voice-card[data-speaking="true"] .voice-card__avatar .chip {
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 6px var(--color-live);
+}
+
+.voice-card__video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background: var(--color-night);
+  inset: 0;
+  object-fit: cover;
+}
+
+/* The member's own camera, as in a mirror. */
+.voice-card__video--mirrored {
+  transform: scaleX(-1);
+}
+
+.voice-card__label {
+  position: absolute;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  inset: auto var(--space-3) var(--space-3);
+}
+
+.voice-card__name {
+  overflow: hidden;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-night);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-card__you {
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.voice-card__switch {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-night);
+  color: var(--color-ink-muted);
+}
+
+.voice-card__name + .voice-card__switch {
+  margin-inline-start: auto;
+}
+
+.voice-card__live {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+
+/* Watching: LIVE for a screen share, a camera for a camera; named in the "Also live" row. */
+
+.watch-video {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.watch-video--screen {
+  background: var(--color-indicator);
+  color: var(--color-on-indicator);
+}
+
+.watch-video--camera {
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: var(--color-live);
+}
+
+.watch-video[aria-pressed="true"] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+}
+
+.watch-video[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.watch-video--mark {
+  cursor: default;
+}
+
+.watch-video--named {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border-color: var(--color-line);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.watch-video--named::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-live);
+  content: "";
+}
+
+.also-live {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.also-live__title {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.also-live__list {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+/* Streams: one fills the stage, two side by side, three or four in two rows. */
+
+.stream-stage {
+  display: grid;
+  gap: var(--space-3);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stream-stage[data-count="2"] {
+  grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+}
+
+.stream-stage[data-count="3"],
+.stream-stage[data-count="4"] {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+
+/* Focused: the one stream across the stage, the others as thumbnails in a row beneath. */
+.stream-stage[data-focused="true"]:not([data-count="1"]) {
+  grid-template: minmax(0, 1fr) minmax(7.5rem, 24%) / repeat(3, minmax(0, 1fr));
+}
+
+.stream-stage[data-focused="true"] > [data-layout="focused"] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.stream-stage[data-focused="true"] > [data-layout="thumbnail"] {
+  grid-row: 2;
+}
+
+.stream-tile {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-night);
+}
+
+.stream-tile[data-layout="focused"] {
+  border-color: var(--color-ink-muted);
+}
+
+.stream-tile[data-muted="true"] {
+  border-color: var(--color-danger);
+}
+
+.stream-tile:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+
+.stream-tile__media {
+  position: relative;
+  min-height: 0;
+}
+
+.stream-tile__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-night);
+  object-fit: contain;
+}
+
+.stream-tile__waiting {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--color-ink-muted);
+  inset: 0;
+}
+
+.stream-tile__muted {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-surface);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.stream-stats {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  gap: 2px var(--space-3);
+  grid-template-columns: auto auto;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  font-size: var(--text-xs);
+}
+
+.stream-stats__row {
+  display: contents;
+}
+
+.stream-stats dt {
+  color: var(--color-ink-muted);
+}
+
+.stream-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.stream-bar {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--color-raised);
+}
+
+.stream-bar__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stream-bar__button,
+.stream-bar__silent {
+  width: 2rem;
+  height: 2rem;
+}
+
+.stream-bar__button[aria-pressed="true"] {
+  color: var(--color-danger);
+}
+
+.stream-bar__silent {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-ink-muted);
+}
+
+.stream-bar__signal[data-level="good"] {
+  color: var(--color-live);
+}
+
+.stream-bar__signal[data-level="fair"] {
+  color: var(--color-accent-ink);
+}
+
+.stream-bar__signal[data-level="poor"] {
+  color: var(--color-danger);
+}
+
+.stream-bar__volume {
+  width: 5.5rem;
+  accent-color: var(--color-accent);
+}
+
+/* The member's own share, as they send it: small, in a column of its own, collapsible. */
+
+.self-preview {
+  display: grid;
+  align-self: end;
+  gap: var(--space-2);
+  width: 15rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+}
+
+.self-preview__head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+
+.self-preview__title {
+  font-weight: 700;
+}
+
+.self-preview__video {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-night);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.self-preview__note {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+/* The dock: the voice controls, centred in a row of their own, never over a stream. */
+
+.voice-dock {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  gap: var(--space-1);
+  align-items: center;
+  justify-self: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.voice-dock__divider {
+  width: 1px;
+  height: 1.5rem;
+  margin: 0 var(--space-1);
+  background: var(--color-line);
+}
+
+/* The developer-only voice view check (#/dev/voice-view/…): the view filling the window. */
+
+.voice-view-check {
+  display: grid;
+  height: 100vh;
+  padding: 0;
+}

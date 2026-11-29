@@ -265,6 +265,14 @@ function startCapture(locale: () => Locale, settings: SettingsStore, appearance:
       const chosen = settings.get().appearance;
       return { locale: locale(), theme: appearance.theme(chosen), appearance: chosen };
     },
+    quality: {
+      last: () => settings.get().voice.shareQuality,
+      remember: (shareQuality) => {
+        settings
+          .changeWith(({ voice }) => ({ voice: { ...voice, shareQuality } }))
+          .catch((error: unknown) => console.error('Could not keep the stream quality', error));
+      },
+    },
   });
 }
 

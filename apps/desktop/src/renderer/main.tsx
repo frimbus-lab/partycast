@@ -13,6 +13,7 @@ import './styles/admin.css';
 import './styles/title-bar.css';
 import './styles/settings.css';
 import './styles/voice.css';
+import './styles/voice-view.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

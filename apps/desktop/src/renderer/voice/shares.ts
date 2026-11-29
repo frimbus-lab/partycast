@@ -1,26 +1,21 @@
 // The member's own screen share in a voice session, and its quality presets (media
-// policy: 8, 12 and 20 Mbps, changeable while live). Others' shares are videos.ts's.
+// policy: 8, 12 and 20 Mbps, chosen in the picker and changeable while live). Others'
+// shares are videos.ts's.
 
 import type { VoiceToken } from '@partycast/protocol';
 
+import type { ShareQuality } from '../../shared/capture';
 import { mayPublish } from './sources';
+
+export {
+  isShareQuality,
+  SHARE_PRESETS,
+  SHARE_QUALITIES,
+  type ShareQuality,
+} from '../../shared/capture';
 
 /** The most members of a voice channel showing a screen share at once (voice.md §5). */
 export const MAX_SCREEN_SHARES = 4;
-
-export type ShareQuality = 'standard' | 'high' | 'highest';
-
-export const SHARE_QUALITIES: readonly ShareQuality[] = ['standard', 'high', 'highest'];
-
-export const isShareQuality = (value: string): value is ShareQuality =>
-  (SHARE_QUALITIES as readonly string[]).includes(value);
-
-/** Bits per second of each preset. */
-export const SHARE_BITRATES: Readonly<Record<ShareQuality, number>> = {
-  standard: 8_000_000,
-  high: 12_000_000,
-  highest: 20_000_000,
-};
 
 /** The member's own screen share. */
 export interface ShareView {

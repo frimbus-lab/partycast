@@ -26,10 +26,12 @@ interface PacketCounts {
   readonly received: number;
 }
 
-const entries = (report: Iterable<unknown>): StatsEntry[] =>
-  [...report].filter((entry): entry is StatsEntry => typeof entry === 'object' && entry !== null);
+/** The entries of a stats report that are objects, read as `T`; only present fields are used. */
+export const entries = <T extends StatsEntry = StatsEntry>(report: Iterable<unknown>): T[] =>
+  [...report].filter((entry): entry is T => typeof entry === 'object' && entry !== null);
 
-const isActivePair = (entry: StatsEntry) =>
+/** The candidate pair the connection uses now. */
+export const isActivePair = (entry: StatsEntry) =>
   entry.type === 'candidate-pair' && entry.nominated === true && entry.state === 'succeeded';
 
 /** Measures one voice session, remembering each received stream's packets between calls. */

@@ -1,6 +1,6 @@
 // The voice panel at the foot of the sidebar while the member is in voice, on any server:
-// where they are, how it is going, mute, deafen, share the screen and leave, and
-// push-to-talk. A problem that ended voice or muted the microphone stays until dismissed.
+// where they are, how it is going, mute, deafen, share the screen and leave, push-to-talk,
+// and the way to the voice view. A problem that ended voice or muted the microphone stays until dismissed.
 
 import { useSyncExternalStore } from 'react';
 
@@ -10,6 +10,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { useSettings } from '../store/hooks';
 import {
+  GridIcon,
   HeadphonesIcon,
   HeadphonesOffIcon,
   LeaveIcon,
@@ -41,6 +42,7 @@ export function VoicePanel() {
       <SharingNote view={view} />
       <CameraPreview view={view} />
       <Controls view={view} />
+      <VoiceViewButton view={view} />
       {view.problem ? <ProblemNote problem={view.problem} /> : null}
     </section>
   );
@@ -93,8 +95,31 @@ function Controls({ view }: { view: VoiceView }) {
   );
 }
 
+/** Shows the voice view on the server the member is in voice on, going there first. */
+function VoiceViewButton({ view }: { view: VoiceView }) {
+  const { t } = useI18n();
+  const { navigation } = useServices();
+  const origin = view.channel?.origin ?? '';
+  const shown = useSyncExternalStore(navigation.subscribe, () => navigation.voiceView(origin));
+  const open = () => {
+    navigation.showServer(origin);
+    navigation.showVoice(origin, true);
+  };
+  return (
+    <button
+      type="button"
+      className="button button--small voice-panel__view"
+      aria-pressed={shown}
+      onClick={open}
+    >
+      <GridIcon />
+      {t('voice.view.open')}
+    </button>
+  );
+}
+
 /** Mute, which deafening also shows; off for those who may only listen. */
-function MuteButton({ view }: { view: VoiceView }) {
+export function MuteButton({ view }: { view: VoiceView }) {
   const { t } = useI18n();
   const { voice } = useServices();
   const muted = view.selfMute || view.selfDeaf || view.listenOnly;
@@ -116,7 +141,7 @@ function MuteButton({ view }: { view: VoiceView }) {
   );
 }
 
-function DeafenButton({ deafened }: { deafened: boolean }) {
+export function DeafenButton({ deafened }: { deafened: boolean }) {
   const { t } = useI18n();
   const { voice } = useServices();
   return (

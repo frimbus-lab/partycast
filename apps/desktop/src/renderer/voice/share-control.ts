@@ -3,7 +3,7 @@
 
 import type { DesktopApi } from '../../shared/api';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
-import { SHARE_BITRATES, type ShareQuality, type ShareView, shareAllowed } from './shares';
+import { SHARE_PRESETS, type ShareQuality, type ShareView, shareAllowed } from './shares';
 
 /** What the share control reads and changes of its voice session. */
 export interface ShareHost {
@@ -26,10 +26,10 @@ export class ShareControl {
     private readonly capture: CapturePort,
   ) {}
 
-  /** Asks the main process's picker what to share, then shares it. */
+  /** Asks the main process's picker what to share, and how well, then shares it. */
   async start(): Promise<void> {
     const room = this.host.room();
-    const { allowed, audioAllowed, state, quality } = this.host.share();
+    const { allowed, audioAllowed, state } = this.host.share();
     if (!room || !allowed || state !== 'off') {
       return;
     }
@@ -46,7 +46,11 @@ export class ShareControl {
       }
       return;
     }
-    await this.publish(room, attempt, { audio: picked.audio, bitrate: SHARE_BITRATES[quality] });
+    this.host.setShare({ quality: picked.quality });
+    await this.publish(room, attempt, {
+      audio: picked.audio,
+      preset: SHARE_PRESETS[picked.quality],
+    });
   }
 
   /** Stops the share, or the start in progress, closing its picker. */
@@ -75,7 +79,7 @@ export class ShareControl {
     if (this.host.share().state === 'on') {
       this.host
         .room()
-        ?.setShareBitrate(SHARE_BITRATES[quality])
+        ?.setShareBitrate(SHARE_PRESETS[quality].bitrate)
         .catch((error: unknown) => console.error('Could not change the share quality', error));
     }
   }

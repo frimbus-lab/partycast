@@ -49,6 +49,8 @@ export const MIGRATIONS: readonly Migration[] = [
   // Version 6: each profile field follows the default unless set for a server, and
   // each default field lost waits to be confirmed on its own (ADR 0016).
   ({ profile, ...rest }) => ({ ...rest, profile: profileByField(profile) }),
+  // Version 7: the share picker's stream quality, Balanced (8 Mbps) until one is chosen.
+  ({ voice, ...rest }) => ({ ...rest, voice: withShareQuality(voice) }),
 ];
 
 /** The theme of version 1's dark or light setting, from version 2 on. */
@@ -56,6 +58,13 @@ const VERSION_1_THEMES = new Map<unknown, { theme: string }>([
   ['dark', { theme: 'partycast-dark' }],
   ['light', { theme: 'partycast-light' }],
 ]);
+
+/** Voice settings with the default share quality; ones that are not an object stay. */
+function withShareQuality(voice: unknown): unknown {
+  return typeof voice === 'object' && voice !== null && !Array.isArray(voice)
+    ? { ...voice, shareQuality: DEFAULT_VOICE.shareQuality }
+    : voice;
+}
 
 /**
  * A version 5 profile as version 6 keeps it. A record that already lists its fields, or

@@ -55,7 +55,7 @@ function firstScreen(app: ElectronApplication): Promise<string> {
   });
 }
 
-test('captures nothing until the person chooses in the picker, then once', async () => {
+test('captures nothing until the person chooses in the picker, then once, at the preset chosen', async () => {
   await withApp(profile, async (page, app) => {
     await steadySources(app);
     expect(await legacyCapture(page)).toBe('NotAllowedError');
@@ -65,11 +65,18 @@ test('captures nothing until the person chooses in the picker, then once', async
     const picker = await opened;
     await expect(picker.locator('html')).toHaveAttribute('lang', 'en');
     expect(await picker.evaluate(() => 'partycast' in window)).toBe(false);
-    await shareFirstScreen(picker);
-    expect(await picked).toEqual({ ok: true, audio: false });
+    await shareFirstScreen(picker, 'Maximum');
+    expect(await picked).toEqual({ ok: true, audio: false, quality: 'highest' });
     expect(await displayMedia(page)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     expect(await legacyCapture(page)).toBe('NotAllowedError');
+    // The preset is remembered: the next picker starts at it.
+    const again = nextPicker(app);
+    const cancelled = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
+    const next = await again;
+    await expect(next.getByRole('radio', { name: /^Maximum/ })).toBeChecked();
+    await answerPicker(next, 'Cancel');
+    expect(await cancelled).toEqual({ ok: false, reason: 'cancelled' });
   });
 });
 
@@ -98,7 +105,7 @@ test('lets a waiting choice be spent once, by the legacy call, without audio', a
     const opened = nextPicker(app);
     const picked = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
     await shareFirstScreen(await opened);
-    expect(await picked).toEqual({ ok: true, audio: false });
+    expect(await picked).toEqual({ ok: true, audio: false, quality: 'standard' });
     expect(await legacyCapture(page, screen, true)).toBe('NotAllowedError');
     expect(await legacyCapture(page, screen)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
