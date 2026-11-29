@@ -18,9 +18,9 @@ import { markRead } from '../chat/api';
 import { useI18n } from '../i18n/context';
 import { type EntryContext, notificationEntries } from '../notifications/menu-entries';
 import type { ServerConnection } from '../store/server-connection';
+import { DropdownMenu } from '../ui/DropdownMenu';
 import { ChevronDownIcon } from '../ui/icons';
-import { Menu, type MenuEntry, type MenuPlacement, placementBelow } from '../ui/Menu';
-import { Tooltip } from '../ui/Tooltip';
+import { Menu, type MenuEntry, type MenuPlacement } from '../ui/Menu';
 
 /** The settings the menus show and change, with the time now. */
 export function useEntryContext(): EntryContext {
@@ -113,50 +113,17 @@ export interface ServerMenuProps {
 /** The server's menu, from a button beside its name. */
 export function ServerMenuButton({ connection, admin }: ServerMenuProps) {
   const { t } = useI18n();
-  const menu = useServerMenu(connection, admin);
+  const context = useEntryContext();
   const label = t('notifications.serverMenu');
   return (
-    <>
-      <Tooltip content={label} side="bottom">
-        <button
-          type="button"
-          className="icon-button icon-button--small"
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={menu.element !== null}
-          onClick={(event) => menu.toggle(event.currentTarget)}
-        >
-          <ChevronDownIcon />
-        </button>
-      </Tooltip>
-      {menu.element}
-    </>
+    <DropdownMenu
+      trigger={{ label, content: <ChevronDownIcon /> }}
+      label={label}
+      entries={() => [
+        ...profileEntries(t, admin),
+        ...serverAdminEntries(t, admin),
+        ...notificationEntries(context, { origin: connection.server.origin }),
+      ]}
+    />
   );
-}
-
-function useServerMenu(connection: ServerConnection, admin: Administration) {
-  const { t } = useI18n();
-  const context = useEntryContext();
-  const [open, setOpen] = useState<{ at: MenuPlacement; opener: HTMLElement }>();
-  const close = (restore: boolean) => {
-    setOpen(undefined);
-    if (restore) {
-      open?.opener.focus();
-    }
-  };
-  const options = open && {
-    label: t('notifications.serverMenu'),
-    entries: [
-      ...profileEntries(t, admin),
-      ...serverAdminEntries(t, admin),
-      ...notificationEntries(context, { origin: connection.server.origin }),
-    ],
-    at: open.at,
-    close,
-  };
-  return {
-    toggle: (opener: HTMLElement) =>
-      setOpen(open ? undefined : { at: placementBelow(opener), opener }),
-    element: options ? <Menu options={options} /> : null,
-  };
 }
