@@ -49,19 +49,29 @@ async function recordConnections(page: Page): Promise<void> {
   });
 }
 
-/** How many videos LiveKit sends the app now: receiving transceivers with a live track. */
+/**
+ * How many videos LiveKit sends the app now, from `getStats()`: inbound video streams
+ * whose bytes grew over a second. A subscription that ended stops growing, even where
+ * its transceiver stays for reuse.
+ */
 const videosReceived = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window.peerConnections ?? [])
-        .flatMap((connection) => connection.getTransceivers())
-        .filter(
-          ({ receiver, currentDirection }) =>
-            receiver.track.kind === 'video' &&
-            receiver.track.readyState === 'live' &&
-            (currentDirection === 'recvonly' || currentDirection === 'sendrecv'),
-        ).length,
-  );
+  page.evaluate(async () => {
+    const bytes = async () => {
+      const counts = new Map<string, number>();
+      for (const connection of window.peerConnections ?? []) {
+        for (const entry of (await connection.getStats()).values()) {
+          if (entry.type === 'inbound-rtp' && entry.kind === 'video') {
+            counts.set(entry.id, entry.bytesReceived ?? 0);
+          }
+        }
+      }
+      return counts;
+    };
+    const before = await bytes();
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const after = await bytes();
+    return [...after].filter(([id, count]) => count > (before.get(id) ?? 0)).length;
+  });
 
 type Run = (page: Page, app: ElectronApplication) => Promise<void>;
 
@@ -160,12 +170,12 @@ const fullscreenVideo = (page: Page) =>
 
 /** The key of `name`'s screen share, from its tile. */
 async function memberKey(page: Page, name: string): Promise<string> {
-  const video = streams(page).getByLabel(`${name}’s screen`);
+  const video = streams(page).getByLabel(`${name}’s screen`, { exact: true });
   return (await video.locator('xpath=ancestor::li[1]').getAttribute('data-video')) ?? '';
 }
 
 /** The width of the picture of `name`'s screen; above zero once frames arrive. */
 const pictureWidth = (page: Page, name: string) =>
   streams(page)
-    .getByLabel(`${name}’s screen`)
+    .getByLabel(`${name}’s screen`, { exact: true })
     .evaluate((element: HTMLVideoElement) => element.videoWidth);

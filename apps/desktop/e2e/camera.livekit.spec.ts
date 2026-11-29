@@ -116,7 +116,7 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
       .getByRole('region', { name: 'Voice channels' })
       .getByRole('button', { name: 'Watch Cora’s camera' })
       .click();
-    const video = streams(bruno).getByLabel('Cora’s camera');
+    const video = streams(bruno).getByLabel('Cora’s camera', { exact: true });
     await expect.poll(() => pictureWidth(video), { timeout: MEDIA_TIMEOUT }).toBeGreaterThan(0);
   });
   await test.step('switching camera keeps one capture open, still watched', async () => {
@@ -125,7 +125,7 @@ async function steps(ana: Page, bruno: Page): Promise<void> {
     // Settle: a second report of the same change must not open another camera.
     await ana.waitForTimeout(1_000);
     expect(await liveCameras(ana)).toBe(1);
-    const video = streams(bruno).getByLabel('Cora’s camera');
+    const video = streams(bruno).getByLabel('Cora’s camera', { exact: true });
     await expect.poll(() => pictureWidth(video), { timeout: MEDIA_TIMEOUT }).toBeGreaterThan(0);
   });
   await test.step('turning it off ends the capture and drops the stream he watched', async () => {

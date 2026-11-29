@@ -78,7 +78,7 @@ test('shares a screen chosen in the picker, which another member watches', async
           .getByRole('region', { name: 'Voice channels' })
           .getByRole('button', { name: 'Watch Ana’s screen' })
           .click();
-        const video = streams(bruno).getByLabel('Ana’s screen');
+        const video = streams(bruno).getByLabel('Ana’s screen', { exact: true });
         await expect
           .poll(() => video.evaluate((element: HTMLVideoElement) => element.videoWidth), {
             timeout: MEDIA_TIMEOUT,

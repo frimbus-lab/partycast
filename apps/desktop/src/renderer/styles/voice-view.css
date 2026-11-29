@@ -348,9 +348,9 @@
   grid-row: 2;
 }
 
-/* The stage adapts to its own shape, not the window's: the self preview and the sidebar
-   take room from it. */
-.voice-view__body > .stream-stage {
+/* The stage adapts to the shape of the view's body, not the window's: the sidebar takes
+   room from it. A container cannot query itself, so the body is the container. */
+.voice-view__body {
   container: stage / size;
 }
 
@@ -402,6 +402,7 @@
 
 .stream-tile {
   display: grid;
+  container: tile / inline-size;
   animation: stream-enter calc(var(--duration) * 1.5) ease-out;
   grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
@@ -554,6 +555,13 @@
 .stream-bar__volume {
   width: 5.5rem;
   accent-color: var(--color-accent);
+}
+
+/* A narrow tile keeps its name and mute; focusing it brings the volume back. */
+@container tile (width < 26rem) {
+  .stream-bar__volume {
+    display: none;
+  }
 }
 
 /* The member's own share, as they send it: small, in a column of its own, collapsible. */
