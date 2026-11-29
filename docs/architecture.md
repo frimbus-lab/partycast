@@ -128,6 +128,14 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   subscribed. The app warns, never acts, when the videos watched look like
   more than the downlink sustains
   ([ADR 0018](adr/0018-the-voice-view-and-watching-several-streams.md)).
+- **Audience:** viewers tell the sharers they watch, with LiveKit data
+  messages sent only to them, so a sharer sees who watches; tokens allow data
+  publishing for this alone, and the client ignores every other topic
+  ([ADR 0020](adr/0020-who-is-watching-over-livekit-data-messages.md)).
+- **Speaking and cues:** speaking rings follow LiveKit's active speakers and
+  each microphone's level heard locally, so they light on the first syllable;
+  short synthesised chimes mark joining, leaving, others arriving and
+  departing, and muting, never while deafened.
 - **Cameras:** captured at up to 720p and 30 frames a second, simulcast in
   three layers (720p, 360p, 180p), quality chosen by tile size. A camera is on
   only after the member turns it on. Off stops the device, never just mutes

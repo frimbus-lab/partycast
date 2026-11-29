@@ -20,6 +20,7 @@ import {
   Track,
 } from 'livekit-client';
 
+import { AUDIENCE_TOPIC } from './audience';
 import { onlyChanges } from './identities';
 import { LiveKitActivity } from './livekit-activity';
 import { LiveKitCamera } from './livekit-camera';
@@ -98,6 +99,13 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     setStreamVolume: (identity, volume) => playback.setStreamVolume(identity, volume),
     setDeafened: (deafened) => playback.setDeafened(deafened),
     stats: () => collectStats(room, meter),
+    identity: () => room.localParticipant.identity,
+    sendData: (payload, to) =>
+      room.localParticipant.publishData(payload, {
+        reliable: true,
+        topic: AUDIENCE_TOPIC,
+        ...(to ? { destinationIdentities: [...to] } : {}),
+      }),
     ...media,
   };
 }
@@ -240,7 +248,13 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
     .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
       playback.play(track, participant),
     )
-    .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track));
+    .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track))
+    .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+      if (participant && topic === AUDIENCE_TOPIC) {
+        events.data(participant.identity, payload);
+      }
+    })
+    .on(RoomEvent.ParticipantDisconnected, (participant) => events.departed(participant.identity));
 }
 
 /** A resume restores the signal connection only; a reconnect starts over (room.ts). */

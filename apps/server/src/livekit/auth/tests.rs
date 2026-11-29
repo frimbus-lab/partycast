@@ -42,7 +42,7 @@ fn access_tokens_grant_one_room_and_the_given_sources() {
             "iss": "key", "sub": "7", "exp": 1000, "name": "Ana",
             "video": {
                 "room": "pc1-x-voice-2", "roomJoin": true, "canSubscribe": true,
-                "canPublish": true, "canPublishData": false, "canUpdateOwnMetadata": false,
+                "canPublish": true, "canPublishData": true, "canUpdateOwnMetadata": false,
                 "canPublishSources": ["microphone", "screen_share"],
             },
         })

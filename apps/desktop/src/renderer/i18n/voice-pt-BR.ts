@@ -194,6 +194,10 @@ export const voicePtBR: Dictionary['voice'] = {
       unknown: 'Medindo…',
     },
   },
+  audience: {
+    count: { one: '{count} assistindo', other: '{count} assistindo' },
+    nobody: 'Ninguém está assistindo ainda',
+  },
   sounds: {
     title: 'Sons',
     on: 'Tocar sons na voz',

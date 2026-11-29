@@ -190,6 +190,10 @@ export const voiceEn = {
       unknown: 'Measuring…',
     },
   },
+  audience: {
+    count: { one: '{count} watching', other: '{count} watching' },
+    nobody: 'Nobody is watching yet',
+  },
   sounds: {
     title: 'Sounds',
     on: 'Play sounds in voice',

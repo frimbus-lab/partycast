@@ -20,6 +20,7 @@ function control() {
       watch = next;
     },
     reconnecting: () => false,
+    sharing: () => false,
   });
   videos.events.shares(['2', '3']);
   videos.events.audible(['2']);

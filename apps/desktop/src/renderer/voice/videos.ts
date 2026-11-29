@@ -48,6 +48,8 @@ export interface WatchView {
   readonly refused: boolean;
   /** The member hid the preview of their own screen share. */
   readonly previewHidden: boolean;
+  /** Who says they watch the member's own screen share, by member id (voice.md §7). */
+  readonly audience: readonly number[];
 }
 
 export const NO_WATCH: WatchView = {
@@ -59,6 +61,7 @@ export const NO_WATCH: WatchView = {
   audio: new Map(),
   refused: false,
   previewHidden: false,
+  audience: [],
 };
 
 /**

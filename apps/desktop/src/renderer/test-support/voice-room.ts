@@ -55,6 +55,9 @@ export class FakeRoom implements VoiceRoom {
     this.shown.set(`${kind}:${identity}`, video);
     return () => this.shown.delete(`${kind}:${identity}`);
   });
+  readonly identity = vi.fn<VoiceRoom['identity']>(() => '1');
+  /** Each audience message sent, decoded, with whom it was sent to. */
+  readonly sendData = vi.fn<VoiceRoom['sendData']>(() => Promise.resolve());
   readonly videoStats = vi.fn<VoiceRoom['videoStats']>(() => Promise.resolve(this.videoReports));
 
   /** The device the camera was last turned on with, or `undefined` once off. */

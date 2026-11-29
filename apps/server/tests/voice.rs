@@ -58,7 +58,7 @@ async fn a_token_joins_one_room_as_the_member_with_their_sources() {
     let grant = &claims["video"];
     assert_eq!(grant["room"], json!(server.room(channel.id)));
     assert_eq!(grant["roomJoin"], true);
-    assert_eq!(grant["canPublishData"], false);
+    assert_eq!(grant["canPublishData"], true);
     let sources = json!(["microphone", "camera", "screen_share", "screen_share_audio"]);
     assert_eq!(grant["canPublishSources"], sources);
     assert_eq!(

@@ -241,3 +241,21 @@ describe('the dock and the preview', () => {
     expect(room.sharePreviews.size).toBe(1);
   });
 });
+
+describe('who watches the member’s share', () => {
+  it('shows nobody at first, then who says they watch, and forgets who leaves', async () => {
+    const { room } = await joinLounge();
+    fireEvent.click(panel().getByRole('button', { name: 'Share your screen' }));
+    await settle();
+    await act(async () => room.events.sharing(true));
+    expect(panel().getByText('Nobody is watching yet')).toBeTruthy();
+    const watching = new TextEncoder().encode(
+      JSON.stringify({ v: 1, type: 'watch-state', watching: ['1'] }),
+    );
+    await act(async () => room.events.data('2', watching));
+    expect(panel().getByText('1 watching')).toBeTruthy();
+    expect(panel().getByText('Bruno')).toBeTruthy();
+    await act(async () => room.events.departed('2'));
+    expect(panel().getByText('Nobody is watching yet')).toBeTruthy();
+  });
+});

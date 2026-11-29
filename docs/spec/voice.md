@@ -75,8 +75,8 @@ one with:
 - `video`: `room` (the room of §4), `roomJoin: true`,
   `canSubscribe: true`, `canPublish` (whether `sources` is non-empty),
   `canPublishSources` (LiveKit's names for `sources`: `microphone`,
-  `camera`, `screen_share`, `screen_share_audio`), `canPublishData: false`
-  and `canUpdateOwnMetadata: false`.
+  `camera`, `screen_share`, `screen_share_audio`), `canPublishData: true`
+  (for the audience messages of §7) and `canUpdateOwnMetadata: false`.
 
 ## 3. Voice state
 
@@ -226,3 +226,28 @@ A host turns media features on in the server's configuration, under
 `media.features` is new within v1. Clients treat a missing `media`, or a
 `media` without `features`, as chat only: servers that predate it offer no
 voice.
+
+## 7. Audience
+
+A member sharing a screen sees who watches it. Viewers say what they watch
+with LiveKit data messages, sent reliably, on the topic
+`partycast.audience.v1`, and only to the participants concerned
+(`destinationIdentities`). Each is UTF-8 JSON:
+
+| Message                                          | Meaning                                       |
+| ------------------------------------------------ | --------------------------------------------- |
+| `{"v": 1, "type": "watch-state", "watching": […]}` | The identities whose screen share the sender watches now, at most four. |
+| `{"v": 1, "type": "sync-request"}`                | Send me your `watch-state`.                    |
+
+- A viewer sends its whole `watch-state` whenever it changes, to every
+  sharer it watches now or watched just before, so a lost or late message is
+  repaired by the next. It answers a `sync-request` with its `watch-state`,
+  to the sender alone.
+- A sharer sends a `sync-request` to everyone when its share starts and after
+  its connection to LiveKit starts over; it counts as watching it those whose
+  latest `watch-state` lists it, and forgets a participant who leaves.
+- A viewer only ever learns its own state: clients never relay another's.
+  Messages with another topic, version or shape are ignored.
+
+It is advisory: a modified client can say what it likes about itself. Servers
+take no part; they only grant data publishing in tokens (§2).

@@ -84,7 +84,7 @@ impl RoomService {
         let permission = json!({
             "canSubscribe": true,
             "canPublish": !names.is_empty(),
-            "canPublishData": false,
+            "canPublishData": true,
             "canUpdateMetadata": false,
             "canPublishSources": names,
         });
