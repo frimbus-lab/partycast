@@ -131,6 +131,13 @@ describe('the message list', () => {
     expect(rows[1]?.textContent).toBe('Message deleted');
   });
 
+  it('keeps the place of a channel’s only message once it is deleted', async () => {
+    const { push } = await connectChat({ messages: [chatMessage(1)], channels: [general(1)] });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
+    expect(within(list()).getByText('Message deleted')).toBeDefined();
+    expect(screen.queryByText('Welcome to #general')).toBeNull();
+  });
+
   it('keeps a deleted message’s place, remembered by channel, and says so in replies to it', async () => {
     const messages = [chatMessage(1), chatMessage(2, { replyTo: 1 }), chatMessage(3)];
     const { push, services } = await connectChat({ messages, channels: [general(3)] });

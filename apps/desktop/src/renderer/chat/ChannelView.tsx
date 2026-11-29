@@ -43,11 +43,9 @@ export function ChannelView({ source }: { source: ChatSource }) {
 
 /** The messages, or the empty channel's welcome, under the connection banner. */
 function ChannelBody({ chat }: { chat: ChatModel }) {
-  const { history, outbox, channel, connection } = chat;
-  const empty =
-    history.load.kind !== 'failed' &&
-    history.timeline.messages.length === 0 &&
-    outbox.pending.length === 0;
+  const { history, rows, channel, connection } = chat;
+  // No messages, pending ones or placeholders of deleted ones.
+  const empty = history.load.kind !== 'failed' && rows.length === 0;
   return (
     <div className="connection-host">
       <ConnectionBanner connection={connection} />
