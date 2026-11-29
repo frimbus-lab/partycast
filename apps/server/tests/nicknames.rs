@@ -90,3 +90,15 @@ fn rename_behind_the_servers_back(server: &Server, id: u64, nickname: &str) {
         .execute(rename, rusqlite::params![id, nickname])
         .unwrap();
 }
+
+#[tokio::test]
+async fn nobody_without_a_valid_invitation_learns_which_nicknames_are_taken() {
+    let server = Server::new();
+    server.new_member().nickname("Ana").create().await;
+    let device = Device::new(&server, 9);
+    let response = device.sign_in(&server, join("unknown", "Ana")).await;
+    assert_eq!(
+        error(response),
+        expected(StatusCode::FORBIDDEN, "invitation_invalid")
+    );
+}

@@ -30,7 +30,9 @@ nickname.
   libraries: `icu_normalizer`, already in the tree through `url`, and
   `icu_casemap`. Both are under the Unicode-3.0 license `deny.toml` allows.
 - Joining with an invitation and renaming (`PATCH /me`) are refused with
-  `409 nickname_taken` when another member's nickname matches. A member may
+  `409 nickname_taken` when another member's nickname matches. A join checks
+  the invitation first, so nobody without a valid one can learn which
+  nicknames are taken; a refused join spends no use. A member may
   change the case or accents of their own nickname.
 - Keys are not stored. The server compares a new nickname against every
   member's: a community has at most a few hundred members, and no stored key

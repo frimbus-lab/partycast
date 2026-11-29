@@ -206,11 +206,13 @@ fn join_with(
 ) -> Result<Member, ApiError> {
     let join = join.ok_or_else(ApiError::not_a_member)?;
     let nickname = text::normalize_name(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
+    let role = invitations::redeem(connection, &join.invitation, now)?
+        .ok_or_else(ApiError::invitation_invalid)?;
+    // Only after the invitation, so nobody without one can learn members' nicknames.
+    // The transaction rolls back, so a refused join spends no use.
     if nicknames::is_taken(connection, &nickname, None)? {
         return Err(ApiError::nickname_taken());
     }
-    let role = invitations::redeem(connection, &join.invitation, now)?
-        .ok_or_else(ApiError::invitation_invalid)?;
     let member = members::create(connection, &nickname, role, key, now)?;
     let change = audit::Change {
         actor: Some(member.id),

@@ -25,7 +25,7 @@ test.beforeAll(async () => {
   expect(appInvitation, 'run `mise run test:desktop-voice`').not.toBe('');
   profile = await temporaryProfile();
   fakeMedia = await fakeVoice(profile);
-  const host = await joinAsMember(seedInvitation, 'Host');
+  const host = await joinAsMember(seedInvitation, 'Lounge host');
   await host.createChannel('Lounge', 'voice');
 });
 
