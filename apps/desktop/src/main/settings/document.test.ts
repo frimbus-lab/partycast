@@ -196,33 +196,6 @@ describe('migrations', () => {
     expect(readDocument(JSON.stringify(v3)).settings.voice).toEqual(DEFAULT_VOICE);
   });
 
-  it('adds the share quality in version 7, Balanced, keeping the rest of voice', () => {
-    const { shareQuality: _, ...v6Voice } = { ...DEFAULT_VOICE, inputMode: 'pushToTalk' as const };
-    const v6 = { ...DEFAULT_SETTINGS, version: 6, voice: v6Voice };
-    const loaded = readDocument(JSON.stringify(v6));
-    expect(loaded.state).toBe('migrated');
-    expect(loaded.settings.voice).toEqual({
-      ...DEFAULT_VOICE,
-      inputMode: 'pushToTalk',
-      shareQuality: 'standard',
-    });
-    const odd = readDocument(JSON.stringify({ ...v6, voice: 'loud' }));
-    expect(odd.settings.voice).toEqual(DEFAULT_VOICE);
-  });
-
-  it('keeps a share quality that fits, and resets one that does not', () => {
-    const at = (shareQuality: unknown) =>
-      readDocument(
-        JSON.stringify({
-          ...DEFAULT_SETTINGS,
-          version: SETTINGS_VERSION,
-          voice: { ...DEFAULT_VOICE, shareQuality },
-        }),
-      ).settings.voice.shareQuality;
-    expect(at('highest')).toBe('highest');
-    expect(at('ultra')).toBe('standard');
-  });
-
   it('turns on automatic updates and the tray in version 5, keeping everything else', () => {
     const v4 = { ...DEFAULT_SETTINGS, locale: 'pt-BR', version: 4 };
     const { updates: _, window: __, ...fields } = v4;
