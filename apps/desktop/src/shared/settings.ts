@@ -8,7 +8,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 7;
+export const SETTINGS_VERSION = 8;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -111,13 +111,21 @@ export interface VoiceSettings {
   readonly volumes: Readonly<Record<string, number>>;
   /** The stream quality last chosen in the share picker, which it starts at next time. */
   readonly shareQuality: ShareQuality;
+  /** Short sounds when people join and leave voice, and when the microphone mutes. */
+  readonly sounds: boolean;
+  /** How loud those sounds play, in percent. */
+  readonly soundVolume: number;
 }
+
+export const MAX_SOUND_VOLUME = 100;
 
 export const DEFAULT_VOICE: VoiceSettings = {
   inputMode: 'voiceActivity',
   pushToTalkKey: 'Backquote',
   volumes: {},
   shareQuality: 'standard',
+  sounds: true,
+  soundVolume: 50,
 };
 
 /**

@@ -21,6 +21,7 @@ import { useSettingChange } from '../settings/useSettingChange';
 import { Select } from '../ui/controls';
 import { Skeleton } from '../ui/placeholders';
 import { InputSettings } from '../voice/InputSettings';
+import { SoundSettings } from '../voice/SoundSettings';
 import type { ListedDevice } from './media';
 import { useDevices } from './useDevices';
 
@@ -51,6 +52,7 @@ export function VoiceSection() {
         ))
       )}
       <InputSettings />
+      <SoundSettings />
       {failed ? <FieldError text={t('settings.voice.failed')} /> : null}
     </>
   );

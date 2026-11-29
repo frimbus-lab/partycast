@@ -190,6 +190,13 @@ export const voiceEn = {
       unknown: 'Measuring…',
     },
   },
+  sounds: {
+    title: 'Sounds',
+    on: 'Play sounds in voice',
+    hint: 'A short chime when you join or leave, when others join or leave your channel, and when you mute. Never while you are deafened.',
+    volume: 'Sound volume',
+    failed: 'The sound setting was not changed. Try again.',
+  },
   input: {
     mode: 'Input mode',
     voiceActivity: 'Voice activity',

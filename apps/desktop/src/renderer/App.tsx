@@ -16,7 +16,7 @@ import { HighlightingContext } from './markdown/useHighlight';
 import { useBadge, useNotifications } from './notifications/useNotifications';
 import { useSettings } from './store/hooks';
 import { useMediaReporting, useTrayAndQuit, useUpdatesLoaded } from './updates/background';
-import { usePushToTalk, useVoiceFollowsServers } from './voice/hooks';
+import { usePushToTalk, useVoiceCues, useVoiceFollowsServers } from './voice/hooks';
 
 /** The Phase 0 screen-capture check, kept for developers and its end-to-end test. */
 export const STREAM_CHECK_ROUTE = '#/dev/stream-check';
@@ -35,6 +35,7 @@ export function App({ services }: { services: Services }) {
   useNotifications(services, translator.t);
   useBadge(services);
   usePushToTalk(services, settings.voice);
+  useVoiceCues(services);
   useVoiceFollowsServers(services);
   useUpdatesLoaded(services.updates);
   useMediaReporting(services);

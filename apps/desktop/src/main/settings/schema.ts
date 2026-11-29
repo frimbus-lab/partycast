@@ -25,6 +25,7 @@ import {
   isBindableKey,
   type LayoutSettings,
   MAX_PROFILE_SERVERS,
+  MAX_SOUND_VOLUME,
   MAX_VOLUME,
   MAX_VOLUMES,
   MIN_VOLUME,
@@ -226,6 +227,8 @@ const voiceFields = {
   pushToTalkKey: keyCode,
   volumes,
   shareQuality: z.enum(SHARE_QUALITIES),
+  sounds: z.boolean(),
+  soundVolume: z.number().int().min(0).max(MAX_SOUND_VOLUME),
 };
 const voice: z.ZodType<VoiceSettings> = z.strictObject(voiceFields);
 /** Stored voice settings, each field its default when it does not fit. */
@@ -235,6 +238,8 @@ const storedVoice = z
     pushToTalkKey: keyCode.catch(DEFAULT_VOICE.pushToTalkKey),
     volumes: volumes.catch(DEFAULT_VOICE.volumes),
     shareQuality: voiceFields.shareQuality.catch(DEFAULT_VOICE.shareQuality),
+    sounds: voiceFields.sounds.catch(DEFAULT_VOICE.sounds),
+    soundVolume: voiceFields.soundVolume.catch(DEFAULT_VOICE.soundVolume),
   })
   .catch({ ...DEFAULT_VOICE }) as unknown as z.ZodType<VoiceSettings>;
 

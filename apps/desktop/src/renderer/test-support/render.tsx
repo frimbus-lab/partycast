@@ -23,6 +23,7 @@ import { ProfileSync } from '../profile/sync';
 import { SettingsClient } from '../settings/settings-client';
 import { ServerConnections } from '../store/server-connections';
 import { UpdatesClient } from '../updates/updates-client';
+import type { CuePort } from '../voice/cues';
 import { VoiceSession } from '../voice/voice-session';
 import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
@@ -54,6 +55,8 @@ export interface TestServices extends Services {
   readonly media: FakeMedia;
   readonly network: FakeNetwork;
   readonly rooms: FakeRooms;
+  /** The sound cues played, none of them heard. */
+  readonly cues: { readonly play: Mock<CuePort['play']> };
   /** Every HTTP request the connections make; none is answered unless a test says so. */
   readonly fetch: Mock<HttpFetch>;
 }
@@ -97,6 +100,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
       settings,
       capture: bridge.capture,
     }),
+    cues: { play: vi.fn<CuePort['play']>() },
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),

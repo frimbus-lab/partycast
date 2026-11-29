@@ -19,6 +19,7 @@ import type { ProfileSync } from '../profile/sync';
 import type { SettingsClient } from '../settings/settings-client';
 import type { ServerConnections } from '../store/server-connections';
 import type { UpdatesClient } from '../updates/updates-client';
+import type { CuePort } from '../voice/cues';
 import type { VoiceSession } from '../voice/voice-session';
 import type { Overlays } from './overlays';
 import type { PendingWork } from './pending-work';
@@ -40,6 +41,8 @@ export interface Services {
   readonly media: MediaPort;
   /** The one voice session, on whichever server it is. */
   readonly voice: VoiceSession;
+  /** Plays voice's sound cues. */
+  readonly cues: CuePort;
   /** The switcher, shortcut sheet or User Settings covering the app, if any. */
   readonly overlays: Overlays;
   /** Time for the views: highlights, typing expiry, throttled read marks. */
