@@ -72,13 +72,13 @@ applied. This document describes schema version 8.
 One per person who joined, across all of their devices. A member who is
 kicked, banned or leaves is deleted (chat.md §9).
 
-| Column      | Type    | Meaning                                                                                 |
-| ----------- | ------- | --------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused.        |
-| `nickname`  | TEXT    | Display name in this community.                                                         |
-| `role`      | TEXT    | `owner`, `admin`, `moderator`, `member` or `newMember` (chat.md §1).                    |
-| `joined_at` | INTEGER | When the member joined.                                                                 |
-| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                                  |
+| Column      | Type    | Meaning                                                                          |
+| ----------- | ------- | -------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused. |
+| `nickname`  | TEXT    | Display name in this community.                                                  |
+| `role`      | TEXT    | `owner`, `admin`, `moderator`, `member` or `newMember` (chat.md §1).             |
+| `joined_at` | INTEGER | When the member joined.                                                          |
+| `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                           |
 
 The `role` CHECK, here and in `invitations`, allows `newMember` from
 migration 7, which rebuilds both tables anyway, so that adding the role
