@@ -101,7 +101,9 @@ async fn approval_closes_the_stream_and_it_does_not_resume() {
     );
     let code = Some(CloseCode::from(close::ACCESS_CHANGED));
     assert_eq!(close_code(&mut socket).await, code);
-    let (_, again) = connect(address, &newcomer, ready["cursor"].clone()).await;
+    // Not even from the approval itself, the newest event the client processed.
+    let seen = json!({ "epoch": ready["cursor"]["epoch"], "seq": updated["seq"] });
+    let (_, again) = connect(address, &newcomer, seen).await;
     assert_eq!(
         again["resumed"], false,
         "the member refetches what they now see"

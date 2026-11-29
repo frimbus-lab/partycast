@@ -51,11 +51,11 @@ seed() {
   esac
 }
 # Message 1, which edits and reactions target, in a channel of its own so
-# that deleting the default channel leaves it alone.
-seed "${PARTYCAST_TOKEN}" /channels '{"name":"edits","kind":"text"}' 2
-# Channel 3, which voice tokens are issued for.
-seed "${PARTYCAST_TOKEN}" /channels '{"name":"voice","kind":"voice"}' 3
-seed "${PARTYCAST_TOKEN}" /channels/2/messages '{"content":"Edit and react to me"}' 1
+# that deleting the default channels (`general` 1, `welcome` 2) leaves it alone.
+seed "${PARTYCAST_TOKEN}" /channels '{"name":"edits","kind":"text"}' 3
+# Channel 4, which voice tokens are issued for.
+seed "${PARTYCAST_TOKEN}" /channels '{"name":"voice","kind":"voice"}' 4
+seed "${PARTYCAST_TOKEN}" /channels/3/messages '{"content":"Edit and react to me"}' 1
 # Messages 2 to 6, which the member may delete.
 for id in 2 3 4 5 6; do
   seed "${PARTYCAST_MEMBER_TOKEN}" /channels/1/messages '{"content":"Delete me"}' "${id}"

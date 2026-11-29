@@ -75,39 +75,19 @@ async fn a_new_member_sees_and_uses_only_the_welcome_channel() {
 /// Every request about channel `channel` or its message `message`.
 fn hidden_requests(channel: u64, message: u64) -> Vec<(Method, String, Value)> {
     let text = json!({ "content": "hello" });
+    let wave = format!("/messages/{message}/reactions/%F0%9F%91%8B");
+    let around = format!("/channels/{WELCOME}/messages?around={message}");
+    let read = json!({ "messageId": message });
+    let on_channel = |path: &str| format!("/channels/{channel}/{path}");
     vec![
-        (
-            Method::GET,
-            format!("/channels/{channel}/messages"),
-            Value::Null,
-        ),
-        (
-            Method::POST,
-            format!("/channels/{channel}/messages"),
-            text.clone(),
-        ),
-        (
-            Method::PUT,
-            format!("/channels/{channel}/read"),
-            json!({ "messageId": message }),
-        ),
+        (Method::GET, on_channel("messages"), Value::Null),
+        (Method::POST, on_channel("messages"), text.clone()),
+        (Method::PUT, on_channel("read"), read),
         (Method::PATCH, format!("/messages/{message}"), text),
         (Method::DELETE, format!("/messages/{message}"), Value::Null),
-        (
-            Method::PUT,
-            format!("/messages/{message}/reactions/%F0%9F%91%8B"),
-            Value::Null,
-        ),
-        (
-            Method::DELETE,
-            format!("/messages/{message}/reactions/%F0%9F%91%8B"),
-            Value::Null,
-        ),
-        (
-            Method::GET,
-            format!("/channels/{WELCOME}/messages?around={message}"),
-            Value::Null,
-        ),
+        (Method::PUT, wave.clone(), Value::Null),
+        (Method::DELETE, wave, Value::Null),
+        (Method::GET, around, Value::Null),
     ]
 }
 

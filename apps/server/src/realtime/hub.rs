@@ -80,8 +80,9 @@ struct State {
     recent: VecDeque<Arc<Event>>,
     presences: Presences,
     voice: VoiceStates,
-    /// Resume floors (ADR 0024): a member whose access changed at this event
-    /// cannot resume from a cursor before it, and must refetch.
+    /// Resume floors (ADR 0024): the oldest cursor a member may resume from,
+    /// the one just after the event that changed what they may see; from any
+    /// cursor before it, the member refetches.
     floors: HashMap<u64, u64>,
     /// The same, for every new member, after the welcome channel changed.
     new_member_floor: u64,
@@ -139,15 +140,15 @@ impl Hub {
     pub fn welcome_changed(&self, frame: impl FnOnce(u64) -> ServerFrame) {
         let mut state = self.lock();
         self.publish_locked(&mut state, None, true, frame);
-        state.new_member_floor = state.seq;
+        state.new_member_floor = state.seq + 1;
     }
 
     /// Records that what `member_id` may see changed with the latest event,
     /// such as their approval: they do not resume from before it.
     pub fn access_changed(&self, member_id: u64) {
         let mut state = self.lock();
-        let seq = state.seq;
-        state.floors.insert(member_id, seq);
+        let after = state.seq + 1;
+        state.floors.insert(member_id, after);
     }
 
     /// Sends an event to one member's connections only.
