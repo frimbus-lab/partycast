@@ -234,10 +234,10 @@ with LiveKit data messages, sent reliably, on the topic
 `partycast.audience.v1`, and only to the participants concerned
 (`destinationIdentities`). Each is UTF-8 JSON:
 
-| Message                                          | Meaning                                       |
-| ------------------------------------------------ | --------------------------------------------- |
+| Message                                            | Meaning                                                                 |
+| -------------------------------------------------- | ----------------------------------------------------------------------- |
 | `{"v": 1, "type": "watch-state", "watching": […]}` | The identities whose screen share the sender watches now, at most four. |
-| `{"v": 1, "type": "sync-request"}`                | Send me your `watch-state`.                    |
+| `{"v": 1, "type": "sync-request"}`                 | Send me your `watch-state`.                                             |
 
 - A viewer sends its whole `watch-state` whenever it changes, to every
   sharer it watches now or watched just before, so a lost or late message is
