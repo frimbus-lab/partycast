@@ -4,7 +4,13 @@ import { arbitrary, build } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
 import { rank } from '../chat/actions/permissions';
-import { assignableRoles, canManageChannels, canManageServer, invitableRoles } from './roles';
+import {
+  assignableRoles,
+  canManageChannels,
+  canManageServer,
+  canRemove,
+  invitableRoles,
+} from './roles';
 
 const as = (role: string) => ({ ...build('Member'), role }) as Member;
 
@@ -51,5 +57,21 @@ describe('admin permissions (chat.md §1)', () => {
     ]);
     expect(assignableRoles(owner, { ...owner })).toEqual([]);
     expect(assignableRoles(undefined, as('member'))).toEqual([]);
+  });
+
+  test.prop([arbitrary('Member'), arbitrary('Member')])(
+    'offers kicking and banning to moderators and above, on lower roles, and to owners on anyone else',
+    (actor, member) => {
+      const above = rank(member.role) < rank(actor.role) || actor.role === 'owner';
+      const allowed = rank(actor.role) >= rank('moderator') && above && actor.id !== member.id;
+      expect(canRemove(actor, member)).toBe(allowed);
+    },
+  );
+
+  it('lets an owner remove another owner, never themselves', () => {
+    const owner = { ...as('owner'), id: 1 };
+    expect(canRemove(owner, { ...as('owner'), id: 2 })).toBe(true);
+    expect(canRemove(owner, owner)).toBe(false);
+    expect(canRemove({ ...as('admin'), id: 3 }, owner)).toBe(false);
   });
 });

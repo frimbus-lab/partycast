@@ -32,15 +32,13 @@ export function canOpenSettings(me: Member | undefined): boolean {
 
 /**
  * Kick or ban `member`, or lift a ban on someone who had their role (chat.md §9):
- * moderators and above, on a role below their own, never themselves.
+ * moderators and above, on a role below their own; owners on anyone. Never themselves.
  */
 export function canRemove(me: Member | undefined, member: Pick<Member, 'id' | 'role'>): boolean {
-  return (
-    me !== undefined &&
-    me.id !== member.id &&
-    rank(me.role) >= MODERATOR &&
-    rank(member.role) < rank(me.role)
-  );
+  if (me === undefined || me.id === member.id || rank(me.role) < MODERATOR) {
+    return false;
+  }
+  return me.role === 'owner' || rank(member.role) < rank(me.role);
 }
 
 /** The roles `me` may invite as: `member`, and every role below their own, highest first. */

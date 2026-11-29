@@ -72,10 +72,33 @@ pub fn created(invitation: &Invitation, actor: Option<u64>) -> audit::Change<'st
 /// # Errors
 /// Fails on a database error.
 pub fn list_usable(connection: &Connection, now: i64) -> rusqlite::Result<Vec<Invitation>> {
+    let creator = crate::members::former_nickname("invitations.created_by");
     let mut statement = connection.prepare(&format!(
-        "SELECT {COLUMNS} FROM invitations WHERE {USABLE} ORDER BY id DESC"
+        "SELECT {COLUMNS}, {creator} FROM invitations WHERE {USABLE} ORDER BY id DESC"
     ))?;
-    statement.query_map([now], from_row)?.collect()
+    statement
+        .query_map([now], |row| {
+            let creator_nickname = row.get(7)?;
+            Ok(Invitation {
+                creator_nickname,
+                ..from_row(row)?
+            })
+        })?
+        .collect()
+}
+
+/// Revokes the usable invitations member `creator` made, as when they are
+/// removed (chat.md §9). Returns their ids.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn revoke_by(connection: &Connection, creator: u64, now: i64) -> rusqlite::Result<Vec<u64>> {
+    let mut statement = connection.prepare(&format!(
+        "UPDATE invitations SET revoked_at = ?1 WHERE created_by = ?2 AND {USABLE} RETURNING id"
+    ))?;
+    statement
+        .query_map(params![now, creator], |row| row.get(0))?
+        .collect()
 }
 
 /// Revokes an invitation. Returns whether it existed and was not yet revoked.
@@ -124,6 +147,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Invitation> {
         max_uses: row.get(3)?,
         expires_at: row.get(4)?,
         created_by: row.get(5)?,
+        creator_nickname: None,
         created_at: row.get(6)?,
     })
 }

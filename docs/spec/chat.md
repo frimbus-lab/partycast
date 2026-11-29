@@ -30,20 +30,22 @@ roles below it may.
 | Read the audit log                          | admin       |                                                    |
 | See the server version and updates          | admin       |                                                    |
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
-| Kick or ban a member, list and lift bans    | moderator   | The member's role must rank below one's own        |
+| Kick or ban a member, list and lift bans    | moderator   | A role below one's own; owners act on anyone else  |
 | Change the server's icon                    | admin       |                                                    |
-| Leave the server                            | member      | Not the last owner                                 |
+| Leave the server                            | member      | Not the last owner (`403 last_owner`)              |
 
 An additional owner can only be made from the host's command line
-(`partycast-server invite create --role owner`), and only the host removes
-one.
+(`partycast-server invite create --role owner`). An owner may kick or ban
+another owner, never themselves, so the last owner stays.
 
 Nicknames are unique on a server ([ADR 0021](../adr/0021-nicknames-are-unique-per-server.md)):
 joining or renaming with a nickname that matches another member's is a
 `409 nickname_taken`. Two nicknames match when they are equal after trimming,
 NFKC, Unicode full case folding and removing the combining marks of the
-blocks U+0300–U+036F, U+1AB0–U+1AFF, U+1DC0–U+1DFF and U+FE20–U+FE2F (after
-NFD, recomposing with NFC). Members who already share a nickname keep it.
+blocks U+0300–U+036F, U+1AB0–U+1AFF, U+1DC0–U+1DFF and U+FE20–U+FE2F, the
+zero-width joiner U+200D and the variation selectors U+FE00–U+FE0F (after
+NFD, recomposing with NFC), and collapsing runs of whitespace into one
+space. Members who already share a nickname keep it.
 
 ## 2. Endpoints
 
@@ -148,8 +150,13 @@ invitation, channel or message acted on. `detail` is the new role for
 ([`profiles.md`](profiles.md) §2), the nickname the member had for
 `memberKicked`, `memberBanned` and `memberLeft`, the banned nickname for
 `memberUnbanned`, whose `targetId` is the ban, and the field that changed
-(`icon`) for `serverUpdated`. A member who left is gone, so `memberLeft` has
-no `actorId`.
+(`icon`) for `serverUpdated`. `memberLeft`'s actor is the member who left.
+
+`actorId` is absent when the host acted from the command line. It stays
+when the actor is no longer a member, and the entry then adds
+`actorNickname`, the nickname they had when they were removed. Invitations
+likewise add `creatorNickname` and bans `bannedByNickname` for a creator or
+moderator who is gone.
 
 ## 5. Errors
 
@@ -158,6 +165,7 @@ no `actorId`.
 | 400    | `invalid_channel_name` | Channel names follow the nickname rules of joining §2                                                  |
 | 400    | `invalid_message`      | The content breaks the rules in §3                                                                     |
 | 403    | `forbidden`            | The member's role does not allow the action                                                            |
+| 403    | `last_owner`           | The last owner tries to leave (§9)                                                                     |
 | 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)                |
 | 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
 | 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
@@ -335,10 +343,15 @@ banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
 
 - The member is deleted with their keys and sessions, reactions, mentions,
   read states and pictures nothing else shows. Their messages stay, without
-  `authorId`. Member ids are never reused.
+  `authorId`. Member ids are never reused, and the server keeps each former
+  member's nickname so the audit log, invitations and bans can still name
+  them (§4).
+- Kicking or banning revokes the unexpired invitations the member made, each
+  recorded as the moderator's `invitationRevoked`. Leaving keeps them usable.
 - Everyone receives `memberRemoved`; the member's own connections then close
   with `4005` (kicked), `4006` (banned) or `4007` (left), and their voice
-  participant is disconnected, which everyone hears as `voiceLeft`.
+  participant is disconnected, which everyone hears as `voiceLeft`. A
+  connection that opens during the removal is refused or receives it.
 - Clients SHOULD drop the member's reactions from the messages they show,
   and show their messages as a former member's.
 - A ban records the member's id, nickname and role and bans every key they

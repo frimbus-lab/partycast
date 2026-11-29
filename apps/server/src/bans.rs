@@ -44,9 +44,19 @@ pub fn create(
 /// # Errors
 /// Fails on a database error.
 pub fn list(connection: &Connection) -> rusqlite::Result<Vec<Ban>> {
-    let mut statement =
-        connection.prepare(&format!("SELECT {COLUMNS} FROM bans ORDER BY id DESC"))?;
-    statement.query_map([], from_row)?.collect()
+    let banner = crate::members::former_nickname("bans.banned_by");
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS}, {banner} FROM bans ORDER BY id DESC"
+    ))?;
+    statement
+        .query_map([], |row| {
+            let banned_by_nickname = row.get(6)?;
+            Ok(Ban {
+                banned_by_nickname,
+                ..from_row(row)?
+            })
+        })?
+        .collect()
 }
 
 /// # Errors
@@ -87,8 +97,11 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Ban> {
         id: row.get(0)?,
         member_id: row.get(1)?,
         nickname: row.get(2)?,
-        role: Role::from_name(&role).unwrap_or(Role::Member),
+        // A role this server does not know is taken as the highest, so that
+        // only an owner may lift the ban.
+        role: Role::from_name(&role).unwrap_or(Role::Owner),
         banned_by: row.get(4)?,
+        banned_by_nickname: None,
         banned_at: row.get(5)?,
     })
 }

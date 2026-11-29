@@ -39,6 +39,7 @@ const codes: Record<ErrorCode, true> = {
   busy: true,
   nickname_taken: true,
   banned: true,
+  last_owner: true,
   not_found: true,
   internal: true,
 };

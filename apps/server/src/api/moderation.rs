@@ -19,7 +19,7 @@ use crate::openapi::{Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
 use crate::voice::state::Action;
-use crate::{audit, bans, members};
+use crate::{audit, bans, invitations, members};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -180,20 +180,31 @@ impl Removal {
         }
     }
 
-    /// Whether `actor_id`, of role `actor`, may remove `member` this way. A
-    /// member leaves only themselves, and the last owner cannot leave.
-    fn allowed(
+    /// Refuses unless `actor_id` may remove `member` this way. A member
+    /// leaves only themselves, and the last owner cannot leave; nobody kicks
+    /// or bans themselves.
+    fn check(
         self,
         connection: &Connection,
-        (actor_id, actor): (u64, Role),
+        actor_id: u64,
         member: &Member,
-    ) -> Result<bool, ApiError> {
-        if self != Self::Leave {
-            return Ok(permissions::can_remove(actor, member.role));
+    ) -> Result<(), ApiError> {
+        let actor = current_role(connection, actor_id)?;
+        let allowed = match self {
+            Self::Leave => actor_id == member.id,
+            Self::Kick | Self::Ban => {
+                actor_id != member.id && permissions::can_remove(actor, member.role)
+            }
+        };
+        if !allowed {
+            return Err(ApiError::forbidden());
         }
         let last_owner =
             member.role == Role::Owner && members::count_of(connection, Role::Owner)? <= 1;
-        Ok(actor_id == member.id && !last_owner)
+        if self == Self::Leave && last_owner {
+            return Err(ApiError::last_owner());
+        }
+        Ok(())
     }
 }
 
@@ -233,11 +244,8 @@ fn remove_member(
     now: i64,
 ) -> Result<Removed, ApiError> {
     let transaction = connection.transaction()?;
-    let actor = current_role(&transaction, actor_id)?;
     let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
-    if !removal.allowed(&transaction, (actor_id, actor), &member)? {
-        return Err(ApiError::forbidden());
-    }
+    removal.check(&transaction, actor_id, &member)?;
     let ban = match removal {
         Removal::Ban => {
             let keys = members::keys(&transaction, id)?;
@@ -245,7 +253,9 @@ fn remove_member(
         }
         Removal::Kick | Removal::Leave => None,
     };
-    // Recorded first: a member who leaves is the actor, and is then gone.
+    if removal != Removal::Leave {
+        revoke_invitations(&transaction, (actor_id, id), now)?;
+    }
     let change = audit::Change {
         actor: Some(actor_id),
         action: removal.action(),
@@ -253,16 +263,41 @@ fn remove_member(
         detail: Some(&member.nickname),
     };
     audit::record(&transaction, change, now)?;
-    let unused = delete_member(&transaction, &member)?;
+    let unused = delete_member(&transaction, &member, now)?;
     transaction.commit()?;
     hub.remove_member(id, removal.close_code());
     let voice = hub.voice(|voice| voice.remove(id, Instant::now()));
     Ok(Removed { ban, unused, voice })
 }
 
-/// Deletes `member`, with the pictures they uploaded that nothing shows and
-/// their own if nobody else shows it. Returns those pictures' digests.
-fn delete_member(connection: &Connection, member: &Member) -> Result<Vec<String>, ApiError> {
+/// Revokes the invitations a kicked or banned member made, which no longer
+/// vouch for anyone, and records each as the moderator's.
+fn revoke_invitations(
+    connection: &Connection,
+    (actor_id, id): (u64, u64),
+    now: i64,
+) -> Result<(), ApiError> {
+    for invitation in invitations::revoke_by(connection, id, now)? {
+        let change = audit::Change {
+            actor: Some(actor_id),
+            action: AuditAction::InvitationRevoked,
+            target: Some(invitation),
+            detail: None,
+        };
+        audit::record(connection, change, now)?;
+    }
+    Ok(())
+}
+
+/// Deletes `member`, remembering who they were, with the pictures they
+/// uploaded that nothing shows and their own if nobody else shows it. Returns
+/// those pictures' digests.
+fn delete_member(
+    connection: &Connection,
+    member: &Member,
+    now: i64,
+) -> Result<Vec<String>, ApiError> {
+    members::remember(connection, member, now)?;
     let mut unused = records::forget_unused_uploads(connection, member.id)?;
     members::delete(connection, member.id)?;
     if let Some(avatar) = &member.avatar

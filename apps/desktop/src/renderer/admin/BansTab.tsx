@@ -89,13 +89,15 @@ function BanRow({ server, ban, settled }: BanRowProps) {
   );
 }
 
-/** When, and by whom while they are still a member. */
+/** When, and by whom: a current member, or the nickname kept for a former one. */
 function BanDetail({ server, ban }: Omit<BanRowProps, 'settled'>) {
   const { t } = useI18n();
   const date = useDateTime()(ban.bannedAt);
   const by = ban.bannedBy === undefined ? undefined : server.state.members.get(ban.bannedBy);
-  const text = by
-    ? t('admin.bans.bannedBy', { name: by.nickname, date })
-    : t('admin.bans.bannedOn', { date });
+  const name = by?.nickname ?? ban.bannedByNickname;
+  const text =
+    name === undefined
+      ? t('admin.bans.bannedOn', { date })
+      : t('admin.bans.bannedBy', { name, date });
   return <span className="admin-list__meta">{text}</span>;
 }

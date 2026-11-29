@@ -45,6 +45,7 @@ export const isInvitation = (value: unknown): value is Invitation =>
   isOptionalCount(value.maxUses) &&
   isOptionalTime(value.expiresAt) &&
   isOptionalId(value.createdBy) &&
+  isOptionalText(value.creatorNickname) &&
   isTime(value.createdAt);
 
 export const isAuditEntry = (value: unknown): value is AuditEntry =>
@@ -52,6 +53,7 @@ export const isAuditEntry = (value: unknown): value is AuditEntry =>
   isId(value.id) &&
   isTime(value.at) &&
   isOptionalId(value.actorId) &&
+  isOptionalText(value.actorNickname) &&
   typeof value.action === 'string' &&
   isOptionalId(value.targetId) &&
   isOptionalText(value.detail);
@@ -193,6 +195,7 @@ export const isBan = (value: unknown): value is Ban =>
   typeof value.nickname === 'string' &&
   typeof value.role === 'string' &&
   isOptionalId(value.bannedBy) &&
+  isOptionalText(value.bannedByNickname) &&
   isTime(value.bannedAt);
 
 /** Removes a member; they may come back with a new invitation (chat.md §9). */

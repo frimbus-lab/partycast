@@ -58,6 +58,10 @@ pub struct Invitation {
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub created_by: Option<u64>,
+    /// The nickname `createdBy` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub creator_nickname: Option<String>,
     #[ts(type = "number")]
     pub created_at: u64,
 }
@@ -86,12 +90,15 @@ pub struct AuditEntry {
     /// Unix seconds.
     #[ts(type = "number")]
     pub at: u64,
-    /// Absent when the host acted from the command line, or the actor has
-    /// since left.
+    /// Absent when the host acted from the command line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub actor_id: Option<u64>,
+    /// The nickname `actorId` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub actor_nickname: Option<String>,
     pub action: AuditAction,
     /// The member, invitation, channel, message or ban acted on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -137,11 +144,15 @@ pub struct Ban {
     pub nickname: String,
     /// The role they had, which decides who may lift the ban.
     pub role: Role,
-    /// Absent once the member who banned them has left.
+    /// Who banned them, a current or former member.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub banned_by: Option<u64>,
+    /// The nickname `bannedBy` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub banned_by_nickname: Option<String>,
     /// Unix seconds.
     #[ts(type = "number")]
     pub banned_at: u64,

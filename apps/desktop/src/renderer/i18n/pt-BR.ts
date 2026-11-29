@@ -326,6 +326,8 @@ export const ptBR: Dictionary = {
     left: 'Você saiu deste servidor.',
     nickname_taken: 'Alguém neste servidor já usa esse apelido. Escolha outro.',
     banned: 'Você foi banido deste servidor.',
+    last_owner:
+      'Você é o último dono, então não pode sair. Quem hospeda pode tornar outro membro dono pelo terminal do host antes.',
     forbidden: 'Seu cargo neste servidor não permite isso.',
     feature_disabled: 'Este servidor não oferece isso. Peça a quem hospeda para ativar.',
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',

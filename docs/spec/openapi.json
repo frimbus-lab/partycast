@@ -1229,7 +1229,7 @@
           "profile"
         ],
         "summary": "Leaves the server.",
-        "description": "The member is deleted as if kicked: their sessions end, their realtime\nconnections close with `4007` and they leave voice; their messages stay,\nwithout an author. Joining again needs a new invitation. The last owner\ncannot leave (`forbidden`).",
+        "description": "The member is deleted as if kicked: their sessions end, their realtime\nconnections close with `4007` and they leave voice; their messages stay,\nwithout an author; their invitations stay usable. Joining again needs a new\ninvitation. The last owner cannot leave (`last_owner`).",
         "operationId": "leaveServer",
         "responses": {
           "204": {
@@ -1239,7 +1239,14 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "The member is the server's last owner (`last_owner`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -2101,8 +2108,15 @@
               "null"
             ],
             "format": "int64",
-            "description": "Absent when the host acted from the command line, or the actor has\nsince left.",
+            "description": "Absent when the host acted from the command line.",
             "minimum": 1
+          },
+          "actorNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `actorId` had, when they are no longer a member."
           },
           "at": {
             "type": "integer",
@@ -2156,8 +2170,15 @@
               "null"
             ],
             "format": "int64",
-            "description": "Absent once the member who banned them has left.",
+            "description": "Who banned them, a current or former member.",
             "minimum": 1
+          },
+          "bannedByNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `bannedBy` had, when they are no longer a member."
           },
           "id": {
             "type": "integer",
@@ -2429,6 +2450,7 @@
               "busy",
               "nickname_taken",
               "banned",
+              "last_owner",
               "not_found",
               "internal"
             ]
@@ -2462,6 +2484,13 @@
             "format": "int64",
             "description": "Absent when the host created it from the command line.",
             "minimum": 1
+          },
+          "creatorNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `createdBy` had, when they are no longer a member."
           },
           "expiresAt": {
             "type": [

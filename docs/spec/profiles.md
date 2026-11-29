@@ -63,7 +63,9 @@ avatars are `404`; blobs of other kinds are never served as pictures.
   `not_found`.
 
 `DELETE /me` leaves the server: the member is deleted as [`chat.md`](chat.md)
-§9 describes, and answers `204`. The last owner cannot leave (`forbidden`).
+§9 describes, and answers `204`. The last owner cannot leave
+(`403 last_owner`). The invitations a member made stay usable after they
+leave.
 
 `DELETE /me/avatar` removes the picture. Both return the member as stored.
 When something changed, every connected member, the changed one included,

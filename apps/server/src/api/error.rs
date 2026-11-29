@@ -83,6 +83,15 @@ impl ApiError {
         )
     }
 
+    /// The last owner may not leave (ADR 0022).
+    pub fn last_owner() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::LastOwner,
+            "the last owner cannot leave; make another owner from the host's command line first",
+        )
+    }
+
     /// The key is banned (ADR 0022).
     pub fn banned() -> Self {
         Self::new(

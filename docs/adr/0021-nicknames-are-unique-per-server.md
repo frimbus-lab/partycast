@@ -18,12 +18,16 @@ nickname.
   is computed in this order: trim surrounding white space; normalize to
   NFKC; apply Unicode full case folding; decompose (NFD) and drop the
   combining marks in the generic diacritic blocks (U+0300–U+036F,
-  U+1AB0–U+1AFF, U+1DC0–U+1DFF and U+FE20–U+FE2F); recompose (NFC) and trim
-  again. So "José", "JOSE", " jose " and "ｊｏｓｅ" match, and "Straße"
-  matches "STRASSE".
+  U+1AB0–U+1AFF, U+1DC0–U+1DFF and U+FE20–U+FE2F), the zero-width joiner
+  U+200D and the variation selectors U+FE00–U+FE0F; recompose (NFC), trim
+  again and collapse runs of white space into one space. So "José",
+  "JOSE", " jose " and "ｊｏｓｅ" match, "Straße" matches "STRASSE", and
+  neither extra spaces between words nor an invisible joiner or selector
+  make a new name.
 - Marks of other scripts, such as Devanagari vowel signs, spell different
-  names, so they are kept; so are variation selectors and the enclosing
-  marks of emoji keycaps. Letters that are not a base letter with a mark,
+  names, so they are kept; so is the enclosing mark of emoji keycaps
+  (U+20E3). Dropping joiners and selectors can make two different emoji
+  sequences match, which is the safer mistake for a name. Letters that are not a base letter with a mark,
   such as "ø" or "ł", stay distinct from "o" and "l". Look-alike letters of
   different scripts (confusables) are not matched.
 - The server computes keys with ICU4X, the Unicode Consortium's own Rust

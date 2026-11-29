@@ -20,9 +20,13 @@ nickname: string,
  */
 role: Role, 
 /**
- * Absent once the member who banned them has left.
+ * Who banned them, a current or former member.
  */
 bannedBy?: number, 
+/**
+ * The nickname `bannedBy` had, when they are no longer a member.
+ */
+bannedByNickname?: string, 
 /**
  * Unix seconds.
  */

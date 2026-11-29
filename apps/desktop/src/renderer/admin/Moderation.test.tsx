@@ -127,6 +127,14 @@ describe('the bans tab', () => {
     expect(api.requests.filter((r) => r.path === '/bans' && r.method === 'GET')).toHaveLength(2);
   });
 
+  it('names who banned, by the nickname kept once they are gone', async () => {
+    const byFormer = { ...ban(3), bannedBy: 30, bannedByNickname: 'Old Mod' };
+    await asModerator([byFormer]);
+    const dialog = openBans();
+    await settle();
+    expect(within(dialog).getByText(/^Banned by Old Mod/)).toBeDefined();
+  });
+
   it('says when nobody is banned', async () => {
     await asModerator();
     const dialog = openBans();

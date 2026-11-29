@@ -6,7 +6,7 @@
 
 import type { AuditEntry } from '@partycast/protocol';
 
-import { authorName } from '../chat/names';
+import { authorName, formerName } from '../chat/names';
 import type { Translate } from '../i18n/types';
 import type { ServerState } from '../store/server-state';
 import { adminRoleLabel } from './roles';
@@ -54,7 +54,10 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
 
 export function describeEntry(t: Translate, state: ServerState, entry: AuditEntry): string {
   const name = (id: number | undefined) => authorName(t, state, id);
-  const actor = entry.actorId === undefined ? t('admin.someone') : name(entry.actorId);
+  const actor =
+    entry.actorId === undefined
+      ? t('admin.someone')
+      : formerName(t, state, entry.actorId, entry.actorNickname);
   const parts = { t, actor, detail: entry.detail ?? '', name, targetId: entry.targetId };
   const sentence = Object.hasOwn(SENTENCES, entry.action) ? SENTENCES[entry.action] : undefined;
   return sentence ? sentence(parts) : t('admin.audit.action.unknown', { actor });

@@ -10,14 +10,14 @@ use utoipa_axum::routes;
 
 use super::avatars::{discard, is_avatar};
 use super::moderation::{Removal, remove};
-use super::{ApiError, ApiJson, Authenticated};
+use super::{ApiError, ApiJson, Authenticated, ErrorBody};
 use crate::archive::layout::is_sha256_hex;
 use crate::audit;
 use crate::blobs::records;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
-use crate::openapi::{BadRequest, Forbidden, NicknameTaken, NotFound, RateLimited};
+use crate::openapi::{BadRequest, NicknameTaken, NotFound, RateLimited};
 use crate::realtime::Hub;
 use crate::text::normalize_name;
 use crate::{members, nicknames};
@@ -43,15 +43,16 @@ async fn me(session: Authenticated) -> Json<Member> {
 ///
 /// The member is deleted as if kicked: their sessions end, their realtime
 /// connections close with `4007` and they leave voice; their messages stay,
-/// without an author. Joining again needs a new invitation. The last owner
-/// cannot leave (`forbidden`).
+/// without an author; their invitations stay usable. Joining again needs a new
+/// invitation. The last owner cannot leave (`last_owner`).
 #[utoipa::path(
     delete, path = "/me",
     operation_id = "leaveServer", tag = "profile",
     security(("session" = [])),
     responses(
         (status = 204, description = "The member left"),
-        (status = 403, response = Forbidden),
+        (status = 403, body = ErrorBody, description = "The member is the server's last owner \
+            (`last_owner`)"),
         (status = 429, response = RateLimited),
     ),
 )]

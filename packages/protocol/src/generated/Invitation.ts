@@ -13,4 +13,8 @@ expiresAt?: number,
 /**
  * Absent when the host created it from the command line.
  */
-createdBy?: number, createdAt: number, };
+createdBy?: number, 
+/**
+ * The nickname `createdBy` had, when they are no longer a member.
+ */
+creatorNickname?: string, createdAt: number, };

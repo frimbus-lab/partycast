@@ -73,10 +73,12 @@ pub const fn can_change_role(actor: Role, current: Role, new: Role) -> bool {
 }
 
 /// Whether `actor` may kick or ban a member of role `target`, or lift a ban
-/// on one: moderators and above, on a member ranked below them. Nobody acts
-/// on their own rank, so an owner never removes another owner.
+/// on one: moderators and above, on a member ranked below them, and owners on
+/// anyone, other owners included, so a lost device's owner can be removed.
+/// Nobody removes themselves this way; they leave.
 pub const fn can_remove(actor: Role, target: Role) -> bool {
-    allows(actor, Permission::RemoveMembers) && rank(actor) > rank(target)
+    allows(actor, Permission::RemoveMembers)
+        && (rank(actor) > rank(target) || matches!(actor, Role::Owner))
 }
 
 #[cfg(test)]
@@ -110,7 +112,8 @@ mod tests {
         assert!(can_remove(Role::Admin, Role::Moderator));
         assert!(!can_remove(Role::Admin, Role::Admin));
         assert!(can_remove(Role::Owner, Role::Admin));
-        assert!(!can_remove(Role::Owner, Role::Owner));
+        assert!(can_remove(Role::Owner, Role::Owner));
+        assert!(!can_remove(Role::Admin, Role::Owner));
         assert!(!can_remove(Role::Member, Role::Member));
         assert!(!can_remove(Role::Unknown, Role::Member));
     }

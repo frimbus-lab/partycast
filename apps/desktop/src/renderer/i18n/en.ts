@@ -322,6 +322,8 @@ export const en = {
     left: 'You left this server.',
     nickname_taken: 'Someone on this server already uses that nickname. Pick another one.',
     banned: 'You are banned from this server.',
+    last_owner:
+      'You are the last owner, so you cannot leave. The host can make another member an owner from the command line first.',
     forbidden: 'Your role on this server does not allow that.',
     feature_disabled: 'This server does not offer that. Ask its host to turn it on.',
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',
