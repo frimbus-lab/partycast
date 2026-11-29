@@ -37,7 +37,8 @@ describe('the switch', () => {
     );
     const toggle = screen.getByRole('switch', { name: 'Keep running' });
     expect(toggle.className).toBe('switch extra');
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.getAttribute('aria-checked')).toBeNull();
+    expect((toggle as HTMLInputElement).checked).toBe(false);
     fireEvent.click(toggle);
     expect(change).toHaveBeenCalled();
   });
@@ -52,7 +53,7 @@ describe('the select', () => {
       </Select>,
     );
     const select = screen.getByRole('combobox', { name: 'Language' });
-    expect(select.className).toBe('select');
+    expect(select.className).toBe('select select--themed');
   });
 });
 

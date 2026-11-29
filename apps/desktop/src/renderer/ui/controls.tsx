@@ -3,7 +3,8 @@
 // primitives.css draws it.
 //
 // - Switch: an on/off setting that applies at once (a checkbox with the switch role).
-// - Select: one choice of several; its list opens in the theme too (base-select).
+// - Select: one choice of several; its list opens in the theme too (base-select), and its
+//   choice stays on one line.
 // - Slider: a value on a range, its filled part in the accent.
 
 import type { CSSProperties, InputHTMLAttributes, SelectHTMLAttributes } from 'react';
@@ -15,15 +16,17 @@ export function Switch({ className, ...props }: InputProps) {
     <input
       {...props}
       type="checkbox"
+      // The native checked state is what the switch role reports, controlled or not.
+      // biome-ignore lint/a11y/useAriaPropsForRole: a checkbox input carries its own state
       role="switch"
-      aria-checked={props.checked ?? false}
       className={['switch', className].filter(Boolean).join(' ')}
     />
   );
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={['select', className].filter(Boolean).join(' ')} />;
+  const classes = ['select', 'select--themed', className].filter(Boolean).join(' ');
+  return <select {...props} className={classes} />;
 }
 
 /** How far along its range `value` is, in percent, for the filled part of the track. */

@@ -1,10 +1,11 @@
 // A styled tooltip for a control (WAI-ARIA tooltip pattern), in place of the native
 // `title`, which is slow, unthemed and never shows on keyboard focus. It shows when the
 // pointer rests on the control (after a short delay, none when moving from another
-// tooltip) or when the control takes keyboard focus, and hides when the pointer leaves,
-// focus moves, the control is pressed, or on Escape. It names nothing new: an icon-only
-// control keeps its own accessible name, and the tooltip describes the control only when
-// it says something else.
+// tooltip) or when the control takes keyboard focus. It stays while the pointer is on
+// it (WCAG 1.4.13), and hides when the pointer leaves both, focus moves, the control is
+// pressed, or on Escape, which then does nothing else. It names nothing new: an
+// icon-only control keeps its own accessible name, and when the tooltip says something
+// more, its text describes the control from the start.
 
 import {
   cloneElement,
@@ -26,10 +27,14 @@ export type { Side };
 export const TOOLTIP_DELAY = 400;
 /** A tooltip that shows this soon after another hid skips the delay. */
 const SKIP_DELAY = 300;
+/** How long the pointer may take to cross from the control to the tooltip. */
+export const LEAVE_GRACE = 150;
 let lastHidden = Number.NEGATIVE_INFINITY;
 
 interface TriggerProps {
+  readonly 'aria-label'?: string;
   readonly 'aria-describedby'?: string;
+  readonly children?: unknown;
 }
 
 export interface TooltipProps {
@@ -44,9 +49,8 @@ export interface TooltipProps {
 export function Tooltip({ content, side = 'top', children }: TooltipProps) {
   const id = useId();
   const anchor = useRef<HTMLSpanElement>(null);
-  const { shown, show, hide } = useShown();
-  const describes = shown && !namedBy(anchor, content);
-  const trigger = describes ? cloneElement(children, { 'aria-describedby': id }) : children;
+  const { shown, show, hide, hideSoon } = useShown();
+  const describes = !namedBy(children.props, content);
   return (
     // The wrapper only hears its control's own events; the control is what is used.
     // biome-ignore lint/a11y/noStaticElementInteractions: it takes no input of its own
@@ -54,21 +58,31 @@ export function Tooltip({ content, side = 'top', children }: TooltipProps) {
       ref={anchor}
       className="tooltip-anchor"
       onMouseEnter={() => show(Date.now() - lastHidden < SKIP_DELAY ? 0 : TOOLTIP_DELAY)}
-      onMouseLeave={hide}
+      onMouseLeave={hideSoon}
       onFocus={(event) => focusVisible(event.target) && show(0)}
       onBlur={hide}
       onPointerDown={hide}
     >
-      {trigger}
-      {shown ? <Bubble tooltip={{ id, content, side }} anchor={anchor} hide={hide} /> : null}
+      {describes ? describedBy(children, id) : children}
+      {describes ? (
+        <span id={id} hidden>
+          {content}
+        </span>
+      ) : null}
+      {shown ? <Bubble tooltip={{ content, side }} anchor={anchor} hide={hide} /> : null}
     </span>
   );
 }
 
+/** The control, described by the tooltip's text as well as by whatever it had. */
+function describedBy(control: ReactElement<TriggerProps>, id: string): ReactElement {
+  const own = control.props['aria-describedby'];
+  return cloneElement(control, { 'aria-describedby': own ? `${own} ${id}` : id });
+}
+
 /** Whether the control is already named by what the tooltip says. */
-function namedBy(anchor: RefObject<HTMLElement | null>, content: string): boolean {
-  const control = anchor.current?.firstElementChild;
-  const name = control?.getAttribute('aria-label') ?? control?.textContent ?? '';
+function namedBy(props: TriggerProps, content: string): boolean {
+  const name = props['aria-label'] ?? (typeof props.children === 'string' ? props.children : '');
   return name.trim() === content.trim();
 }
 
@@ -81,17 +95,17 @@ function focusVisible(element: Element): boolean {
   }
 }
 
-/** Whether the tooltip shows, with a delay to show it after, and hiding it at once. */
+/** Whether the tooltip shows; showing it after a delay, hiding it at once or after a grace. */
 function useShown() {
   const [shown, setShown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const show = (delay: number) => {
+  const later = (delay: number, next: () => void) => {
     clearTimeout(timer.current);
     if (delay === 0) {
-      setShown(true);
+      next();
     } else {
-      timer.current = setTimeout(() => setShown(true), delay);
+      timer.current = setTimeout(next, delay);
     }
   };
   const hide = () => {
@@ -103,11 +117,16 @@ function useShown() {
       return false;
     });
   };
-  return { shown, show, hide };
+  return {
+    shown,
+    hide,
+    show: (delay: number) => later(shown ? 0 : delay, () => setShown(true)),
+    hideSoon: () => later(LEAVE_GRACE, hide),
+  };
 }
 
 interface BubbleProps {
-  readonly tooltip: { readonly id: string; readonly content: string; readonly side: Side };
+  readonly tooltip: { readonly content: string; readonly side: Side };
   readonly anchor: RefObject<HTMLElement | null>;
   hide(): void;
 }
@@ -124,16 +143,11 @@ function Bubble({ tooltip, anchor, hide }: BubbleProps) {
       setPlace(placeTooltip({ control, tooltip: own, viewport }, tooltip.side));
     }
   }, [anchor, tooltip.side]);
-  useEffect(() => {
-    const keyDown = (event: KeyboardEvent) => event.key === 'Escape' && hide();
-    document.addEventListener('keydown', keyDown);
-    return () => document.removeEventListener('keydown', keyDown);
-  }, [hide]);
+  useEscapeFirst(hide);
   const style = place ? { top: place.top, left: place.left } : { visibility: 'hidden' as const };
   return createPortal(
     <div
       ref={ref}
-      id={tooltip.id}
       role="tooltip"
       className={`tooltip tooltip--${place?.side ?? tooltip.side}`}
       style={style}
@@ -142,4 +156,24 @@ function Bubble({ tooltip, anchor, hide }: BubbleProps) {
     </div>,
     document.body,
   );
+}
+
+/**
+ * Escape while the tooltip shows hides it and nothing else: heard on the window before
+ * anything below it (a dialog, a channel) sees the key.
+ */
+function useEscapeFirst(hide: () => void) {
+  const latest = useRef(hide);
+  latest.current = hide;
+  useEffect(() => {
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        latest.current();
+      }
+    };
+    window.addEventListener('keydown', keyDown, true);
+    return () => window.removeEventListener('keydown', keyDown, true);
+  }, []);
 }

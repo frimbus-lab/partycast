@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TOOLTIP_DELAY, Tooltip } from './Tooltip';
+import { LEAVE_GRACE, TOOLTIP_DELAY, Tooltip } from './Tooltip';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -37,16 +37,54 @@ describe('the tooltip', () => {
     // Its text is the button's name already, so it does not describe it twice.
     expect(button.getAttribute('aria-describedby')).toBeNull();
     fireEvent.mouseLeave(button);
+    await wait(LEAVE_GRACE);
     expect(screen.queryByRole('tooltip')).toBeNull();
     vi.setSystemTime(Date.now() + 1000);
   });
 
-  it('shows at once on keyboard focus, describes its control, and hides on Escape', () => {
-    const button = renderButton('Members', 'Show members (Ctrl+Shift+M)');
+  it('describes its control from the start when it says more than its name', () => {
+    const button = renderButton('Members', 'Show members (Ctrl+U)');
+    const described = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(described?.textContent).toBe('Show members (Ctrl+U)');
+  });
+
+  it('keeps what else describes its control', () => {
+    render(
+      <Tooltip content="Leave (Ctrl+L)">
+        <button type="button" aria-describedby="hint">
+          Leave
+        </button>
+      </Tooltip>,
+    );
+    const ids = screen.getByRole('button').getAttribute('aria-describedby')?.split(' ');
+    expect(ids?.[0]).toBe('hint');
+    expect(ids).toHaveLength(2);
+  });
+
+  it('shows at once on keyboard focus, and Escape hides it and does nothing else', () => {
+    const button = renderButton('Members', 'Show members');
     act(() => button.focus());
-    const tooltip = screen.getByRole('tooltip');
-    expect(button.getAttribute('aria-describedby')).toBe(tooltip.id);
+    expect(screen.getByRole('tooltip')).toBeDefined();
+    const below = vi.fn();
+    document.addEventListener('keydown', below);
     fireEvent.keyDown(document, { key: 'Escape' });
+    document.removeEventListener('keydown', below);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(below).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 1000);
+  });
+
+  it('stays while the pointer crosses to it, and hides once the pointer is gone', async () => {
+    const button = renderButton('Settings');
+    fireEvent.mouseEnter(button);
+    await wait(TOOLTIP_DELAY);
+    fireEvent.mouseLeave(button);
+    await wait(LEAVE_GRACE / 2);
+    fireEvent.mouseEnter(screen.getByRole('tooltip'));
+    await wait(LEAVE_GRACE);
+    expect(screen.getByRole('tooltip')).toBeDefined();
+    fireEvent.mouseLeave(screen.getByRole('tooltip'));
+    await wait(LEAVE_GRACE);
     expect(screen.queryByRole('tooltip')).toBeNull();
     vi.setSystemTime(Date.now() + 1000);
   });
@@ -68,6 +106,7 @@ describe('the tooltip', () => {
     fireEvent.mouseEnter(button);
     await wait(TOOLTIP_DELAY);
     fireEvent.mouseLeave(button);
+    await wait(LEAVE_GRACE);
     fireEvent.mouseEnter(button);
     expect(screen.getByRole('tooltip')).toBeDefined();
   });
@@ -77,7 +116,7 @@ describe('the tooltip', () => {
     const button = renderButton('Quick');
     fireEvent.mouseEnter(button);
     fireEvent.mouseLeave(button);
-    await wait(TOOLTIP_DELAY);
+    await wait(TOOLTIP_DELAY + LEAVE_GRACE);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

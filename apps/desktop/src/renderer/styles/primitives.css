@@ -23,7 +23,6 @@
   font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.4;
-  pointer-events: none;
   transition:
     opacity var(--duration-fast) var(--ease-out),
     translate var(--duration-fast) var(--ease-out);
@@ -105,31 +104,36 @@
   opacity: 0.55;
 }
 
-/* Select (ui/controls.tsx): the native select, its list drawn in the theme too. */
+/*
+ * Select (ui/controls.tsx): the native select, its list drawn in the theme too. Only
+ * the Select component's own class opts in; its choice stays on one line, clipped.
+ */
 
-.select {
+.select--themed {
   appearance: base-select;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color var(--duration) var(--ease-out);
 }
 
-.select:hover:not(:disabled) {
+.select--themed:hover:not(:disabled) {
   border-color: var(--color-ink-muted);
 }
 
-.select::picker-icon {
+.select--themed::picker-icon {
   color: var(--color-ink-muted);
   transition: rotate var(--duration) var(--ease-out);
 }
 
-.select:open::picker-icon {
+.select--themed:open::picker-icon {
   rotate: 180deg;
 }
 
-.select::picker(select) {
+.select--themed::picker(select) {
   appearance: base-select;
   margin-block: var(--space-1);
   padding: var(--space-1);
@@ -145,11 +149,11 @@
     overlay var(--duration-fast) allow-discrete;
 }
 
-.select:not(:open)::picker(select) {
+.select--themed:not(:open)::picker(select) {
   opacity: 0;
 }
 
-.select option {
+.select--themed option {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -159,16 +163,16 @@
   font-size: var(--text-sm);
 }
 
-.select option:hover,
-.select option:focus-visible {
+.select--themed option:hover,
+.select--themed option:focus-visible {
   background: var(--color-accent-soft);
 }
 
-.select option:checked {
+.select--themed option:checked {
   font-weight: 700;
 }
 
-.select option::checkmark {
+.select--themed option::checkmark {
   color: var(--color-indicator);
 }
 
