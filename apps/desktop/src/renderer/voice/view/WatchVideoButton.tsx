@@ -6,30 +6,34 @@ import type { ReactNode } from 'react';
 
 import { useI18n } from '../../i18n/context';
 import { CameraIcon } from '../../ui/voice-icons';
-import { MAX_WATCHED, type VideoKind } from '../videos';
+import { MAX_WATCHED, parseVideoKey } from '../videos';
+import { useWatchToggle } from './useWatch';
 
 export interface WatchVideoProps {
-  readonly video: { readonly label: string; readonly kind: VideoKind };
-  readonly watch: { readonly watched: boolean; readonly full: boolean; toggle(): void };
+  /** The server the video is on. */
+  readonly origin: string;
+  readonly video: { readonly key: string; readonly label: string };
   /** What the button shows; the LIVE badge or the camera when absent. */
   readonly children?: ReactNode;
 }
 
-export function WatchVideoButton({ video, watch, children }: WatchVideoProps) {
+export function WatchVideoButton({ origin, video, children }: WatchVideoProps) {
   const { t } = useI18n();
+  const watch = useWatchToggle(origin, video.key);
+  const { kind } = parseVideoKey(video.key);
   const label = t(watch.watched ? 'voice.watch.stop' : 'voice.watch.watch', { video: video.label });
   const title = watch.full ? t('voice.watch.full', { count: MAX_WATCHED }) : label;
   return (
     <button
       type="button"
-      className={`watch-video watch-video--${video.kind}${children ? ' watch-video--named' : ''}`}
+      className={`watch-video watch-video--${kind}${children ? ' watch-video--named' : ''}`}
       aria-pressed={watch.watched}
       aria-disabled={watch.full || undefined}
       aria-label={label}
       title={title}
       onClick={watch.toggle}
     >
-      {children ?? (video.kind === 'screen' ? t('voice.view.live') : <CameraIcon />)}
+      {children ?? (kind === 'screen' ? t('voice.view.live') : <CameraIcon />)}
     </button>
   );
 }

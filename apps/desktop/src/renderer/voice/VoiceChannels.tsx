@@ -23,7 +23,6 @@ import { useVoiceView } from './hooks';
 import { VolumeDialog } from './VolumeDialog';
 import { VIDEO_KINDS, type VideoKind, videoKey } from './videos';
 import { videoLabel } from './view/labels';
-import { useWatchToggle } from './view/useWatch';
 import { WatchVideoButton } from './view/WatchVideoButton';
 import type { VoiceView } from './voice-session';
 
@@ -218,13 +217,12 @@ function LiveMarks(props: {
     <>
       {marks.map((kind) =>
         member.watchable.includes(kind) ? (
-          <MemberWatch
+          <WatchVideoButton
             key={kind}
             origin={props.origin}
             video={{
               key: videoKey(kind, person.memberId),
               label: videoLabel(t, kind, member.name),
-              kind,
             }}
           />
         ) : (
@@ -233,14 +231,6 @@ function LiveMarks(props: {
       )}
     </>
   );
-}
-
-function MemberWatch(props: {
-  origin: string;
-  video: { key: string; label: string; kind: VideoKind };
-}) {
-  const watch = useWatchToggle(props.origin, props.video.key);
-  return <WatchVideoButton video={props.video} watch={watch} />;
 }
 
 /** LIVE or a camera that cannot be watched from here: in another channel, or the member's own. */

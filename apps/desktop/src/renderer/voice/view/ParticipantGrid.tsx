@@ -16,7 +16,6 @@ import { useVoiceView } from '../hooks';
 import { videoKey } from '../videos';
 import type { VoiceView } from '../voice-view';
 import { memberName, videoLabel } from './labels';
-import { useWatchToggle } from './useWatch';
 import type { ViewServer } from './VoiceView';
 import { WatchVideoButton } from './WatchVideoButton';
 
@@ -103,12 +102,13 @@ const cameraKey = (person: VoiceState) => videoKey('camera', person.memberId);
 /** The LIVE badge on a card: watches the screen share. */
 function CardLive(props: { server: ViewServer; memberId: number; name: string }) {
   const { t } = useI18n();
-  const key = videoKey('screen', props.memberId);
-  const watch = useWatchToggle(props.server.origin, key);
-  const video = { label: videoLabel(t, 'screen', props.name), kind: 'screen' as const };
+  const video = {
+    key: videoKey('screen', props.memberId),
+    label: videoLabel(t, 'screen', props.name),
+  };
   return (
     <span className="voice-card__live">
-      <WatchVideoButton video={video} watch={watch} />
+      <WatchVideoButton origin={props.server.origin} video={video} />
     </span>
   );
 }

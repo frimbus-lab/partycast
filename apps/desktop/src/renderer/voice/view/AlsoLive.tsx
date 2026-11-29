@@ -5,7 +5,6 @@ import { useI18n } from '../../i18n/context';
 import { useVoiceView } from '../hooks';
 import { parseVideoKey } from '../videos';
 import { labelOfKey } from './labels';
-import { useWatchToggle } from './useWatch';
 import type { ViewServer } from './VoiceView';
 import { WatchVideoButton } from './WatchVideoButton';
 
@@ -32,10 +31,9 @@ export function AlsoLive({ server }: { server: ViewServer }) {
 
 function AlsoLiveVideo({ server, videoKey }: { server: ViewServer; videoKey: string }) {
   const { t } = useI18n();
-  const watch = useWatchToggle(server.origin, videoKey);
   const label = labelOfKey(t, server.state, videoKey);
   return (
-    <WatchVideoButton video={{ label, kind: parseVideoKey(videoKey).kind }} watch={watch}>
+    <WatchVideoButton origin={server.origin} video={{ key: videoKey, label }}>
       {label}
     </WatchVideoButton>
   );
