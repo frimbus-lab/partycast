@@ -15,10 +15,11 @@ at: number,
  */
 actorId?: number, action: AuditAction, 
 /**
- * The member, invitation, channel or message acted on.
+ * The member, invitation, channel, message or ban acted on.
  */
 targetId?: number, 
 /**
- * The new role, a channel's name, or a deleted message's author id.
+ * The new role, a channel's name, a deleted message's author id, or the
+ * nickname of a member removed or a ban lifted.
  */
 detail?: string, };

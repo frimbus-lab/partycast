@@ -7,12 +7,14 @@ export type { AccessMode } from './generated/AccessMode';
 export type { ApiError } from './generated/ApiError';
 export type { AuditAction } from './generated/AuditAction';
 export type { AuditEntry } from './generated/AuditEntry';
+export type { Ban } from './generated/Ban';
 export type { Challenge } from './generated/Challenge';
 export type { ChallengeRequest } from './generated/ChallengeRequest';
 export type { Channel } from './generated/Channel';
 export type { ChannelKind } from './generated/ChannelKind';
 export type { ClientFrame } from './generated/ClientFrame';
 export type { ClientStatus } from './generated/ClientStatus';
+export type { CreateBan } from './generated/CreateBan';
 export type { CreateChannel } from './generated/CreateChannel';
 export type { CreatedInvitation } from './generated/CreatedInvitation';
 export type { CreateInvitation } from './generated/CreateInvitation';
@@ -39,6 +41,7 @@ export type { Role } from './generated/Role';
 export type { SendMessage } from './generated/SendMessage';
 export type { ServerFrame } from './generated/ServerFrame';
 export type { ServerInfo } from './generated/ServerInfo';
+export type { ServerProfile } from './generated/ServerProfile';
 export type { ServerVersion } from './generated/ServerVersion';
 export type { Session } from './generated/Session';
 export type { SessionRequest } from './generated/SessionRequest';
@@ -46,6 +49,7 @@ export type { TimeStyle } from './generated/TimeStyle';
 export type { UpdateChannel } from './generated/UpdateChannel';
 export type { UpdateMember } from './generated/UpdateMember';
 export type { UpdateProfile } from './generated/UpdateProfile';
+export type { UpdateServerProfile } from './generated/UpdateServerProfile';
 export type { UploadedAvatar } from './generated/UploadedAvatar';
 export type { VoiceState } from './generated/VoiceState';
 export type { VoiceToken } from './generated/VoiceToken';
@@ -62,4 +66,6 @@ export const CLOSE = {
   lagging: 4002,
   protocol: 4003,
   tooManyConnections: 4004,
+  kicked: 4005,
+  banned: 4006,
 } as const;

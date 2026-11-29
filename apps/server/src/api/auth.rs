@@ -25,7 +25,7 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::RateLimited;
 use crate::permissions::{self, Permission};
-use crate::{audit, invitations, members, sessions, text, token};
+use crate::{audit, bans, invitations, members, nicknames, sessions, text, token};
 
 /// What the server signs with, and the origin and fingerprint it signs for.
 #[derive(Debug)]
@@ -125,7 +125,10 @@ async fn challenge(
         (status = 401, body = ErrorBody, description = "The challenge or signature was rejected \
             (`authentication_failed`); request a new challenge"),
         (status = 403, body = ErrorBody, description = "The key is not a member (`not_a_member`), \
-            or the invitation is unknown, expired, revoked or used up (`invitation_invalid`)"),
+            the invitation is unknown, expired, revoked or used up (`invitation_invalid`), \
+            or the key is banned (`banned`)"),
+        (status = 409, body = ErrorBody, description = "Another member's nickname matches the \
+            one to join with (`nickname_taken`); choose another"),
         (status = 429, response = RateLimited),
     ),
 )]
@@ -180,6 +183,9 @@ fn start_session(
 ) -> Result<(Session, bool), ApiError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let existing = members::find_by_key(&transaction, key)?;
+    if existing.is_none() && bans::is_banned(&transaction, key)? {
+        return Err(ApiError::banned());
+    }
     let joined = existing.is_none();
     let member = existing.map_or_else(|| join_with(&transaction, key, join, now), Ok)?;
     let (token, expires_at) = sessions::create(&transaction, key, now)?;
@@ -200,6 +206,9 @@ fn join_with(
 ) -> Result<Member, ApiError> {
     let join = join.ok_or_else(ApiError::not_a_member)?;
     let nickname = text::normalize_name(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
+    if nicknames::is_taken(connection, &nickname, None)? {
+        return Err(ApiError::nickname_taken());
+    }
     let role = invitations::redeem(connection, &join.invitation, now)?
         .ok_or_else(ApiError::invitation_invalid)?;
     let member = members::create(connection, &nickname, role, key, now)?;

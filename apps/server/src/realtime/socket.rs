@@ -220,17 +220,33 @@ async fn shutting_down(closing: &mut watch::Receiver<bool>) {
     let _ = closing.wait_for(|closing| *closing).await;
 }
 
-/// Sends an event on if it is meant for this member.
+/// Sends an event on if it is meant for this member, then closes the
+/// connection if the event removed them.
 async fn forward(
     socket: &mut WebSocket,
     member_id: u64,
     event: Result<Arc<Event>, RecvError>,
 ) -> Result<(), End> {
     match event {
-        Ok(event) if event.is_for(member_id) => send(socket, &event.frame).await,
+        Ok(event) if event.is_for(member_id) => {
+            send(socket, &event.frame).await?;
+            match event.closing(member_id) {
+                Some(code) => Err(Some((code, removal_reason(code)))),
+                None => Ok(()),
+            }
+        }
         Ok(_) => Ok(()),
         Err(RecvError::Lagged(_)) => Err(Some((close::LAGGING, "resume from your cursor"))),
         Err(RecvError::Closed) => Err(None),
+    }
+}
+
+/// The close reason sent with a removal's close code.
+const fn removal_reason(code: u16) -> &'static str {
+    if code == close::BANNED {
+        "banned from this server"
+    } else {
+        "removed from this server"
     }
 }
 

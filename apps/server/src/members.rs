@@ -121,3 +121,23 @@ pub fn set_avatar(connection: &Connection, id: u64, avatar: Option<&str>) -> rus
     )?;
     Ok(())
 }
+
+/// The public keys member `id` signs in with.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn keys(connection: &Connection, id: u64) -> rusqlite::Result<Vec<String>> {
+    let mut statement =
+        connection.prepare("SELECT public_key FROM member_keys WHERE member_id = ?1")?;
+    statement.query_map([id], |row| row.get(0))?.collect()
+}
+
+/// Deletes member `id` with their keys and sessions, reactions, mentions and
+/// read states. Messages they wrote stay, without an author. Returns whether
+/// the member existed.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn delete(connection: &Connection, id: u64) -> rusqlite::Result<bool> {
+    Ok(connection.execute("DELETE FROM members WHERE id = ?1", [id])? > 0)
+}

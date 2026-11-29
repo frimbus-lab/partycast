@@ -16,6 +16,8 @@ const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
   channelDeleted: true,
   memberJoined: true,
   memberUpdated: true,
+  memberRemoved: true,
+  serverUpdated: true,
   presence: true,
   typing: true,
   readStateUpdated: true,

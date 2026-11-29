@@ -20,6 +20,8 @@ const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
   rate_limited: true,
   feature_disabled: true,
   busy: true,
+  nickname_taken: true,
+  banned: true,
   not_found: true,
   internal: true,
 };

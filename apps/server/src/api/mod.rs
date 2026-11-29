@@ -8,7 +8,9 @@ mod community;
 mod error;
 mod json;
 mod messages;
+mod moderation;
 mod profile;
+mod server;
 mod version;
 mod voice;
 
@@ -49,6 +51,8 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
+        .merge(moderation::routes())
+        .merge(server::routes())
         .merge(profile::routes())
         .merge(avatars::routes())
         .merge(voice::routes())

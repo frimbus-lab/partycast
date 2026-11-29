@@ -313,6 +313,8 @@ export const en = {
     invitation_invalid:
       'This invitation has expired, been revoked or been used up. Ask the host for a new one.',
     invalid_nickname: 'The server did not accept that nickname. Pick another one.',
+    nickname_taken: 'Someone on this server already uses that nickname. Pick another one.',
+    banned: 'You are banned from this server.',
     forbidden: 'Your role on this server does not allow that.',
     feature_disabled: 'This server does not offer that. Ask its host to turn it on.',
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',

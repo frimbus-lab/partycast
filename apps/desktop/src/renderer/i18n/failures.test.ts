@@ -37,6 +37,8 @@ const codes: Record<ErrorCode, true> = {
   too_many_uploads: true,
   rate_limited: true,
   busy: true,
+  nickname_taken: true,
+  banned: true,
   not_found: true,
   internal: true,
 };
