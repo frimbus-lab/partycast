@@ -34,7 +34,7 @@ test.afterAll(async () => {
 
 async function expectConnected(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: COMMUNITY })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Connected', { timeout: 15_000 });
+  await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
 }
 
 /** Joins with a pasted link, as `nickname`, after the native question. */
