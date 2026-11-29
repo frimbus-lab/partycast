@@ -100,7 +100,7 @@ async function joinLounge(page: Page): Promise<void> {
 
 async function speakAndMute(page: Page): Promise<void> {
   await test.step('the fake microphone speaks', async () => {
-    await expect(voiceChannels(page).getByText('Ana, speaking')).toBeVisible({
+    await expect(voiceChannels(page).getByText('Lia, speaking')).toBeVisible({
       timeout: VOICE_TIMEOUT,
     });
   });
