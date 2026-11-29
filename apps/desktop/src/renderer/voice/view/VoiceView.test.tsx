@@ -1,49 +1,8 @@
-import { build } from '@partycast/testing';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { type ChatFixture, connectChat, ME, settle } from '../../test-support/chat';
-import { DIGEST, profileApi } from '../../test-support/profile';
-
-const LOUNGE = build('Channel', { id: 5, name: 'Lounge', kind: 'voice', position: 1 });
-const SOURCES = ['microphone', 'camera', 'screenShare', 'screenShareAudio'];
-const inLounge = (memberId: number, flags: { screen?: boolean; video?: boolean } = {}) => ({
-  memberId,
-  channelId: 5,
-  selfMute: false,
-  selfDeaf: false,
-  video: flags.video ?? false,
-  screen: flags.screen ?? false,
-});
-const people = (...ids: number[]) =>
-  ids.map((id) => build('Member', { id, nickname: `Member ${id}`, role: 'member' }));
-
-async function joinLounge(fixture: ChatFixture = {}) {
-  const general = build('Channel', { id: 1, name: 'general', kind: 'text', position: 0 });
-  const bruno = build('Member', { id: 2, nickname: 'Bruno', role: 'member', avatar: DIGEST });
-  const pictures = profileApi();
-  const chat = await connectChat({
-    channels: [general, LOUNGE],
-    members: [ME, bruno, ...people(3, 4, 5, 6)],
-    media: ['voice', 'camera', 'screenShare'],
-    voice: [inLounge(2, { screen: true })],
-    answer: (request) =>
-      request.path === '/channels/5/voice-token'
-        ? {
-            status: 200,
-            body: { token: 'lk', expiresAt: 2 ** 40, identity: '1', sources: SOURCES },
-          }
-        : pictures(request),
-    ...fixture,
-  });
-  fireEvent.click(screen.getByRole('button', { name: /^Join Lounge/ }));
-  await settle();
-  return { ...chat, room: chat.services.rooms.last };
-}
-
-const voiceView = () => within(screen.getByRole('main', { name: 'Voice view' }));
-const panel = () => within(screen.getByRole('region', { name: 'Voice' }));
-const sidebar = () => within(screen.getByRole('region', { name: 'Voice channels' }));
+import { settle } from '../../test-support/chat';
+import { inLounge, joinLounge, panel, sidebar, voiceView } from '../../test-support/lounge';
 
 describe('the voice view', () => {
   it('opens on joining, with everyone in the channel as cards, and goes back to chat', async () => {
