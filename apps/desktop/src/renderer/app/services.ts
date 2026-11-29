@@ -7,6 +7,7 @@ import type { DesktopApi } from '../../shared/api';
 import type { AppearanceClient } from '../appearance/appearance-client';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
+import type { RecentReaction } from '../chat/reactions/recent';
 import type { Clock } from '../connection/ports';
 import type { MediaPort } from '../devices/media';
 import type { Highlighting } from '../markdown/useHighlight';
@@ -46,6 +47,8 @@ export interface Services {
   readonly outboxes: OutboxRegistry;
   /** What the member was writing in each channel, for the session. */
   readonly drafts: DraftStore;
+  /** The reaction the member added last, which the toolbar offers in one click. */
+  readonly recentReaction: RecentReaction;
   /** The channel chosen on each server, the one on screen, and messages to open. */
   readonly navigation: Navigation;
   /** This device's notification levels and mutes, stored by the main process. */

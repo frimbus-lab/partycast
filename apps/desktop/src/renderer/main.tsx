@@ -23,6 +23,7 @@ import type { Services } from './app/services';
 import { AppearanceClient } from './appearance/appearance-client';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
+import { RecentReaction } from './chat/reactions/recent';
 import { browserClock, browserPorts } from './connection/browser';
 import { browserMedia } from './devices/media';
 import { browserHighlighting } from './markdown/browser-highlighting';
@@ -73,6 +74,7 @@ const services: Services = {
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
   drafts: new DraftStore(),
+  recentReaction: new RecentReaction(),
   navigation: new Navigation(),
   notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
   highlighting: browserHighlighting(browserClock),

@@ -186,6 +186,8 @@ export const en = {
     replyTargetDeleted:
       'The message you were replying to was deleted. Yours will be sent without it.',
     react: 'Add reaction',
+    quickReact: 'React with {emoji}',
+    quickUnreact: 'Remove your {emoji} reaction',
     reactFailed: 'The reaction was not changed. {reason}',
     pickerTitle: 'Add a reaction',
     pickerEmoji: 'Emoji',

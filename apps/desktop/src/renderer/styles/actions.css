@@ -59,6 +59,12 @@
   color: var(--color-danger);
 }
 
+/* The quick reaction shows its emoji in place of an icon. */
+.tool__emoji {
+  font-size: 1rem;
+  line-height: 1;
+}
+
 /* Editing in place */
 
 .editor {

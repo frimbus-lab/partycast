@@ -188,6 +188,8 @@ export const ptBR: Dictionary = {
     cancelReply: 'Cancelar resposta',
     replyTargetDeleted: 'A mensagem que você respondia foi apagada. A sua será enviada sem ela.',
     react: 'Adicionar reação',
+    quickReact: 'Reagir com {emoji}',
+    quickUnreact: 'Remover sua reação {emoji}',
     reactFailed: 'A reação não foi alterada. {reason}',
     pickerTitle: 'Adicionar uma reação',
     pickerEmoji: 'Emojis',

@@ -1,6 +1,7 @@
 // A message's actions: a small toolbar shown on hover or focus (WAI-ARIA toolbar: one tab
 // stop, and Left and Right move between its buttons), and the same actions in its
-// context menu.
+// context menu. The first adds the member's latest reaction in one click; the picker,
+// for any other, is the next.
 
 import type { Message } from '@partycast/protocol';
 import { type ReactNode, useRef, useState } from 'react';
@@ -11,7 +12,9 @@ import { DeleteIcon, EditIcon, MoreIcon, ReactIcon, ReplyIcon } from '../../ui/i
 import { type Choice, type MenuEntry, placementBelow } from '../../ui/Menu';
 import { moveFocus } from '../../ui/roving';
 import { useKeyDown } from '../../ui/useKeyDown';
+import { overLimit } from '../reactions/emoji';
 import { type ChatModel, useChatModel } from '../useChat';
+import { reacted } from './optimistic';
 import { canDelete, canEdit } from './permissions';
 
 interface Action {
@@ -27,6 +30,7 @@ export function messageActions(t: Translate, chat: ChatModel, message: Message):
   const me = chat.state.me;
   const { actions, reply } = chat;
   const list: (Action | false)[] = [
+    quickReaction(t, chat, message),
     {
       key: 'react',
       label: t('chat.react'),
@@ -49,6 +53,29 @@ export function messageActions(t: Translate, chat: ChatModel, message: Message):
     },
   ];
   return list.filter((action): action is Action => action !== false);
+}
+
+/**
+ * Adds the quick reaction, or takes the member's own back; absent when the message has no
+ * room for another emoji.
+ */
+function quickReaction(t: Translate, chat: ChatModel, message: Message): Action | false {
+  const { quickReaction: emoji, toggleReaction } = chat.actions;
+  const me = chat.state.me?.id;
+  const mine = me !== undefined && reacted(message, emoji, me);
+  if (!mine && overLimit(message, emoji)) {
+    return false;
+  }
+  return {
+    key: 'quick-react',
+    label: t(mine ? 'chat.quickUnreact' : 'chat.quickReact', { emoji }),
+    icon: (
+      <span className="tool__emoji" aria-hidden="true">
+        {emoji}
+      </span>
+    ),
+    run: () => toggleReaction(message, emoji),
+  };
 }
 
 /** The context menu's entries for `message`. */
