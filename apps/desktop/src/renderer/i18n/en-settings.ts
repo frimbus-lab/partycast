@@ -11,6 +11,7 @@ export const enSettings = {
     sectionsLabel: 'Settings sections',
     close: 'Close settings',
     escape: 'Esc',
+    appGroup: 'App Settings',
     sections: {
       profile: 'My Profile',
       appearance: 'Appearance',

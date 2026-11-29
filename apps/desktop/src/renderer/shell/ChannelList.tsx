@@ -9,7 +9,7 @@ import { resolve } from '../../shared/notifications';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { isUnread, type ServerState } from '../store/server-state';
-import { MutedIcon } from '../ui/icons';
+import { HashIcon, MutedIcon } from '../ui/icons';
 import { type MenuPlacement, placementBelow } from '../ui/Menu';
 import { useEntryContext } from './ShellMenus';
 
@@ -99,8 +99,8 @@ function ChannelButton({ channel, mark, on }: ChannelButtonProps) {
       onClick={() => on.select(channel.id)}
       {...menuHandlers(channel, on)}
     >
-      <span className="channel__hash" aria-hidden="true">
-        #
+      <span className="channel__hash">
+        <HashIcon />
       </span>
       <span className="channel__name">{channel.name}</span>
       {mark.muted ? <MutedIcon /> : null}

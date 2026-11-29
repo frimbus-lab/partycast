@@ -9,7 +9,9 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { useTimeContext } from '../markdown/formatting';
+import { ArrowDownIcon } from '../ui/icons';
 import { moveFocus } from '../ui/roving';
+import { Tooltip } from '../ui/Tooltip';
 import { useElementEvent, useKeyDown } from '../ui/useKeyDown';
 import { ActionNoticeBar, DeleteDialog, MessageMenu } from './actions/ActionLayers';
 import { articleKey, articleRows } from './focus';
@@ -231,28 +233,20 @@ function JumpToPresent({ status }: { status: ScrollStatus }) {
   const { missed } = history;
   const count = missed > 0 ? t('chat.newBelow', { count: missed }) : undefined;
   return (
-    <button
-      type="button"
-      className="jump-present"
-      aria-label={count ? `${label}, ${count}` : label}
-      title={label}
-      onClick={jumpToPresent}
-    >
-      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-        <path
-          d="M8 2v11M3.5 8.5 8 13l4.5-4.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {count ? (
-        <span className="jump-present__badge" aria-hidden="true">
-          {missed > 99 ? '99+' : missed}
-        </span>
-      ) : null}
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className="jump-present"
+        aria-label={count ? `${label}, ${count}` : label}
+        onClick={jumpToPresent}
+      >
+        <ArrowDownIcon size="lg" />
+        {count ? (
+          <span className="jump-present__badge" aria-hidden="true">
+            {missed > 99 ? '99+' : missed}
+          </span>
+        ) : null}
+      </button>
+    </Tooltip>
   );
 }

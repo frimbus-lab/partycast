@@ -83,6 +83,17 @@ describe('the User Settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('show one’s profile first and label the app’s own settings, for sight only', async () => {
+    await openSettings();
+    const tabs = screen.getByRole('tablist');
+    const label = tabs.querySelector('.user-settings__group-label');
+    expect(label?.textContent).toBe('App Settings');
+    expect(label?.getAttribute('aria-hidden')).toBe('true');
+    expect(label?.nextElementSibling).toBe(tab('Appearance'));
+    expect(within(tabs).getAllByRole('tab')).toHaveLength(9);
+    expect(tab('My Profile').querySelector('svg')).not.toBeNull();
+  });
+
   it('move between sections with the arrows, Home and End', async () => {
     await openSettings();
     const tabs = screen.getByRole('tablist');

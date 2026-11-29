@@ -36,6 +36,9 @@
 }
 
 .user-settings__tab {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
@@ -47,9 +50,10 @@
   transition: background-color var(--duration);
 }
 
-/* "Appearance" starts the app's own settings. */
-.user-settings__tab:nth-child(2) {
-  margin-top: var(--space-3);
+/* "App Settings" starts the app's own settings, from "Appearance". */
+.user-settings__group-label {
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-1);
 }
 
 .user-settings__tab:hover {

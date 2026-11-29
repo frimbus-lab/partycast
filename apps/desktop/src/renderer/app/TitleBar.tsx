@@ -8,6 +8,7 @@
 
 import { useI18n } from '../i18n/context';
 import { KeyboardIcon } from '../ui/icons';
+import { Tooltip } from '../ui/Tooltip';
 import { TitleBarUpdate } from '../updates/TitleBarUpdate';
 import { TitleBarMedia } from '../voice/TitleBarMedia';
 import { useServices } from './services';
@@ -21,16 +22,17 @@ export function TitleBar({ mac, inert }: { mac: boolean; inert: boolean }) {
       <span className="title-bar__name">{t('app.name')}</span>
       <TitleBarMedia />
       <TitleBarUpdate inert={inert} />
-      <button
-        type="button"
-        inert={inert}
-        className="title-bar__button"
-        aria-label={shortcuts}
-        title={shortcuts}
-        onClick={() => overlays.open({ kind: 'sheet' })}
-      >
-        <KeyboardIcon />
-      </button>
+      <Tooltip content={shortcuts} side="bottom">
+        <button
+          type="button"
+          inert={inert}
+          className="title-bar__button"
+          aria-label={shortcuts}
+          onClick={() => overlays.open({ kind: 'sheet' })}
+        >
+          <KeyboardIcon />
+        </button>
+      </Tooltip>
     </header>
   );
 }

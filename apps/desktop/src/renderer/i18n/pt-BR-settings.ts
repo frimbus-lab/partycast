@@ -13,6 +13,7 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
     sectionsLabel: 'Seções das configurações',
     close: 'Fechar configurações',
     escape: 'Esc',
+    appGroup: 'Configurações do app',
     sections: {
       profile: 'Meu perfil',
       appearance: 'Aparência',

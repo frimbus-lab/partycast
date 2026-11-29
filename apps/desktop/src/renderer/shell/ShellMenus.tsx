@@ -4,6 +4,7 @@
 // button beside its name.
 
 import type { Channel } from '@partycast/protocol';
+import { CheckCheck } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import {
@@ -19,6 +20,7 @@ import { type EntryContext, notificationEntries } from '../notifications/menu-en
 import type { ServerConnection } from '../store/server-connection';
 import { ChevronDownIcon } from '../ui/icons';
 import { Menu, type MenuEntry, type MenuPlacement, placementBelow } from '../ui/Menu';
+import { Tooltip } from '../ui/Tooltip';
 
 /** The settings the menus show and change, with the time now. */
 export function useEntryContext(): EntryContext {
@@ -91,6 +93,7 @@ function channelEntries(
             kind: 'item',
             key: 'read',
             label: context.t('notifications.markRead'),
+            icon: CheckCheck,
             select: () => {
               markRead(connection.rest, channel.id, newest).catch((error: unknown) => {
                 console.error('Could not mark the channel read', error);
@@ -114,17 +117,18 @@ export function ServerMenuButton({ connection, admin }: ServerMenuProps) {
   const label = t('notifications.serverMenu');
   return (
     <>
-      <button
-        type="button"
-        className="icon-button icon-button--small"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={menu.element !== null}
-        onClick={(event) => menu.toggle(event.currentTarget)}
-      >
-        <ChevronDownIcon />
-      </button>
+      <Tooltip content={label} side="bottom">
+        <button
+          type="button"
+          className="icon-button icon-button--small"
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={menu.element !== null}
+          onClick={(event) => menu.toggle(event.currentTarget)}
+        >
+          <ChevronDownIcon />
+        </button>
+      </Tooltip>
       {menu.element}
     </>
   );

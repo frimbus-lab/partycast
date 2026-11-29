@@ -1,15 +1,18 @@
 // The User Settings (ADR 0011): a full-window view over the app, opened from the gear or
 // with Ctrl+, (Cmd+, on macOS). Its sections are tabs down the side (WAI-ARIA tabs
-// pattern: the arrows, Home and End move between them and show each); Escape or the
-// close button returns to where focus was.
+// pattern: the arrows, Home and End move between them and show each), one's own profile
+// first and the app's settings under their own label; Escape or the close button returns
+// to where focus was.
 
-import { type KeyboardEvent, useEffect, useId } from 'react';
+import { Fragment, type KeyboardEvent, useEffect, useId } from 'react';
 
 import { SETTINGS_SECTIONS, type SettingsSection } from '../app/overlays';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { Icon } from '../ui/Icon';
 import { CloseIcon } from '../ui/icons';
 import { rovingIndex } from '../ui/roving';
+import { SECTION_ICONS } from './section-icons';
 import { SectionBody } from './sections';
 
 export function UserSettings({ section, mac }: { section: SettingsSection; mac: boolean }) {
@@ -120,6 +123,9 @@ function tabKeys({ ids, selected, select }: SectionTabsProps) {
   };
 }
 
+/** The first of the app's own settings, which their label goes above. */
+const FIRST_APP_SECTION: SettingsSection = 'appearance';
+
 function SectionTabs(props: SectionTabsProps) {
   const { t } = useI18n();
   const { ids, selected, select } = props;
@@ -132,20 +138,44 @@ function SectionTabs(props: SectionTabsProps) {
       onKeyDown={tabKeys(props)}
     >
       {SETTINGS_SECTIONS.map((section) => (
-        <button
-          key={section}
-          id={`${ids}-${section}`}
-          type="button"
-          role="tab"
-          className="user-settings__tab"
-          aria-selected={section === selected}
-          aria-controls={section === selected ? `${ids}-panel` : undefined}
-          tabIndex={section === selected ? 0 : -1}
-          onClick={() => select(section)}
-        >
-          {t(`settings.sections.${section}`)}
-        </button>
+        <Fragment key={section}>
+          {section === FIRST_APP_SECTION ? (
+            // A visual label: the tabs' own names say what each is to a screen reader.
+            <span className="section-title user-settings__group-label" aria-hidden="true">
+              {t('settings.appGroup')}
+            </span>
+          ) : null}
+          <SectionTab tab={{ ids, section, selected: section === selected }} select={select} />
+        </Fragment>
       ))}
     </div>
+  );
+}
+
+interface SectionTabProps {
+  readonly tab: {
+    readonly ids: string;
+    readonly section: SettingsSection;
+    readonly selected: boolean;
+  };
+  select(section: SettingsSection): void;
+}
+
+function SectionTab({ tab: { ids, section, selected }, select }: SectionTabProps) {
+  const { t } = useI18n();
+  return (
+    <button
+      id={`${ids}-${section}`}
+      type="button"
+      role="tab"
+      className="user-settings__tab"
+      aria-selected={selected}
+      aria-controls={selected ? `${ids}-panel` : undefined}
+      tabIndex={selected ? 0 : -1}
+      onClick={() => select(section)}
+    >
+      <Icon icon={SECTION_ICONS[section]} size="sm" />
+      {t(`settings.sections.${section}`)}
+    </button>
   );
 }

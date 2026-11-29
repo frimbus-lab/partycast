@@ -5,6 +5,8 @@
 import { useId } from 'react';
 
 import { useI18n } from '../../i18n/context';
+import { SendIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { MentionList, mentionField } from '../mentions/MentionList';
 import { useChatModel } from '../useChat';
 import { MAX_MESSAGE_LENGTH } from './message-rules';
@@ -75,23 +77,10 @@ function ComposerNotes({
 
 function SendButton({ label, disabled }: { label: string; disabled: boolean }) {
   return (
-    <button
-      type="submit"
-      className="composer__send"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-    >
-      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-        <path
-          d="M2 8h11M9 4l4 4-4 4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
+    <Tooltip content={label}>
+      <button type="submit" className="composer__send" aria-label={label} disabled={disabled}>
+        <SendIcon />
+      </button>
+    </Tooltip>
   );
 }

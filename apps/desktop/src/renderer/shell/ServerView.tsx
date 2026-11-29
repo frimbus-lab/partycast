@@ -21,6 +21,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
+import { Tooltip } from '../ui/Tooltip';
 import { useWatchingOn, VideoStage } from '../voice/VideoStage';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
@@ -141,15 +142,16 @@ function ChannelsHeading({ admin }: { admin: Administration }) {
         {t('shell.channels')}
       </h2>
       {canManageChannels(admin.me) ? (
-        <button
-          type="button"
-          className="icon-button channels-heading__add"
-          aria-label={label}
-          title={label}
-          onClick={() => admin.open({ kind: 'createChannel' })}
-        >
-          <PlusIcon />
-        </button>
+        <Tooltip content={label}>
+          <button
+            type="button"
+            className="icon-button channels-heading__add"
+            aria-label={label}
+            onClick={() => admin.open({ kind: 'createChannel' })}
+          >
+            <PlusIcon />
+          </button>
+        </Tooltip>
       ) : null}
     </div>
   );

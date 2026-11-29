@@ -2,6 +2,8 @@
 // follow its server), and mute for a while or until lifted. Pure: the menus pass in the
 // settings, the time and how to change them.
 
+import { Bell } from 'lucide-react';
+
 import {
   MUTE_FOREVER,
   NOTIFY_LEVELS,
@@ -101,6 +103,7 @@ function mutedEntries(
       kind: 'item',
       key: 'unmute',
       label: t('notifications.unmute'),
+      icon: Bell,
       select: () => change({ scope, muteUntil: null }),
     },
   ];
