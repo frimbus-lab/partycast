@@ -149,8 +149,10 @@ export const enSettings = {
       logsHint: 'Warnings and errors from PartyCast, to attach to a bug report.',
       openLogs: 'Open logs folder',
       logsFailed: 'The logs folder could not be opened.',
-      about: 'About this device’s settings',
-      version: 'Settings version',
+      about: 'About PartyCast',
+      version: 'Version',
+      versionUnknown: 'Unknown',
+      settingsFormat: 'Settings file format: version {version}',
     },
   },
   profile: {

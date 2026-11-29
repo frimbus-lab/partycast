@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
 import { ShortcutList } from '../keyboard/ShortcutList';
+import { useUpdateStatus } from '../updates/background';
 import { UpdatesSection } from '../updates/UpdatesSection';
 import { WindowSection } from '../updates/WindowSection';
 import { FieldError } from './FieldError';
@@ -81,20 +82,35 @@ function LanguageSection() {
 }
 
 function AdvancedSection() {
-  const { t } = useI18n();
   return (
     <>
       <LogsGroup />
-      <section className="user-settings__group" aria-labelledby="settings-about">
-        <h2 id="settings-about" className="user-settings__subheading">
-          {t('settings.advanced.about')}
-        </h2>
-        <dl className="user-settings__facts">
-          <dt>{t('settings.advanced.version')}</dt>
-          <dd>{SETTINGS_VERSION}</dd>
-        </dl>
-      </section>
+      <AboutGroup />
     </>
+  );
+}
+
+/**
+ * The app's version, as people quote it in a bug report, and in small print the version
+ * of the settings file's format, which only matters when moving that file around.
+ */
+function AboutGroup() {
+  const { t } = useI18n();
+  const { updates } = useServices();
+  const { version } = useUpdateStatus(updates);
+  return (
+    <section className="user-settings__group" aria-labelledby="settings-about">
+      <h2 id="settings-about" className="user-settings__subheading">
+        {t('settings.advanced.about')}
+      </h2>
+      <dl className="user-settings__facts">
+        <dt>{t('settings.advanced.version')}</dt>
+        <dd>{version === '' ? t('settings.advanced.versionUnknown') : version}</dd>
+      </dl>
+      <p className="field-hint">
+        {t('settings.advanced.settingsFormat', { version: SETTINGS_VERSION })}
+      </p>
+    </section>
   );
 }
 
