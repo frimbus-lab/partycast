@@ -36,7 +36,9 @@ will keep talking to upgraded servers. They read a role they do not know as
   make no other role change.
 - A new member sees only the welcome channel: they read, write, react and
   mark it read. They see no other channel, no voice channels or voice
-  states, and get no voice tokens. They may not invite. They see the member
+  states, and get no voice tokens; LiveKit reporting them in a room, with a
+  token from before they became a new member, removes them. They may not
+  invite. They see the member
   list and presence, which messages in the welcome channel need to show their
   authors, and change their own profile or leave.
 - The server enforces this on every request and on the realtime stream:
@@ -64,7 +66,8 @@ will keep talking to upgraded servers. They read a role they do not know as
   one instead, so clients that predate approval stay within the rule.
 - Existing members keep their roles. Invitations already created keep
   theirs, so a `member` invitation made before the upgrade still lets people
-  in as members.
+  in as members. The upgrade notes tell admins to revoke and recreate them
+  for approval.
 
 ### Clients of 0.1.0
 
@@ -79,8 +82,10 @@ will keep talking to upgraded servers. They read a role they do not know as
   `member` role in Server settings, where the new role shows as unknown.
 - The server never relies on the client for any of this.
 - Clients offer approval only on servers that answer `GET /server`, which
-  arrived in the same release as the role, so a new client never asks an
-  older server for a role it does not know.
+  arrived in the same release as the role, so a new client does not ask an
+  older server, which answers `404`, for a role it does not know. Until the
+  answer arrives, or while it fails and the client retries, the client
+  assumes approval, so an invitation never skips it by accident.
 
 ## Consequences
 

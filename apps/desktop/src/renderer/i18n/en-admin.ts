@@ -89,7 +89,11 @@ export const enAdmin = {
     updateGuide: 'How to update',
     welcome: 'Welcome channel',
     welcomeNone: 'None',
-    welcomeHint: 'New members see only this channel until a moderator approves them.',
+    welcomeHint:
+      'New members see only this channel until a moderator approves them. Choose a channel, then Apply.',
+    welcomeApply: 'Apply',
+    welcomeApplyLabel: 'Make {channel} the welcome channel',
+    welcomeClearLabel: 'Have no welcome channel',
     welcomeFailed: 'The welcome channel was not changed. {reason}',
     icon: 'Server icon',
     iconHint: 'Square pictures work best. Everyone on the server sees it.',

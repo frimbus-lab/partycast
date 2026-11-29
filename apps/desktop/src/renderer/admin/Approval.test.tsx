@@ -109,6 +109,33 @@ describe('approving new members', () => {
   });
 });
 
+describe('when the server’s profile cannot be loaded', () => {
+  it('needs approval meanwhile, and tries again until it knows', async () => {
+    let failures = 1;
+    const approval = approvalApi();
+    const answer = (request: Request): Answer | undefined => {
+      if (request.path === '/server' && failures > 0) {
+        failures -= 1;
+        return { status: 503, body: { error: 'busy', message: '' } };
+      }
+      return approval(request);
+    };
+    const { api, services, connection } = await connectChat({ me: ME, members: MEMBERS, answer });
+    expect(connection.getState().approvals).toBeUndefined();
+    const dialog = openInvite();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create link' }));
+    await settle();
+    expect(posted(api.requests).at(-1)).toEqual([
+      'POST',
+      '/invitations',
+      expect.objectContaining({ role: 'newMember' }),
+    ]);
+    services.clock.advance(1_000);
+    await settle();
+    expect(connection.getState().approvals).toBe(true);
+  });
+});
+
 describe('approving from the member list', () => {
   it('offers Approve on a new member’s row', async () => {
     const { api } = await as({ ...ME, role: 'moderator' });
@@ -129,12 +156,27 @@ describe('a new member without a welcome channel', () => {
 });
 
 describe('the welcome channel setting', () => {
-  it('sends the chosen channel, or none', async () => {
+  it('sends the chosen channel only on Apply, and keeps the select usable', async () => {
     const { api } = await as(ME, MEMBERS);
     const dialog = openSettings();
     const select = within(dialog).getByRole('combobox', { name: 'Welcome channel' });
+    expect(within(dialog).queryByRole('button', { name: 'Have no welcome channel' })).toBeNull();
     fireEvent.change(select, { target: { value: '' } });
     await settle();
+    expect(posted(api.requests)).toEqual([]);
+    const apply = within(dialog).getByRole('button', { name: 'Have no welcome channel' });
+    fireEvent.click(apply);
+    expect((select as HTMLSelectElement).disabled).toBe(false);
+    await settle();
     expect(posted(api.requests)).toEqual([['PATCH', '/server', { welcomeChannelId: null }]]);
+  });
+
+  it('drops the Apply button when the current channel is chosen again', async () => {
+    await as(ME, MEMBERS);
+    const dialog = openSettings();
+    const select = within(dialog).getByRole('combobox', { name: 'Welcome channel' });
+    fireEvent.change(select, { target: { value: '' } });
+    fireEvent.change(select, { target: { value: '1' } });
+    expect(within(dialog).queryByRole('button', { name: /welcome channel$/ })).toBeNull();
   });
 });

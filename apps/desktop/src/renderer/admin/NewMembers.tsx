@@ -4,27 +4,27 @@
 
 import type { Member } from '@partycast/protocol';
 import { UserCheck } from 'lucide-react';
+import { useId } from 'react';
 
 import { useI18n } from '../i18n/context';
-import { failureMessage } from '../i18n/failures';
 import { Avatar } from '../shell/Avatar';
 import { presenceOf } from '../store/server-state';
 import { Icon } from '../ui/Icon';
-import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { MemberRemoval } from './MemberRemoval';
 import { canApprove } from './roles';
 import type { AdminServer, TabProps } from './server';
-import { useRequest } from './useRequest';
+import { useApproval } from './useApproval';
 
 export function NewMembers({ server, members }: TabProps & { members: readonly Member[] }) {
   const { t } = useI18n();
+  const titleId = useId();
   if (members.length === 0) {
     return null;
   }
   return (
-    <section aria-labelledby="new-members-title">
-      <h3 id="new-members-title" className="admin-heading">
+    <section aria-labelledby={titleId}>
+      <h3 id={titleId} className="admin-heading">
         {t('admin.members.waiting')}
       </h3>
       <ul className="admin-list">
@@ -36,42 +36,49 @@ export function NewMembers({ server, members }: TabProps & { members: readonly M
   );
 }
 
-function NewMemberRow({ server, member }: { server: AdminServer; member: Member }) {
-  const { t } = useI18n();
-  const request = useRequest();
-  const name = member.nickname;
-  const approve = () =>
-    request.run(
-      () => changeRole(server.connection.rest, member.id, 'member'),
-      () => undefined,
-    );
-  const refused =
-    request.failure &&
-    t('admin.members.approveFailed', { name, reason: failureMessage(t, request.failure) });
+interface RowProps {
+  readonly server: AdminServer;
+  readonly member: Member;
+}
+
+function NewMemberRow({ server, member }: RowProps) {
+  const approval = useApproval(server, member);
   return (
     <li className="admin-list__item">
       <div className="admin-list__row">
         <Avatar
-          name={name}
+          name={member.nickname}
           presence={presenceOf(server.state, member.id)}
           picture={member.avatar}
         />
-        <span className="admin-list__name">{name}</span>
+        <span className="admin-list__name">{member.nickname}</span>
         {canApprove(server.state.me, member) ? (
-          <button
-            type="button"
-            className="button button--small button--primary"
-            aria-label={t('admin.members.approveLabel', { name })}
-            disabled={request.pending}
-            onClick={approve}
-          >
-            <Icon icon={UserCheck} size="sm" />
-            {t('admin.members.approve')}
-          </button>
+          <ApproveButton name={member.nickname} approval={approval} />
         ) : null}
       </div>
-      <FailureNote text={refused} />
+      <FailureNote text={approval.refused} />
       <MemberRemoval server={server} member={member} />
     </li>
+  );
+}
+
+interface ApproveButtonProps {
+  readonly name: string;
+  readonly approval: ReturnType<typeof useApproval>;
+}
+
+function ApproveButton({ name, approval }: ApproveButtonProps) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="button button--small button--primary"
+      aria-label={t('admin.members.approveLabel', { name })}
+      disabled={approval.pending}
+      onClick={approval.approve}
+    >
+      <Icon icon={UserCheck} size="sm" />
+      {t('admin.members.approve')}
+    </button>
   );
 }

@@ -52,9 +52,9 @@ export interface ServerState {
   readonly server: ServerProfile;
   /**
    * Whether the server has new members and invitation approval (ADR 0024): it answers
-   * `GET /server`, which arrived in the same release.
+   * `GET /server`, which arrived in the same release. `undefined` until that is known.
    */
-  readonly approvals: boolean;
+  readonly approvals: boolean | undefined;
 }
 
 export interface Counts {
@@ -80,7 +80,7 @@ export const initialState: ServerState = {
   idle: new Set(),
   typing: new Map(),
   server: {},
-  approvals: false,
+  approvals: undefined,
 };
 
 export function withStatus(state: ServerState, status: RealtimeStatus): ServerState {

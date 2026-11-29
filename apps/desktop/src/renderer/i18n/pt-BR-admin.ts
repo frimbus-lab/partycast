@@ -91,7 +91,11 @@ export const ptBRAdmin: Dictionary['admin'] = {
     updateGuide: 'Como atualizar',
     welcome: 'Canal de boas-vindas',
     welcomeNone: 'Nenhum',
-    welcomeHint: 'Membros novos veem só este canal até um moderador aprovar.',
+    welcomeHint:
+      'Membros novos veem só este canal até um moderador aprovar. Escolha um canal e clique em Aplicar.',
+    welcomeApply: 'Aplicar',
+    welcomeApplyLabel: 'Tornar {channel} o canal de boas-vindas',
+    welcomeClearLabel: 'Ficar sem canal de boas-vindas',
     welcomeFailed: 'O canal de boas-vindas não foi alterado. {reason}',
     icon: 'Ícone do servidor',
     iconHint: 'Imagens quadradas ficam melhores. Todos no servidor veem o ícone.',

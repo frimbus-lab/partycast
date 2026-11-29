@@ -150,7 +150,8 @@ function useApproval(
 ): Approval {
   const server = useSyncExternalStore(connection.subscribe, () => connection.getState().approvals);
   const optional = canSkipApproval(me);
-  const offered = server && role === 'member';
+  // Until the server is known to lack approval, a member invited needs it.
+  const offered = server !== false && role === 'member';
   return { offered, optional, needed: offered && (chosen || !optional) };
 }
 

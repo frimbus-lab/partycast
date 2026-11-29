@@ -510,6 +510,15 @@ the version the server runs.
 It works only for the static release binaries, and refuses to run in a
 container.
 
+### Version notes
+
+- **From 0.1.x:** new members wait for approval in a `welcome` channel the
+  upgrade adds at the top ([ADR 0024](../../docs/adr/0024-new-members-wait-in-the-welcome-channel.md)).
+  Invitation links created before the upgrade keep their role, so they still
+  let people in as full members without approval. To have newcomers
+  approved, revoke those links in **Server settings → Invitations** and
+  create new ones with **Needs approval** on.
+
 ### Rolling back
 
 An older server refuses a database a newer one has migrated, so going back

@@ -76,13 +76,13 @@ kicked, banned or leaves is deleted (chat.md §9).
 | ----------- | ------- | --------------------------------------------------------------------------------------- |
 | `id`        | INTEGER | Member id, used by the protocol. `AUTOINCREMENT` from migration 7: never reused.        |
 | `nickname`  | TEXT    | Display name in this community.                                                         |
-| `role`      | TEXT    | `owner`, `admin`, `moderator`, `member` or, from migration 8, `newMember` (chat.md §1). |
+| `role`      | TEXT    | `owner`, `admin`, `moderator`, `member` or `newMember` (chat.md §1).                    |
 | `joined_at` | INTEGER | When the member joined.                                                                 |
 | `avatar`    | TEXT    | Digest of the member's picture in `blobs`; NULL: none.                                  |
 
-The `role` CHECK, here and in `invitations`, also allows `newMember`, so a
-later release can add that role without rebuilding the tables and losing
-their `AUTOINCREMENT` counters.
+The `role` CHECK, here and in `invitations`, allows `newMember` from
+migration 7, which rebuilds both tables anyway, so that adding the role
+needs no later rebuild that would lose their `AUTOINCREMENT` counters.
 
 ### `former_members`
 

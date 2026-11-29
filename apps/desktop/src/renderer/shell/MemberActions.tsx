@@ -1,17 +1,17 @@
 // What a moderator or above may do to a member from the member list (chat.md §9): a menu
 // on the row with Approve for a new member (ADR 0024), and Kick and Ban for members ranked
-// below them, each of which asks first in an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
-// focus then returns to the member list's heading.
+// below them, each of which asks first in an alert dialog with Cancel focused. The
+// server's `memberRemoved` takes the row away; focus then returns to the member list's
+// heading.
 
 import type { Member } from '@partycast/protocol';
 import { Ban, Ellipsis, UserCheck, UserMinus } from 'lucide-react';
 import { useState } from 'react';
-import { changeRole } from '../admin/api';
 import { FailureNote } from '../admin/Feedback';
 import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
 import { canApprove, canRemove } from '../admin/roles';
 import type { AdminServer } from '../admin/server';
-import { useRequest } from '../admin/useRequest';
+import { useApproval } from '../admin/useApproval';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { Dialog } from '../ui/Dialog';
@@ -38,6 +38,7 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
           entries={entries}
         />
       </span>
+      <FailureNote text={approve.refused} />
       {asking ? (
         <RemoveDialog
           server={server}
@@ -52,25 +53,20 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
 
 /** Approve, for a new member the viewer may approve; it applies at once. */
 function useApprove(server: AdminServer, member: Member) {
-  const request = useRequest();
-  const run = () =>
-    request.run(
-      () => changeRole(server.connection.rest, member.id, 'member'),
-      () => undefined,
-    );
+  const approval = useApproval(server, member);
   const entries = (t: Translate): MenuEntry[] =>
-    canApprove(server.state.me, member)
+    canApprove(server.state.me, member) && !approval.pending
       ? [
           {
             kind: 'item',
             key: 'approve',
             label: t('admin.members.approveLabel', { name: member.nickname }),
             icon: UserCheck,
-            select: run,
+            select: approval.approve,
           },
         ]
       : [];
-  return { entries };
+  return { entries, refused: approval.refused };
 }
 
 /** Kick and Ban, each opening its question. */
