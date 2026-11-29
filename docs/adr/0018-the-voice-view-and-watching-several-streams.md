@@ -39,11 +39,16 @@ viewer its full bitrate: four at 20 Mbps is 80 Mbps down.
 - **Watching subscribes; not watching unsubscribes.** A video is subscribed
   while an element shows it, so stopping, ending, or going back to chat
   calls `setSubscribed(false)`. The list of videos watched survives going
-  back to chat, and they are subscribed again on return. A video whose
-  track ends leaves the list, with its focus, full screen and sound.
+  back to chat, and they are subscribed again on return; LIVE pressed
+  meanwhile shows them again. A video whose track ends leaves the list, with
+  its focus and full screen; its sound is kept for the session. A full
+  reconnect, which LiveKit reports as everyone leaving and coming back,
+  keeps the list, and only what is no longer published once connected
+  again goes.
 - **Layouts are CSS over one list of tiles**: one fills the stage, two sit
-  side by side, three or four fill two rows; focused, one is large and the
-  others are thumbnails beneath it. Changing layout never moves a video to
+  side by side, three make a pyramid, four fill two rows; focused, one is
+  large and the others are equal thumbnails beneath it. Narrow stages stack,
+  ultrawide ones keep one row. Changing layout never moves a video to
   another element, which would restart its decoder. Escape unfocuses.
 - **Each share's sound is its own, and muting is local.** A share's sound
   plays through the voice mix at its own gain (LiveKit's per-source volume),
