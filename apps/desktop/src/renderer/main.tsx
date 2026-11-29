@@ -8,6 +8,7 @@ import './styles/chat.css';
 import './styles/message.css';
 import './styles/actions.css';
 import './styles/overlays.css';
+import './styles/primitives.css';
 import './styles/admin.css';
 import './styles/title-bar.css';
 import './styles/settings.css';

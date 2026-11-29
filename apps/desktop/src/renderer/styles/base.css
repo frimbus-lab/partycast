@@ -60,16 +60,39 @@ textarea {
   box-shadow: var(--focus-ring);
 }
 
-/* Motion is limited to short colour transitions, all timed by this token. */
+/*
+ * Motion is short: colour changes, and overlays fading or sliding in, all timed by the
+ * duration tokens. Reduced motion zeroes them, so everything appears at once.
+ */
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --duration-fast: 0ms;
     --duration: 0ms;
+    --duration-panel: 0ms;
   }
 }
 
 /* Or always, when the person asks for it in Appearance. */
 :root[data-reduce-motion] {
+  --duration-fast: 0ms;
   --duration: 0ms;
+  --duration-panel: 0ms;
+}
+
+/* Selection, the caret and scrollbars in the theme's colours. */
+::selection {
+  background: color-mix(in srgb, var(--color-indicator) 35%, transparent);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-indicator);
+}
+
+* {
+  scrollbar-color: var(--color-line) transparent;
+  scrollbar-width: thin;
 }
 
 .eyebrow {
@@ -122,6 +145,37 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
 
 .origin {
   overflow-wrap: anywhere;
+}
+
+/* Icons (ui/Icon.tsx): a size token each, drawn in the text colour around them. */
+.icon {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+.icon--xs {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.icon--sm {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.icon--lg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+.icon--xl {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+
+.icon--lucide {
+  stroke-width: var(--icon-stroke);
 }
 
 .icon-button {

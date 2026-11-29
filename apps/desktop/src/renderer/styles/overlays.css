@@ -8,7 +8,7 @@
   display: grid;
   padding: var(--space-6);
   place-items: center;
-  background: rgb(10 8 16 / 55%);
+  background: var(--scrim);
   inset: 0;
 }
 
@@ -25,7 +25,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-raised);
   color: var(--color-ink);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-dock);
   inset: auto;
 }
 
@@ -78,7 +78,7 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-raised);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-overlay);
 }
 
 .menu__item {
@@ -98,7 +98,15 @@
 
 .menu__item:hover,
 .menu__item:focus {
-  background: var(--color-surface);
+  background: var(--color-accent-soft);
+}
+
+.menu__item > .icon {
+  color: var(--color-ink-muted);
+}
+
+.menu__item--danger > .icon {
+  color: inherit;
 }
 
 .menu__item:focus-visible {

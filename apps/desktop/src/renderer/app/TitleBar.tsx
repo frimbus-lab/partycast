@@ -7,6 +7,7 @@
 // waiting update shows here too (ADR 0014).
 
 import { useI18n } from '../i18n/context';
+import { KeyboardIcon } from '../ui/icons';
 import { TitleBarUpdate } from '../updates/TitleBarUpdate';
 import { TitleBarMedia } from '../voice/TitleBarMedia';
 import { useServices } from './services';
@@ -31,26 +32,5 @@ export function TitleBar({ mac, inert }: { mac: boolean; inert: boolean }) {
         <KeyboardIcon />
       </button>
     </header>
-  );
-}
-
-/** A keyboard: its outline, two rows of keys and a space bar. */
-function KeyboardIcon() {
-  return (
-    <svg
-      className="icon"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-    >
-      <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
-      <path d="M4.5 6.5h0M7 6.5h0M9.5 6.5h0M12 6.5h0M4.5 9.5h0M12 9.5h0M7 9.5h2.5" />
-    </svg>
   );
 }
