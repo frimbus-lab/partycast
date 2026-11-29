@@ -5,6 +5,7 @@
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
+import { Slider } from '../../ui/controls';
 import { SpeakerIcon, SpeakerOffIcon } from '../../ui/voice-icons';
 import { useVoiceView } from '../hooks';
 import { parseVideoKey, streamAudio } from '../videos';
@@ -58,8 +59,7 @@ function VolumeSlider({ tile }: { tile: Tile }) {
   const { volume } = streamAudio(useVoiceView().watch, tile.key);
   const percent = Math.round(volume * 100);
   return (
-    <input
-      type="range"
+    <Slider
       className="stream-bar__volume"
       min={0}
       max={100}

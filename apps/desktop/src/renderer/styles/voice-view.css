@@ -227,9 +227,11 @@
   cursor: pointer;
 }
 
+/* LIVE in the theme's live colour, outlined, so it reads on any surface (AA as text). */
 .watch-video--screen {
-  background: var(--color-indicator);
-  color: var(--color-on-indicator);
+  border-color: currentColor;
+  background: transparent;
+  color: var(--color-on-air);
 }
 
 .watch-video--camera {
@@ -267,7 +269,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--color-live);
+  background: var(--color-on-air);
   content: "";
 }
 
@@ -563,7 +565,6 @@
 
 .stream-bar__volume {
   width: 5.5rem;
-  accent-color: var(--color-accent);
 }
 
 /* A narrow tile keeps its name and mute; focusing it brings the volume back. */
