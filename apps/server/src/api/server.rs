@@ -42,6 +42,13 @@ async fn get_server(
     Ok(Json(current(&state).await?))
 }
 
+async fn current(state: &AppState) -> Result<ServerProfile, ApiError> {
+    state
+        .db
+        .call(|connection| Ok::<_, ApiError>(server_profile::get(connection)?))
+        .await
+}
+
 /// Changes the server's icon or welcome channel. Needs admin.
 ///
 /// The icon is a digest from `POST /avatars`: an unknown one is `not_found`,

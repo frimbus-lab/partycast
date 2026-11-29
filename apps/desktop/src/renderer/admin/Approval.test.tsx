@@ -103,6 +103,8 @@ describe('approving new members', () => {
     expect(
       screen.getByText(/you see only this channel until a moderator approves you/),
     ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Server options' }));
+    expect(screen.getByRole('menuitem', { name: 'Leave server' })).toBeDefined();
     expect(screen.queryByRole('menuitem', { name: 'Invite people' })).toBeNull();
   });
 });
