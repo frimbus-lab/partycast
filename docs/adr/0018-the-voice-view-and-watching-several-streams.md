@@ -44,7 +44,9 @@ viewer its full bitrate: four at 20 Mbps is 80 Mbps down.
   its focus and full screen; its sound is kept for the session. A full
   reconnect, which LiveKit reports as everyone leaving and coming back,
   keeps the list, and only what is no longer published once connected
-  again goes.
+  again goes. LiveKit unwinds the others before it says it reconnects, and
+  says it is connected before it sends the publications it held back, so
+  departures are counted and the list settled a microtask later.
 - **Layouts are CSS over one list of tiles**: one fills the stage, two sit
   side by side, three make a pyramid, four fill two rows; focused, one is
   large and the others are equal thumbnails beneath it. Narrow stages stack,

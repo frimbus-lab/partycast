@@ -90,9 +90,12 @@ export class WatchControl {
     audible: (identities) => this.change(withAudible(this.host.watch(), memberIds(identities))),
   };
 
-  /** Voice connected again: stops watching what is no longer published. */
+  /**
+   * Voice connected again: stops watching what is no longer published, a microtask later.
+   * LiveKit says it is connected before it sends the publications it held back meanwhile.
+   */
   settled(): void {
-    this.change(withPublished(this.host.watch()));
+    queueMicrotask(() => this.change(withPublished(this.host.watch())));
   }
 
   private available(kind: VideoKind, identities: readonly string[]): void {

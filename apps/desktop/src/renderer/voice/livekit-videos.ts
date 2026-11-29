@@ -33,6 +33,7 @@ const kindOf = (source: Track.Source): VideoKind | undefined =>
 export class LiveKitVideos {
   /** The elements showing each video, by `videoKey` with the identity. */
   private readonly viewers = new Map<string, Set<HTMLVideoElement>>();
+  private reportDue = false;
 
   constructor(
     private readonly room: Room,
@@ -42,8 +43,9 @@ export class LiveKitVideos {
       .on(RoomEvent.TrackPublished, (publication, participant) =>
         this.arrived(publication, participant),
       )
-      .on(RoomEvent.TrackUnpublished, () => this.report())
-      .on(RoomEvent.ParticipantDisconnected, () => this.report())
+      .on(RoomEvent.TrackUnpublished, () => this.reportSoon())
+      .on(RoomEvent.ParticipantDisconnected, () => this.reportSoon())
+      .on(RoomEvent.Reconnected, () => this.reportSoon())
       .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
         this.show(track, participant),
       );
@@ -66,6 +68,24 @@ export class LiveKitVideos {
     this.events.shares(publishing(VIDEO.screen));
     this.events.audible(publishing(Track.Source.ScreenShareAudio));
     this.events.cameras(publishing(VIDEO.camera));
+  }
+
+  /**
+   * Reports once the current step of LiveKit is done. A full reconnect unwinds every other
+   * participant while the room still reads connected, and only then says it reconnects; and
+   * once connected again, it sends the publications it held back right after. Waiting a
+   * microtask lets the departures count as part of the reconnect, and the reconnect end
+   * with the room as it is.
+   */
+  private reportSoon(): void {
+    if (this.reportDue) {
+      return;
+    }
+    this.reportDue = true;
+    queueMicrotask(() => {
+      this.reportDue = false;
+      this.report();
+    });
   }
 
   /** The stats reports of each video shown and subscribed, by its key. */
