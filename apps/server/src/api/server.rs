@@ -36,11 +36,7 @@ async fn get_server(
     State(state): State<AppState>,
     _session: Authenticated,
 ) -> Result<Json<ServerProfile>, ApiError> {
-    let profile = state
-        .db
-        .call(|connection| Ok::<_, ApiError>(server_profile::get(connection)?))
-        .await?;
-    Ok(Json(profile))
+    Ok(Json(current(&state).await?))
 }
 
 /// Changes the server's icon. Needs admin.
