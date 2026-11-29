@@ -22,6 +22,8 @@
 
 .voice-members {
   display: grid;
+  /* One column no wider than the sidebar, so long names give way to LIVE and the marks. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 2px 0 var(--space-1);
   padding: 0 0 0 var(--space-5);

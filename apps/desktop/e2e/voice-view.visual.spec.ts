@@ -54,7 +54,7 @@ for (const scenario of scenarios) {
  * four, focus on the first and the second of three, and both on a narrow and an
  * ultrawide stage.
  */
-test('the layouts of streams (dark, en)', async () => {
+test('the layouts of streams (classic, en)', async () => {
   const scenario = scenarios[0];
   await withApp(
     profile,
@@ -65,7 +65,7 @@ test('the layouts of streams (dark, en)', async () => {
         await showCheck(page, name);
         await shot(`voice-${name}`);
       }
-      await resize(app, { width: 800, height: 900 });
+      await resize(app, { width: 900, height: 1000 });
       await shot('voice-focus-second-narrow');
       await showCheck(page, 'grid-3');
       await shot('voice-grid-3-narrow');
