@@ -178,8 +178,8 @@ pub enum ServerFrame {
         seq: u64,
         member: Member,
     },
-    /// A member was kicked or banned. Their connections close right after
-    /// this event, with `KICKED` or `BANNED`.
+    /// A member left, or was kicked or banned. Their connections close right
+    /// after this event, with `LEFT`, `KICKED` or `BANNED`.
     MemberRemoved {
         #[ts(type = "number")]
         seq: u64,
@@ -264,6 +264,8 @@ pub mod close {
     pub const KICKED: u16 = 4005;
     /// A moderator removed the member and banned their keys.
     pub const BANNED: u16 = 4006;
+    /// The member left the server, possibly from another device.
+    pub const LEFT: u16 = 4007;
 }
 
 #[cfg(test)]

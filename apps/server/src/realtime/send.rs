@@ -39,10 +39,10 @@ pub async fn forward(
 
 /// The close reason sent with a removal's close code.
 const fn removal_reason(code: u16) -> &'static str {
-    if code == close::BANNED {
-        "banned from this server"
-    } else {
-        "removed from this server"
+    match code {
+        close::BANNED => "banned from this server",
+        close::LEFT => "left this server",
+        _ => "removed from this server",
     }
 }
 

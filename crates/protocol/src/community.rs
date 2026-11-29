@@ -169,6 +169,8 @@ pub enum AuditAction {
     /// A moderator removed a member and banned their keys; `detail` is the
     /// nickname they had.
     MemberBanned,
+    /// A member left the server; `detail` is the nickname they had.
+    MemberLeft,
     /// A ban was lifted; `targetId` is the ban, `detail` the nickname it names.
     MemberUnbanned,
     /// The server's profile changed; `detail` names the field, such as `icon`.
@@ -180,7 +182,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 13] = [
+    const NAMED: [Self; 14] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -192,6 +194,7 @@ impl AuditAction {
         Self::MemberRenamed,
         Self::MemberKicked,
         Self::MemberBanned,
+        Self::MemberLeft,
         Self::MemberUnbanned,
         Self::ServerUpdated,
     ];
@@ -210,6 +213,7 @@ impl AuditAction {
             Self::MemberRenamed => "memberRenamed",
             Self::MemberKicked => "memberKicked",
             Self::MemberBanned => "memberBanned",
+            Self::MemberLeft => "memberLeft",
             Self::MemberUnbanned => "memberUnbanned",
             Self::ServerUpdated => "serverUpdated",
             Self::Unknown => "unknown",

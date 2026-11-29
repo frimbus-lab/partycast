@@ -1224,6 +1224,36 @@
           }
         ]
       },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Leaves the server.",
+        "description": "The member is deleted as if kicked: their sessions end, their realtime\nconnections close with `4007` and they leave voice; their messages stay,\nwithout an author. Joining again needs a new invitation. The last owner\ncannot leave (`forbidden`).",
+        "operationId": "leaveServer",
+        "responses": {
+          "204": {
+            "description": "The member left"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "profile"
@@ -2042,6 +2072,7 @@
               "memberRenamed",
               "memberKicked",
               "memberBanned",
+              "memberLeft",
               "memberUnbanned",
               "serverUpdated"
             ]

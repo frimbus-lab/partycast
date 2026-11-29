@@ -77,3 +77,14 @@ pub async fn quiet(socket: &mut Socket, wait: Duration) {
     let frame = tokio::time::timeout(wait, next(socket)).await;
     assert!(frame.is_err(), "unexpected {frame:?}");
 }
+
+/// The next frame other than presence, which connections and disconnections
+/// send at times a test does not control.
+pub async fn next_event(socket: &mut Socket) -> Value {
+    loop {
+        let frame = next(socket).await;
+        if frame["type"] != "presence" {
+            return frame;
+        }
+    }
+}

@@ -68,4 +68,5 @@ export const CLOSE = {
   tooManyConnections: 4004,
   kicked: 4005,
   banned: 4006,
+  left: 4007,
 } as const;

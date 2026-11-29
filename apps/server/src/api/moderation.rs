@@ -3,7 +3,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use partycast_protocol::{AuditAction, Ban, CreateBan, Member, close};
+use partycast_protocol::{AuditAction, Ban, CreateBan, Member, Role, close};
 use rusqlite::Connection;
 use tokio::time::Instant;
 use utoipa_axum::router::OpenApiRouter;
@@ -154,10 +154,13 @@ fn lift(connection: &mut Connection, (actor_id, id): (u64, u64), now: i64) -> Re
     Ok(())
 }
 
+/// How a member stops being one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Removal {
+pub(super) enum Removal {
     Kick,
     Ban,
+    /// The member leaves on their own.
+    Leave,
 }
 
 impl Removal {
@@ -165,6 +168,7 @@ impl Removal {
         match self {
             Self::Kick => AuditAction::MemberKicked,
             Self::Ban => AuditAction::MemberBanned,
+            Self::Leave => AuditAction::MemberLeft,
         }
     }
 
@@ -172,7 +176,24 @@ impl Removal {
         match self {
             Self::Kick => close::KICKED,
             Self::Ban => close::BANNED,
+            Self::Leave => close::LEFT,
         }
+    }
+
+    /// Whether `actor_id`, of role `actor`, may remove `member` this way. A
+    /// member leaves only themselves, and the last owner cannot leave.
+    fn allowed(
+        self,
+        connection: &Connection,
+        (actor_id, actor): (u64, Role),
+        member: &Member,
+    ) -> Result<bool, ApiError> {
+        if self != Self::Leave {
+            return Ok(permissions::can_remove(actor, member.role));
+        }
+        let last_owner =
+            member.role == Role::Owner && members::count_of(connection, Role::Owner)? <= 1;
+        Ok(actor_id == member.id && !last_owner)
     }
 }
 
@@ -188,7 +209,7 @@ struct Removed {
 
 /// Removes member `id` on behalf of `actor_id`, then deletes the pictures
 /// nobody shows any more and disconnects them from voice. Returns the ban.
-async fn remove(
+pub(super) async fn remove(
     state: &AppState,
     (actor_id, id): (u64, u64),
     removal: Removal,
@@ -214,7 +235,7 @@ fn remove_member(
     let transaction = connection.transaction()?;
     let actor = current_role(&transaction, actor_id)?;
     let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
-    if !permissions::can_remove(actor, member.role) {
+    if !removal.allowed(&transaction, (actor_id, actor), &member)? {
         return Err(ApiError::forbidden());
     }
     let ban = match removal {
@@ -222,9 +243,9 @@ fn remove_member(
             let keys = members::keys(&transaction, id)?;
             Some(bans::create(&transaction, &member, &keys, actor_id, now)?)
         }
-        Removal::Kick => None,
+        Removal::Kick | Removal::Leave => None,
     };
-    let unused = delete_member(&transaction, &member)?;
+    // Recorded first: a member who leaves is the actor, and is then gone.
     let change = audit::Change {
         actor: Some(actor_id),
         action: removal.action(),
@@ -232,6 +253,7 @@ fn remove_member(
         detail: Some(&member.nickname),
     };
     audit::record(&transaction, change, now)?;
+    let unused = delete_member(&transaction, &member)?;
     transaction.commit()?;
     hub.remove_member(id, removal.close_code());
     let voice = hub.voice(|voice| voice.remove(id, Instant::now()));

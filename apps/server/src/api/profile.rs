@@ -2,12 +2,14 @@
 
 use axum::Json;
 use axum::extract::State;
+use axum::http::StatusCode;
 use partycast_protocol::{AuditAction, Member, ServerFrame, UpdateProfile};
 use rusqlite::{Connection, Transaction};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::avatars::{discard, is_avatar};
+use super::moderation::{Removal, remove};
 use super::{ApiError, ApiJson, Authenticated};
 use crate::archive::layout::is_sha256_hex;
 use crate::audit;
@@ -15,14 +17,14 @@ use crate::blobs::records;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
-use crate::openapi::{BadRequest, NicknameTaken, NotFound, RateLimited};
+use crate::openapi::{BadRequest, Forbidden, NicknameTaken, NotFound, RateLimited};
 use crate::realtime::Hub;
 use crate::text::normalize_name;
 use crate::{members, nicknames};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(me, update_me))
+        .routes(routes!(me, update_me, leave))
         .routes(routes!(remove_avatar))
 }
 
@@ -35,6 +37,32 @@ pub fn routes() -> OpenApiRouter<AppState> {
 )]
 async fn me(session: Authenticated) -> Json<Member> {
     Json(session.member)
+}
+
+/// Leaves the server.
+///
+/// The member is deleted as if kicked: their sessions end, their realtime
+/// connections close with `4007` and they leave voice; their messages stay,
+/// without an author. Joining again needs a new invitation. The last owner
+/// cannot leave (`forbidden`).
+#[utoipa::path(
+    delete, path = "/me",
+    operation_id = "leaveServer", tag = "profile",
+    security(("session" = [])),
+    responses(
+        (status = 204, description = "The member left"),
+        (status = 403, response = Forbidden),
+        (status = 429, response = RateLimited),
+    ),
+)]
+async fn leave(
+    State(state): State<AppState>,
+    session: Authenticated,
+) -> Result<StatusCode, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let id = session.member.id;
+    remove(&state, (id, id), Removal::Leave).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Changes the signed-in member's nickname or picture.

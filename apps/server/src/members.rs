@@ -141,3 +141,15 @@ pub fn keys(connection: &Connection, id: u64) -> rusqlite::Result<Vec<String>> {
 pub fn delete(connection: &Connection, id: u64) -> rusqlite::Result<bool> {
     Ok(connection.execute("DELETE FROM members WHERE id = ?1", [id])? > 0)
 }
+
+/// How many members have `role`.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn count_of(connection: &Connection, role: Role) -> rusqlite::Result<u32> {
+    connection.query_row(
+        "SELECT count(*) FROM members WHERE role = ?1",
+        [role.as_str()],
+        |row| row.get(0),
+    )
+}

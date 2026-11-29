@@ -198,3 +198,69 @@ fn a_database_an_import_holds_is_reported_as_such() {
         "{error}"
     );
 }
+
+fn nicknames_and_roles(connection: &Connection) -> Vec<(String, String)> {
+    let mut statement = connection
+        .prepare("SELECT nickname, role FROM members ORDER BY id")
+        .unwrap();
+    statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Schema 6 is what release 0.1.0 wrote.
+const RELEASE_0_1_0: usize = 6;
+
+/// A 0.1.0 community: an owner, two members who share a nickname (allowed
+/// then), a message and a picture.
+fn community_from_0_1_0(dir: &Path) {
+    at_schema(dir, RELEASE_0_1_0);
+    let connection = Connection::open(dir.join(FILE_NAME)).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO blobs (digest, kind, media_type, size, created_at) \
+                VALUES ('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', \
+                'avatar', 'image/png', 10, 1);
+             INSERT INTO members (nickname, role, joined_at, avatar) VALUES
+                ('Owner', 'owner', 1, NULL),
+                ('granwithlasers', 'member', 2, \
+                 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'),
+                ('granwithlasers', 'moderator', 3, NULL);
+             INSERT INTO messages (channel_id, author_id, content, created_at)
+                VALUES (1, 2, 'hello', 4);",
+        )
+        .unwrap();
+}
+
+#[test]
+fn upgrading_a_0_1_0_database_keeps_every_member_as_they_were() {
+    let dir = tempfile::tempdir().unwrap();
+    community_from_0_1_0(dir.path());
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let members = nicknames_and_roles(&connection);
+    let expected = [
+        ("Owner", "owner"),
+        ("granwithlasers", "member"),
+        ("granwithlasers", "moderator"),
+    ];
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(n, r)| (n.to_owned(), r.to_owned()))
+        .collect();
+    assert_eq!(members, expected, "duplicate nicknames stay");
+    let icon: Option<String> = connection
+        .query_row("SELECT icon FROM server_profile", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(icon, None);
+    let bans: i64 = connection
+        .query_row("SELECT count(*) FROM bans", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(bans, 0);
+    let version: usize = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, MIGRATIONS.len());
+}
