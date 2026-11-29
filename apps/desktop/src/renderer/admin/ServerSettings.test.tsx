@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { connectChat, ME, type Request, settle } from '../test-support/chat';
 import { connectSettings, MEMBERS, openSettings, settingsApi } from '../test-support/settings';
-import { SETTINGS_TABS, tabAfter } from './ServerSettings';
+import { SETTINGS_TABS, settingsTabs, tabAfter } from './ServerSettings';
 
 describe('server settings', () => {
   it('shows the host’s server name read-only, and starts on the members', async () => {
@@ -20,12 +20,15 @@ describe('server settings', () => {
   });
 
   it('moves between tabs with the arrows, Home and End, wrapping at the ends', () => {
-    expect(tabAfter('ArrowRight', 'members')).toBe('invitations');
+    expect(tabAfter('ArrowRight', 'members')).toBe('bans');
     expect(tabAfter('ArrowLeft', 'members')).toBe('audit');
     expect(tabAfter('ArrowRight', 'audit')).toBe('members');
     expect([tabAfter('Home', 'audit'), tabAfter('End', 'members')]).toEqual(['members', 'audit']);
     expect(tabAfter('ArrowDown', 'members')).toBeUndefined();
-    expect(SETTINGS_TABS).toHaveLength(3);
+    expect(SETTINGS_TABS).toHaveLength(4);
+    const moderator = settingsTabs(build('Member', { role: 'moderator' }));
+    expect(moderator).toEqual(['members', 'bans']);
+    expect(tabAfter('ArrowRight', 'bans', moderator)).toBe('members');
   });
 
   it('shows and focuses the tab an arrow moves to', async () => {
@@ -42,7 +45,7 @@ describe('server settings', () => {
   it('closes for good when the member is demoted, focusing the server’s name', async () => {
     const { push } = await connectSettings();
     openSettings();
-    await push({ type: 'memberUpdated', member: { ...ME, role: 'moderator' } });
+    await push({ type: 'memberUpdated', member: { ...ME, role: 'member' } });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Os Amigos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Server options' }));

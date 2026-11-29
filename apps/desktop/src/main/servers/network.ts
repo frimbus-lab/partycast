@@ -14,6 +14,8 @@ export interface JsonResponse {
 export interface ServerNetwork {
   get(url: string): Promise<JsonResponse>;
   post(url: string, body: unknown): Promise<JsonResponse>;
+  /** `DELETE` with a session token, such as leaving a server (`DELETE /api/v1/me`). */
+  delete(url: string, token: string): Promise<JsonResponse>;
 }
 
 export interface FetchOptions {
@@ -44,6 +46,11 @@ export function fetchNetwork(options: FetchOptions = DEFAULT_FETCH_OPTIONS): Ser
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify(body),
+      }),
+    delete: (url, token) =>
+      send(url, {
+        method: 'DELETE',
+        headers: { accept: 'application/json', authorization: `Bearer ${token}` },
       }),
   };
 }

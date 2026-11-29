@@ -6,6 +6,7 @@ import type {
   Confirmations,
   ForgetRequestDetails,
   JoinRequestDetails,
+  LeaveRequestDetails,
 } from '../servers/confirmations';
 import { formatInvitation } from '../servers/invitation';
 import type { ServerNetwork } from '../servers/network';
@@ -19,7 +20,7 @@ export const NOW = 1_700_000_000;
 
 /** Answers every confirmation with `answer`, recording what the user was asked. */
 export class ScriptedConfirmations implements Confirmations {
-  readonly asked: (JoinRequestDetails | ForgetRequestDetails)[] = [];
+  readonly asked: (JoinRequestDetails | ForgetRequestDetails | LeaveRequestDetails)[] = [];
   answer = true;
 
   join(details: JoinRequestDetails): Promise<boolean> {
@@ -28,6 +29,11 @@ export class ScriptedConfirmations implements Confirmations {
   }
 
   forget(details: ForgetRequestDetails): Promise<boolean> {
+    this.asked.push(details);
+    return Promise.resolve(this.answer);
+  }
+
+  leave(details: LeaveRequestDetails): Promise<boolean> {
     this.asked.push(details);
     return Promise.resolve(this.answer);
   }
@@ -45,6 +51,7 @@ export async function serviceFor(server: FakeServer, storage = new MemoryStorage
   const network: ServerNetwork = {
     get: (url) => current.get(url),
     post: (url, body) => current.post(url, body),
+    delete: (url, token) => current.delete(url, token),
   };
   const service = new ServerService({
     registry,

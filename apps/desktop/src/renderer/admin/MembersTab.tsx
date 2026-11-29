@@ -1,6 +1,7 @@
-// Every member with their role, highest first, and a choice of role for each member the
-// signed-in admin ranks above (chat.md §1). The list is the store's, so role changes from
-// any admin show at once through `memberUpdated`. Removing members is not in the protocol.
+// Every member with their role, highest first: a choice of role for each member the
+// signed-in admin ranks above (chat.md §1), and Kick and Ban for each member a moderator
+// or above ranks above (§9). The list is the store's, so changes from anyone show at once
+// through `memberUpdated` and `memberRemoved`.
 
 import type { Member, Role } from '@partycast/protocol';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
@@ -14,16 +15,18 @@ import type { ServerConnection } from '../store/server-connection';
 import { presenceOf } from '../store/server-state';
 import { changeRole } from './api';
 import { FailureNote } from './Feedback';
-import { adminRoleLabel, assignableRoles } from './roles';
+import { MemberRemoval } from './MemberRemoval';
+import { adminRoleLabel, assignableRoles, canManageServer } from './roles';
 import type { TabProps } from './server';
 import { useRequest } from './useRequest';
 
 export function MembersTab({ server }: TabProps) {
   const { t } = useI18n();
   const members = useSteadyOrder([...server.state.members.values()]);
+  const hint = canManageServer(server.state.me) ? 'fixedHint' : 'removeHint';
   return (
     <>
-      <p className="field-hint">{t('admin.members.fixedHint')}</p>
+      <p className="field-hint">{t(`admin.members.${hint}`)}</p>
       <ul className="admin-list">
         {members.map((member) => (
           <MemberRow key={member.id} server={server} member={member} />
@@ -75,6 +78,7 @@ function MemberRow({ server, member }: TabProps & { member: Member }) {
         )}
       </div>
       <FailureNote text={role.refused} />
+      <MemberRemoval server={server} member={member} />
     </li>
   );
 }

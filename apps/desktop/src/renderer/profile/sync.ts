@@ -37,8 +37,11 @@ export interface SyncPorts {
 /** Failures the server asks to retry shortly (profiles.md §1). */
 const RETRIED = new Set(['busy', 'rate_limited']);
 
-/** What the person is told about the picture they chose when joining a server. */
-export type ProfileNotice = 'pictureRefused' | 'pictureNotSent';
+/**
+ * What the person is told about the picture they chose when joining a server, or about a
+ * default nickname the server refused because someone there already uses it (ADR 0020).
+ */
+export type ProfileNotice = 'pictureRefused' | 'pictureNotSent' | 'nicknameTaken';
 
 export class ProfileSync {
   private readonly lanes: Lanes;
@@ -274,6 +277,9 @@ export class ProfileSync {
   private failed(origin: string, lane: Lane, failure: ServerFailure): void {
     console.warn(`Could not send the default profile to ${origin}: ${failure.reason}`);
     this.failures.set(origin, failure);
+    if (failure.reason === 'nickname_taken') {
+      this.notices.set(origin, 'nicknameTaken');
+    }
     this.listeners.emit();
     if (RETRIED.has(failure.reason)) {
       this.lanes.retryLater(lane);

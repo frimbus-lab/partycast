@@ -103,7 +103,7 @@ class Simulation {
 
   deliver(): void {
     const event = this.events.shift();
-    if (!event) {
+    if (!event || event.kind === 'removed') {
       return;
     }
     this.timeline =

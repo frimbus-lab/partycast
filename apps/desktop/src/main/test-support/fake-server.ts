@@ -17,7 +17,7 @@ import { build } from '@partycast/testing';
 
 import type { JsonResponse, ServerNetwork } from '../servers/network';
 
-type Route = 'discovery' | 'challenge' | 'session';
+type Route = 'discovery' | 'challenge' | 'session' | 'leave';
 
 const json = (status: number, body: unknown): JsonResponse => ({ status, body });
 const apiError = (status: number, error: ErrorCode) =>
@@ -28,7 +28,12 @@ export class FakeServer implements ServerNetwork {
   readonly fingerprint: string;
   readonly name = build('ServerInfo').name;
   /** Requests received, by route; tests assert that nothing was signed or sent. */
-  readonly received: Record<Route, unknown[]> = { discovery: [], challenge: [], session: [] };
+  readonly received: Record<Route, unknown[]> = {
+    discovery: [],
+    challenge: [],
+    session: [],
+    leave: [],
+  };
   readonly members = new Map<string, number>();
   readonly invitations = new Set<string>(['welcome']);
   /** Replaces a route's answer; may also reject, like an unreachable server. */
@@ -59,12 +64,18 @@ export class FakeServer implements ServerNetwork {
     return this.route(url.endsWith('/auth/challenge') ? 'challenge' : 'session', url, body);
   }
 
+  /** Leaving: the token is recorded, and the answer is `204` unless replaced. */
+  delete(url: string, token: string): Promise<JsonResponse> {
+    return this.route('leave', url, token);
+  }
+
   private route(route: Route, url: string, body: unknown): Promise<JsonResponse> {
     this.received[route].push(body);
     const paths = {
       discovery: '/.well-known/partycast',
       challenge: '/api/v1/auth/challenge',
       session: '/api/v1/auth/session',
+      leave: '/api/v1/me',
     };
     const normal =
       url === `${this.origin}${paths[route]}`
@@ -74,6 +85,9 @@ export class FakeServer implements ServerNetwork {
   }
 
   private answer(route: Route, body: unknown): JsonResponse {
+    if (route === 'leave') {
+      return json(204, undefined);
+    }
     if (route === 'discovery') {
       const server = build('ServerInfo', {
         name: this.name,

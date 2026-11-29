@@ -13,6 +13,7 @@ import { UserSettings } from '../settings/UserSettings';
 import { ServerRail } from '../shell/ServerRail';
 import { ServerView } from '../shell/ServerView';
 import { IdentityNotice } from './IdentityNotice';
+import { ServerListContext } from './server-list';
 import { useServices } from './services';
 import { TitleBar } from './TitleBar';
 import { type AppModel, useAppModel } from './useAppModel';
@@ -53,7 +54,9 @@ function Body({ inert }: { inert: boolean }) {
             on={{ open: actions.openServer, add: actions.addServer }}
           />
         ) : null}
-        <Screen model={model} />
+        <ServerListContext value={{ forgotten: actions.forgotten }}>
+          <Screen model={model} />
+        </ServerListContext>
       </div>
     </div>
   );

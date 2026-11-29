@@ -12,6 +12,7 @@ import { stopKind } from '../connection/problem';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
+import { useServerExit } from '../shell/useServerExit';
 import type { ServerConnection } from '../store/server-connection';
 import { useConnectionView, useNow } from './useConnectionView';
 
@@ -44,6 +45,11 @@ function BannerBody({ notice, connection }: BodyProps) {
     return <TroubleBody notice={notice} name={name} retry={retry} />;
   }
   const kind = stopKind(notice.failure);
+  if (kind === 'removed') {
+    return (
+      <RemovedBody text={failureMessage(t, notice.failure)} origin={connection.server.origin} />
+    );
+  }
   return (
     <div className="connection-banner connection-banner--stopped">
       <p className="connection-banner__text">{stoppedText(t, notice.failure, name)}</p>
@@ -52,6 +58,27 @@ function BannerBody({ notice, connection }: BodyProps) {
           {t(kind === 'session' ? 'connection.banner.signIn' : 'connection.banner.reconnect')}
         </button>
       )}
+    </div>
+  );
+}
+
+/** No longer a member (chat.md §9): reconnecting cannot help, but forgetting the server can. */
+function RemovedBody({ text, origin }: { text: string; origin: string }) {
+  const { t } = useI18n();
+  const forget = useServerExit(origin, 'forget');
+  return (
+    <div className="connection-banner connection-banner--stopped">
+      <p className="connection-banner__text">
+        {text} {forget.notice}
+      </p>
+      <button
+        type="button"
+        className="button button--small"
+        disabled={forget.pending}
+        onClick={forget.run}
+      >
+        {t('shell.forget')}
+      </button>
     </div>
   );
 }

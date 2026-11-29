@@ -13,6 +13,7 @@ import type {
 } from '../../shared/servers';
 import type { Confirmations } from './confirmations';
 import { formatInvitation, type Invitation, parseInvitation } from './invitation';
+import { leaveServer } from './leave';
 import type { ServerNetwork } from './network';
 import type { RateLimit } from './rate-limit';
 import type { ServerEntry, ServerRegistry } from './registry';
@@ -149,6 +150,27 @@ export class ServerService {
     if (!(await this.options.confirm.forget({ server: summary(entry), presented }))) {
       return failure('cancelled');
     }
+    return this.remove(origin);
+  }
+
+  /**
+   * Leaves a joined server once the user confirms: removes the membership there, then
+   * forgets the server and its pin. If the server cannot be told, nothing is forgotten.
+   */
+  async leave(origin: string): Promise<Result<null>> {
+    const entry = this.options.registry.get(origin);
+    if (!entry) {
+      return failure('not_joined');
+    }
+    if (!(await this.options.confirm.leave({ server: summary(entry) }))) {
+      return failure('cancelled');
+    }
+    const left = await leaveServer(this.options.network, entry, this.options.sign);
+    return left.ok ? this.remove(origin) : left;
+  }
+
+  /** Forgets a joined server and its pin, and blocks it again. */
+  private async remove(origin: string): Promise<Result<null>> {
     try {
       await this.options.registry.remove(origin);
     } catch (error) {

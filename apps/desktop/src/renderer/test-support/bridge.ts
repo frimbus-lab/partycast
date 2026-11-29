@@ -247,6 +247,7 @@ function fakeServers() {
       signIn: vi.fn<Servers['signIn']>(() => new Promise(() => {})),
       probe: vi.fn<Servers['probe']>(() => Promise.resolve({ ok: true, value: HEALTHY_PROBE })),
       forget: vi.fn<Servers['forget']>(unused),
+      leave: vi.fn<Servers['leave']>(unused),
       takeInvitation: vi.fn<Servers['takeInvitation']>(() => Promise.resolve(null)),
       copyInvitationLink: vi.fn<Servers['copyInvitationLink']>(unused),
       onInvitation: vi.fn<Servers['onInvitation']>((listener) => {

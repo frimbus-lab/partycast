@@ -301,6 +301,22 @@ describe('ProfileSync', () => {
     expect(chat.services.profileSync.failure(ORIGIN)?.reason).toBe('invalid_nickname');
   });
 
+  it('tells the person when someone on the server already has the default nickname', async () => {
+    const answer = refusing(
+      (request) => (request.body as { nickname?: string } | undefined)?.nickname === 'Bia',
+      409,
+      'nickname_taken',
+    );
+    const record = { custom: [], sent: { nickname: 'Ana', picture: null } } as const;
+    const chat = await syncing({ nickname: 'Ana', answer, record });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await chat.start();
+    await rename(chat.services.bridge, 'Bia');
+    expect(chat.services.profileSync.failure(ORIGIN)?.reason).toBe('nickname_taken');
+    expect(chat.services.profileSync.notice(ORIGIN)).toBe('nicknameTaken');
+    expect(chat.servers()[ORIGIN]?.sent.nickname).toBe('Ana');
+  });
+
   it('forgets the servers that were left', async () => {
     const { services, start, servers } = await syncing({ nickname: 'Ana' });
     await start();

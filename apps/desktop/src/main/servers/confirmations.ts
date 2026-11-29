@@ -22,9 +22,16 @@ export interface ForgetRequestDetails {
   readonly presented: string | null;
 }
 
+/** What the user is asked before leaving a server, which removes their membership there. */
+export interface LeaveRequestDetails {
+  readonly server: ServerSummary;
+}
+
 export interface Confirmations {
   /** Whether the user wants to join this community. */
   join(details: JoinRequestDetails): Promise<boolean>;
   /** Whether the user wants to forget this server and its pinned fingerprint. */
   forget(details: ForgetRequestDetails): Promise<boolean>;
+  /** Whether the user wants to leave this community. */
+  leave(details: LeaveRequestDetails): Promise<boolean>;
 }

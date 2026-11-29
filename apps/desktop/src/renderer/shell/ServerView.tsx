@@ -30,6 +30,7 @@ import { VoicePanel } from '../voice/VoicePanel';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
+import { ServerIcon } from './ServerIcon';
 import { ServerMenuButton, useChannelMenu } from './ShellMenus';
 import { StatusBadge } from './StatusBadge';
 import { MembersPanelContext, useMembersPanel } from './useMembersPanel';
@@ -112,6 +113,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
       />
       <Notice text={moves.notice} dismiss={moves.dismiss} />
       <Notice {...profileNotice} />
+      <Notice {...administration.leaving} />
       {channelMenu.element}
       <VoiceChannels server={server} admin={admin} />
     </nav>
@@ -165,6 +167,14 @@ function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administ
   return (
     <header className="sidebar__header">
       <div className="sidebar__heading">
+        {server.state.server.icon ? (
+          <ServerIcon
+            origin={connection.server.origin}
+            name={connection.server.name}
+            icon={server.state.server.icon}
+            className="sidebar__icon"
+          />
+        ) : null}
         <h1 className="sidebar__title" tabIndex={-1}>
           {connection.server.name}
         </h1>

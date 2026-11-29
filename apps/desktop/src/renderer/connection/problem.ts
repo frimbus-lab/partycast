@@ -22,7 +22,10 @@ export function isConnectivityFailure(failure: ServerFailure | undefined): boole
   return failure?.reason === 'unreachable' || failure?.reason === 'server_down';
 }
 
-export type StopKind = 'session' | 'incompatible' | 'other';
+export type StopKind = 'session' | 'incompatible' | 'removed' | 'other';
+
+/** The member was kicked, banned or left (chat.md §9): reconnecting cannot help. */
+const REMOVED: ReadonlySet<string> = new Set(['kicked', 'banned', 'left']);
 
 const SESSION_ENDED: ReadonlySet<string> = new Set([
   'unauthorized',
@@ -34,6 +37,9 @@ const SESSION_ENDED: ReadonlySet<string> = new Set([
 export function stopKind(failure: Failure): StopKind {
   if (failure.reason === 'incompatible') {
     return 'incompatible';
+  }
+  if (REMOVED.has(failure.reason)) {
+    return 'removed';
   }
   return SESSION_ENDED.has(failure.reason) ? 'session' : 'other';
 }

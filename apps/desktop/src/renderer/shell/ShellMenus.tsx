@@ -10,6 +10,7 @@ import { useState, useSyncExternalStore } from 'react';
 import {
   type Administration,
   channelAdminEntries,
+  leaveEntries,
   profileEntries,
   serverAdminEntries,
 } from '../admin/menu-entries';
@@ -123,6 +124,7 @@ export function ServerMenuButton({ connection, admin }: ServerMenuProps) {
         ...profileEntries(t, admin),
         ...serverAdminEntries(t, admin),
         ...notificationEntries(context, { origin: connection.server.origin }),
+        ...leaveEntries(t, admin),
       ]}
     />
   );

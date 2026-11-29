@@ -184,6 +184,8 @@ export const enSettings = {
       '{server} did not take the picture you chose when joining. It gets your default picture once you keep one in My Profile.',
     pictureNotSent:
       'The picture you chose when joining could not be sent to {server}. Choose it again in Your profile here.',
+    nicknameTaken:
+      'Someone on {server} already uses your default nickname, so it keeps the one you have there. Choose another in Your profile here.',
     saved: 'Saved.',
     failed: 'Your profile here was not changed. Try again.',
     syncFailed: 'Your default profile could not be sent to this server. {reason}',

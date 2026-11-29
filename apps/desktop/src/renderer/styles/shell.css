@@ -76,6 +76,24 @@
   transform: translateY(-50%);
 }
 
+.rail__icon {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+/* A picture fills the token, clipped to its rounded corners. */
+.rail__icon.server-icon {
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.rail__token:has(.server-icon) {
+  overflow: hidden;
+  padding: 0;
+}
+
 .rail__token--add {
   border-style: dashed;
   background: transparent;
@@ -423,6 +441,28 @@
   gap: var(--space-2);
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.sidebar__icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.sidebar__icon.server-icon {
+  object-fit: cover;
+}
+
+.sidebar__icon + .sidebar__title {
+  flex: 1;
+  align-self: center;
 }
 
 .channel--muted:not([aria-current="page"]) {

@@ -42,7 +42,12 @@ const codes: Record<ErrorCode, true> = {
   not_found: true,
   internal: true,
 };
-const realtime: Record<RealtimeFailure, true> = { too_many_connections: true, protocol: true };
+const realtime: Record<RealtimeFailure, true> = {
+  too_many_connections: true,
+  protocol: true,
+  kicked: true,
+  left: true,
+};
 
 const failures: Failure[] = [
   ...[connection, request, codes, realtime].flatMap((reasons) =>

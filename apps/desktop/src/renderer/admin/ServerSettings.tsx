@@ -1,22 +1,32 @@
-// The server settings, for admins and owners: members' roles, invitations and the audit
-// log, as tabs (WAI-ARIA tabs pattern: the arrows, Home and End move between tabs and
-// show each). The server's name comes from the host's configuration, so it is shown
-// read-only, with the version the server runs.
+// The server settings, as tabs (WAI-ARIA tabs pattern: the arrows, Home and End move
+// between tabs and show each). Moderators see the members, whom they may remove, and the
+// bans; admins and owners also roles, invitations, the audit log and the server's icon.
+// The server's name comes from the host's configuration, so it is shown read-only, with
+// the version the server runs.
 
+import type { Member } from '@partycast/protocol';
 import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { Dialog } from '../ui/Dialog';
 import { rovingIndex } from '../ui/roving';
 import { AuditLogTab } from './AuditLogTab';
+import { BansTab } from './BansTab';
 import { InvitationsTab } from './InvitationsTab';
 import { MembersTab } from './MembersTab';
+import { canManageServer } from './roles';
+import { ServerIconField } from './ServerIconField';
 import { ServerVersionNote } from './ServerVersion';
 import type { AdminServer } from './server';
 
-export const SETTINGS_TABS = ['members', 'invitations', 'audit'] as const;
+export const SETTINGS_TABS = ['members', 'bans', 'invitations', 'audit'] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+/** The tabs `me` may see: every one for admins, members and bans for moderators. */
+export function settingsTabs(me: Member | undefined): readonly SettingsTab[] {
+  return canManageServer(me) ? SETTINGS_TABS : ['members', 'bans'];
+}
 
 export interface SettingsProps {
   readonly server: AdminServer;
@@ -26,18 +36,28 @@ export interface SettingsProps {
 export function ServerSettings({ server, close }: SettingsProps) {
   const { t } = useI18n();
   const ids = useId();
-  const [tab, setTab] = useState<SettingsTab>('members');
+  const [chosen, setTab] = useState<SettingsTab>('members');
   // While an invitation is created, its one-time link must not be lost to a close or a tab.
   const [busy, setBusy] = useState(false);
   const closeUnlessBusy = () => (busy ? undefined : close());
   const title = t('admin.settings.title');
+  const tabs = settingsTabs(server.state.me);
+  // A demotion can take the chosen tab away.
+  const tab = tabs.includes(chosen) ? chosen : 'members';
+  const admin = canManageServer(server.state.me);
   return (
     <Dialog options={{ label: title, close: closeUnlessBusy, className: 'settings' }}>
       <SettingsHeader title={title} close={close} busy={busy} />
       <ServerName name={server.connection.server.name}>
-        <ServerVersionNote rest={server.connection.rest} />
+        {admin ? <ServerIconField server={server} /> : null}
+        {admin ? <ServerVersionNote rest={server.connection.rest} /> : null}
       </ServerName>
-      <TabList ids={ids} selected={tab} select={(next) => (busy ? undefined : setTab(next))} />
+      <TabList
+        ids={ids}
+        tabs={tabs}
+        selected={tab}
+        select={(next) => (busy ? undefined : setTab(next))}
+      />
       <section
         id={`${ids}-${tab}-panel`}
         role="tabpanel"
@@ -78,6 +98,8 @@ function TabPanel({ tab, server, busy }: TabPanelProps) {
   switch (tab) {
     case 'members':
       return <MembersTab server={server} />;
+    case 'bans':
+      return <BansTab server={server} />;
     case 'invitations':
       return <InvitationsTab server={server} busy={busy} />;
     default:
@@ -105,21 +127,26 @@ function ServerName({ name, children }: { name: string; children: ReactNode }) {
 
 interface TabListProps {
   readonly ids: string;
+  readonly tabs: readonly SettingsTab[];
   readonly selected: SettingsTab;
   select(tab: SettingsTab): void;
 }
 
 /** The tab an arrow, Home or End moves to from `selected`, wrapping at either end. */
-export function tabAfter(key: string, selected: SettingsTab): SettingsTab | undefined {
-  const current = SETTINGS_TABS.indexOf(selected);
+export function tabAfter(
+  key: string,
+  selected: SettingsTab,
+  tabs: readonly SettingsTab[] = SETTINGS_TABS,
+): SettingsTab | undefined {
+  const current = tabs.indexOf(selected);
   const options = { orientation: 'horizontal', wrap: true } as const;
-  const next = rovingIndex(key, current, SETTINGS_TABS.length, options);
-  return next === undefined ? undefined : SETTINGS_TABS[next];
+  const next = rovingIndex(key, current, tabs.length, options);
+  return next === undefined ? undefined : tabs[next];
 }
 
-function tabKeys({ ids, selected, select }: TabListProps) {
+function tabKeys({ ids, tabs, selected, select }: TabListProps) {
   return (event: KeyboardEvent<HTMLDivElement>) => {
-    const tab = tabAfter(event.key, selected);
+    const tab = tabAfter(event.key, selected, tabs);
     if (tab) {
       event.preventDefault();
       select(tab);
@@ -130,7 +157,7 @@ function tabKeys({ ids, selected, select }: TabListProps) {
 
 function TabList(props: TabListProps) {
   const { t } = useI18n();
-  const { ids, selected, select } = props;
+  const { ids, tabs, selected, select } = props;
   return (
     <div
       role="tablist"
@@ -138,7 +165,7 @@ function TabList(props: TabListProps) {
       className="tabs"
       onKeyDown={tabKeys(props)}
     >
-      {SETTINGS_TABS.map((tab) => (
+      {tabs.map((tab) => (
         <button
           key={tab}
           id={`${ids}-${tab}`}

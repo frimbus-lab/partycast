@@ -5,11 +5,13 @@
 
 import type {
   AuditEntry,
+  Ban,
   Channel,
   CreateInvitation,
   Invitation,
   Member,
   Role,
+  ServerProfile,
   ServerVersion,
   UpdateChannel,
 } from '@partycast/protocol';
@@ -182,4 +184,47 @@ export async function fetchAuditLog(
 /** The server's version and the newest release it knows of; older servers answer 404. */
 export async function fetchServerVersion(rest: RestClient): Promise<RestResult<ServerVersion>> {
   return checked(await rest.get('/server/version'), isServerVersion);
+}
+
+export const isBan = (value: unknown): value is Ban =>
+  isRecord(value) &&
+  isId(value.id) &&
+  isId(value.memberId) &&
+  typeof value.nickname === 'string' &&
+  typeof value.role === 'string' &&
+  isOptionalId(value.bannedBy) &&
+  isTime(value.bannedAt);
+
+/** Removes a member; they may come back with a new invitation (chat.md §9). */
+export function kickMember(rest: RestClient, id: number): Promise<RestResult<null>> {
+  return rest.request<null>('DELETE', `/members/${id}`);
+}
+
+/** Removes a member and bans their keys until the ban is lifted. */
+export async function banMember(rest: RestClient, memberId: number): Promise<RestResult<Ban>> {
+  return checked(await rest.request('POST', '/bans', { memberId }), isBan);
+}
+
+/** Every ban, newest first. */
+export async function listBans(rest: RestClient): Promise<RestResult<Ban[]>> {
+  return checkedList(await rest.get('/bans'), isBan);
+}
+
+export function unban(rest: RestClient, id: number): Promise<RestResult<null>> {
+  return rest.request<null>('DELETE', `/bans/${id}`);
+}
+
+const isServerProfile = (value: unknown): value is ServerProfile =>
+  isRecord(value) && isOptionalText(value.icon);
+
+/** Sets the server's icon to a picture `POST /avatars` stored (chat.md §8). */
+export async function setServerIcon(
+  rest: RestClient,
+  icon: string,
+): Promise<RestResult<ServerProfile>> {
+  return checked(await rest.request('PATCH', '/server', { icon }), isServerProfile);
+}
+
+export async function removeServerIcon(rest: RestClient): Promise<RestResult<ServerProfile>> {
+  return checked(await rest.request('DELETE', '/server/icon'), isServerProfile);
 }

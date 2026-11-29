@@ -113,6 +113,10 @@ export const en = {
     memberSince: 'Member since {date}',
     showMembers: 'Show the member list',
     hideMembers: 'Hide the member list',
+    leave: 'Leave server',
+    leaveFailed: 'You did not leave the server. {reason}',
+    forget: 'Forget this server',
+    forgetFailed: 'The server was not forgotten. {reason}',
   },
   chat: {
     messages: 'Messages in #{name}',
@@ -313,6 +317,8 @@ export const en = {
     invitation_invalid:
       'This invitation has expired, been revoked or been used up. Ask the host for a new one.',
     invalid_nickname: 'The server did not accept that nickname. Pick another one.',
+    kicked: 'A moderator removed you from this server. To come back, you need a new invitation.',
+    left: 'You left this server.',
     nickname_taken: 'Someone on this server already uses that nickname. Pick another one.',
     banned: 'You are banned from this server.',
     forbidden: 'Your role on this server does not allow that.',

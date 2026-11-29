@@ -13,7 +13,11 @@ export const PictureOrigin = createContext<string | undefined>(undefined);
  * picture let go to make room is loaded again while it is still shown.
  */
 export function usePicture(digest: string | undefined): string | undefined {
-  const origin = useContext(PictureOrigin);
+  return usePictureAt(useContext(PictureOrigin), digest);
+}
+
+/** [`usePicture`] on the server at `origin`, such as a server's icon in the rail. */
+export function usePictureAt(origin: string | undefined, digest: string | undefined) {
   const { pictures } = useServices();
   const url = useSyncExternalStore(pictures.subscribe, () =>
     origin && digest ? pictures.url(origin, digest) : undefined,

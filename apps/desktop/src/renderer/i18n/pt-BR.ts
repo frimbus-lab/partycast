@@ -115,6 +115,10 @@ export const ptBR: Dictionary = {
     memberSince: 'Membro desde {date}',
     showMembers: 'Mostrar a lista de membros',
     hideMembers: 'Ocultar a lista de membros',
+    leave: 'Sair do servidor',
+    leaveFailed: 'Você não saiu do servidor. {reason}',
+    forget: 'Esquecer este servidor',
+    forgetFailed: 'O servidor não foi esquecido. {reason}',
   },
   chat: {
     messages: 'Mensagens em #{name}',
@@ -316,6 +320,9 @@ export const ptBR: Dictionary = {
     invitation_invalid:
       'Este convite expirou, foi revogado ou já foi usado. Peça um novo a quem hospeda.',
     invalid_nickname: 'O servidor não aceitou esse apelido. Escolha outro.',
+    kicked:
+      'Um moderador removeu você deste servidor. Para voltar, você precisa de um novo convite.',
+    left: 'Você saiu deste servidor.',
     nickname_taken: 'Alguém neste servidor já usa esse apelido. Escolha outro.',
     banned: 'Você foi banido deste servidor.',
     forbidden: 'Seu cargo neste servidor não permite isso.',

@@ -9,7 +9,7 @@ import { useConnectionView } from '../network/useConnectionView';
 import type { ServerConnection } from '../store/server-connection';
 import { PlusIcon } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
-import { initials } from './initials';
+import { ServerIcon, useServerIcon } from './ServerIcon';
 
 export interface ServerRailEvents {
   open(origin: string): void;
@@ -54,12 +54,15 @@ interface ServerTokenProps {
   readonly server: ServerSummary;
   readonly current: boolean;
   readonly open: (origin: string) => void;
+  /** The server's icon, once its profile has loaded. */
+  readonly icon?: string | undefined;
 }
 
 function ServerToken(props: ServerTokenProps) {
   const connection = useServices().connections.get(props.server.origin);
+  const icon = useServerIcon(connection);
   return connection ? (
-    <WatchedToken token={props} connection={connection} />
+    <WatchedToken token={{ ...props, icon }} connection={connection} />
   ) : (
     <Token token={props} down={false} />
   );
@@ -79,7 +82,7 @@ function WatchedToken({
 }
 
 function Token({
-  token: { server, current, open },
+  token: { server, current, open, icon },
   down,
 }: {
   token: ServerTokenProps;
@@ -96,7 +99,7 @@ function Token({
         aria-current={current ? 'page' : undefined}
         onClick={() => open(server.origin)}
       >
-        <span aria-hidden="true">{initials(server.name)}</span>
+        <ServerIcon origin={server.origin} name={server.name} icon={icon} className="rail__icon" />
       </button>
     </Tooltip>
   );

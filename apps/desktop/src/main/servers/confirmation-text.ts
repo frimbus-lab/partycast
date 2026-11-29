@@ -2,7 +2,11 @@
 // tested without Electron; `dialogs.ts` shows them.
 
 import type { Locale } from '../../shared/locale';
-import type { ForgetRequestDetails, JoinRequestDetails } from './confirmations';
+import type {
+  ForgetRequestDetails,
+  JoinRequestDetails,
+  LeaveRequestDetails,
+} from './confirmations';
 
 export interface DialogText {
   readonly message: string;
@@ -15,6 +19,10 @@ const words = {
   en: {
     join: (name: string) => `Join ${name}?`,
     forget: (name: string) => `Forget ${name}?`,
+    leave: (name: string) => `Leave ${name}?`,
+    leaveAdvice:
+      'You stop being a member of this server, and PartyCast forgets it. Your messages stay. To come back, you will need a new invitation.',
+    leaveButton: 'Leave server',
     server: 'Server',
     fingerprint: 'Fingerprint',
     joinAdvice:
@@ -39,6 +47,10 @@ const words = {
   'pt-BR': {
     join: (name: string) => `Entrar em ${name}?`,
     forget: (name: string) => `Esquecer ${name}?`,
+    leave: (name: string) => `Sair de ${name}?`,
+    leaveAdvice:
+      'Você deixa de ser membro deste servidor, e o PartyCast o esquece. Suas mensagens ficam. Para voltar, você vai precisar de um novo convite.',
+    leaveButton: 'Sair do servidor',
     server: 'Servidor',
     fingerprint: 'Impressão digital',
     joinAdvice:
@@ -94,6 +106,15 @@ export function forgetText(
     message: w.forget(server.name),
     detail: lines.join('\n'),
     buttons: [w.forgetButton, w.cancel],
+  };
+}
+
+export function leaveText(locale: Locale, { server }: LeaveRequestDetails): DialogText {
+  const w = words[locale];
+  return {
+    message: w.leave(server.name),
+    detail: [`${w.server}: ${server.origin}`, '', w.leaveAdvice].join('\n'),
+    buttons: [w.leaveButton, w.cancel],
   };
 }
 

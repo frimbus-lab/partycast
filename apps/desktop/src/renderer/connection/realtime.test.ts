@@ -230,6 +230,20 @@ describe('RealtimeClient', () => {
     expect(clock.pending()).toEqual([]);
   });
 
+  it('stops for good when the member was kicked, banned or left (chat.md §9)', async () => {
+    const closes = [
+      [CLOSE.kicked, 'kicked'],
+      [CLOSE.banned, 'banned'],
+      [CLOSE.left, 'left'],
+    ] as const;
+    for (const [code, reason] of closes) {
+      const { sockets, clock, statuses } = await connected();
+      sockets.last.closeWith(code);
+      expect(statuses.at(-1)).toEqual({ state: 'failed', failure: { reason } });
+      expect(clock.pending()).toEqual([]);
+    }
+  });
+
   it('stops on 4004 until the user retries', async () => {
     const { sockets, clock, statuses, client } = await connected();
     sockets.last.closeWith(CLOSE.tooManyConnections);
