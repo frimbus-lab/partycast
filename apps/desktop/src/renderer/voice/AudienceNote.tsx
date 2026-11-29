@@ -9,26 +9,29 @@ import type { VoiceView } from './voice-view';
 
 export function AudienceNote({ view }: { view: VoiceView }) {
   const { t } = useI18n();
+  const { audience } = view.watch;
   const names = useAudienceNames(view);
-  if (names.length === 0) {
+  if (audience.length === 0) {
     return <p className="audience audience--nobody">{t('voice.audience.nobody')}</p>;
   }
   return (
     <p className="audience">
-      <span className="audience__count">{t('voice.audience.count', { count: names.length })}</span>
-      <span className="audience__names">{names.join(', ')}</span>
+      <span className="audience__count">
+        {t('voice.audience.count', { count: audience.length })}
+      </span>
+      <span className="audience__names">{names}</span>
     </p>
   );
 }
 
 /** The nicknames of those watching, as the server of the voice channel lists them. */
-function useAudienceNames(view: VoiceView): string[] {
+function useAudienceNames(view: VoiceView): string {
   const { t } = useI18n();
   const { connections } = useServices();
-  const { audience } = view.watch;
-  const joined = useSyncExternalStore(connections.subscribe, () => {
+  return useSyncExternalStore(connections.subscribe, () => {
     const members = view.channel && connections.get(view.channel.origin)?.getState().members;
-    return audience.map((id) => members?.get(id)?.nickname ?? t('admin.someone')).join('\n');
+    return view.watch.audience
+      .map((id) => members?.get(id)?.nickname ?? t('admin.someone'))
+      .join(', ');
   });
-  return joined === '' ? [] : joined.split('\n');
 }

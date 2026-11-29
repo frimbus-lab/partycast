@@ -197,7 +197,7 @@ export const voiceEn = {
   sounds: {
     title: 'Sounds',
     on: 'Play sounds in voice',
-    hint: 'A short chime when you join or leave, when others join or leave your channel, and when you mute. Never while you are deafened.',
+    hint: 'A short chime when you join or leave, when others join or leave your channel, and when you mute. While you are deafened, only leaving chimes.',
     volume: 'Sound volume',
     failed: 'The sound setting was not changed. Try again.',
   },

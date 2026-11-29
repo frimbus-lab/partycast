@@ -2,7 +2,7 @@
 // arrives in or leaves their channel, and when their microphone mutes or unmutes. Which
 // cues a change of voice calls for is worked out here, from one state to the next; the
 // chimes themselves are synthesised (web-audio-cues.ts), so no audio file ships. None
-// plays while deafened, nor with sounds turned off in the settings.
+// plays with sounds turned off in the settings, and while deafened only leaving does.
 
 export type Cue = 'join' | 'leave' | 'arrive' | 'depart' | 'mute' | 'unmute';
 
@@ -62,7 +62,7 @@ export const OUT_OF_VOICE: CueState = {
   others: new Set(),
 };
 
-/** The cues for going from `before` to `after`: none while deafened. */
+/** The cues for going from `before` to `after`: while deafened, only leaving voice. */
 export function cuesFor(before: CueState, after: CueState): Cue[] {
   if (after.deafened) {
     return [];
