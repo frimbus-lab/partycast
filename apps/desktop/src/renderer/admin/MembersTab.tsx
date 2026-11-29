@@ -13,6 +13,7 @@ import { Avatar } from '../shell/Avatar';
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf } from '../store/server-state';
+import { Select } from '../ui/controls';
 import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { MemberRemoval } from './MemberRemoval';
@@ -168,14 +169,14 @@ function RoleSelect({ member, choice, change }: RoleSelectProps) {
       <label className="visually-hidden" htmlFor={id}>
         {t('admin.members.role', { name: member.nickname })}
       </label>
-      <select id={id} className="select admin-list__select" value={known ?? ''} onChange={choose}>
+      <Select id={id} className="admin-list__select" value={known ?? ''} onChange={choose}>
         {known ? null : <UnknownRoleOption />}
         {roles.map((role) => (
           <option key={role} value={role}>
             {roleLabel(t, role)}
           </option>
         ))}
-      </select>
+      </Select>
     </>
   );
 }

@@ -168,3 +168,23 @@ describe('leaving the server', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/^You did not leave the server\./);
   });
 });
+
+describe('the member list', () => {
+  it('lets a moderator kick from a member’s row, after a question', async () => {
+    const { api, push } = await asModerator();
+    const members = screen.getByRole('complementary', { name: /Members/ });
+    expect(within(members).queryByRole('button', { name: 'Options for Bruno' })).toBeNull();
+    fireEvent.click(within(members).getByRole('button', { name: 'Options for Carla' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Kick Carla' }));
+    const question = screen.getByRole('alertdialog', { name: 'Kick Carla?' });
+    expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(question).getByRole('button', { name: 'Kick' }));
+    await settle();
+    expect(changes(api.requests)).toEqual([
+      expect.objectContaining({ method: 'DELETE', path: '/members/3' }),
+    ]);
+    await push({ type: 'memberRemoved', memberId: 3 });
+    expect(within(members).queryByText('Carla')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

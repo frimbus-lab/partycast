@@ -17,7 +17,7 @@ import { canRemove } from './roles';
 import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
 
-type Removal = 'kick' | 'ban';
+export type Removal = 'kick' | 'ban';
 
 export interface MemberRemovalProps {
   readonly server: AdminServer;
@@ -69,7 +69,7 @@ function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal)
   );
 }
 
-const WORDS = {
+export const WORDS = {
   kick: [
     'admin.members.kickTitle',
     'admin.members.kickBody',
@@ -96,7 +96,7 @@ function RemovalQuestion({ server, member, removal, cancel }: QuestionProps) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   // The question replaces the button that asked it, so focus moves to its safe answer.
   useEffect(() => cancelButton.current?.focus(), []);
-  const request = useRemoval(server, member, removal);
+  const request = useRemoval({ server, member, removal }, focusSelectedTab);
   const name = member.nickname;
   const [title, body, act, acting] = WORDS[removal];
   return (
@@ -128,14 +128,17 @@ function RemovalQuestion({ server, member, removal, cancel }: QuestionProps) {
   );
 }
 
-/** Sends the removal; on success, focus goes back to the selected settings tab. */
-function useRemoval(server: AdminServer, member: Member, removal: Removal) {
+/** Sends the removal; `done` runs once the server has removed the member. */
+export function useRemoval(
+  { server, member, removal }: MemberRemovalProps & { removal: Removal },
+  done: () => void,
+) {
   const { t } = useI18n();
   const request = useRequest();
   const { rest } = server.connection;
   const send = () =>
     removal === 'kick' ? kickMember(rest, member.id) : banMember(rest, member.id);
-  const confirm = () => request.run<unknown>(send, focusSelectedTab);
+  const confirm = () => request.run<unknown>(send, done);
   const refused =
     request.failure &&
     t('admin.members.removeFailed', {

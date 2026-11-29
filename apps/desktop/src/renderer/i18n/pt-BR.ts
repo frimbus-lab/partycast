@@ -115,6 +115,7 @@ export const ptBR: Dictionary = {
     memberSince: 'Membro desde {date}',
     showMembers: 'Mostrar a lista de membros',
     hideMembers: 'Ocultar a lista de membros',
+    memberOptions: 'Opções de {name}',
     leave: 'Sair do servidor',
     leaveFailed: 'Você não saiu do servidor. {reason}',
     forget: 'Esquecer este servidor',

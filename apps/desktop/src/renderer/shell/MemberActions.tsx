@@ -1,0 +1,99 @@
+// What a moderator or above may do to a member from the member list (chat.md §9): a menu
+// on the row with Kick and Ban for members ranked below them, each of which asks first in
+// an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
+// focus then returns to the member list's heading.
+
+import type { Member } from '@partycast/protocol';
+import { Ban, Ellipsis, UserMinus } from 'lucide-react';
+import { useState } from 'react';
+
+import { FailureNote } from '../admin/Feedback';
+import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
+import { canRemove } from '../admin/roles';
+import type { AdminServer } from '../admin/server';
+import { useI18n } from '../i18n/context';
+import type { Translate } from '../i18n/types';
+import { Dialog } from '../ui/Dialog';
+import { DropdownMenu } from '../ui/DropdownMenu';
+import { Icon } from '../ui/Icon';
+import type { MenuEntry } from '../ui/Menu';
+
+export function MemberActions({ server, member }: { server: AdminServer; member: Member }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState<Removal>();
+  if (!canRemove(server.state.me, member)) {
+    return null;
+  }
+  const name = member.nickname;
+  const label = t('shell.memberOptions', { name });
+  const entries = () => removalEntries(t, name, setAsking);
+  return (
+    <>
+      <span className="member__menu">
+        <DropdownMenu
+          trigger={{ label, content: <Icon icon={Ellipsis} size="sm" /> }}
+          label={label}
+          entries={entries}
+        />
+      </span>
+      {asking ? (
+        <RemoveDialog
+          server={server}
+          member={member}
+          removal={asking}
+          close={() => setAsking(undefined)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Kick and Ban, each opening its question. */
+function removalEntries(t: Translate, name: string, ask: (removal: Removal) => void): MenuEntry[] {
+  return (['kick', 'ban'] as const).map((removal) => ({
+    kind: 'item',
+    key: removal,
+    label: t(removal === 'kick' ? 'admin.members.kickLabel' : 'admin.members.banLabel', { name }),
+    icon: removal === 'kick' ? UserMinus : Ban,
+    danger: removal === 'ban',
+    select: () => ask(removal),
+  }));
+}
+
+interface RemoveDialogProps {
+  readonly server: AdminServer;
+  readonly member: Member;
+  readonly removal: Removal;
+  close(): void;
+}
+
+/** "Kick Ana?", what it means, Cancel focused, and the refusal if the server says no. */
+function RemoveDialog({ server, member, removal, close }: RemoveDialogProps) {
+  const { t } = useI18n();
+  const name = member.nickname;
+  const [title, body, act, acting] = WORDS[removal];
+  const request = useRemoval({ server, member, removal }, () => {
+    close();
+    document.getElementById('members-title')?.focus();
+  });
+  return (
+    <Dialog options={{ label: t(title, { name }), alert: true, close, className: 'confirm' }}>
+      <h2 className="dialog__title">{t(title, { name })}</h2>
+      <p>{t(body, { name })}</p>
+      <FailureNote text={request.refused} />
+      <div className="button-row dialog__buttons">
+        <button type="button" className="button button--quiet" data-autofocus onClick={close}>
+          {t('admin.cancel')}
+        </button>
+        <button
+          type="button"
+          className="button button--danger"
+          disabled={request.pending}
+          onClick={request.confirm}
+        >
+          {t(request.pending ? acting : act)}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

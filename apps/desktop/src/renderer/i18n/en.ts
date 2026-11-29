@@ -113,6 +113,7 @@ export const en = {
     memberSince: 'Member since {date}',
     showMembers: 'Show the member list',
     hideMembers: 'Hide the member list',
+    memberOptions: 'Options for {name}',
     leave: 'Leave server',
     leaveFailed: 'You did not leave the server. {reason}',
     forget: 'Forget this server',
