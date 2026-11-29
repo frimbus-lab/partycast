@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::State;
-use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{Message as WsMessage, WebSocket, WebSocketUpgrade};
 use axum::response::{IntoResponse, Response};
 use partycast_protocol::{
     ChannelKind, ClientFrame, ClientStatus, Cursor, Member, ServerFrame, close,
 };
-use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::broadcast;
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until, timeout};
 use utoipa_axum::router::OpenApiRouter;
@@ -17,6 +17,7 @@ use utoipa_axum::routes;
 
 use super::hub::{Event, Hub, Subscription};
 use super::presence::{StatusThrottle, Throttle};
+use super::send::{End, finish, forward, send, transmit};
 use crate::api::ClientIp;
 use crate::db::unix_time;
 use crate::http::AppState;
@@ -31,8 +32,6 @@ const HEARTBEAT: Duration = Duration::from_secs(30);
 /// A client that has sent nothing, not even a pong, for this long is gone.
 /// Checked at each heartbeat, so a dead client goes within `SILENCE + HEARTBEAT`.
 const SILENCE: Duration = Duration::from_secs(75);
-/// A client that cannot take a frame for this long has stopped reading.
-const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 /// Voice switch changes closer together than this wait.
 const SWITCH_INTERVAL: Duration = Duration::from_secs(1);
 /// Typing frames closer together than this are ignored.
@@ -41,9 +40,6 @@ const TYPING_INTERVAL: Duration = Duration::from_secs(3);
 const MAX_FRAME: usize = 16 * 1024;
 /// The standard close code for a server going down.
 const GOING_AWAY: u16 = 1001;
-
-/// Why a connection ends: the peer left, or the server closes it with a code.
-type End = Option<(u16, &'static str)>;
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(upgrade))
@@ -220,36 +216,6 @@ async fn shutting_down(closing: &mut watch::Receiver<bool>) {
     let _ = closing.wait_for(|closing| *closing).await;
 }
 
-/// Sends an event on if it is meant for this member, then closes the
-/// connection if the event removed them.
-async fn forward(
-    socket: &mut WebSocket,
-    member_id: u64,
-    event: Result<Arc<Event>, RecvError>,
-) -> Result<(), End> {
-    match event {
-        Ok(event) if event.is_for(member_id) => {
-            send(socket, &event.frame).await?;
-            match event.closing(member_id) {
-                Some(code) => Err(Some((code, removal_reason(code)))),
-                None => Ok(()),
-            }
-        }
-        Ok(_) => Ok(()),
-        Err(RecvError::Lagged(_)) => Err(Some((close::LAGGING, "resume from your cursor"))),
-        Err(RecvError::Closed) => Err(None),
-    }
-}
-
-/// The close reason sent with a removal's close code.
-const fn removal_reason(code: u16) -> &'static str {
-    if code == close::BANNED {
-        "banned from this server"
-    } else {
-        "removed from this server"
-    }
-}
-
 /// The signed-in client on the other end, as the event loop tracks it.
 struct Peer<'a> {
     state: &'a AppState,
@@ -387,27 +353,4 @@ async fn authenticate(state: &AppState, token: &str) -> Option<Member> {
         .await
         .ok()
         .flatten()
-}
-
-async fn send(socket: &mut WebSocket, frame: &ServerFrame) -> Result<(), End> {
-    let text = serde_json::to_string(frame).map_err(|_| None)?;
-    transmit(socket, WsMessage::Text(text.into())).await
-}
-
-/// Sends a message; failing or stalling means the peer is gone.
-async fn transmit(socket: &mut WebSocket, message: WsMessage) -> Result<(), End> {
-    match timeout(SEND_TIMEOUT, socket.send(message)).await {
-        Ok(Ok(())) => Ok(()),
-        _ => Err(None),
-    }
-}
-
-async fn finish(mut socket: WebSocket, end: End) {
-    if let Some((code, reason)) = end {
-        let frame = CloseFrame {
-            code,
-            reason: reason.into(),
-        };
-        let _ = transmit(&mut socket, WsMessage::Close(Some(frame))).await;
-    }
 }
