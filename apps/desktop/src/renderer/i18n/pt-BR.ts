@@ -151,6 +151,8 @@ export const ptBR: Dictionary = {
     newBelow: { one: '{count} mensagem nova', other: '{count} mensagens novas' },
     typing: { one: '{names} está digitando…', other: '{names} estão digitando…' },
     typingSeveral: 'Várias pessoas estão digitando…',
+    arrivalsRegion: 'Mensagens novas',
+    typingRegion: 'Quem está digitando',
     announceMessage: '{name}: {text}',
     announceMention: '{name} mencionou você: {text}',
     announceMany: {

@@ -20,7 +20,9 @@ function stateWith(): ServerState {
   };
 }
 
+let nextId = 1;
 const arrival = (author: string, text: string, mentionsMe = false): Arrival => ({
+  id: nextId++,
   author,
   text,
   mentionsMe,
@@ -34,6 +36,7 @@ describe('announcing arrivals', () => {
       mentions: [1],
     });
     expect(arrivalOf(t, stateWith(), message)).toEqual({
+      id: message.id,
       author: 'Bruno',
       text: 'hi @Ana, spoiler see this',
       mentionsMe: true,

@@ -149,6 +149,8 @@ export const en = {
     newBelow: { one: '{count} new message', other: '{count} new messages' },
     typing: { one: '{names} is typing…', other: '{names} are typing…' },
     typingSeveral: 'Several people are typing…',
+    arrivalsRegion: 'New messages',
+    typingRegion: 'Who is typing',
     announceMessage: '{name}: {text}',
     announceMention: '{name} mentioned you: {text}',
     announceMany: {

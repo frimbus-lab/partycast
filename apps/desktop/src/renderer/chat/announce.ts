@@ -1,7 +1,8 @@
 // What a screen reader hears of messages arriving in the open channel, as an earlier
 // prototype's `role="log"` timeline gave: "Author: text", or "Author mentioned you:
 // text". Arrivals are spoken in batches, so a burst is one announcement, and a batch of
-// more than `MAX_SPOKEN` is summed up by count and authors instead of read out.
+// more than `MAX_SPOKEN` is summed up by count and authors instead of read out
+// (`arrival-queue.ts` gathers them).
 
 import type { Message } from '@partycast/protocol';
 
@@ -11,8 +12,6 @@ import { cut } from '../notifications/request';
 import type { ServerState } from '../store/server-state';
 import { authorName } from './names';
 
-/** How long arrivals gather before they are spoken together. */
-export const ANNOUNCE_DELAY_MS = 1_000;
 /** Messages a batch reads out; a larger batch is summed up. */
 export const MAX_SPOKEN = 3;
 /** How much of a message's text is read, in UTF-16 units. */
@@ -21,6 +20,8 @@ export const MAX_SPOKEN_LENGTH = 140;
 const MAX_SUMMARY_NAMES = 3;
 
 export interface Arrival {
+  /** The message's id, so an edit or deletion before it is spoken reaches it. */
+  readonly id: number;
   readonly author: string;
   /** The text as one plain line, cut short, spoilers kept hidden. */
   readonly text: string;
@@ -36,6 +37,7 @@ export function arrivalOf(t: Translate, state: ServerState, message: Message): A
   );
   const me = state.me?.id;
   return {
+    id: message.id,
     author: authorName(t, state, message.authorId),
     text: cut(text, MAX_SPOKEN_LENGTH),
     mentionsMe: me !== undefined && message.mentions.includes(me),

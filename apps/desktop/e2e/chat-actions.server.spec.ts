@@ -42,8 +42,8 @@ const row = (page: Page, text: string) =>
 
 /** The muted rows deleted messages leave. */
 const placeholders = (page: Page) => messages(page).locator('.message--deleted');
-/** The polite live region that reads out arriving messages. */
-const announcements = (page: Page) => page.locator('main.chat > [aria-live="polite"]').first();
+/** The live region that reads out arriving messages. */
+const announcements = (page: Page) => page.getByRole('log', { name: 'New messages' });
 
 /**
  * Waits until the sender's own copy of `text` is confirmed: the server's id has replaced
