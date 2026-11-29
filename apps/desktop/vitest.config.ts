@@ -42,7 +42,7 @@ export default defineConfig({
         'src/renderer/{main,picker/main,updater/main}.tsx',
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
-        'src/renderer/voice/livekit-{room,shares,videos}.ts',
+        'src/renderer/voice/livekit-{activity,room,shares,videos}.ts',
         // Web Audio, which jsdom lacks; the logic of which cue plays is cues.ts's, tested.
         'src/renderer/voice/web-audio-cues.ts',
         // The voice view check draws videos on canvases; the visual suite renders it.
