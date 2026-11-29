@@ -285,7 +285,7 @@ async fn revoking_a_source_ends_its_track() {
     let microphone = [partycast_protocol::MediaSource::Microphone];
     let rooms = amigos.rooms(&media);
     rooms
-        .set_sources(&amigos.room(), &identity, &microphone)
+        .set_sources(&amigos.room(), &identity, &microphone, true)
         .await
         .unwrap();
     let ended = frame_of(&mut watcher, "voiceUpdated").await;

@@ -90,6 +90,7 @@ impl Voice {
             identity: &identity,
             name: &member.nickname,
             sources: &sources,
+            data: sends_data(member.role),
         };
         VoiceToken {
             token: auth::access_token(&self.api, participant, expires_at),
@@ -149,6 +150,12 @@ pub fn sources(role: Role, features: MediaFeatures) -> Vec<MediaSource> {
         })
         .map(|(_, source)| source)
         .collect()
+}
+
+/// Whether a member of `role` may send data messages in voice: those who
+/// may watch tell the sharers they watch (ADR 0020).
+pub const fn sends_data(role: Role) -> bool {
+    permissions::allows(role, Permission::Watch)
 }
 
 /// What a member of `role` should be able to publish now: [`sources`],

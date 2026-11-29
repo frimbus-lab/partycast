@@ -33,6 +33,7 @@ fn access_tokens_grant_one_room_and_the_given_sources() {
             MediaSource::ScreenShare,
             MediaSource::Unknown,
         ],
+        data: true,
     };
     let token = access_token(&api, participant, 1000);
     let claims: Value = jwt::verify(&token, api.secret.expose()).unwrap();
@@ -57,10 +58,12 @@ fn a_member_who_may_publish_nothing_only_listens() {
         identity: "7",
         name: "Ana",
         sources: &[],
+        data: false,
     };
     let token = access_token(&api, listener, 1000);
     let claims: Value = jwt::verify(&token, api.secret.expose()).unwrap();
     assert_eq!(claims["video"]["canPublish"], false);
+    assert_eq!(claims["video"]["canPublishData"], false);
     assert!(claims["video"].get("canPublishSources").is_none());
 }
 

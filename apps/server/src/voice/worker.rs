@@ -10,7 +10,7 @@ use partycast_protocol::{MediaSource, Role};
 use tokio::sync::mpsc;
 
 use super::state::Action;
-use super::{RoomNames, wanted_sources};
+use super::{RoomNames, sends_data, wanted_sources};
 use crate::db::Database;
 use crate::livekit::rooms::RoomService;
 use crate::media::MediaFeatures;
@@ -84,20 +84,29 @@ impl Worker {
         else {
             return Ok(());
         };
-        let granted = self.granted(member_id, screen).await?;
+        let (granted, data) = self.granted(member_id, screen).await?;
         let room = self.names.room(channel_id);
         let identity = member_id.to_string();
-        self.rooms.set_sources(&room, &identity, &granted).await
+        self.rooms
+            .set_sources(&room, &identity, &granted, data)
+            .await
     }
 
     /// The sources the member's grant holds, with screen sharing only if
-    /// `screen`.
-    async fn granted(&self, member_id: u64, screen: bool) -> anyhow::Result<Vec<MediaSource>> {
+    /// `screen`, and whether it allows data.
+    async fn granted(
+        &self,
+        member_id: u64,
+        screen: bool,
+    ) -> anyhow::Result<(Vec<MediaSource>, bool)> {
         let member = self
             .db
             .call(move |connection| Ok::<_, anyhow::Error>(members::get(connection, member_id)?))
             .await?;
         let role = member.map_or(Role::Member, |member| member.role);
-        Ok(wanted_sources(role, self.features, screen))
+        Ok((
+            wanted_sources(role, self.features, screen),
+            sends_data(role),
+        ))
     }
 }

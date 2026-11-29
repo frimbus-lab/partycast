@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeRoom } from '../test-support/voice-room';
 import { decodeAudience, encodeAudience } from './audience';
+import { ANSWER_EVERY_MS } from './audience-control';
 import type { RoomEvents } from './room';
 import { NO_WATCH, type WatchView } from './videos';
 import { WatchControl } from './watch-control';
@@ -12,12 +13,13 @@ function setup() {
   let room: FakeRoom | undefined = new FakeRoom({} as RoomEvents, DEVICES);
   let watch: WatchView = NO_WATCH;
   let sharing = false;
+  const setWatch = vi.fn((next: WatchView) => {
+    watch = next;
+  });
   const videos = new WatchControl({
     room: () => room,
     watch: () => watch,
-    setWatch: (next) => {
-      watch = next;
-    },
+    setWatch,
     sharing: () => sharing,
     reconnecting: () => false,
   });
@@ -28,6 +30,7 @@ function setup() {
   return {
     videos,
     sent,
+    setWatch,
     watch: () => watch,
     share: (on: boolean) => {
       sharing = on;
@@ -41,8 +44,14 @@ function setup() {
 
 const state = (...watching: string[]) => encodeAudience({ type: 'watch-state', watching });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const request = encodeAudience({ type: 'sync-request' });
+
 describe('telling sharers what the member watches', () => {
-  it('sends the whole set of shares watched to those watched before and now', () => {
+  it('tells each sharer only whether its own share is watched, when that changes', () => {
     const { videos, sent } = setup();
     videos.watch('screen:2', true);
     videos.watch('camera:4', true);
@@ -50,20 +59,39 @@ describe('telling sharers what the member watches', () => {
     videos.watch('screen:2', false);
     expect(sent()).toEqual([
       [{ type: 'watch-state', watching: ['2'] }, ['2']],
-      [{ type: 'watch-state', watching: ['2', '3'] }, ['2', '3']],
-      [{ type: 'watch-state', watching: ['3'] }, ['2', '3']],
+      [{ type: 'watch-state', watching: ['3'] }, ['3']],
+      [{ type: 'watch-state', watching: [] }, ['2']],
     ]);
   });
 
-  it('answers a sharer who asks, and says it again once connected again', () => {
+  it('answers a member sharing a screen, and says it again once connected again', () => {
     const { videos, sent } = setup();
     videos.watch('screen:2', true);
-    videos.events.data('2', encodeAudience({ type: 'sync-request' }));
+    videos.watch('screen:3', true);
+    videos.events.data('2', request);
     videos.audience.resync();
-    expect(sent().slice(1)).toEqual([
+    expect(sent().slice(2)).toEqual([
       [{ type: 'watch-state', watching: ['2'] }, ['2']],
       [{ type: 'watch-state', watching: ['2'] }, ['2']],
+      [{ type: 'watch-state', watching: ['3'] }, ['3']],
     ]);
+  });
+
+  it('answers nobody who is not sharing, and each sharer once a second at most', () => {
+    vi.useFakeTimers();
+    const { videos, sent } = setup();
+    videos.events.data('9', request);
+    expect(sent()).toEqual([]);
+    videos.events.data('3', request);
+    videos.events.data('3', request);
+    videos.events.data('2', request);
+    expect(sent()).toEqual([
+      [{ type: 'watch-state', watching: [] }, ['3']],
+      [{ type: 'watch-state', watching: [] }, ['2']],
+    ]);
+    vi.advanceTimersByTime(ANSWER_EVERY_MS);
+    videos.events.data('3', request);
+    expect(sent()).toHaveLength(3);
   });
 });
 
@@ -81,6 +109,16 @@ describe('who watches the member’s share', () => {
     expect(watch().audience).toEqual([]);
     videos.events.data('6', new TextEncoder().encode('not json'));
     expect(watch().audience).toEqual([]);
+  });
+
+  it('leaves the view alone when who watches has not changed', () => {
+    const { videos, share, setWatch } = setup();
+    share(true);
+    videos.events.data('3', state('1'));
+    const shown = setWatch.mock.calls.length;
+    videos.events.data('3', state('1'));
+    videos.events.data('5', state());
+    expect(setWatch).toHaveBeenCalledTimes(shown);
   });
 
   it('keeps nobody once the share ends, asks again after a reconnect, and starts afresh', () => {

@@ -23,6 +23,7 @@ describe('audience messages', () => {
     ['an empty identity', { v: 1, type: 'watch-state', watching: [''] }],
     ['a list', [1]],
     ['null', null],
+    ['over a kibibyte', { v: 1, type: 'sync-request', padding: 'x'.repeat(1024) }],
   ])('ignores %s', (_, value) => {
     expect(decodeAudience(bytes(value))).toBeUndefined();
   });

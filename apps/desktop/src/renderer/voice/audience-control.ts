@@ -1,7 +1,8 @@
-// The audience of a voice session (voice.md §7): as a viewer, telling the sharers watched
-// what the member watches, whenever that changes and when asked; as a sharer, asking
-// everyone when the share starts, and keeping who says they watch it. A new room starts
-// it afresh. Messages that cannot be sent are logged: the next change repairs them.
+// The audience of a voice session (voice.md §7): as a viewer, telling each sharer whether
+// the member watches its share, and nothing more, whenever that changes and when a member
+// sharing a screen asks; as a sharer, asking everyone when the share starts, and keeping
+// who says they watch it. A new room starts it afresh. Messages that cannot be sent are
+// logged: the next change repairs them.
 
 import { AudienceBook, type AudienceMessage, decodeAudience, encodeAudience } from './audience';
 import { memberIds } from './identities';
@@ -16,21 +17,33 @@ export interface AudienceHost {
   setAudience(audience: readonly number[]): void;
 }
 
+/** How often a viewer answers one sharer's `sync-request`, at most. */
+export const ANSWER_EVERY_MS = 1000;
+
 export class AudienceControl {
   private book = new AudienceBook();
-  /** The sharers last told what the member watches. */
+  /** The sharers the member watches, as last told. */
   private told: readonly string[] = [];
+  /** When each sharer's `sync-request` was last answered. */
+  private answered = new Map<string, number>();
   private room: VoiceRoom | undefined;
 
-  constructor(private readonly host: AudienceHost) {}
+  constructor(
+    private readonly host: AudienceHost,
+    private readonly now: () => number = Date.now,
+  ) {}
 
-  /** Tells the sharers watched, before and now, what the member watches, if it changed. */
+  /** Tells each sharer watched before or now, whose answer changed, whether it is watched. */
   watched(): void {
     this.fresh();
     const now = sharersWatched(this.host.watch());
-    if (now.join() !== this.told.join()) {
-      this.send({ type: 'watch-state', watching: now }, [...new Set([...this.told, ...now])]);
-      this.told = now;
+    const changed = [
+      ...this.told.filter((sharer) => !now.includes(sharer)),
+      ...now.filter((sharer) => !this.told.includes(sharer)),
+    ];
+    this.told = now;
+    for (const sharer of changed) {
+      this.tell(sharer);
     }
   }
 
@@ -42,13 +55,13 @@ export class AudienceControl {
       return;
     }
     this.book.clear();
-    this.host.setAudience([]);
+    this.show([]);
   }
 
-  /** The room connected again: says again what the member watches, and asks again. */
+  /** The room connected again: tells the sharers watched again, and asks again. */
   resync(): void {
-    if (this.told.length > 0) {
-      this.send({ type: 'watch-state', watching: this.told }, this.told);
+    for (const sharer of this.told) {
+      this.tell(sharer);
     }
     if (this.host.sharing()) {
       this.send({ type: 'sync-request' }, undefined);
@@ -67,18 +80,41 @@ export class AudienceControl {
     this.fresh();
     const message = decodeAudience(payload);
     if (message?.type === 'sync-request') {
-      this.send({ type: 'watch-state', watching: this.told }, [from]);
+      this.answer(from);
     } else if (message) {
       this.book.record(from, message.watching);
       this.publish();
     }
   }
 
+  /** Answers a member sharing a screen now, once a second at most; anyone else, never. */
+  private answer(sharer: string): void {
+    const at = this.now();
+    const last = this.answered.get(sharer) ?? Number.NEGATIVE_INFINITY;
+    if (sharersAvailable(this.host.watch()).includes(sharer) && at - last >= ANSWER_EVERY_MS) {
+      this.answered.set(sharer, at);
+      this.tell(sharer);
+    }
+  }
+
+  /** Tells `sharer` whether the member watches its share, and nothing of any other. */
+  private tell(sharer: string): void {
+    const watching = this.told.includes(sharer) ? [sharer] : [];
+    this.send({ type: 'watch-state', watching }, [sharer]);
+  }
+
   /** Who watches the member's share now, while it is live. */
   private publish(): void {
     const room = this.host.room();
     const viewers = room && this.host.sharing() ? this.book.watching(room.identity()) : [];
-    this.host.setAudience([...memberIds(viewers)].sort((a, b) => a - b));
+    this.show([...memberIds(viewers)].sort((a, b) => a - b));
+  }
+
+  /** Shows `audience`, unless it is already shown: each change redraws the voice view. */
+  private show(audience: readonly number[]): void {
+    if (audience.join() !== this.host.watch().audience.join()) {
+      this.host.setAudience(audience);
+    }
   }
 
   private send(message: AudienceMessage, to: readonly string[] | undefined): void {
@@ -95,13 +131,19 @@ export class AudienceControl {
       this.room = room;
       this.book = new AudienceBook();
       this.told = [];
+      this.answered = new Map();
     }
   }
 }
 
 /** The identities of the members whose screen share is watched. */
-function sharersWatched(watch: WatchView): string[] {
-  return watch.watching
+const sharersWatched = (watch: WatchView) => sharers(watch.watching);
+
+/** The identities of the members sharing a screen. */
+const sharersAvailable = (watch: WatchView) => sharers(watch.available);
+
+function sharers(keys: Iterable<string>): string[] {
+  return [...keys]
     .map(parseVideoKey)
     .filter(({ kind }) => kind === 'screen')
     .map(({ memberId }) => String(memberId));

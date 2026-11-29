@@ -22,12 +22,14 @@ two clients care about.
 ## Decision
 
 - Voice tokens, and the grants reconciliation sends, allow publishing data
-  (`canPublishData: true`).
-- Viewers send `watch-state` messages, with every share they watch, on the
-  topic `partycast.audience.v1`, reliably, to the sharers they watch now or
-  watched just before; they answer a sharer's `sync-request`. A sharer asks
-  everyone when its share starts and after its connection starts over, keeps
-  each viewer's latest set, and forgets a participant who leaves
+  (`canPublishData`) to the roles that may watch, which today is every
+  role in voice.
+- Viewers send `watch-state` messages on the topic `partycast.audience.v1`,
+  reliably, to each sharer whose answer changed, saying only whether they
+  watch that sharer's share; they answer a `sync-request` only from a member
+  sharing a screen, once a second at most. A sharer asks everyone when its
+  share starts and after its connection starts over, keeps each viewer's
+  latest answer, and forgets a participant who leaves
   ([`spec/voice.md`](../spec/voice.md) §7).
 - Only the sharer is shown who watches: a count and names in the voice
   panel while sharing, and "Nobody is watching yet" when nobody does.
@@ -36,9 +38,13 @@ two clients care about.
 
 ## Consequences
 
-- Any member in voice can send data messages to others in the room. The
-  client ignores every topic but its own, and messages that do not have the
-  spec's shape; a member could still send a flood of them, as one could
-  already flood the realtime connection, and LiveKit forwards them like any
-  other data.
+- Any member in voice can send data messages to others in the room, and
+  LiveKit forwards them peer to peer through the SFU: they bypass the
+  server's rate limits, which only see the realtime connection and the API.
+  The client bounds what a flood costs: it ignores every topic but its own,
+  payloads over 1 KiB and messages without the spec's shape, redraws only
+  when who watches changes, and answers each sharer's `sync-request` once a
+  second at most, and only while that member shares a screen.
+- A viewer's message names only the sharer it is sent to, so asking reveals
+  nothing about who watches anyone else.
 - The server keeps no record of who watched what.
