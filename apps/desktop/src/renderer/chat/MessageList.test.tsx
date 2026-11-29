@@ -10,6 +10,7 @@ import {
   scrollList,
   settle,
 } from '../test-support/chat';
+import { ORIGIN } from '../test-support/render';
 import { PAGE_SIZE } from './api';
 import { HIGHLIGHT_MS } from './useChat';
 
@@ -108,7 +109,9 @@ describe('the message list', () => {
   });
 
   it('follows created, updated and deleted messages for its channel only', async () => {
-    const { push } = await connectChat({ messages: [chatMessage(1), chatMessage(2)] });
+    const { push } = await connectChat({
+      messages: [chatMessage(1), chatMessage(2, { content: 'gone soon' })],
+    });
     await push({ type: 'messageCreated', message: chatMessage(3, { content: 'new one' }) });
     await push({ type: 'messageCreated', message: { ...chatMessage(4), channelId: 2 } });
     await push({ type: 'messageCreated', message: { id: 'broken' } });
@@ -119,6 +122,74 @@ describe('the message list', () => {
     await push({ type: 'messageDeleted', channelId: 1, messageId: 2 });
     expect(texts()).toEqual(['changed', 'new one']);
     expect(within(list()).getByText('(edited)')).toBeDefined();
+    const rows = [...list().querySelectorAll('[data-key^="message-"], [data-key^="deleted-"]')];
+    expect(rows.map((row) => row.getAttribute('data-key'))).toEqual([
+      'message-1',
+      'deleted-2',
+      'message-3',
+    ]);
+    expect(rows[1]?.textContent).toBe('Message deleted');
+  });
+
+  it('shows remembered deletions in a reopened channel only once its history loads', async () => {
+    const clips = build('Channel', { id: 2, name: 'clips', kind: 'text', position: 1 });
+    const messages = [chatMessage(1), chatMessage(2), chatMessage(3)];
+    const { api, push } = await connectChat({ messages, channels: [general(3), clips] });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 2 });
+    fireEvent.click(screen.getByRole('button', { name: /^clips/ }));
+    await settle();
+    const answers: ((answer: Answer) => void)[] = [];
+    api.answer((request) =>
+      request.path === '/channels/1/messages'
+        ? new Promise<Answer>((resolve) => answers.push(resolve))
+        : undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^general/ }));
+    await settle();
+    expect(screen.getByText('Loading messages…')).toBeDefined();
+    expect(screen.queryByText('Message deleted')).toBeNull();
+    await act(async () => answers.shift()?.({ status: 500, body: { error: 'internal' } }));
+    await settle();
+    expect(within(list()).getByRole('button', { name: 'Try again' })).toBeDefined();
+    expect(screen.queryByText('Message deleted')).toBeNull();
+    fireEvent.click(within(list()).getByRole('button', { name: 'Try again' }));
+    await settle();
+    await act(async () => answers.shift()?.({ status: 200, body: [messages[0], messages[2]] }));
+    await settle();
+    expect(within(list()).getByText('Message deleted')).toBeDefined();
+  });
+
+  it('forgets a channel’s deleted messages once it is deleted, and a server’s once it is left', async () => {
+    const { push, services } = await connectChat({ messages: [chatMessage(1)] });
+    const store = services.deletedMessages;
+    const stop = store.follow(services.connections);
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
+    store.add(ORIGIN, 2, { id: 7, createdAt: 70 });
+    await push({ type: 'channelDeleted', channelId: 1 });
+    expect(store.get(ORIGIN, 1)).toEqual([]);
+    expect(store.get(ORIGIN, 2)).toHaveLength(1);
+    act(() => services.connections.sync([]));
+    expect(store.get(ORIGIN, 2)).toEqual([]);
+    stop();
+  });
+
+  it('keeps the place of a channel’s only message once it is deleted', async () => {
+    const { push } = await connectChat({ messages: [chatMessage(1)], channels: [general(1)] });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
+    expect(within(list()).getByText('Message deleted')).toBeDefined();
+    expect(screen.queryByText('Welcome to #general')).toBeNull();
+  });
+
+  it('keeps a deleted message’s place, remembered by channel, and says so in replies to it', async () => {
+    const messages = [chatMessage(1), chatMessage(2, { replyTo: 1 }), chatMessage(3)];
+    const { push, services } = await connectChat({ messages, channels: [general(3)] });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 9 });
+    expect(within(list()).getAllByText('Message deleted')).toHaveLength(1);
+    expect(within(list()).getByText('Original message deleted')).toBeDefined();
+    expect(services.deletedMessages.get(ORIGIN, 1)).toEqual([
+      { id: 1, createdAt: messages[0]?.createdAt },
+    ]);
   });
 
   it('refetches the newest page when the stream starts over', async () => {
@@ -206,7 +277,7 @@ describe('the message list', () => {
     expect(lookups.map((request) => request.query.get('around')).sort()).toEqual(['3', '5']);
     const jump = screen.getByRole('button', { name: 'Jump to the replied-to message from Bruno' });
     expect(jump.textContent).toBe('@Brunothe original ▒▒▒▒▒');
-    expect(screen.getByText('Original message was deleted')).toBeDefined();
+    expect(screen.getByText('Original message deleted')).toBeDefined();
     fireEvent.click(
       screen.getByRole('button', { name: 'Jump to the replied-to message from Ana' }),
     );

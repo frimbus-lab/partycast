@@ -6,7 +6,7 @@
 // their time in the gutter on hover or focus, and name the author for screen readers.
 
 import type { Message } from '@partycast/protocol';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -22,6 +22,7 @@ import { MessageToolbar } from './actions/MessageToolbar';
 import { canDelete, canEdit } from './actions/permissions';
 import type { MenuTarget } from './actions/useMessageActions';
 import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
+import { localMentions } from './mentions/mention-text';
 import { authorName } from './names';
 import { isRetriable, type PendingMessage } from './outbox';
 import { Reactions } from './reactions/Reactions';
@@ -46,6 +47,8 @@ export function RowItem({ row, place }: { row: Row; place: FeedPlace }) {
       return <UnreadDivider />;
     case 'message':
       return <MessageItem message={row.message} head={row.head} place={place} />;
+    case 'deleted':
+      return <DeletedItem rowKey={row.key} />;
     default:
       return <PendingItem pending={row.pending} head={row.head} place={place} />;
   }
@@ -65,6 +68,16 @@ function UnreadDivider() {
   return (
     <li className="divider divider--unread" data-key="unread" role="none">
       <span className="divider__label">{t('chat.newDivider')}</span>
+    </li>
+  );
+}
+
+/** Where a message was deleted while shown: a muted line, not an article of the feed. */
+function DeletedItem({ rowKey }: { rowKey: string }) {
+  const { t } = useI18n();
+  return (
+    <li className="message message--deleted" data-key={rowKey} role="none">
+      <p className="message__content">{t('chat.deleted')}</p>
     </li>
   );
 }
@@ -191,24 +204,23 @@ function messageKey(chat: ChatModel, message: Message, event: KeyboardEvent): bo
   }
 }
 
-function MessageItem({
-  message,
-  head,
-  place,
-}: {
-  message: Message;
-  head: boolean;
-  place: FeedPlace;
-}) {
+interface MessageItemProps {
+  readonly message: Message;
+  readonly head: boolean;
+  readonly place: FeedPlace;
+}
+
+function MessageItem({ message, head, place }: MessageItemProps) {
   const { t } = useI18n();
   const { state, highlighted, actions } = useChatModel();
   const me = state.me?.id;
   const key = `message-${message.id}`;
   const editing = actions.editing?.id === message.id;
+  const mentioned = me !== undefined && message.mentions.includes(me);
   const classes = [
     'message',
     head ? 'message--head' : '',
-    me !== undefined && message.mentions.includes(me) ? 'message--mention' : '',
+    mentioned ? 'message--mention' : '',
     highlighted === message.id ? 'message--highlight' : '',
     editing ? 'message--editing' : '',
   ];
@@ -219,13 +231,31 @@ function MessageItem({
     <Article article={{ rowKey: key, classes, place, target }}>
       {message.replyTo === undefined ? null : <ReplyPreview id={message.replyTo} />}
       <Author author={author} />
-      <div className="message__content" id={`${key}-content`}>
-        {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
-        {editing ? null : <MessageFlags message={message} />}
-      </div>
+      <MessageBody body={{ message, editing, mentioned, id: `${key}-content` }} />
       <Reactions message={message} active={place.tabbable} />
       {editing ? null : <MessageToolbar message={message} active={place.tabbable} />}
     </Article>
+  );
+}
+
+interface BodyProps {
+  readonly message: Message;
+  readonly editing: boolean;
+  /** The message mentions the reader, which a screen reader hears first. */
+  readonly mentioned: boolean;
+  readonly id: string;
+}
+
+/** A message's text with its flags, or the editor in its place. */
+function MessageBody({ body }: { body: BodyProps }) {
+  const { t } = useI18n();
+  const { message, editing, mentioned, id } = body;
+  return (
+    <div className="message__content" id={id}>
+      {mentioned ? <span className="visually-hidden">{t('chat.mentionsYou')} </span> : null}
+      {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
+      {editing ? null : <MessageFlags message={message} />}
+    </div>
   );
 }
 
@@ -253,11 +283,21 @@ function PendingItem({ pending, head, place }: PendingItemProps) {
     <Article article={{ rowKey: pending.localId, classes, place, target }}>
       <Author author={author} />
       <div className="message__content" id={`${pending.localId}-content`}>
-        <MessageText message={{ content: pending.content, mentions: [] }} />
+        <PendingText content={pending.content} />
       </div>
       <SendStatus pending={pending} />
     </Article>
   );
+}
+
+/** A pending message's text, its mentions resolved from the members this device knows. */
+function PendingText({ content }: { content: string }) {
+  const { members } = useChatModel().state;
+  const message = useMemo(
+    () => ({ content, mentions: localMentions(content, (id) => members.has(id)) }),
+    [content, members],
+  );
+  return <MessageText message={message} />;
 }
 
 function SendStatus({ pending }: { pending: PendingMessage }) {

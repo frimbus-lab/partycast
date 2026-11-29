@@ -16,6 +16,8 @@ import { CONFIRM_GRACE_MS } from './useOverlay';
 const row = (id: number) =>
   document.querySelector<HTMLElement>(`[data-key="message-${id}"]`) as HTMLElement;
 const inRow = (id: number) => within(row(id));
+/** The muted row a deleted message leaves. */
+const placeholder = (id: number) => document.querySelector(`[data-key="deleted-${id}"]`);
 const composer = () => screen.getByRole('textbox', { name: 'Message #general' });
 const changes = (requests: readonly Request[]) =>
   requests.filter((request) => request.method !== 'GET' && !request.path.endsWith('/read'));
@@ -158,11 +160,13 @@ describe('deleting', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
     );
     expect(row(1)).toBeNull();
+    expect(placeholder(1)?.textContent).toBe('Message deleted');
     expect(document.activeElement).toBe(row(2));
     await settle();
     expect(changes(api.requests)).toMatchObject([{ method: 'DELETE', path: '/messages/1' }]);
     await push({ type: 'messageDeleted', channelId: 1, messageId: 1 });
     expect(row(1)).toBeNull();
+    expect(placeholder(1)?.textContent).toBe('Message deleted');
   });
 
   it('deletes without asking on Shift+click, and restores the message if the server refuses', async () => {
@@ -177,9 +181,11 @@ describe('deleting', () => {
     fireEvent.click(inRow(1).getByRole('button', { name: 'Delete' }), { shiftKey: true });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(row(1)).toBeNull();
+    expect(placeholder(1)).not.toBeNull();
     await act(async () => refuse({ status: 500, body: { error: 'internal' } }));
     await settle();
     expect(row(1).textContent).toContain('stays');
+    expect(placeholder(1)).toBeNull();
     expect(screen.getByRole('alert').textContent).toMatch(/^The message was not deleted\. /);
   });
 
@@ -307,6 +313,7 @@ describe('the feed and its menus', () => {
     const menu = screen.getByRole('menu', { name: 'Message options' });
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
+      'React with 💜',
       'Add reaction',
       'Reply',
       'Edit',
@@ -314,8 +321,8 @@ describe('the feed and its menus', () => {
     ]);
     expect(document.activeElement).toBe(items[0]);
     fireEvent.keyDown(items[0] as HTMLElement, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(items[3]);
-    fireEvent.keyDown(items[3] as HTMLElement, { key: 'Escape' });
+    expect(document.activeElement).toBe(items[4]);
+    fireEvent.keyDown(items[4] as HTMLElement, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(article);
     fireEvent.contextMenu(article, { clientX: 10, clientY: 20 });
@@ -364,7 +371,13 @@ describe('the feed and its menus', () => {
     const names = within(toolbar)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['Adicionar reação', 'Responder', 'Apagar', 'Mais ações']);
+    expect(names).toEqual([
+      'Reagir com 💜',
+      'Adicionar reação',
+      'Responder',
+      'Apagar',
+      'Mais ações',
+    ]);
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Apagar' }));
     expect(screen.getByRole('alertdialog', { name: 'Apagar a mensagem de Bruno?' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));

@@ -20,11 +20,13 @@ import type { ServerConnection } from '../store/server-connection';
 import type { ServerState } from '../store/server-state';
 import { applyOverlay, type Overlay } from './actions/optimistic';
 import { type ChatActions, useChatActions } from './actions/useChatActions';
+import type { DeletedMessage } from './deleted';
 import type { PendingMessage } from './outbox';
 import { buildRows, calendarDay, type Row } from './rows';
 import { nextMode, openingMode, type ScrollEvent, type ScrollMode } from './scroll-mode';
 import type { Timeline } from './timeline';
 import { type UnreadSummary, unreadSummary } from './unread';
+import { useDeleted } from './useDeleted';
 import { type OutboxModel, useOutbox } from './useOutbox';
 import { type Reference, useReferences } from './useReferences';
 import { type TimelineModel, useTimeline } from './useTimeline';
@@ -84,16 +86,16 @@ export function useChat({ connection, channel, state }: ChatSource): ChatModel {
   const scroll = useScrollState(state, channel);
   const history = useChannelHistory({ connection, channelId }, scroll);
   const outbox = useChatOutbox(connection, channelId, history.add);
-  const reference = useReferences(connection, channelId, history.timeline);
   // Changes to messages, and the reply being written.
   const changes = useChatActions(connection, channelId);
+  const { overlay } = changes.actions;
+  const deleted = useDeleted(connection, channelId, history.timeline, overlay);
+  const replied = useReferences(connection, channelId, history.timeline);
+  const reference = useDeletedReferences(replied, deleted);
   const { unreadAfter, mode, dispatch, place } = scroll;
-  const view = useRows(
-    useShownTimeline(history.timeline, changes.actions.overlay, state.me?.id),
-    outbox.pending,
-    unreadAfter,
-    state.me?.id,
-  );
+  const timeline = useShownTimeline(history.timeline, overlay, state.me?.id);
+  const loaded = history.load.kind === 'ready';
+  const view = useRows({ timeline, deleted, loaded }, outbox.pending, unreadAfter, state.me?.id);
   const jumps = useJumps({ history, dispatch }, unreadAfter, view.dividerLoaded);
   const base = { connection, channel, state, history, outbox, unreadAfter, reference, place };
   return { ...base, ...changes, ...view, ...jumps, mode, dispatch };
@@ -176,23 +178,44 @@ function useShownTimeline(timeline: Timeline, overlay: Overlay, me: number | und
   }, [timeline, overlay, me, clock]);
 }
 
+/** A reply to a message deleted here reads as deleted, even before the server says so. */
+function useDeletedReferences(
+  reference: (id: number) => Reference,
+  deleted: readonly DeletedMessage[],
+): (id: number) => Reference {
+  return useMemo(() => {
+    const ids = new Set(deleted.map(({ id }) => id));
+    return (id) => (ids.has(id) ? { kind: 'deleted' } : reference(id));
+  }, [reference, deleted]);
+}
+
+/** The history as shown: changes applied, and the deleted messages it had. */
+interface ShownHistory {
+  readonly timeline: Timeline;
+  readonly deleted: readonly DeletedMessage[];
+  /** The history has loaded; until then no deleted message shows. */
+  readonly loaded: boolean;
+}
+
 /** The rows to show, and what the reader has not seen. */
 function useRows(
-  timeline: Timeline,
+  { timeline, deleted, loaded }: ShownHistory,
   pending: readonly PendingMessage[],
   unreadAfter: number,
   me: number | undefined,
 ) {
   return useMemo(() => {
-    const { messages, hasOlder, after } = timeline;
-    const options = { unreadAfter, me, hasOlder, startsAfter: after, dayOf: calendarDay() };
+    const { messages, hasOlder, hasNewer, after } = timeline;
+    const dayOf = calendarDay();
+    const known = { hasOlder, hasNewer, deleted, loaded, startsAfter: after };
+    const options = { unreadAfter, me, ...known, dayOf };
     const rows = buildRows(messages, pending, options);
     return {
       rows,
       unread: unreadSummary(timeline, unreadAfter, me),
       dividerLoaded: rows.some((row) => row.kind === 'unread'),
     };
-  }, [timeline, pending, unreadAfter, me]);
+  }, [timeline, deleted, loaded, pending, unreadAfter, me]);
 }
 
 interface JumpTarget {

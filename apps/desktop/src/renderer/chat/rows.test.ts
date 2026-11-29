@@ -83,6 +83,57 @@ describe('buildRows', () => {
     expect(firstUnread(messages, { ...unread, unreadAfter: undefined })).toBeUndefined();
   });
 
+  test.prop([messageSequence(), fc.array(fc.boolean(), { maxLength: 30 })])(
+    'puts each deleted message in its place, once, and starts a group after it',
+    (messages, deletions) => {
+      const deleted = messages.filter((_, index) => deletions[index]);
+      const kept = messages.filter((_, index) => !deletions[index]);
+      const places = deleted.map(({ id, createdAt }) => ({ id, createdAt }));
+      const rows = buildRows(kept, [], { ...options, deleted: places, loaded: true });
+      const shown = rows.flatMap((row) => {
+        if (row.kind === 'message') {
+          return [row.key];
+        }
+        return row.kind === 'deleted' ? [row.key] : [];
+      });
+      const keyOf = (message: Message, index: number) =>
+        `${deletions[index] ? 'deleted' : 'message'}-${message.id}`;
+      expect(shown).toEqual(messages.map(keyOf));
+      rows.forEach((row, index) => {
+        const next = rows[index + 1];
+        if (row.kind === 'deleted' && next?.kind === 'message') {
+          expect(next.head).toBe(true);
+        }
+      });
+    },
+  );
+
+  it('shows deleted messages only within the loaded stretch, and never over a loaded one', () => {
+    const loaded = [3, 6].map((id) => build('Message', { id, authorId: 2, createdAt: 1000 }));
+    const deleted = [1, 4, 6, 8].map((id) => ({ id, createdAt: 1000 }));
+    const keys = (more: { hasOlder: boolean; hasNewer: boolean; loaded?: boolean }) =>
+      buildRows(loaded, [], { ...options, loaded: true, ...more, deleted })
+        .filter((row) => row.kind !== 'day')
+        .map((row) => row.key);
+    expect(keys({ hasOlder: false, hasNewer: false })).toEqual([
+      'deleted-1',
+      'message-3',
+      'deleted-4',
+      'message-6',
+      'deleted-8',
+    ]);
+    expect(keys({ hasOlder: true, hasNewer: true })).toEqual([
+      'message-3',
+      'deleted-4',
+      'message-6',
+    ]);
+    // Before the history has loaded, nothing places them.
+    expect(keys({ hasOlder: false, hasNewer: false, loaded: false })).toEqual([
+      'message-3',
+      'message-6',
+    ]);
+  });
+
   it('groups pending messages with the member’s own recent ones', () => {
     const mine = build('Message', { id: 3, authorId: 1, createdAt: 1000 });
     const pending = {

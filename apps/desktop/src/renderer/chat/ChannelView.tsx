@@ -10,6 +10,7 @@ import { ConnectionBanner } from '../network/ConnectionBanner';
 import type { ServerState } from '../store/server-state';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
+import { ChatAnnouncer } from './ChatAnnouncer';
 import { Composer } from './composer/Composer';
 import { MessageList } from './MessageList';
 import { TypingIndicator } from './TypingIndicator';
@@ -33,6 +34,7 @@ export function ChannelView({ source }: { source: ChatSource }) {
             <Composer />
             <TypingIndicator />
           </footer>
+          <ChatAnnouncer />
         </main>
       </FormattingContext>
     </ChatContext>
@@ -41,11 +43,9 @@ export function ChannelView({ source }: { source: ChatSource }) {
 
 /** The messages, or the empty channel's welcome, under the connection banner. */
 function ChannelBody({ chat }: { chat: ChatModel }) {
-  const { history, outbox, channel, connection } = chat;
-  const empty =
-    history.load.kind !== 'failed' &&
-    history.timeline.messages.length === 0 &&
-    outbox.pending.length === 0;
+  const { history, rows, channel, connection } = chat;
+  // No messages, pending ones or placeholders of deleted ones.
+  const empty = history.load.kind !== 'failed' && rows.length === 0;
   return (
     <div className="connection-host">
       <ConnectionBanner connection={connection} />

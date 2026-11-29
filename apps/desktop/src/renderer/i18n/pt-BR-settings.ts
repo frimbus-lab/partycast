@@ -152,8 +152,10 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
       logsHint: 'Avisos e erros do PartyCast, para anexar a um relato de problema.',
       openLogs: 'Abrir pasta de registros',
       logsFailed: 'Não foi possível abrir a pasta de registros.',
-      about: 'Sobre as configurações deste dispositivo',
-      version: 'Versão das configurações',
+      about: 'Sobre o PartyCast',
+      version: 'Versão',
+      versionUnknown: 'Desconhecida',
+      settingsFormat: 'Formato do arquivo de configurações: versão {version}',
     },
   },
   profile: {

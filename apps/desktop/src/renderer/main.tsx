@@ -21,8 +21,10 @@ import { Overlays } from './app/overlays';
 import { PendingWork } from './app/pending-work';
 import type { Services } from './app/services';
 import { AppearanceClient } from './appearance/appearance-client';
+import { DeletedMessages } from './chat/deleted';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
+import { RecentReaction } from './chat/reactions/recent';
 import { browserClock, browserPorts } from './connection/browser';
 import { browserMedia } from './devices/media';
 import { browserHighlighting } from './markdown/browser-highlighting';
@@ -73,6 +75,8 @@ const services: Services = {
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
   drafts: new DraftStore(),
+  deletedMessages: new DeletedMessages(),
+  recentReaction: new RecentReaction(),
   navigation: new Navigation(),
   notificationSettings: new NotificationSettingsClient(window.partycast.notifications),
   highlighting: browserHighlighting(browserClock),
@@ -80,6 +84,8 @@ const services: Services = {
   pendingWork,
   systemLanguages: navigator.languages,
 };
+
+services.deletedMessages.follow(services.connections);
 
 // The settings and themes load first, so the app opens in the chosen theme and language.
 Promise.all([services.settings.load(), services.appearance.load()])

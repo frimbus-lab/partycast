@@ -12,6 +12,8 @@ import {
   scrollList,
   settle,
 } from '../test-support/chat';
+import { ANNOUNCE_DELAY_MS, MIN_GAP_MS } from './arrival-queue';
+import { TYPING_ANNOUNCE_MS } from './ChatAnnouncer';
 import { MAX_MESSAGE_LENGTH } from './composer/message-rules';
 import { MARK_READ_INTERVAL_MS } from './read-marker';
 
@@ -161,6 +163,17 @@ describe('sending', () => {
   });
 });
 
+const trio = [
+  build('Member', { id: 1, nickname: 'Ana' }),
+  build('Member', { id: 2, nickname: 'Bruno' }),
+  build('Member', { id: 3, nickname: 'Carla' }),
+];
+/** The lines of the latest announcement of arriving messages. */
+const spoken = () =>
+  [...screen.getByRole('log', { name: 'New messages' }).querySelectorAll('p')].map(
+    (line) => line.textContent,
+  );
+
 describe('around the list', () => {
   it('says who is typing until it expires, without the reader', async () => {
     const members = [
@@ -178,6 +191,61 @@ describe('around the list', () => {
     await push({ type: 'typing', channelId: 2, memberId: 3 });
     act(() => services.clock.advance(TYPING_TTL_MS));
     expect(line()).toBe('');
+  });
+
+  it('announces others’ new messages in batches, and who is typing at most every 10 seconds', async () => {
+    const { push, services } = await connectChat({ members: trio, messages: [chatMessage(1)] });
+    const typing = screen.getByRole('log', { name: 'Who is typing' });
+    await push({ type: 'messageCreated', message: chatMessage(2, { content: 'hello' }) });
+    await push({ type: 'messageCreated', message: chatMessage(3, { authorId: 1 }) });
+    await push({ type: 'messageCreated', message: { ...chatMessage(4), channelId: 2 } });
+    const mention = chatMessage(5, { authorId: 3, content: 'look <@1>', mentions: [1] });
+    await push({ type: 'messageCreated', message: mention });
+    expect(spoken()).toEqual([]);
+    act(() => services.clock.advance(ANNOUNCE_DELAY_MS));
+    expect(spoken()).toEqual(['Bruno: hello', 'Carla mentioned you: look @Ana']);
+    const row = document.querySelector('[data-key="message-5"] .message__content');
+    expect(row?.querySelector('.visually-hidden')?.textContent).toBe('Mentions you. ');
+    await push({ type: 'typing', channelId: 1, memberId: 2 });
+    expect(typing.textContent).toBe('Bruno is typing…');
+    await push({ type: 'typing', channelId: 1, memberId: 3 });
+    expect(document.querySelector('.typing')?.textContent).toBe('Bruno and Carla are typing…');
+    expect(typing.textContent).toBe('Bruno is typing…');
+    act(() => services.clock.advance(TYPING_TTL_MS));
+    expect(document.querySelector('.typing')?.textContent).toBe('');
+    expect(typing.textContent).toBe('Bruno is typing…');
+    act(() => services.clock.advance(TYPING_ANNOUNCE_MS - TYPING_TTL_MS));
+    expect(typing.textContent).toBe('');
+  });
+
+  it('never announces a message deleted before it is spoken, and speaks an edit as edited', async () => {
+    const { push, services } = await connectChat({ members: trio, messages: [chatMessage(1)] });
+    await push({ type: 'messageCreated', message: chatMessage(2, { content: 'oops' }) });
+    await push({ type: 'messageCreated', message: chatMessage(3, { content: 'typo' }) });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 2 });
+    await push({ type: 'messageUpdated', message: chatMessage(3, { content: 'fixed' }) });
+    act(() => services.clock.advance(ANNOUNCE_DELAY_MS));
+    expect(spoken()).toEqual(['Bruno: fixed']);
+    await push({ type: 'messageCreated', message: chatMessage(4, { content: 'gone' }) });
+    await push({ type: 'messageDeleted', channelId: 1, messageId: 4 });
+    act(() => services.clock.advance(MIN_GAP_MS));
+    expect(spoken()).toEqual(['Bruno: fixed']);
+  });
+
+  it('speaks nothing of a channel the reader left before its batch was due', async () => {
+    const clips = build('Channel', { id: 2, name: 'clips', kind: 'text', position: 1 });
+    const general = build('Channel', { id: 1, name: 'general', kind: 'text', position: 0 });
+    const { push, services } = await connectChat({
+      members: trio,
+      messages: [chatMessage(1)],
+      channels: [general, clips],
+    });
+    await push({ type: 'messageCreated', message: chatMessage(2, { content: 'hello' }) });
+    fireEvent.click(screen.getByRole('button', { name: /^clips/ }));
+    await settle();
+    expect(services.clock.pending()).not.toContain(ANNOUNCE_DELAY_MS);
+    act(() => services.clock.advance(ANNOUNCE_DELAY_MS));
+    expect(spoken()).toEqual([]);
   });
 
   it('marks read as messages reach the viewport while the window has focus, throttled', async () => {

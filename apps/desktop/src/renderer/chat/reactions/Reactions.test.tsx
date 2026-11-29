@@ -60,6 +60,52 @@ describe('reactions', () => {
     );
   });
 
+  it('adds the quick reaction in one click, a heart until the reader picks another', async () => {
+    const { api } = await connectChat({ messages: [chatMessage(1), chatMessage(2)] });
+    api.answer(reactionAnswer({ status: 204 }));
+    fireEvent.click(tool(1, 'React with 💜'));
+    expect(within(row(1)).getByRole('button', { name: '💜: you reacted' })).toBeDefined();
+    expect(tool(1, 'Remove your 💜 reaction')).toBeDefined();
+    fireEvent.click(tool(2, 'Add reaction'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '🎉' }));
+    await settle();
+    expect(tool(1, 'React with 🎉')).toBeDefined();
+    expect(tool(2, 'Remove your 🎉 reaction')).toBeDefined();
+    fireEvent.click(tool(2, 'Remove your 🎉 reaction'));
+    expect(within(row(2)).queryByRole('button', { name: /^🎉/ })).toBeNull();
+    await settle();
+    expect(reactionCalls(api.requests)).toEqual([
+      'PUT /messages/1/reactions/%F0%9F%92%9C',
+      'PUT /messages/2/reactions/%F0%9F%8E%89',
+      'DELETE /messages/2/reactions/%F0%9F%8E%89',
+    ]);
+  });
+
+  it('takes a refused quick reaction back, and keeps the quick emoji when one is refused', async () => {
+    const { api } = await connectChat({ messages: [chatMessage(1)] });
+    api.answer(reactionAnswer({ status: 403, body: { error: 'forbidden' } }));
+    fireEvent.click(tool(1, 'React with 💜'));
+    expect(within(row(1)).getByRole('button', { name: '💜: you reacted' })).toBeDefined();
+    await settle();
+    expect(within(row(1)).queryByRole('button', { name: /^💜/ })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/^The reaction was not changed\. /);
+    fireEvent.click(tool(1, 'Add reaction'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '🎉' }));
+    await settle();
+    expect(tool(1, 'React with 💜')).toBeDefined();
+  });
+
+  it('offers no quick reaction where the message has no room for another emoji', async () => {
+    const full = Array.from({ length: MAX_REACTIONS }, (_, index) => ({
+      emoji: String.fromCodePoint(0x1f600 + index),
+      memberIds: [2],
+    }));
+    await connectChat({ messages: [chatMessage(1, { reactions: full })] });
+    const toolbar = within(row(1)).getByRole('toolbar');
+    expect(within(toolbar).queryByRole('button', { name: /^React with/ })).toBeNull();
+    expect(within(toolbar).getByRole('button', { name: 'Add reaction' })).toBeDefined();
+  });
+
   it('adds one from the picker, moving through it with the arrow keys', async () => {
     const { api } = await connectChat({ messages: [chatMessage(1)] });
     api.answer(reactionAnswer({ status: 204 }));

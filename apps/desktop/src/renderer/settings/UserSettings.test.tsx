@@ -7,6 +7,7 @@ import { App } from '../App';
 import type { Locale } from '../i18n/translate';
 import { withLost } from '../test-support/profile';
 import { ORIGIN, preview, testServices } from '../test-support/render';
+import { TEST_STATUS } from '../test-support/updates';
 
 const SERVER = {
   origin: ORIGIN,
@@ -254,10 +255,14 @@ describe('the other sections', () => {
     expect(within(panel).queryByRole('textbox')).toBeNull();
   });
 
-  it('open the logs folder and show the settings version', async () => {
-    const { bridge } = await openSettings();
+  it('open the logs folder and show the app version, with the settings format below it', async () => {
+    const { bridge, services } = await openSettings();
+    await act(() => services.updates.load());
     fireEvent.click(tab('Advanced'));
-    expect(screen.getByRole('definition').textContent).toBe(String(SETTINGS_VERSION));
+    const about = screen.getByRole('region', { name: 'About PartyCast' });
+    expect(within(about).getByRole('term').textContent).toBe('Version');
+    expect(within(about).getByRole('definition').textContent).toBe(TEST_STATUS.version);
+    expect(about.textContent).toContain(`Settings file format: version ${SETTINGS_VERSION}`);
     bridge.app.openLogs.mockResolvedValueOnce(false);
     fireEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
     expect((await screen.findByRole('alert')).textContent).toBe(

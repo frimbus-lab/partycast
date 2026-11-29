@@ -61,6 +61,19 @@ describe('mention suggestions', () => {
     ]);
   });
 
+  it('show the mentions of a message still on its way as names, offline too', async () => {
+    const { socket } = await connectChat({ members, messages: [chatMessage(1)] });
+    await act(async () => socket.closeWith(1006));
+    type(composer(), 'hi @br');
+    fireEvent.keyDown(composer(), { key: 'Enter' });
+    expect(composer().value).toBe('hi @Bruno ');
+    type(composer(), 'hi @Bruno and <@99>, `<@2>`');
+    fireEvent.keyDown(composer(), { key: 'Enter' });
+    const pending = document.querySelector('.message--pending .message__content');
+    expect(pending?.textContent).toBe('hi @Bruno and <@99>, <@2>');
+    expect(pending?.querySelector('.mention')?.textContent).toBe('@Bruno');
+  });
+
   it('leave Enter and Tab to an input method while it composes', async () => {
     await connectChat({ members, messages: [chatMessage(1)] });
     type(composer(), '@br');
