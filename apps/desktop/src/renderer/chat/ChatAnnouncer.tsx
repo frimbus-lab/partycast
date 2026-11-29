@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useServices } from '../app/services';
+import type { TimerHandle } from '../connection/ports';
 import { useI18n } from '../i18n/context';
 import { ANNOUNCE_DELAY_MS, type Arrival, announcement, arrivalOf } from './announce';
 import { liveEvent } from './live';
@@ -54,7 +55,7 @@ function useArrivalAnnouncements(): Spoken | undefined {
   latest.current = { t, locale, state };
   useEffect(() => {
     let batch: Arrival[] = [];
-    let timer: ReturnType<typeof clock.setTimeout> | undefined;
+    let timer: TimerHandle | undefined;
     const speak = () => {
       const lines = announcement(latest.current.t, latest.current.locale, batch);
       setSpoken((before) => ({ serial: (before?.serial ?? 0) + 1, lines }));
