@@ -7,7 +7,7 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { VoiceView } from './voice-view';
 
-export function Audience({ view }: { view: VoiceView }) {
+export function AudienceNote({ view }: { view: VoiceView }) {
   const { t } = useI18n();
   const names = useAudienceNames(view);
   if (names.length === 0) {

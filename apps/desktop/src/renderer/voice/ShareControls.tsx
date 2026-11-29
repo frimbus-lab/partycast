@@ -10,7 +10,7 @@ import { inChannel } from '../store/voice-state';
 import { Select } from '../ui/controls';
 import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
-import { Audience } from './Audience';
+import { AudienceNote } from './AudienceNote';
 import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
 import type { VoiceView } from './voice-session';
 
@@ -68,7 +68,7 @@ export function SharingNote({ view }: { view: VoiceView }) {
           {t('voice.share.stop')}
         </button>
       </div>
-      <Audience view={view} />
+      <AudienceNote view={view} />
     </div>
   );
 }
