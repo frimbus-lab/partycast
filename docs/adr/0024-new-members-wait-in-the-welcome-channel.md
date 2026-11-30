@@ -36,7 +36,8 @@ will keep talking to upgraded servers. They read a role they do not know as
   make no other role change.
 - A new member sees only the welcome channel: they read, write, react and
   mark it read. They see no other channel, no voice channels or voice
-  states, and get no voice tokens; LiveKit reporting them in a room, with a
+  states, and get no voice tokens: they hold none of the voice permissions
+  (joining, speaking, camera, screen sharing, watching); LiveKit reporting them in a room, with a
   token from before they became a new member, removes them. They may not
   invite. They see the member
   list and presence, which messages in the welcome channel need to show their

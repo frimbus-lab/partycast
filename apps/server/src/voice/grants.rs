@@ -108,8 +108,10 @@ mod tests {
         for role in [Role::Owner, Role::Admin, Role::Moderator, Role::Member] {
             assert_eq!(sources(role, MediaFeatures::ALL), all, "{role:?}");
         }
-        // New members publish nothing (ADR 0024).
+        // New members publish nothing, data included (ADR 0024).
         assert_eq!(sources(Role::NewMember, MediaFeatures::ALL), []);
+        assert!(!sends_data(Role::NewMember));
+        assert!(sends_data(Role::Member));
         let voice_only = MediaFeatures {
             voice: true,
             camera: false,

@@ -139,7 +139,6 @@ mod tests {
         assert!(allows(Role::Moderator, Permission::ManageMessages));
         assert!(!allows(Role::Moderator, Permission::ManageChannels));
         assert!(allows(Role::Admin, Permission::ManageMembers));
-        assert!(allows(Role::Unknown, Permission::Watch));
         assert!(!allows(Role::Unknown, Permission::ManageMessages));
         assert!(allows(Role::Admin, Permission::ViewUpdates));
         assert!(!allows(Role::Moderator, Permission::ViewUpdates));
@@ -178,7 +177,7 @@ mod tests {
     }
 
     /// Every permission, so the matrix below cannot miss one.
-    const ALL: [Permission; 13] = [
+    const ALL: [Permission; 14] = [
         Permission::CreateInvitations,
         Permission::ManageMessages,
         Permission::ManageChannels,
@@ -192,6 +191,7 @@ mod tests {
         Permission::Speak,
         Permission::Video,
         Permission::ShareScreen,
+        Permission::Watch,
     ];
 
     /// A new member may do nothing a permission guards: no voice at all, no
@@ -202,7 +202,13 @@ mod tests {
             assert!(!allows(Role::NewMember, permission), "{permission:?}");
             assert!(!allows(Role::Unknown, permission), "{permission:?}");
         }
-        for permission in [Permission::JoinVoice, Permission::Speak, Permission::Video] {
+        for permission in [
+            Permission::JoinVoice,
+            Permission::Speak,
+            Permission::Video,
+            Permission::ShareScreen,
+            Permission::Watch,
+        ] {
             assert!(allows(Role::Member, permission), "{permission:?}");
         }
     }
