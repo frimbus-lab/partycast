@@ -71,7 +71,8 @@ proptest! {
     fn links_carry_the_origin_code_and_fingerprint(
         seed in any::<[u8; 32]>(),
         code in "[a-z2-7]{16}",
-        port in 1..=u16::MAX,
+        // Port 80 is http's default, which an origin leaves out.
+        port in (1..=u16::MAX).prop_filter("not the default port", |&port| port != 80),
     ) {
         let origin: Origin = format!("http://localhost:{port}").parse().unwrap();
         let key = SecretSeed::from_bytes(seed).signing_key();

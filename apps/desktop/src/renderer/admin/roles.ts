@@ -9,9 +9,10 @@ import type { Translate } from '../i18n/types';
 import { roleLabel } from '../shell/MemberList';
 
 /** Every role, highest first. */
-export const ROLES: readonly Role[] = ['owner', 'admin', 'moderator', 'member'];
+export const ROLES: readonly Role[] = ['owner', 'admin', 'moderator', 'member', 'newMember'];
 
 const ADMIN = rank('admin');
+const MODERATOR = rank('moderator');
 
 /** Create, rename, reorder and delete channels. */
 export function canManageChannels(me: Member | undefined): boolean {
@@ -22,8 +23,6 @@ export function canManageChannels(me: Member | undefined): boolean {
 export function canManageServer(me: Member | undefined): boolean {
   return canManageChannels(me);
 }
-
-const MODERATOR = rank('moderator');
 
 /** Open the server settings: moderators see members and bans, admins everything. */
 export function canOpenSettings(me: Member | undefined): boolean {
@@ -41,12 +40,28 @@ export function canRemove(me: Member | undefined, member: Pick<Member, 'id' | 'r
   return me.role === 'owner' || rank(member.role) < rank(me.role);
 }
 
-/** The roles `me` may invite as: `member`, and every role below their own, highest first. */
+/**
+ * The roles `me` may invite as, highest first: `member`, and every role below their own
+ * down to it. Whether a member invited joins as a new member, needing approval, is
+ * chosen apart (`canSkipApproval`). New members invite nobody.
+ */
 export function invitableRoles(me: Member | undefined): Role[] {
-  if (!me) {
+  if (!me || me.role === 'newMember') {
     return [];
   }
-  return ROLES.filter((role) => role === 'member' || rank(role) < rank(me.role));
+  return ROLES.filter(
+    (role) => role === 'member' || (role !== 'newMember' && rank(role) < rank(me.role)),
+  );
+}
+
+/** Invite people who join as members at once, without approval: moderators and above. */
+export function canSkipApproval(me: Member | undefined): boolean {
+  return me !== undefined && rank(me.role) >= MODERATOR;
+}
+
+/** Approve `member`, a new member, by making them a member: moderators and above. */
+export function canApprove(me: Member | undefined, member: Pick<Member, 'role'>): boolean {
+  return canSkipApproval(me) && member.role === 'newMember';
 }
 
 /**

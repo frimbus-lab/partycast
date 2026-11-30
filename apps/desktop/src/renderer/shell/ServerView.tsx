@@ -3,7 +3,7 @@
 // both until they go back to chat.
 
 import type { Channel } from '@partycast/protocol';
-import { MessageSquareText } from 'lucide-react';
+import { Hourglass, MessageSquareText } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { AdminDialogs, useAdministration } from '../admin/AdminDialogs';
@@ -32,6 +32,7 @@ import { VoiceView } from '../voice/view/VoiceView';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
+import { NewMemberNotes } from './NewMemberNotes';
 import { ServerIcon } from './ServerIcon';
 import { ServerMenuButton, useChannelMenu } from './ShellMenus';
 import { StatusBadge } from './StatusBadge';
@@ -125,6 +126,7 @@ function SidebarChannels({ server, administration, current }: SidebarChannelsPro
       <Notice text={moves.notice} dismiss={moves.dismiss} />
       <Notice {...profileNotice} />
       <Notice {...administration.leaving} />
+      <NewMemberNotes server={server} admin={admin} />
       {channelMenu.element}
       <VoiceChannels server={server} admin={admin} />
     </nav>
@@ -220,7 +222,13 @@ function MainArea(props: { connection: ServerConnection; state: ServerState; cha
     return (
       <main id="content" className="main main--empty connection-anchor" tabIndex={-1}>
         <ConnectionBanner connection={connection} />
-        <EmptyState icon={MessageSquareText} title={t('shell.noChannelPlaceholder')} />
+        {state.me?.role === 'newMember' ? (
+          <EmptyState icon={Hourglass} title={t('shell.waitingTitle')}>
+            {t('shell.waitingForApproval')}
+          </EmptyState>
+        ) : (
+          <EmptyState icon={MessageSquareText} title={t('shell.noChannelPlaceholder')} />
+        )}
       </main>
     );
   }

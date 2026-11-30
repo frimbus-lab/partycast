@@ -24,8 +24,9 @@ use crate::livekit::models::Participant as Listed;
 use crate::livekit::rooms::RoomService;
 use crate::livekit::{Credentials, LiveKit};
 use crate::media::MediaFeatures;
+use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
-use crate::{channels, members};
+use crate::{channels, members, server_profile};
 pub use grants::{sends_data, sources};
 use state::{Action, Session, Source};
 use worker::{Job, Worker};
@@ -135,8 +136,10 @@ impl Voice {
     }
 }
 
-/// The member's role if `member_id` may be in `channel_id`: both exist, and
-/// the channel is a voice channel.
+/// The member's role if `member_id` may be in `channel_id`: both exist, the
+/// channel is a voice channel, and the member may join voice and sees the
+/// channel, neither of which a new member does (ADR 0024). The webhook and
+/// the reconciliation with LiveKit admit by it.
 fn may_join(
     connection: &Connection,
     member_id: u64,
@@ -147,7 +150,12 @@ fn may_join(
     if !voice {
         return Ok(None);
     }
-    Ok(members::get(connection, member_id)?.map(|member| member.role))
+    let welcome = server_profile::welcome_channel(connection)?;
+    let role = members::get(connection, member_id)?.map(|member| member.role);
+    Ok(role.filter(|&role| {
+        permissions::allows(role, Permission::JoinVoice)
+            && permissions::sees_channel(role, welcome, channel_id)
+    }))
 }
 
 /// A participant LiveKit described, in channel `channel_id`.

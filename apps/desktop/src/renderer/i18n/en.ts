@@ -118,6 +118,17 @@ export const en = {
     leaveFailed: 'You did not leave the server. {reason}',
     forget: 'Forget this server',
     forgetFailed: 'The server was not forgotten. {reason}',
+    newMember:
+      'You joined as a new member: you see only this channel until a moderator approves you.',
+    newMemberWaiting: 'You joined as a new member. A moderator will approve you soon.',
+    waitingTitle: 'Waiting for approval',
+    waitingForApproval:
+      'Welcome! A moderator will approve you soon, and then you will see every channel.',
+    waiting: {
+      one: '{count} new member is waiting for approval.',
+      other: '{count} new members are waiting for approval.',
+    },
+    review: 'Review',
   },
   chat: {
     messages: 'Messages in #{name}',
@@ -283,6 +294,7 @@ export const en = {
     admin: 'Admin',
     moderator: 'Moderator',
     member: 'Member',
+    newMember: 'New member',
   },
   admin: enAdmin,
   failure: {

@@ -7,8 +7,9 @@ const member = (id: number, role: string) => ({ ...build('Member', { id }), role
 
 describe('message permissions (chat.md §1)', () => {
   it('ranks roles, reading unknown ones as member', () => {
-    expect(['member', 'moderator', 'admin', 'owner'].map(rank)).toEqual([0, 1, 2, 3]);
-    expect(rank('superstar')).toBe(0);
+    const roles = ['newMember', 'member', 'moderator', 'admin', 'owner'];
+    expect(roles.map(rank)).toEqual([0, 1, 2, 3, 4]);
+    expect(rank('superstar')).toBe(rank('member'));
   });
 
   it('lets only the author edit', () => {

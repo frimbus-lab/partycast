@@ -18,6 +18,7 @@ import { canManageServer } from './roles';
 import { ServerIconField } from './ServerIconField';
 import { ServerVersionNote } from './ServerVersion';
 import type { AdminServer } from './server';
+import { WelcomeChannelField } from './WelcomeChannelField';
 
 export const SETTINGS_TABS = ['members', 'bans', 'invitations', 'audit'] as const;
 
@@ -50,6 +51,7 @@ export function ServerSettings({ server, close }: SettingsProps) {
       <SettingsHeader title={title} close={close} busy={busy} />
       <ServerName name={server.connection.server.name}>
         {admin ? <ServerIconField server={server} /> : null}
+        {admin && server.state.approvals ? <WelcomeChannelField server={server} /> : null}
         {admin ? <ServerVersionNote rest={server.connection.rest} /> : null}
       </ServerName>
       <TabList

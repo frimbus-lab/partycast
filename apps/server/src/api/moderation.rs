@@ -254,7 +254,7 @@ fn remove_member(
         Removal::Kick | Removal::Leave => None,
     };
     if removal != Removal::Leave {
-        revoke_invitations(&transaction, (actor_id, id), now)?;
+        invitations::revoke_all_by(&transaction, (actor_id, id), now)?;
     }
     let change = audit::Change {
         actor: Some(actor_id),
@@ -268,25 +268,6 @@ fn remove_member(
     hub.remove_member(id, removal.close_code());
     let voice = hub.voice(|voice| voice.remove(id, Instant::now()));
     Ok(Removed { ban, unused, voice })
-}
-
-/// Revokes the invitations a kicked or banned member made, which no longer
-/// vouch for anyone, and records each as the moderator's.
-fn revoke_invitations(
-    connection: &Connection,
-    (actor_id, id): (u64, u64),
-    now: i64,
-) -> Result<(), ApiError> {
-    for invitation in invitations::revoke_by(connection, id, now)? {
-        let change = audit::Change {
-            actor: Some(actor_id),
-            action: AuditAction::InvitationRevoked,
-            target: Some(invitation),
-            detail: None,
-        };
-        audit::record(connection, change, now)?;
-    }
-    Ok(())
 }
 
 /// Deletes `member`, remembering who they were, with the pictures they

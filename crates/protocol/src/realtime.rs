@@ -266,6 +266,9 @@ pub mod close {
     pub const BANNED: u16 = 4006;
     /// The member left the server, possibly from another device.
     pub const LEFT: u16 = 4007;
+    /// What the member may see changed: they were approved, made a new member,
+    /// or the welcome channel changed. Reconnect; the stream does not resume.
+    pub const ACCESS_CHANGED: u16 = 4008;
 }
 
 #[cfg(test)]

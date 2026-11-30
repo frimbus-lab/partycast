@@ -66,5 +66,7 @@ export function adminRoutes(link: () => string): Record<string, Route> {
     },
     '/api/v1/audit-log': (_url, _request, response) => reply(response, 200, audit),
     '/api/v1/bans': (_url, _request, response) => reply(response, 200, bans),
+    // A server with approval, whose welcome channel is #general (ADR 0024).
+    '/api/v1/server': (_url, _request, response) => reply(response, 200, { welcomeChannelId: 1 }),
   };
 }

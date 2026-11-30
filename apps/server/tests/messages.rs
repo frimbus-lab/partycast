@@ -214,7 +214,7 @@ async fn mentions_count_until_read() {
     .await;
     assert_eq!(message["mentions"], json!([bia.id]));
     let unread = get(&server, &bia, "/read-states").await;
-    assert_eq!(unread[0], json!({ "channelId": 1, "mentions": 1 }));
+    assert_eq!(general(&unread), json!({ "channelId": 1, "mentions": 1 }));
 
     let read = json!({ "messageId": message["id"] });
     let (status, _) = server
@@ -228,7 +228,8 @@ async fn mentions_count_until_read() {
     let caught_up = get(&server, &bia, "/read-states").await;
     let expected_state = json!({ "channelId": 1, "lastReadId": message["id"], "mentions": 0 });
     assert_eq!(
-        caught_up[0], expected_state,
+        general(&caught_up),
+        expected_state,
         "read state never moves backwards"
     );
 }
@@ -262,7 +263,8 @@ async fn sending_marks_ones_own_message_read() {
         .await;
     let states = get(&server, &ana, "/read-states").await;
     assert_eq!(
-        states[0]["lastReadId"], message["id"],
+        general(&states)["lastReadId"],
+        message["id"],
         "never past the newest message"
     );
 }
@@ -333,5 +335,14 @@ async fn reading_an_empty_channel_records_nothing() {
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let recorded = get(&server, &ana, "/read-states").await;
-    assert_eq!(recorded[0], json!({ "channelId": 1, "mentions": 0 }));
+    assert_eq!(general(&recorded), json!({ "channelId": 1, "mentions": 0 }));
+}
+
+/// The read state of `general`, channel 1, among `states`.
+fn general(states: &Value) -> Value {
+    let mut states = states.as_array().unwrap().iter();
+    states
+        .find(|state| state["channelId"] == 1)
+        .cloned()
+        .unwrap_or_default()
 }

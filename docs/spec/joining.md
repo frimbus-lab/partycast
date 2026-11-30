@@ -100,7 +100,8 @@ optional: a key that already belongs to a member signs in and `join` is
 ignored; any other key becomes a new member with the role the invitation
 grants. Nicknames are trimmed and MUST be 1 to 32 characters, at least one
 of them visible, with no control, format or other invisible characters
-(zero-width joiners and variation selectors inside emoji are allowed).
+(zero-width joiners and variation selectors inside emoji are allowed), nor
+the Braille pattern blank U+2800, which renders as nothing.
 [`test-vectors/names-v1.json`](test-vectors/names-v1.json) lists the exact
 white space, invisible and joiner characters, with example names; the server
 and the desktop client test against it.

@@ -5,7 +5,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test';
+import {
+  type ElectronApplication,
+  _electron as electron,
+  expect,
+  type Page,
+} from '@playwright/test';
 
 export const MAIN = join(import.meta.dirname, '../out/main/index.js');
 
@@ -98,3 +103,13 @@ export function pickFile(app: ElectronApplication, path: string): Promise<void> 
 
 /** A picture made for the tests (`e2e/fixtures/pictures`). */
 export const picturePath = (name: string) => join(import.meta.dirname, 'fixtures/pictures', name);
+
+/**
+ * Opens a text channel from the sidebar. A server opens its first channel, which a new
+ * server's `welcome` channel is (ADR 0024), so tests about `general` open it first.
+ */
+export async function openChannel(page: Page, name: string): Promise<void> {
+  const channels = page.getByRole('navigation', { name: 'Text channels' });
+  await channels.getByRole('button', { name }).click();
+  await expect(page.getByRole('textbox', { name: `Message #${name}` })).toBeVisible();
+}

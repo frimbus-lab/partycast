@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { rank } from '../chat/actions/permissions';
 import {
   assignableRoles,
+  canApprove,
   canManageChannels,
   canManageServer,
   canRemove,
+  canSkipApproval,
   invitableRoles,
 } from './roles';
 
@@ -33,7 +35,16 @@ describe('admin permissions (chat.md §1)', () => {
     expect(invitableRoles(as('admin'))).toEqual(['moderator', 'member']);
     expect(invitableRoles(as('moderator'))).toEqual(['member']);
     expect(invitableRoles(as('member'))).toEqual(['member']);
+    expect(invitableRoles(as('newMember'))).toEqual([]);
     expect(invitableRoles(undefined)).toEqual([]);
+  });
+
+  it('lets moderators and above skip approval and approve new members (ADR 0024)', () => {
+    expect(canSkipApproval(as('moderator'))).toBe(true);
+    expect(canSkipApproval(as('member'))).toBe(false);
+    expect(canApprove(as('moderator'), as('newMember'))).toBe(true);
+    expect(canApprove(as('moderator'), as('member'))).toBe(false);
+    expect(canApprove(as('member'), as('newMember'))).toBe(false);
   });
 
   test.prop([arbitrary('Member'), arbitrary('Member')])(
@@ -54,6 +65,7 @@ describe('admin permissions (chat.md §1)', () => {
       'admin',
       'moderator',
       'member',
+      'newMember',
     ]);
     expect(assignableRoles(owner, { ...owner })).toEqual([]);
     expect(assignableRoles(undefined, as('member'))).toEqual([]);

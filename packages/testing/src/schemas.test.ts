@@ -75,7 +75,7 @@ describe('every component schema', () => {
 });
 
 describe('open enums and nullable fields', () => {
-  const known = new Set<string>(['owner', 'admin', 'moderator', 'member']);
+  const known = new Set<string>(['owner', 'admin', 'moderator', 'member', 'newMember']);
 
   it('take only known values in strict mode', () => {
     expect(buildList('Role', 300).every((role) => known.has(role))).toBe(true);

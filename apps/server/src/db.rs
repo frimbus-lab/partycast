@@ -22,6 +22,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0005_voice_channels.sql"),
     include_str!("migrations/0006_profiles.sql"),
     include_str!("migrations/0007_moderation.sql"),
+    include_str!("migrations/0008_welcome.sql"),
 ];
 
 #[derive(Debug, Clone)]

@@ -201,6 +201,30 @@ async fn webhooks_about_other_rooms_or_strangers_change_nothing() {
     quiet(&mut watcher, Duration::from_millis(300)).await;
 }
 
+/// A member made a new member keeps any LiveKit token they held, but the
+/// webhook reporting them joining with it removes them instead (ADR 0024).
+#[tokio::test]
+async fn a_member_made_a_new_member_cannot_rejoin_voice() {
+    let server = server();
+    let address = listen(&server).await;
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let member = server.new_member().create().await;
+    let channel = server.new_channel(&admin).voice().create().await;
+    let (status, _) = server.voice_token(&member, channel.id).await;
+    assert_eq!(status, StatusCode::OK);
+    let demote = json!({ "role": "newMember" });
+    let path = format!("/members/{}", member.id);
+    let (status, _) = server.act(&admin, Method::PATCH, &path, demote).await;
+    assert_eq!(status, StatusCode::OK);
+    let refused = server.voice_token(&member, channel.id).await;
+    assert_eq!(error(refused), expected(StatusCode::NOT_FOUND, "not_found"));
+    let (mut watcher, _) = connect(address, &admin, Value::Null).await;
+    let (room, who) = (server.room(channel.id), member.id.to_string());
+    let joined = event("EV_1", "participant_joined", &room, &who, "PA_1");
+    assert_eq!(hook(&server, &joined).await, StatusCode::OK);
+    quiet(&mut watcher, Duration::from_millis(300)).await;
+}
+
 #[tokio::test]
 async fn a_replayed_webhook_changes_nothing() {
     let server = server();

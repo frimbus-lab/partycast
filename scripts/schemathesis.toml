@@ -44,7 +44,7 @@ enabled = false
 [dictionaries]
 seeded-message = { values = [1] }
 deletable-messages = { values = [2, 3, 4, 5, 6] }
-voice-channel = { values = [3] }
+voice-channel = { values = [4] }
 # Members 4 to 8, whom kicking and banning act on, so that the sessions above
 # usually stay; one they remove anyway only answers 401 from then on.
 removable-members = { values = [4, 5, 6, 7, 8] }

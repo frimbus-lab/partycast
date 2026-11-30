@@ -6,12 +6,13 @@ use partycast_protocol::{ChannelKind, VoiceToken};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::visibility::visible_channel;
 use super::{ApiError, ApiPath, Authenticated, ErrorBody, Id};
-use crate::channels;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{FeatureDisabled, NotFound, RateLimited};
+use crate::permissions::{self, Permission};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(voice_token))
@@ -40,11 +41,15 @@ async fn voice_token(
 ) -> Result<Json<VoiceToken>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let voice = (state.voice.clone()).ok_or_else(|| ApiError::feature_disabled("voice"))?;
+    let member_id = session.member.id;
+    // Someone who may not join voice, a new member, sees no voice channel.
+    if !permissions::allows(session.member.role, Permission::JoinVoice) {
+        return Err(ApiError::missing("channel"));
+    }
     let channel = state
         .db
-        .call(move |connection| Ok::<_, ApiError>(channels::get(connection, id)?))
-        .await?
-        .ok_or_else(|| ApiError::missing("channel"))?;
+        .call(move |connection| visible_channel(connection, member_id, id))
+        .await?;
     if channel.kind != ChannelKind::Voice {
         return Err(ApiError::bad_request("not a voice channel"));
     }

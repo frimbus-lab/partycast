@@ -8,6 +8,7 @@ use partycast_protocol::{ServerFrame, close};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::timeout;
 
+use super::access::Access;
 use super::hub::Event;
 
 /// A client that cannot take a frame for this long has stopped reading.
@@ -16,22 +17,23 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 /// Why a connection ends: the peer left, or the server closes it with a code.
 pub type End = Option<(u16, &'static str)>;
 
-/// Sends an event on if it is meant for this member, then closes the
-/// connection if the event removed them.
+/// Sends an event on if this connection may see it, then closes the
+/// connection if the event removed its member or changed what they see.
 pub async fn forward(
     socket: &mut WebSocket,
-    member_id: u64,
+    access: &Access,
     event: Result<Arc<Event>, RecvError>,
 ) -> Result<(), End> {
     match event {
-        Ok(event) if event.is_for(member_id) => {
-            send(socket, &event.frame).await?;
-            match event.closing(member_id) {
+        Ok(event) => {
+            if access.sees(&event) {
+                send(socket, &event.frame).await?;
+            }
+            match access.closing(&event) {
                 Some(code) => Err(Some((code, removal_reason(code)))),
                 None => Ok(()),
             }
         }
-        Ok(_) => Ok(()),
         Err(RecvError::Lagged(_)) => Err(Some((close::LAGGING, "resume from your cursor"))),
         Err(RecvError::Closed) => Err(None),
     }
@@ -42,6 +44,7 @@ const fn removal_reason(code: u16) -> &'static str {
     match code {
         close::BANNED => "banned from this server",
         close::LEFT => "left this server",
+        close::ACCESS_CHANGED => "what you may see changed; reconnect",
         _ => "removed from this server",
     }
 }

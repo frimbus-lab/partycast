@@ -48,8 +48,13 @@ export interface ServerState {
   readonly idle: ReadonlySet<number>;
   /** Channel id → member id → when the indicator expires (milliseconds). */
   readonly typing: ReadonlyMap<number, ReadonlyMap<number, number>>;
-  /** The community's own profile: its icon (chat.md §8). */
+  /** The community's own profile: its icon and welcome channel (chat.md §8). */
   readonly server: ServerProfile;
+  /**
+   * Whether the server has new members and invitation approval (ADR 0024): it answers
+   * `GET /server`, which arrived in the same release. `undefined` until that is known.
+   */
+  readonly approvals: boolean | undefined;
 }
 
 export interface Counts {
@@ -75,6 +80,7 @@ export const initialState: ServerState = {
   idle: new Set(),
   typing: new Map(),
   server: {},
+  approvals: undefined,
 };
 
 export function withStatus(state: ServerState, status: RealtimeStatus): ServerState {

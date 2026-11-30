@@ -5,7 +5,7 @@
 
 use serde::Deserialize;
 
-use super::{MAX_NAME, is_invisible, is_joiner, normalize_name};
+use super::{MAX_NAME, is_invisible, is_joiner, looks_blank, normalize_name};
 
 const VECTORS: &str = include_str!("../../../../docs/spec/test-vectors/names-v1.json");
 
@@ -19,6 +19,7 @@ struct Vectors {
     white_space: Ranges,
     invisible: Ranges,
     joiners: Ranges,
+    blank: Ranges,
     names: Vec<Case>,
 }
 
@@ -67,6 +68,11 @@ fn character_classes_match_the_shared_vectors() {
             is_joiner(c),
             contains(&vectors.joiners, c),
             "joiner {point:04X}"
+        );
+        assert_eq!(
+            looks_blank(c),
+            contains(&vectors.blank, c),
+            "blank {point:04X}"
         );
     }
 }

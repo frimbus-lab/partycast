@@ -147,6 +147,8 @@ export function roleLabel(t: Translate, role: string): string {
       return t('roles.admin');
     case 'moderator':
       return t('roles.moderator');
+    case 'newMember':
+      return t('roles.newMember');
     default:
       return t('roles.member');
   }

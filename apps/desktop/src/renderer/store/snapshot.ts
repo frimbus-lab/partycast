@@ -35,10 +35,16 @@ export function cleanMember(member: Member): Member {
   return rest;
 }
 
-/** The server's profile with only what this client shows: an icon that is a digest. */
+/**
+ * The server's profile with only what this client shows: an icon that is a digest, and
+ * a welcome channel that is an id.
+ */
 export function cleanServer(value: unknown): ServerProfile {
-  const icon = isRecord(value) ? value.icon : undefined;
-  return typeof icon === 'string' && isDigest(icon) ? { icon } : {};
+  const { icon, welcomeChannelId } = isRecord(value) ? value : {};
+  return {
+    ...(typeof icon === 'string' && isDigest(icon) ? { icon } : {}),
+    ...(isId(welcomeChannelId) ? { welcomeChannelId } : {}),
+  };
 }
 
 export const isChannel = (value: unknown): value is Channel =>
@@ -73,13 +79,15 @@ export async function fetchSnapshot(rest: RestClient): Promise<RestResult<Snapsh
   return counts.ok ? { ok: true, value: { members: members.value, ...counts.value } } : counts;
 }
 
-/** The server's profile; a server that predates it (`404`) has none. */
-export async function fetchServerProfile(rest: RestClient): Promise<RestResult<ServerProfile>> {
+/** The server's profile; `undefined` from a server that predates it (`404`). */
+export async function fetchServerProfile(
+  rest: RestClient,
+): Promise<RestResult<ServerProfile | undefined>> {
   const result = await rest.get<unknown>('/server');
   if (result.ok) {
     return { ok: true, value: cleanServer(result.value) };
   }
-  return result.reason === 'not_found' ? { ok: true, value: {} } : result;
+  return result.reason === 'not_found' ? { ok: true, value: undefined } : result;
 }
 
 /** Channels and read states: what unread and mention badges are counted from. */

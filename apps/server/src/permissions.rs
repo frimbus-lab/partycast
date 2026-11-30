@@ -22,6 +22,9 @@ pub enum Permission {
     ViewAuditLog,
     /// See the server's version and whether a newer release exists.
     ViewUpdates,
+    /// Join voice channels: get a voice token and be admitted to the room.
+    /// New members never do (ADR 0024).
+    JoinVoice,
     /// Publish a microphone in voice channels.
     Speak,
     /// Publish a camera in voice channels.
@@ -33,19 +36,22 @@ pub enum Permission {
     Watch,
 }
 
-/// Owner 3, admin 2, moderator 1, member 0. Unknown roles rank as members.
+/// Owner 4, admin 3, moderator 2, member 1, new member 0. A role this server
+/// does not know is refused before it gets here; it ranks lowest.
 pub const fn rank(role: Role) -> u8 {
     match role {
-        Role::Owner => 3,
-        Role::Admin => 2,
-        Role::Moderator => 1,
-        Role::Member | Role::Unknown => 0,
+        Role::Owner => 4,
+        Role::Admin => 3,
+        Role::Moderator => 2,
+        Role::Member => 1,
+        Role::NewMember | Role::Unknown => 0,
     }
 }
 
 pub const fn allows(role: Role, permission: Permission) -> bool {
     let needed = match permission {
         Permission::CreateInvitations
+        | Permission::JoinVoice
         | Permission::Speak
         | Permission::Video
         | Permission::ShareScreen
@@ -61,19 +67,56 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
     rank(role) >= rank(needed)
 }
 
-/// Whether `actor` may give `role` to a new member through an invitation.
+/// Whether `actor` may give `role` to a new member through an invitation: a
+/// role below their own. So members invite new members, who need approval,
+/// and moderators and above may also invite members, who do not.
 pub const fn can_invite_as(actor: Role, role: Role) -> bool {
-    allows(actor, Permission::CreateInvitations)
-        && (matches!(role, Role::Member) || rank(actor) > rank(role))
+    allows(actor, Permission::CreateInvitations) && rank(actor) > rank(role)
+}
+
+/// The role an invitation `actor` asks for with `requested` grants: a member
+/// who asks for `member`, as clients that predate approval do, gets an
+/// invitation that needs approval instead (ADR 0024).
+pub const fn invitation_role(actor: Role, requested: Role) -> Role {
+    if matches!(requested, Role::Member) && !can_invite_as(actor, Role::Member) {
+        Role::NewMember
+    } else {
+        requested
+    }
 }
 
 /// Whether `actor` may change a member from `current` to `new`. Both roles
 /// must rank below the actor's, so nobody promotes to or demotes from their
 /// own level; another owner is made only from the host's command line.
+/// Moderators may also approve a new member, making them a member.
 pub const fn can_change_role(actor: Role, current: Role, new: Role) -> bool {
-    allows(actor, Permission::ManageMembers)
+    let manages = allows(actor, Permission::ManageMembers)
         && rank(actor) > rank(current)
-        && rank(actor) > rank(new)
+        && rank(actor) > rank(new);
+    manages || can_approve(actor, current, new)
+}
+
+/// Whether `actor` may approve a new member: make them a member.
+pub const fn can_approve(actor: Role, current: Role, new: Role) -> bool {
+    allows(actor, Permission::RemoveMembers)
+        && matches!(current, Role::NewMember)
+        && matches!(new, Role::Member)
+}
+
+/// Whether `actor` approving a member of role `current` is a repeat: they are
+/// already a member, as when two moderators approve them at once. The
+/// approval succeeds and changes nothing.
+pub const fn is_repeat_approval(actor: Role, current: Role, new: Role) -> bool {
+    allows(actor, Permission::RemoveMembers)
+        && matches!(current, Role::Member)
+        && matches!(new, Role::Member)
+}
+
+/// Whether a member of `role` sees channel `channel_id`, when `welcome` is the
+/// welcome channel: everyone but new members sees every channel, and new
+/// members see only the welcome channel.
+pub fn sees_channel(role: Role, welcome: Option<u64>, channel_id: u64) -> bool {
+    role != Role::NewMember || welcome == Some(channel_id)
 }
 
 /// Whether `actor` may kick or ban a member of role `target`, or lift a ban
@@ -96,15 +139,93 @@ mod tests {
         assert!(allows(Role::Moderator, Permission::ManageMessages));
         assert!(!allows(Role::Moderator, Permission::ManageChannels));
         assert!(allows(Role::Admin, Permission::ManageMembers));
-        assert!(allows(Role::Unknown, Permission::Watch));
         assert!(!allows(Role::Unknown, Permission::ManageMessages));
         assert!(allows(Role::Admin, Permission::ViewUpdates));
         assert!(!allows(Role::Moderator, Permission::ViewUpdates));
     }
 
     #[test]
-    fn invitations_grant_member_or_a_role_below_ones_own() {
-        assert!(can_invite_as(Role::Member, Role::Member));
+    fn new_members_see_only_the_welcome_channel_and_moderators_approve_them() {
+        assert!(sees_channel(Role::Member, Some(1), 2));
+        assert!(sees_channel(Role::NewMember, Some(1), 1));
+        assert!(!sees_channel(Role::NewMember, Some(1), 2));
+        assert!(!sees_channel(Role::NewMember, None, 1));
+        assert!(can_change_role(
+            Role::Moderator,
+            Role::NewMember,
+            Role::Member
+        ));
+        assert!(!can_change_role(
+            Role::Moderator,
+            Role::NewMember,
+            Role::Moderator
+        ));
+        assert!(!can_change_role(
+            Role::Moderator,
+            Role::Member,
+            Role::NewMember
+        ));
+        assert!(can_change_role(Role::Admin, Role::Member, Role::NewMember));
+        assert!(!can_change_role(
+            Role::Member,
+            Role::NewMember,
+            Role::Member
+        ));
+        assert!(!allows(Role::NewMember, Permission::CreateInvitations));
+        assert!(!allows(Role::NewMember, Permission::Speak));
+        assert!(can_remove(Role::Moderator, Role::NewMember));
+    }
+
+    /// Every permission, so the matrix below cannot miss one.
+    const ALL: [Permission; 14] = [
+        Permission::CreateInvitations,
+        Permission::ManageMessages,
+        Permission::ManageChannels,
+        Permission::ManageInvitations,
+        Permission::ManageMembers,
+        Permission::RemoveMembers,
+        Permission::ManageServer,
+        Permission::ViewAuditLog,
+        Permission::ViewUpdates,
+        Permission::JoinVoice,
+        Permission::Speak,
+        Permission::Video,
+        Permission::ShareScreen,
+        Permission::Watch,
+    ];
+
+    /// A new member may do nothing a permission guards: no voice at all, no
+    /// media, no invitations, no administration.
+    #[test]
+    fn a_new_member_has_no_permission() {
+        for permission in ALL {
+            assert!(!allows(Role::NewMember, permission), "{permission:?}");
+            assert!(!allows(Role::Unknown, permission), "{permission:?}");
+        }
+        for permission in [
+            Permission::JoinVoice,
+            Permission::Speak,
+            Permission::Video,
+            Permission::ShareScreen,
+            Permission::Watch,
+        ] {
+            assert!(allows(Role::Member, permission), "{permission:?}");
+        }
+    }
+
+    #[test]
+    fn approving_a_member_again_is_a_repeat_for_moderators_only() {
+        use Role::{Admin, Member, Moderator};
+        assert!(is_repeat_approval(Moderator, Member, Member));
+        assert!(!is_repeat_approval(Member, Member, Member));
+        assert!(!is_repeat_approval(Moderator, Admin, Member));
+    }
+
+    #[test]
+    fn invitations_grant_a_role_below_ones_own() {
+        assert!(can_invite_as(Role::Member, Role::NewMember));
+        assert!(!can_invite_as(Role::Member, Role::Member));
+        assert!(can_invite_as(Role::Moderator, Role::Member));
         assert!(!can_invite_as(Role::Moderator, Role::Moderator));
         assert!(can_invite_as(Role::Admin, Role::Moderator));
         assert!(!can_invite_as(Role::Owner, Role::Owner));

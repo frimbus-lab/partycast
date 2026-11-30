@@ -45,11 +45,15 @@ async function createChannel(page: Page, name: string): Promise<void> {
   );
 }
 
-/** Creates a member invitation with the defaults and copies it; returns the clipboard. */
+/**
+ * Creates a member invitation that needs no approval, so the friend sees every channel
+ * at once (ADR 0024), and copies it; returns the clipboard.
+ */
 async function inviteAndCopy(page: Page, app: ElectronApplication): Promise<string> {
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Invite people' }).click();
   const dialog = page.getByRole('dialog', { name: `Invite people to ${COMMUNITY}` });
+  await dialog.getByRole('switch', { name: 'Needs approval' }).uncheck();
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const link = await dialog.getByLabel('Invitation link').inputValue();
   await dialog.getByRole('button', { name: 'Copy' }).click();

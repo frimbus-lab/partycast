@@ -16,6 +16,7 @@ import { isTransient, type RealtimeStatus, type Wake } from '../connection/realt
 import { RestClient, type RestResult } from '../connection/rest';
 import { SessionKeeper, type Token } from '../connection/session';
 import type { VoiceSwitches } from '../connection/standing';
+import { ProfileLoader } from './profile-loader';
 import {
   applyCounts,
   applyFrame,
@@ -28,7 +29,7 @@ import {
   withMedia,
   withStatus,
 } from './server-state';
-import { fetchCounts, fetchServerProfile, fetchSnapshot } from './snapshot';
+import { fetchCounts, fetchSnapshot } from './snapshot';
 
 type Listener = () => void;
 
@@ -60,6 +61,7 @@ export class ServerConnection {
   private typingTimer: { readonly at: number; readonly handle: TimerHandle } | undefined;
   /** Counts `serverUpdated` events, so a profile fetched before one cannot undo it. */
   private profiles = 0;
+  private readonly profile: ProfileLoader;
   /** The LiveKit URL the server gave at the last sign-in, if any. */
   private livekitUrl: string | undefined;
 
@@ -77,6 +79,7 @@ export class ServerConnection {
       this.update(withMedia(this.state, signedIn.media));
     });
     this.rest = new RestClient({ origin: server.origin, fetch: ports.fetch, session, clock });
+    this.profile = new ProfileLoader(this.rest, clock);
     this.realtime = new RealtimeClient({
       origin: server.origin,
       session,
@@ -126,6 +129,7 @@ export class ServerConnection {
     this.syncs += 1;
     this.pending = undefined;
     this.clearTypingTimer();
+    this.profile.stop();
     this.realtime.stop();
   }
 
@@ -299,14 +303,11 @@ export class ServerConnection {
    */
   private loadProfile(): void {
     const seen = this.profiles;
-    fetchServerProfile(this.rest).then(
-      (result) => {
-        if (result.ok && seen === this.profiles) {
-          this.update({ ...this.state, server: result.value });
-        }
-      },
-      (error: unknown) => console.error('Could not load the server’s profile', error),
-    );
+    this.profile.load((profile) => {
+      // Whether the server has approval holds even when an event changed the profile since.
+      const server = seen === this.profiles ? (profile ?? {}) : this.state.server;
+      this.update({ ...this.state, server, approvals: profile !== undefined });
+    });
   }
 
   private apply(frame: DeliveredFrame): void {

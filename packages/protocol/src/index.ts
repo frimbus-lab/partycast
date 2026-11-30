@@ -69,4 +69,5 @@ export const CLOSE = {
   kicked: 4005,
   banned: 4006,
   left: 4007,
+  accessChanged: 4008,
 } as const;

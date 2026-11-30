@@ -3,17 +3,22 @@
 
 import type { Member, Message } from '@partycast/protocol';
 
-/** Roles rank owner > admin > moderator > member; a role a newer server adds ranks as member. */
+/**
+ * Roles rank owner > admin > moderator > member > new member; a role a newer server adds
+ * ranks as member.
+ */
 export function rank(role: string): number {
   switch (role) {
     case 'owner':
-      return 3;
+      return 4;
     case 'admin':
-      return 2;
+      return 3;
     case 'moderator':
-      return 1;
-    default:
+      return 2;
+    case 'newMember':
       return 0;
+    default:
+      return 1;
   }
 }
 

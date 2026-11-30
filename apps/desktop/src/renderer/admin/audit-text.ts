@@ -49,7 +49,13 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
   memberUnbanned: ({ t, actor, detail }) =>
     t('admin.audit.action.memberUnbanned', { actor, previous: detail }),
   memberLeft: ({ t, detail }) => t('admin.audit.action.memberLeft', { previous: detail }),
-  serverUpdated: ({ t, actor }) => t('admin.audit.action.serverUpdated', { actor }),
+  serverUpdated: ({ t, actor, detail }) =>
+    t(
+      detail === 'welcomeChannel'
+        ? 'admin.audit.action.serverUpdatedWelcome'
+        : 'admin.audit.action.serverUpdated',
+      { actor },
+    ),
 };
 
 export function describeEntry(t: Translate, state: ServerState, entry: AuditEntry): string {

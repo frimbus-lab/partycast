@@ -1,5 +1,6 @@
 //! The server's icon (ADR 0023): admins set and remove it with a picture
-//! from the avatar pipeline, and every member hears the change.
+//! from the avatar pipeline, and every member hears the change. A new server
+//! has `welcome`, channel 2, as its welcome channel (ADR 0024).
 
 use axum::http::{Method, StatusCode};
 use image::ImageFormat;
@@ -27,12 +28,15 @@ async fn an_admin_sets_the_icon_and_everyone_hears_it() {
     let (_, empty) = server
         .act(&member, Method::GET, "/server", Value::Null)
         .await;
-    assert_eq!(empty, json!({}));
+    assert_eq!(empty, json!({ "welcomeChannelId": 2 }));
     let icon = uploaded(&server, &admin, picture(80, 60, ImageFormat::Png)).await;
     let (status, profile) = patch(&server, &admin, json!({ "icon": icon })).await;
     assert_eq!(
         (status, &profile),
-        (StatusCode::OK, &json!({ "icon": icon }))
+        (
+            StatusCode::OK,
+            &json!({ "icon": icon, "welcomeChannelId": 2 })
+        )
     );
     let frame = next_event(&mut watcher).await;
     assert_eq!(
@@ -59,11 +63,14 @@ async fn removing_the_icon_deletes_it_and_tells_everyone() {
     let (status, removed) = server
         .act(&admin, Method::DELETE, "/server/icon", Value::Null)
         .await;
-    assert_eq!((status, &removed), (StatusCode::OK, &json!({})));
+    assert_eq!(
+        (status, &removed),
+        (StatusCode::OK, &json!({ "welcomeChannelId": 2 }))
+    );
     let frame = next_event(&mut watcher).await;
     assert_eq!(
         (&frame["type"], &frame["server"]),
-        (&json!("serverUpdated"), &json!({}))
+        (&json!("serverUpdated"), &json!({ "welcomeChannelId": 2 }))
     );
     assert!(
         !blob_path(&server, &icon).exists(),

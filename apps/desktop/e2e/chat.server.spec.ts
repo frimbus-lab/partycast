@@ -14,7 +14,7 @@ import {
   opensAtUnread,
 } from './chat-scrolling';
 import { joinAsMember, type RestMember } from './rest-member';
-import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
+import { answerDialogs, openChannel, removeProfile, temporaryProfile, withApp } from './support';
 
 const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
 const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
@@ -44,6 +44,7 @@ async function join(page: Page, app: ElectronApplication, nickname: string): Pro
   await page.getByLabel('Your nickname').fill(nickname);
   await page.getByRole('button', { name: 'Join server' }).click();
   await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
+  await openChannel(page, 'general');
 }
 
 /**

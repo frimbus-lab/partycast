@@ -558,7 +558,7 @@
         "tags": [
           "channels"
         ],
-        "summary": "Every channel, in display order.",
+        "summary": "Every channel the member sees, in display order: new members see only the\nwelcome channel.",
         "operationId": "listChannels",
         "responses": {
           "200": {
@@ -1097,7 +1097,7 @@
           "community"
         ],
         "summary": "Creates an invitation.",
-        "description": "The role is `member` or one below the creator's own. The link is\nreturned only here.",
+        "description": "The role is one below the creator's own: `newMember` (joins needing\napproval) for members, and `member` too for moderators and above. A member\nwho asks for `member` gets `newMember`. The link is returned only here.",
         "operationId": "createInvitation",
         "requestBody": {
           "content": {
@@ -1440,7 +1440,7 @@
           "community"
         ],
         "summary": "Changes a member's role.",
-        "description": "Needs admin. The current and new role must rank below one's own.",
+        "description": "Needs admin, and the current and new role must rank below one's own; or,\nto approve a new member by making them a member, moderator. A member who\nbecomes or stops being a new member has their realtime connections closed\nwith `4008`, to reconnect with what they may now see.",
         "operationId": "updateMember",
         "parameters": [
           {
@@ -1807,7 +1807,7 @@
         "tags": [
           "community"
         ],
-        "summary": "The server's profile: its icon.",
+        "summary": "The server's profile: its icon and welcome channel.",
         "operationId": "getServer",
         "responses": {
           "200": {
@@ -1837,8 +1837,8 @@
         "tags": [
           "community"
         ],
-        "summary": "Changes the server's icon. Needs admin.",
-        "description": "The icon is a digest from `POST /avatars`: an unknown one is `not_found`,\nand `null` is refused (use `DELETE /server/icon`). Every member hears\n`serverUpdated`.",
+        "summary": "Changes the server's icon or welcome channel. Needs admin.",
+        "description": "The icon is a digest from `POST /avatars`: an unknown one is `not_found`,\nand `null` is refused (use `DELETE /server/icon`). The welcome channel is a\ntext channel, or `null` for none. Every member hears `serverUpdated`; new\nmembers' connections then close with `4008` when the welcome channel\nchanged.",
         "operationId": "updateServer",
         "requestBody": {
           "content": {
@@ -2358,7 +2358,8 @@
               "owner",
               "admin",
               "moderator",
-              "member"
+              "member",
+              "newMember"
             ]
           }
         }
@@ -2807,7 +2808,8 @@
               "owner",
               "admin",
               "moderator",
-              "member"
+              "member",
+              "newMember"
             ]
           },
           {
@@ -2893,6 +2895,15 @@
             ],
             "description": "SHA-256 of the server's icon, served at `GET /api/v1/avatars/{digest}`.\nAbsent: no icon; clients show the name's initials.",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "welcomeChannelId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The text channel new members land in, and the only one they see.\nAbsent: none; new members wait for approval without a channel.",
+            "minimum": 1
           }
         }
       },
@@ -3026,7 +3037,8 @@
               "owner",
               "admin",
               "moderator",
-              "member"
+              "member",
+              "newMember"
             ]
           }
         }
@@ -3062,6 +3074,15 @@
             ],
             "description": "The digest `POST /api/v1/avatars` returned.",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "welcomeChannelId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A text channel to make the welcome channel, or `null` for none.",
+            "minimum": 1
           }
         }
       },

@@ -288,3 +288,53 @@ fn a_deleted_members_id_is_never_handed_out_again() {
         .unwrap();
     assert_eq!(id, 4);
 }
+
+/// An id freed under migration 7 stays used after later migrations: none
+/// rebuilds `members` and resets its AUTOINCREMENT counter.
+#[test]
+fn ids_freed_before_a_later_migration_are_not_handed_out_again() {
+    let dir = tempfile::tempdir().unwrap();
+    old_database(
+        dir.path(),
+        7,
+        "INSERT INTO members (nickname, role, joined_at) VALUES ('A', 'owner', 1), ('B', 'member', 2);
+         DELETE FROM members WHERE id = 2;",
+    );
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let id: i64 = connection
+        .query_row(
+            "INSERT INTO members (nickname, role, joined_at) VALUES ('C', 'member', 3) \
+             RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(id, 3);
+}
+
+#[test]
+fn upgrading_gives_a_0_1_0_community_a_welcome_channel_at_the_top() {
+    let dir = tempfile::tempdir().unwrap();
+    community_from_0_1_0(dir.path());
+    let db = Database::open(dir.path()).unwrap();
+    let connection = db.connection.lock().unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, name, position FROM channels ORDER BY position")
+        .unwrap();
+    let channels: Vec<(i64, String, i64)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        channels,
+        [(2, "welcome".to_owned(), 0), (1, "general".to_owned(), 1)]
+    );
+    let welcome: Option<i64> = connection
+        .query_row("SELECT welcome_channel_id FROM server_profile", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(welcome, Some(2), "the new channel is the welcome channel");
+}

@@ -60,6 +60,9 @@ export const INVISIBLE: Ranges = [
   [0xe0000, 0xe0fff],
 ];
 
+/** Not default-ignorable, but rendering as nothing: the Braille pattern blank. */
+export const BLANK: Ranges = [[0x2800, 0x2800]];
+
 /** The zero-width joiner and variation selectors: allowed, but not on their own. */
 export const JOINERS: Ranges = [
   [0x200d, 0x200d],
@@ -72,7 +75,7 @@ const within = (ranges: Ranges) => (character: string) => {
 };
 
 const isSpace = within(WHITE_SPACE);
-const isInvisible = within(INVISIBLE);
+const isHidden = within([...INVISIBLE, ...BLANK]);
 const isJoiner = within(JOINERS);
 
 /** `raw` without leading and trailing `White_Space`, as code points. */
@@ -94,7 +97,7 @@ export function checkNickname(raw: string): NicknameCheck {
       ? 'empty'
       : length > MAX_NICKNAME_LENGTH
         ? 'tooLong'
-        : characters.some(isInvisible)
+        : characters.some(isHidden)
           ? 'invisible'
           : characters.every(isJoiner)
             ? 'blank'

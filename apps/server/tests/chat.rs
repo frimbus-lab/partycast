@@ -117,9 +117,16 @@ async fn admins_create_channels_after_the_default_one() {
     let (_, channels) = server
         .act(&member, Method::GET, "/channels", Value::Null)
         .await;
+    let names: Vec<_> = channels
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| &c["name"])
+        .collect();
     assert_eq!(
-        channels[0]["name"], "general",
-        "a new server has one channel"
+        names,
+        ["welcome", "general"],
+        "a new server has two channels"
     );
 
     let games = json!({ "name": " games ", "kind": "text" });
@@ -131,7 +138,7 @@ async fn admins_create_channels_after_the_default_one() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(
         (&channel["name"], &channel["position"]),
-        (&json!("games"), &json!(1))
+        (&json!("games"), &json!(2))
     );
 }
 

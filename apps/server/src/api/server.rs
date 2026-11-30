@@ -1,9 +1,11 @@
-//! The community's own profile: its icon (ADR 0023). The name stays the
-//! host's to configure.
+//! The community's own profile: its icon (ADR 0023) and its welcome channel
+//! (ADR 0024). The name stays the host's to configure.
 
 use axum::Json;
 use axum::extract::State;
-use partycast_protocol::{AuditAction, ServerFrame, ServerProfile, UpdateServerProfile};
+use partycast_protocol::{
+    AuditAction, ChannelKind, ServerFrame, ServerProfile, UpdateServerProfile,
+};
 use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -17,7 +19,8 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{BadRequest, Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
-use crate::{audit, server_profile};
+use crate::realtime::Hub;
+use crate::{audit, channels, server_profile};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -25,7 +28,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(remove_icon))
 }
 
-/// The server's profile: its icon.
+/// The server's profile: its icon and welcome channel.
 #[utoipa::path(
     get, path = "/server",
     operation_id = "getServer", tag = "community",
@@ -39,11 +42,20 @@ async fn get_server(
     Ok(Json(current(&state).await?))
 }
 
-/// Changes the server's icon. Needs admin.
+async fn current(state: &AppState) -> Result<ServerProfile, ApiError> {
+    state
+        .db
+        .call(|connection| Ok::<_, ApiError>(server_profile::get(connection)?))
+        .await
+}
+
+/// Changes the server's icon or welcome channel. Needs admin.
 ///
 /// The icon is a digest from `POST /avatars`: an unknown one is `not_found`,
-/// and `null` is refused (use `DELETE /server/icon`). Every member hears
-/// `serverUpdated`.
+/// and `null` is refused (use `DELETE /server/icon`). The welcome channel is a
+/// text channel, or `null` for none. Every member hears `serverUpdated`; new
+/// members' connections then close with `4008` when the welcome channel
+/// changed.
 #[utoipa::path(
     patch, path = "/server",
     operation_id = "updateServer", tag = "community",
@@ -64,11 +76,20 @@ async fn update_server(
 ) -> Result<Json<ServerProfile>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     session.require(Permission::ManageServer)?;
-    match update.icon {
-        Some(icon) if !is_sha256_hex(&icon) => Err(ApiError::bad_request("icon is not a digest")),
-        Some(icon) => change_icon(&state, session.member.id, Some(icon)).await,
-        None => Ok(Json(current(&state).await?)),
+    if update
+        .icon
+        .as_deref()
+        .is_some_and(|icon| !is_sha256_hex(icon))
+    {
+        return Err(ApiError::bad_request("icon is not a digest"));
     }
+    let change = Change {
+        icon: update.icon.map_or(Icon::Keep, Icon::Set),
+        welcome: update
+            .welcome_channel_id
+            .map_or(Welcome::Keep, Welcome::Set),
+    };
+    apply(&state, session.member.id, change).await
 }
 
 /// Removes the server's icon, so clients show its initials. Needs admin.
@@ -88,92 +109,91 @@ async fn remove_icon(
 ) -> Result<Json<ServerProfile>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     session.require(Permission::ManageServer)?;
-    change_icon(&state, session.member.id, None).await
+    let change = Change {
+        icon: Icon::Remove,
+        welcome: Welcome::Keep,
+    };
+    apply(&state, session.member.id, change).await
 }
 
-async fn current(state: &AppState) -> Result<ServerProfile, ApiError> {
-    state
-        .db
-        .call(|connection| Ok::<_, ApiError>(server_profile::get(connection)?))
-        .await
+#[derive(Debug)]
+enum Icon {
+    Keep,
+    Set(String),
+    Remove,
 }
 
-/// Sets or removes the icon, announcing a change, and removes the bytes of an
-/// icon nothing shows any more.
-async fn change_icon(
+/// The welcome channel to keep, or to set: a channel, or none.
+#[derive(Debug, Clone, Copy)]
+enum Welcome {
+    Keep,
+    Set(Option<u64>),
+}
+
+#[derive(Debug)]
+struct Change {
+    icon: Icon,
+    welcome: Welcome,
+}
+
+/// Applies `change`, announces what changed, and removes the bytes of an icon
+/// nothing shows any more.
+async fn apply(
     state: &AppState,
     actor_id: u64,
-    icon: Option<String>,
+    change: Change,
 ) -> Result<Json<ServerProfile>, ApiError> {
     let now = unix_time();
-    let change = state
-        .write(move |connection, hub| {
-            let change = set_icon(connection, actor_id, icon.as_deref(), now)?;
-            if change.changed {
-                let server = change.profile.clone();
-                hub.broadcast(|seq| ServerFrame::ServerUpdated { seq, server });
-            }
-            Ok(change)
-        })
+    let (profile, unused) = state
+        .write(move |connection, hub| change_profile(connection, hub, (actor_id, &change), now))
         .await?;
-    discard(state, change.unused.into_iter().collect()).await;
-    Ok(Json(change.profile))
+    discard(state, unused.into_iter().collect()).await;
+    Ok(Json(profile))
 }
 
-/// What setting the icon did.
-#[derive(Debug)]
-struct IconChange {
-    profile: ServerProfile,
-    changed: bool,
-    /// The replaced icon, if nothing shows it any more.
-    unused: Option<String>,
-}
-
-/// Sets the icon in one transaction; an unchanged icon changes nothing.
-fn set_icon(
+/// Applies `change` in one transaction and announces it. Returns the profile
+/// and the replaced icon, if nothing shows it any more.
+fn change_profile(
     connection: &mut Connection,
-    actor_id: u64,
-    icon: Option<&str>,
+    hub: &Hub,
+    (actor_id, change): (u64, &Change),
     now: i64,
-) -> Result<IconChange, ApiError> {
+) -> Result<(ServerProfile, Option<String>), ApiError> {
     let transaction = connection.transaction()?;
     let role = current_role(&transaction, actor_id)?;
     if !permissions::allows(role, Permission::ManageServer) {
         return Err(ApiError::forbidden());
     }
     let before = server_profile::get(&transaction)?;
-    if before.icon.as_deref() == icon {
-        let (changed, unused) = (false, None);
-        return Ok(IconChange {
-            profile: before,
-            changed,
-            unused,
-        });
-    }
-    let unused = replace_icon(&transaction, before.icon.as_deref(), icon)?;
-    let change = audit::Change {
-        actor: Some(actor_id),
-        action: AuditAction::ServerUpdated,
-        target: None,
-        detail: Some("icon"),
-    };
-    audit::record(&transaction, change, now)?;
+    let unused = change_icon(&transaction, before.icon.as_deref(), &change.icon)?;
+    change_welcome(&transaction, before.welcome_channel_id, change.welcome)?;
+    let after = server_profile::get(&transaction)?;
+    record(&transaction, actor_id, (&before, &after), now)?;
     transaction.commit()?;
-    let profile = server_profile::get(connection)?;
-    Ok(IconChange {
-        profile,
-        changed: true,
-        unused,
-    })
+    let server = after.clone();
+    if before.welcome_channel_id != after.welcome_channel_id {
+        hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
+    } else if before != after {
+        hub.broadcast(|seq| ServerFrame::ServerUpdated { seq, server });
+    }
+    Ok((after, unused))
 }
 
-/// Replaces icon `old` with `new`, a stored avatar. Returns `old` if nothing
-/// shows it any more.
-fn replace_icon(
+/// Sets or removes the icon, a stored avatar, if it changes. Returns the old
+/// icon if it changed and nothing shows it any more.
+fn change_icon(
     connection: &Connection,
     old: Option<&str>,
-    new: Option<&str>,
+    icon: &Icon,
 ) -> Result<Option<String>, ApiError> {
+    let new = match icon {
+        Icon::Keep => return Ok(None),
+        Icon::Set(digest) => Some(digest.as_str()),
+        Icon::Remove => None,
+    };
+    if new == old {
+        return Ok(None);
+    }
     if let Some(digest) = new
         && !is_avatar(connection, digest)?
     {
@@ -184,4 +204,52 @@ fn replace_icon(
         Some(old) if records::forget_unused_avatar(connection, old)? => Ok(Some(old.to_owned())),
         _ => Ok(None),
     }
+}
+
+/// Makes `welcome` the welcome channel, a text channel, if it changes.
+fn change_welcome(
+    connection: &Connection,
+    old: Option<u64>,
+    welcome: Welcome,
+) -> Result<(), ApiError> {
+    let new = match welcome {
+        Welcome::Set(new) if new != old => new,
+        _ => return Ok(()),
+    };
+    if let Some(id) = new {
+        let channel = channels::get(connection, id)?.ok_or(ApiError::missing("channel"))?;
+        if channel.kind != ChannelKind::Text {
+            return Err(ApiError::bad_request(
+                "the welcome channel is a text channel",
+            ));
+        }
+    }
+    server_profile::set_welcome_channel(connection, new)?;
+    Ok(())
+}
+
+/// Records each field that changed in the audit log, as `serverUpdated`.
+fn record(
+    connection: &Connection,
+    actor_id: u64,
+    (before, after): (&ServerProfile, &ServerProfile),
+    now: i64,
+) -> Result<(), ApiError> {
+    let fields = [
+        ("icon", before.icon != after.icon),
+        (
+            "welcomeChannel",
+            before.welcome_channel_id != after.welcome_channel_id,
+        ),
+    ];
+    for (field, _) in fields.into_iter().filter(|&(_, changed)| changed) {
+        let change = audit::Change {
+            actor: Some(actor_id),
+            action: AuditAction::ServerUpdated,
+            target: None,
+            detail: Some(field),
+        };
+        audit::record(connection, change, now)?;
+    }
+    Ok(())
 }

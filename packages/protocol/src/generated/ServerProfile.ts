@@ -8,4 +8,9 @@ export type ServerProfile = {
  * SHA-256 of the server's icon, served at `GET /api/v1/avatars/{digest}`.
  * Absent: no icon; clients show the name's initials.
  */
-icon?: string, };
+icon?: string, 
+/**
+ * The text channel new members land in, and the only one they see.
+ * Absent: none; new members wait for approval without a channel.
+ */
+welcomeChannelId?: number, };

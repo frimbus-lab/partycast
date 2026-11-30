@@ -47,12 +47,15 @@ of a connected participant itself, so a session outlasts `expiresAt`.
 
 Errors: `400 bad_request` when the channel is not a voice channel,
 `403 feature_disabled` when the server does not offer `voice`,
-`404 not_found` when the channel does not exist, and `429 rate_limited`
-(the same allowance as other changes).
+`404 not_found` when the channel does not exist or the member does not see
+it, as a new member sees no voice channel (ADR 0024), and `429 rate_limited`
+(the same allowance as other changes). LiveKit reporting a member in a room
+they may not join, such as one made a new member since their token, removes
+them.
 
 **Sources.** A member may publish a source when the server offers its
-feature (§6) and their role has its permission; in v1 every role has every
-permission. `sources` lists exactly those, so a host's switch, a later role
+feature (§6) and their role has its permission; in v1 every role but
+`newMember`, which has none, has every permission. `sources` lists exactly those, so a host's switch, a later role
 or a moderation timeout narrows it without a client change.
 
 | Source                            | Feature       | Permission   | Lowest role |

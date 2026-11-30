@@ -37,6 +37,7 @@ const ROLES: Readonly<Record<Role, true>> = {
   admin: true,
   moderator: true,
   member: true,
+  newMember: true,
 };
 
 type Fields = Readonly<Record<string, unknown>>;
