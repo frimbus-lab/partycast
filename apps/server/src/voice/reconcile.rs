@@ -8,8 +8,9 @@ use partycast_protocol::Role;
 use rusqlite::Connection;
 use tokio::time::{Instant, MissedTickBehavior};
 
+use super::grants::{Granted, granted, wanted};
 use super::state::{Action, Session};
-use super::{Granted, Voice, decimal_id, granted, may_join, session, wanted};
+use super::{Voice, decimal_id, may_join, session};
 use crate::api::ApiError;
 use crate::http::AppState;
 use crate::livekit::models::Participant;
