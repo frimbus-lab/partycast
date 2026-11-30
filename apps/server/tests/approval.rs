@@ -171,3 +171,37 @@ async fn open_as(address: SocketAddr, token: String) -> (Value, Option<CloseCode
     while next_event(&mut socket).await["type"] != "memberUpdated" {}
     (role, close_code(&mut socket).await)
 }
+
+/// A member made a new member no longer vouches for anyone: the invitations
+/// they made are revoked, each recorded as the admin's.
+#[tokio::test]
+async fn making_someone_a_new_member_revokes_their_invitations() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let moderator = server.new_member().role(Role::Moderator).create().await;
+    let (_, made) = invite(&server, &moderator, "member").await;
+    let path = format!("/members/{}", moderator.id);
+    let demote = json!({ "role": "newMember" });
+    let (status, _) = server.act(&admin, Method::PATCH, &path, demote).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, usable) = server
+        .act(&admin, Method::GET, "/invitations", Value::Null)
+        .await;
+    assert_eq!(usable, json!([]));
+    let (_, log) = server
+        .act(&admin, Method::GET, "/audit-log", Value::Null)
+        .await;
+    let revoked = &log[0];
+    assert_eq!(
+        (
+            &revoked["action"],
+            &revoked["actorId"],
+            &revoked["targetId"]
+        ),
+        (
+            &json!("invitationRevoked"),
+            &json!(admin.id),
+            &made["invitation"]["id"]
+        )
+    );
+}

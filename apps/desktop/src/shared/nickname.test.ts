@@ -4,13 +4,21 @@ import { readFileSync } from 'node:fs';
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { checkNickname, INVISIBLE, JOINERS, MAX_NICKNAME_LENGTH, WHITE_SPACE } from './nickname';
+import {
+  BLANK,
+  checkNickname,
+  INVISIBLE,
+  JOINERS,
+  MAX_NICKNAME_LENGTH,
+  WHITE_SPACE,
+} from './nickname';
 
 interface NameVectors {
   readonly maxLength: number;
   readonly whiteSpace: [number, number][];
   readonly invisible: [number, number][];
   readonly joiners: [number, number][];
+  readonly blank: [number, number][];
   readonly names: { readonly input: string; readonly name: string | null }[];
 }
 
@@ -36,6 +44,7 @@ describe('checkNickname', () => {
     expect(WHITE_SPACE).toEqual(vectors.whiteSpace);
     expect(INVISIBLE).toEqual(vectors.invisible);
     expect(JOINERS).toEqual(vectors.joiners);
+    expect(BLANK).toEqual(vectors.blank);
   });
 
   it('says what is wrong', () => {
@@ -51,6 +60,10 @@ describe('checkNickname', () => {
       problem: 'blank',
       length: 2,
     });
+  });
+
+  it('refuses a Braille blank, which looks like nothing', () => {
+    expect(checkNickname(`Ana${u(0x2800)}`)).toMatchObject({ ok: false, problem: 'invisible' });
   });
 
   it('trims what Rust trims, not what JavaScript trims', () => {

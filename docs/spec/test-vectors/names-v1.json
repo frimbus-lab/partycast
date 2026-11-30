@@ -1,5 +1,5 @@
 {
-  "description": "Nickname and channel-name rules of docs/spec/joining.md section 2, shared by the server (apps/server/src/text.rs) and the desktop client (apps/desktop/src/renderer/join/nickname.ts). Ranges are inclusive [first, last] code points.",
+  "description": "Nickname and channel-name rules of docs/spec/joining.md section 2, shared by the server (apps/server/src/text.rs) and the desktop client (apps/desktop/src/renderer/join/nickname.ts). Ranges are inclusive [first, last] code points. `blank` lists characters that are not default-ignorable but render as nothing; names may not contain them either.",
   "version": 1,
   "maxLength": 32,
   "whiteSpace": [
@@ -44,6 +44,7 @@
     [917504, 921599]
   ],
   "joiners": [[8205, 8205], [65024, 65039]],
+  "blank": [[10240, 10240]],
   "names": [
     {
       "input": "  Ana  ",
@@ -163,6 +164,14 @@
     },
     {
       "input": "\ufeffAna",
+      "name": null
+    },
+    {
+      "input": "Ana\u2800",
+      "name": null
+    },
+    {
+      "input": "\u2800",
       "name": null
     }
   ]

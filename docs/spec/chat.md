@@ -368,6 +368,8 @@ banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
   them (§4).
 - Kicking or banning revokes the unexpired invitations the member made, each
   recorded as the moderator's `invitationRevoked`. Leaving keeps them usable.
+  Making someone a new member revokes theirs the same way
+  ([ADR 0024](../adr/0024-new-members-wait-in-the-welcome-channel.md)).
 - Everyone receives `memberRemoved`; the member's own connections then close
   with `4005` (kicked), `4006` (banned) or `4007` (left), and their voice
   participant is disconnected, which everyone hears as `voiceLeft`. A

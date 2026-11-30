@@ -105,19 +105,35 @@ fn change_role(
     if !permissions::can_change_role(actor, member.role, role) {
         return Err(ApiError::forbidden());
     }
-    members::set_role(&transaction, id, role)?;
-    let change = audit::Change {
-        actor: Some(actor_id),
-        action: AuditAction::RoleChanged,
-        target: Some(id),
-        detail: Some(role.as_str()),
-    };
-    audit::record(&transaction, change, now)?;
+    set_role(&transaction, (actor_id, &member), role, now)?;
     transaction.commit()?;
     let crossed = (member.role == Role::NewMember) != (role == Role::NewMember);
     let member = Member { role, ..member };
     let voice = announce_role(hub, &member, crossed);
     Ok((member, voice))
+}
+
+/// Gives `member` `role` on behalf of `actor_id`, and records it. Made a new
+/// member, they no longer vouch for anyone: their invitations are revoked
+/// (ADR 0024).
+fn set_role(
+    connection: &Connection,
+    (actor_id, member): (u64, &Member),
+    role: Role,
+    now: i64,
+) -> rusqlite::Result<()> {
+    members::set_role(connection, member.id, role)?;
+    let change = audit::Change {
+        actor: Some(actor_id),
+        action: AuditAction::RoleChanged,
+        target: Some(member.id),
+        detail: Some(role.as_str()),
+    };
+    audit::record(connection, change, now)?;
+    if role == Role::NewMember && member.role != Role::NewMember {
+        invitations::revoke_all_by(connection, (actor_id, member.id), now)?;
+    }
+    Ok(())
 }
 
 /// Tells everyone of `member`'s new role. When they became or stopped being a

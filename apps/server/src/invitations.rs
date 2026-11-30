@@ -101,6 +101,29 @@ pub fn revoke_by(connection: &Connection, creator: u64, now: i64) -> rusqlite::R
         .collect()
 }
 
+/// Revokes the usable invitations member `creator` made, as `actor`, and
+/// records each revocation: when the creator is kicked, banned or made a new
+/// member, their invitations no longer vouch for anyone (ADR 0022, 0024).
+///
+/// # Errors
+/// Fails on a database error.
+pub fn revoke_all_by(
+    connection: &Connection,
+    (actor, creator): (u64, u64),
+    now: i64,
+) -> rusqlite::Result<()> {
+    for invitation in revoke_by(connection, creator, now)? {
+        let change = audit::Change {
+            actor: Some(actor),
+            action: AuditAction::InvitationRevoked,
+            target: Some(invitation),
+            detail: None,
+        };
+        audit::record(connection, change, now)?;
+    }
+    Ok(())
+}
+
 /// Revokes an invitation. Returns whether it existed and was not yet revoked.
 ///
 /// # Errors

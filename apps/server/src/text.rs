@@ -13,7 +13,7 @@ pub fn normalize_name(raw: &str) -> Option<String> {
     let name = raw.trim();
     let length = name.chars().count();
     let valid = (1..=MAX_NAME).contains(&length)
-        && !name.chars().any(is_invisible)
+        && !name.chars().any(|c| is_invisible(c) || looks_blank(c))
         && name.chars().any(|c| !is_joiner(c));
     valid.then(|| name.to_owned())
 }
@@ -112,6 +112,14 @@ fn is_invisible(c: char) -> bool {
         )
 }
 
+/// Characters that are not default-ignorable but still render as nothing: the
+/// Braille pattern blank, so "Ana\u{2800}" cannot pass for "Ana". The Hangul
+/// fillers (U+115F, U+1160, U+3164, U+FFA0) are default-ignorable and
+/// [`is_invisible`] already refuses them.
+fn looks_blank(c: char) -> bool {
+    c == '\u{2800}'
+}
+
 /// The zero-width joiner and variation selectors: allowed inside emoji, but
 /// a name made only of them would look blank.
 fn is_joiner(c: char) -> bool {
@@ -145,6 +153,12 @@ mod tests {
             "\u{0600}1",
             "A\u{110BD}na",
             "A\u{13430}na",
+            "Ana\u{2800}",
+            "\u{2800}",
+            "A\u{115F}na",
+            "A\u{1160}na",
+            "Ana\u{3164}",
+            "Ana\u{FFA0}",
         ] {
             assert_eq!(normalize_name(invalid), None, "{invalid:?}");
         }

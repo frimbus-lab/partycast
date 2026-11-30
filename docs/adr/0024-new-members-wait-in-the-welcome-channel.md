@@ -54,6 +54,10 @@ will keep talking to upgraded servers. They read a role they do not know as
   resume their stream from before that event: the client reconnects into a
   stream that does not resume, and refetches what it shows. A member made a
   new member also leaves voice.
+- A member made a new member no longer vouches for anyone: the unexpired
+  invitations they made are revoked in the same transaction, each recorded
+  as the revocation of whoever demoted them, as kicking and banning do
+  (ADR 0022).
 
 ### Invitations
 
