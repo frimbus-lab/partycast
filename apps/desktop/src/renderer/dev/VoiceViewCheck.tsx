@@ -178,6 +178,7 @@ const ADMIN: Administration = {
   channels: [],
   open: () => undefined,
   move: () => undefined,
+  leave: () => undefined,
 };
 
 /** What LiveKit would report in Lounge, and what Ana watches, focuses and shares. */
