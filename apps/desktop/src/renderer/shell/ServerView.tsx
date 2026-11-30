@@ -1,5 +1,6 @@
 // One server: its channels beside the main area, and its members where there is room
-// (members-panel.ts).
+// (members-panel.ts); or, while the member is in voice there, the voice view in place of
+// both until they go back to chat.
 
 import type { Channel } from '@partycast/protocol';
 import { MessageSquareText } from 'lucide-react';
@@ -24,9 +25,10 @@ import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
 import { EmptyState } from '../ui/placeholders';
 import { Tooltip } from '../ui/Tooltip';
-import { useWatchingOn, VideoStage } from '../voice/VideoStage';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
+import { useVoiceShown } from '../voice/view/useWatch';
+import { VoiceView } from '../voice/view/VoiceView';
 import { Avatar } from './Avatar';
 import { ChannelList } from './ChannelList';
 import { MemberList, roleLabel } from './MemberList';
@@ -37,18 +39,25 @@ import { MembersPanelContext, useMembersPanel } from './useMembersPanel';
 
 export function ServerView({ connection }: { connection: ServerConnection }) {
   const state = useServerState(connection);
-  const { chosen, select } = useChosenChannel(connection.server.origin);
+  const { origin } = connection.server;
+  const { chosen, select } = useChosenChannel(origin);
   const channel = state.channels.find((c) => c.id === chosen) ?? state.channels[0];
-  useViewing(connection.server.origin, channel?.id);
-  const members = useMembersPanel(connection.server.origin);
+  const voiceShown = useVoiceShown(origin);
+  useViewing(origin, voiceShown ? undefined : channel?.id);
+  const members = useMembersPanel(origin);
+  const layout = voiceShown ? 'hidden server--voice' : members.view;
   return (
-    <PictureOrigin value={connection.server.origin}>
-      <div className={`server server--members-${members.view}`}>
+    <PictureOrigin value={origin}>
+      <div className={`server server--members-${layout}`}>
         <Sidebar server={{ connection, state }} selected={channel?.id} select={select} />
-        <MembersPanelContext value={members}>
-          <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
-        </MembersPanelContext>
-        {members.view === 'hidden' ? null : (
+        {voiceShown ? (
+          <VoiceView server={{ origin, state }} />
+        ) : (
+          <MembersPanelContext value={members}>
+            <MainArea connection={connection} state={state} {...(channel ? { channel } : {})} />
+          </MembersPanelContext>
+        )}
+        {voiceShown || members.view === 'hidden' ? null : (
           <MemberList state={state} panel={members} server={{ connection, state }} />
         )}
       </div>
@@ -77,7 +86,7 @@ function Sidebar({ server, selected, select }: SidebarProps) {
         administration={administration}
         current={{ selected, select }}
       />
-      <VoicePanel />
+      <VoicePanel here={server.connection.server.origin} />
       <Me state={server.state} />
       <AdminDialogs
         server={server}
@@ -203,14 +212,10 @@ function useViewing(origin: string, channelId: number | undefined) {
   }, [navigation, origin, channelId]);
 }
 
-/** The screen shares watched, the chosen channel's chat, or a prompt to choose one. */
+/** The chosen channel's chat, or a prompt to choose one. */
 function MainArea(props: { connection: ServerConnection; state: ServerState; channel?: Channel }) {
   const { t } = useI18n();
   const { connection, state, channel } = props;
-  const watching = useWatchingOn(connection.server.origin);
-  if (watching) {
-    return <VideoStage state={state} />;
-  }
   if (!channel) {
     return (
       <main id="content" className="main main--empty connection-anchor" tabIndex={-1}>

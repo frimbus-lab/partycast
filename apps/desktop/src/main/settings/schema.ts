@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 
+import { SHARE_QUALITIES } from '../../shared/capture';
 import {
   DEFAULT_DEVICES,
   DEVICE_KINDS,
@@ -224,6 +225,7 @@ const voiceFields = {
   inputMode: z.enum(['voiceActivity', 'pushToTalk']),
   pushToTalkKey: keyCode,
   volumes,
+  shareQuality: z.enum(SHARE_QUALITIES),
 };
 const voice: z.ZodType<VoiceSettings> = z.strictObject(voiceFields);
 /** Stored voice settings, each field its default when it does not fit. */
@@ -232,6 +234,7 @@ const storedVoice = z
     inputMode: voiceFields.inputMode.catch(DEFAULT_VOICE.inputMode),
     pushToTalkKey: keyCode.catch(DEFAULT_VOICE.pushToTalkKey),
     volumes: volumes.catch(DEFAULT_VOICE.volumes),
+    shareQuality: voiceFields.shareQuality.catch(DEFAULT_VOICE.shareQuality),
   })
   .catch({ ...DEFAULT_VOICE }) as unknown as z.ZodType<VoiceSettings>;
 

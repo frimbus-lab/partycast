@@ -287,11 +287,11 @@ describe('the camera turning off by itself', () => {
   it('shows the member’s own camera in a preview element', async () => {
     const { session, room } = await inVoice();
     const video = document.createElement('video');
-    const stop = session.previewCamera(video);
+    const stop = session.preview('camera', video);
     expect(room.previews.has(video)).toBe(true);
     stop();
     expect(room.previews.has(video)).toBe(false);
     await session.leave();
-    expect(session.previewCamera(video)).toBeTypeOf('function');
+    expect(session.preview('camera', video)).toBeTypeOf('function');
   });
 });

@@ -43,6 +43,8 @@ export default defineConfig({
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{room,shares,videos}.ts',
+        // The voice view check draws videos on canvases; the visual suite renders it.
+        'src/renderer/dev/{VoiceViewCheck.tsx,demo-room.ts}',
         'src/renderer/test-setup.ts',
         '**/*.d.ts',
       ],

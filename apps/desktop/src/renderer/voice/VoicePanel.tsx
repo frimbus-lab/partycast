@@ -1,6 +1,6 @@
 // The voice panel at the foot of the sidebar while the member is in voice, on any server:
-// where they are, how it is going, mute, deafen, share the screen and leave, and
-// push-to-talk. A problem that ended voice or muted the microphone stays until dismissed.
+// where they are, how it is going, mute, deafen, share the screen and leave, push-to-talk,
+// and the way to the voice view. A problem that ended voice or muted the microphone stays until dismissed.
 
 import { useSyncExternalStore } from 'react';
 
@@ -9,7 +9,9 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { useSettings } from '../store/hooks';
+import { Tooltip } from '../ui/Tooltip';
 import {
+  GridIcon,
   HeadphonesIcon,
   HeadphonesOffIcon,
   LeaveIcon,
@@ -22,7 +24,8 @@ import { keyLabel } from './keys';
 import { ShareButton, SharingNote } from './ShareControls';
 import type { VoiceProblem, VoiceView } from './voice-session';
 
-export function VoicePanel() {
+/** The voice panel, in the sidebar of the server at `here`. */
+export function VoicePanel({ here }: { here: string }) {
   const { t } = useI18n();
   const view = useVoiceView();
   const where = useVoiceWhere(view);
@@ -32,7 +35,7 @@ export function VoicePanel() {
   return (
     <section className="voice-panel" aria-label={t('voice.panel.label')}>
       <div className="voice-panel__status">
-        <p className="voice-panel__state" role="status">
+        <p className="voice-panel__state" role="status" data-phase={view.phase}>
           {t(`voice.panel.${view.phase}`)}
         </p>
         {where ? <p className="voice-panel__where">{where}</p> : null}
@@ -41,6 +44,7 @@ export function VoicePanel() {
       <SharingNote view={view} />
       <CameraPreview view={view} />
       <Controls view={view} />
+      <VoiceViewButton view={view} here={here} />
       {view.problem ? <ProblemNote problem={view.problem} /> : null}
     </section>
   );
@@ -93,8 +97,35 @@ function Controls({ view }: { view: VoiceView }) {
   );
 }
 
+/**
+ * Shows the voice view on the server the member is in voice on, going there first; or,
+ * pressed, goes back to the chat there. It is pressed only on that server.
+ */
+function VoiceViewButton({ view, here }: { view: VoiceView; here: string }) {
+  const { t } = useI18n();
+  const { navigation } = useServices();
+  const origin = view.channel?.origin ?? '';
+  const shown = useSyncExternalStore(navigation.subscribe, () => navigation.voiceView(origin));
+  const pressed = shown && here === origin;
+  const open = () => {
+    navigation.showServer(origin);
+    navigation.showVoice(origin, !pressed);
+  };
+  return (
+    <button
+      type="button"
+      className="button button--small voice-panel__view"
+      aria-pressed={pressed}
+      onClick={open}
+    >
+      <GridIcon />
+      {t('voice.view.open')}
+    </button>
+  );
+}
+
 /** Mute, which deafening also shows; off for those who may only listen. */
-function MuteButton({ view }: { view: VoiceView }) {
+export function MuteButton({ view }: { view: VoiceView }) {
   const { t } = useI18n();
   const { voice } = useServices();
   const muted = view.selfMute || view.selfDeaf || view.listenOnly;
@@ -102,34 +133,36 @@ function MuteButton({ view }: { view: VoiceView }) {
     ? t('voice.panel.listenOnly')
     : t(muted ? 'voice.panel.unmute' : 'voice.panel.mute');
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={muted}
-      aria-label={t('voice.panel.mute')}
-      title={title}
-      disabled={view.listenOnly}
-      onClick={() => voice.setMute(!muted)}
-    >
-      {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
-    </button>
+    <Tooltip content={title}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={muted}
+        aria-label={t('voice.panel.mute')}
+        disabled={view.listenOnly}
+        onClick={() => voice.setMute(!muted)}
+      >
+        {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
-function DeafenButton({ deafened }: { deafened: boolean }) {
+export function DeafenButton({ deafened }: { deafened: boolean }) {
   const { t } = useI18n();
   const { voice } = useServices();
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={deafened}
-      aria-label={t('voice.panel.deafen')}
-      title={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}
-      onClick={() => voice.setDeaf(!deafened)}
-    >
-      {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
-    </button>
+    <Tooltip content={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={deafened}
+        aria-label={t('voice.panel.deafen')}
+        onClick={() => voice.setDeaf(!deafened)}
+      >
+        {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -140,15 +173,16 @@ function LeaveButton() {
     voice.leave().catch((error: unknown) => console.error('Could not leave voice', error));
   };
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button voice-panel__leave"
-      aria-label={t('voice.panel.leave')}
-      title={t('voice.panel.leave')}
-      onClick={leave}
-    >
-      <LeaveIcon />
-    </button>
+    <Tooltip content={t('voice.panel.leave')}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button voice-panel__leave"
+        aria-label={t('voice.panel.leave')}
+        onClick={leave}
+      >
+        <LeaveIcon />
+      </button>
+    </Tooltip>
   );
 }
 

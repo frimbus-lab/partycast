@@ -3,11 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { cameraAllowed } from './camera-control';
 import { shareAllowed } from './shares';
 import {
+  gainOf,
+  MAX_WATCHED,
   NO_WATCH,
   parseVideoKey,
+  streamAudio,
   videoKey,
+  type WatchView,
+  withAudible,
+  withAudio,
   withAvailable,
   withFocus,
+  withFullscreen,
   withWatching,
 } from './videos';
 
@@ -77,6 +84,140 @@ describe('videos watched', () => {
     const watch = withFocus(withWatching(publishing(2, 3), 'screen:2', true), 'screen:3');
     expect(withAvailable(watch, 'screen', new Set([2]))).toMatchObject({
       watching: ['screen:2'],
+      focused: undefined,
+    });
+  });
+});
+
+/** Watching each key in turn, from a view where members 2 to 7 share with sound. */
+const watching = (...keys: string[]) =>
+  keys.reduce(
+    (watch, key) => withWatching(watch, key, true),
+    withAudible(publishing(2, 3, 4, 5, 6, 7), new Set([2, 3, 4, 5, 6, 7])),
+  );
+
+describe('the cap on videos watched', () => {
+  it('refuses a fifth, saying so, and takes one again once another stops', () => {
+    const four = watching('screen:2', 'screen:3', 'screen:4', 'screen:5');
+    expect(four.watching).toHaveLength(MAX_WATCHED);
+    expect(four.refused).toBe(false);
+    const refused = withWatching(four, 'screen:6', true);
+    expect(refused.watching).toEqual(four.watching);
+    expect(refused.refused).toBe(true);
+    const fewer = withWatching(refused, 'screen:2', false);
+    expect(withWatching(fewer, 'screen:6', true)).toMatchObject({
+      watching: ['screen:3', 'screen:4', 'screen:5', 'screen:6'],
+      refused: false,
+    });
+  });
+
+  it('refuses focusing a fifth, leaving the focus where it was', () => {
+    const four = withFocus(watching('screen:2', 'screen:3', 'screen:4', 'screen:5'), 'screen:3');
+    expect(withFocus(four, 'screen:6')).toMatchObject({ focused: 'screen:3', refused: true });
+  });
+
+  it('counts cameras with screen shares', () => {
+    const both = withAvailable(publishing(2, 3, 4, 5), 'camera', new Set([6]));
+    const four = ['screen:2', 'screen:3', 'screen:4', 'screen:5'].reduce(
+      (watch, key) => withWatching(watch, key, true),
+      both,
+    );
+    expect(withWatching(four, 'camera:6', true).refused).toBe(true);
+  });
+});
+
+describe('a refusal', () => {
+  it('no longer holds once a video goes', () => {
+    const refused = withWatching(
+      watching('screen:2', 'screen:3', 'screen:4', 'screen:5'),
+      'screen:6',
+      true,
+    );
+    expect(refused.refused).toBe(true);
+    expect(withWatching(refused, 'screen:2', false).refused).toBe(false);
+    expect(withAvailable(refused, 'screen', new Set([3, 4, 5, 6])).refused).toBe(false);
+    expect(withFocus(refused, 'screen:2').refused).toBe(true);
+  });
+});
+
+describe('a video that ends', () => {
+  it('goes with its focus and full screen, leaving the others; its sound is kept', () => {
+    let watch = withFullscreen(watching('screen:2', 'screen:3'), 'screen:3');
+    watch = withAudio(watch, 'screen:3', { muted: true });
+    const ended = withAvailable(watch, 'screen', new Set([2]));
+    expect(ended).toMatchObject({
+      watching: ['screen:2'],
+      focused: undefined,
+      fullscreen: undefined,
+    });
+    const back = withWatching(withAvailable(ended, 'screen', new Set([2, 3])), 'screen:3', true);
+    expect(streamAudio(back, 'screen:3').muted).toBe(true);
+  });
+});
+
+describe('the sound of each share', () => {
+  it('mutes and sets the volume of one share, kept whatever the layout', () => {
+    let watch = withAudio(watching('screen:2', 'screen:3'), 'screen:2', { muted: true });
+    watch = withAudio(watch, 'screen:3', { volume: 0.4 });
+    watch = withFocus(withFocus(watch, 'screen:3'), undefined);
+    expect(streamAudio(watch, 'screen:2')).toEqual({ muted: true, volume: 1 });
+    expect(streamAudio(watch, 'screen:3')).toEqual({ muted: false, volume: 0.4 });
+    expect(gainOf(streamAudio(watch, 'screen:2'))).toBe(0);
+    expect(gainOf(streamAudio(watch, 'screen:3'))).toBe(0.4);
+  });
+
+  it('keeps the volume between 0 and 1', () => {
+    const loud = withAudio(watching('screen:2'), 'screen:2', { volume: 3 });
+    expect(streamAudio(loud, 'screen:2').volume).toBe(1);
+    expect(streamAudio(withAudio(loud, 'screen:2', { volume: -1 }), 'screen:2').volume).toBe(0);
+  });
+
+  it('is muted at a volume of 0, and unmuting from there comes back at full volume', () => {
+    const silent = withAudio(watching('screen:2'), 'screen:2', { volume: 0 });
+    expect(streamAudio(silent, 'screen:2')).toEqual({ muted: true, volume: 0 });
+    const unmuted = withAudio(silent, 'screen:2', { muted: false });
+    expect(streamAudio(unmuted, 'screen:2')).toEqual({ muted: false, volume: 1 });
+    const quiet = withAudio(silent, 'screen:2', { volume: 0.3 });
+    expect(streamAudio(quiet, 'screen:2')).toEqual({ muted: false, volume: 0.3 });
+    const again = withAudio(withAudio(quiet, 'screen:2', { muted: true }), 'screen:2', {
+      muted: false,
+    });
+    expect(streamAudio(again, 'screen:2').volume).toBe(0.3);
+  });
+
+  it('changes nothing for a share without sound, a camera, or a video not watched', () => {
+    const silent: WatchView = withWatching(publishing(2), 'screen:2', true);
+    expect(withAudio(silent, 'screen:2', { muted: true })).toBe(silent);
+    const notWatched = watching('screen:2');
+    expect(withAudio(notWatched, 'screen:3', { muted: true })).toBe(notWatched);
+  });
+
+  it('keeps a share’s sound, by member and kind, across stopping and watching again', () => {
+    const quiet = withAudio(watching('screen:2'), 'screen:2', { volume: 0.25 });
+    const again = withWatching(withWatching(quiet, 'screen:2', false), 'screen:2', true);
+    expect(streamAudio(again, 'screen:2')).toEqual({ muted: false, volume: 0.25 });
+  });
+});
+
+describe('full screen', () => {
+  it('follows one watched video, focusing it, so leaving returns to the focus', () => {
+    const watch = withFullscreen(watching('screen:2', 'screen:3'), 'screen:3');
+    expect(watch).toMatchObject({ fullscreen: 'screen:3', focused: 'screen:3' });
+    expect(withFullscreen(watch, undefined)).toMatchObject({
+      fullscreen: undefined,
+      focused: 'screen:3',
+    });
+  });
+
+  it('ignores a video not watched', () => {
+    const watch = watching('screen:2');
+    expect(withFullscreen(watch, 'screen:3')).toBe(watch);
+  });
+
+  it('ends when its video stops being watched', () => {
+    const watch = withFullscreen(watching('screen:2'), 'screen:2');
+    expect(withWatching(watch, 'screen:2', false)).toMatchObject({
+      fullscreen: undefined,
       focused: undefined,
     });
   });

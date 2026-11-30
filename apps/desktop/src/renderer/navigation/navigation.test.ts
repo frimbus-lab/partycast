@@ -41,4 +41,23 @@ describe('navigation', () => {
     navigation.view(undefined);
     expect(navigation.viewing()).toBeUndefined();
   });
+
+  it('shows the voice view on a server until a channel is chosen or opened there', () => {
+    const navigation = new Navigation();
+    const changed = vi.fn();
+    navigation.subscribe(changed);
+    navigation.showVoice(ORIGIN, true);
+    navigation.showVoice(ORIGIN, true);
+    expect(navigation.voiceView(ORIGIN)).toBe(true);
+    expect(navigation.voiceView('https://other.example')).toBe(false);
+    expect(changed).toHaveBeenCalledOnce();
+    navigation.select(ORIGIN, 3);
+    expect(navigation.voiceView(ORIGIN)).toBe(false);
+    navigation.showVoice(ORIGIN, true);
+    navigation.open({ origin: ORIGIN, channelId: 2 });
+    expect(navigation.voiceView(ORIGIN)).toBe(false);
+    navigation.showVoice(ORIGIN, true);
+    navigation.showVoice(ORIGIN, false);
+    expect(navigation.voiceView(ORIGIN)).toBe(false);
+  });
 });

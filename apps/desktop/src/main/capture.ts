@@ -16,6 +16,7 @@ import { type CaptureSource, PickerChannel, type PickerRequest } from '../shared
 import { CaptureGate } from './capture/gate';
 import { type PickerPorts, ScreenPicker } from './capture/picker';
 import { originOf } from './policy';
+import type { SettingsStore } from './settings/store';
 
 const THUMBNAIL = { width: 320, height: 180 };
 /** A picker whose page never says it is ready is shown anyway after this long. */
@@ -31,6 +32,7 @@ export interface ScreenCaptureOptions {
   /** The window the picker is modal over. */
   readonly parent: () => BrowserWindow | undefined;
   readonly look: PickerPorts['look'];
+  readonly quality: PickerPorts['quality'];
 }
 
 /** Starts answering screen capture requests; returns the gate and the picker. */
@@ -42,6 +44,7 @@ export function startScreenCapture(options: ScreenCaptureOptions) {
       sources: listSources,
       look: options.look,
       systemAudio: process.platform === 'win32',
+      quality: options.quality,
       show: (request) => window.show(request),
       close: () => window.close(),
     },
@@ -58,6 +61,18 @@ export function startScreenCapture(options: ScreenCaptureOptions) {
   return { gate, picker };
 }
 
+/** The stream quality chosen last, and remembering a new one, in the settings (ADR 0019). */
+export function shareQualityIn(settings: SettingsStore): PickerPorts['quality'] {
+  return {
+    last: () => settings.get().voice.shareQuality,
+    remember: (shareQuality) => {
+      settings
+        .changeWith(({ voice }) => ({ voice: { ...voice, shareQuality } }))
+        .catch((error: unknown) => console.error('Could not keep the stream quality', error));
+    },
+  };
+}
+
 /** The screens and windows to share, PartyCast's own windows left out; none in time, none. */
 async function listSources(): Promise<CaptureSource[]> {
   const own = new Set(BrowserWindow.getAllWindows().map((window) => window.getMediaSourceId()));
@@ -71,7 +86,7 @@ async function listSources(): Promise<CaptureSource[]> {
   const listed = desktopCapturer.getSources({
     types: ['screen', 'window'],
     thumbnailSize: THUMBNAIL,
-    fetchWindowIcons: false,
+    fetchWindowIcons: true,
   });
   const sources = await Promise.race([listed, stalled]).finally(() => clearTimeout(timer));
   return sources
@@ -81,6 +96,7 @@ async function listSources(): Promise<CaptureSource[]> {
       name: source.name,
       kind: source.id.startsWith('screen:') ? 'screen' : 'window',
       thumbnail: source.thumbnail.isEmpty() ? '' : source.thumbnail.toDataURL(),
+      icon: source.appIcon && !source.appIcon.isEmpty() ? source.appIcon.toDataURL() : '',
     }));
 }
 
@@ -127,10 +143,10 @@ class PickerWindow {
     const parent = this.options.parent();
     const window = new BrowserWindow({
       ...(parent ? { parent, modal: true } : {}),
-      width: 760,
-      height: 560,
-      minWidth: 560,
-      minHeight: 420,
+      width: 1120,
+      height: 720,
+      minWidth: 720,
+      minHeight: 520,
       show: false,
       minimizable: false,
       maximizable: false,

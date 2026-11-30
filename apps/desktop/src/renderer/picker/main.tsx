@@ -4,6 +4,7 @@
 import '@fontsource-variable/figtree';
 import '../styles/tokens.css';
 import '../styles/base.css';
+import '../styles/primitives.css';
 import '../styles/voice.css';
 import '../styles/picker.css';
 

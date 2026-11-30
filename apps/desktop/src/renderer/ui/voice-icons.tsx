@@ -1,6 +1,18 @@
-// Line icons for voice, on the grid of icons.tsx: a speaker for voice channels, the
-// microphone and headphones with their crossed-out forms, leaving a call, and a screen to
-// share or watch.
+// Icons for voice: line drawings on the grid of icons.tsx for a speaker, the microphone
+// and headphones with their crossed-out forms, leaving a call, and a screen to share or
+// watch; Lucide icons for the streams' and the share picker's controls.
+
+import {
+  AppWindow,
+  LayoutGrid,
+  Maximize,
+  Minimize,
+  Monitor,
+  PanelTop,
+  SignalHigh,
+  SlidersHorizontal,
+  VolumeX,
+} from 'lucide-react';
 
 import { Icon } from './icons';
 
@@ -72,16 +84,6 @@ export function ScreenShareOffIcon() {
   );
 }
 
-/** An eye: watch someone's screen. */
-export function WatchIcon() {
-  return (
-    <Icon>
-      <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
-      <circle cx="8" cy="8" r="2" />
-    </Icon>
-  );
-}
-
 /** A video camera: turn it on, or someone's camera is on. */
 export function CameraIcon() {
   return (
@@ -98,4 +100,49 @@ export function CameraOffIcon() {
       <path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5M1.5 2l13 12" />
     </Icon>
   );
+}
+
+/** A speaker, crossed out: a stream's sound muted, or a stream without sound. */
+export function SpeakerOffIcon() {
+  return <Icon icon={VolumeX} />;
+}
+
+/** Four corners pointing out: full screen. */
+export function FullscreenIcon() {
+  return <Icon icon={Maximize} />;
+}
+
+/** Four corners pointing in: leave full screen. */
+export function ExitFullscreenIcon() {
+  return <Icon icon={Minimize} />;
+}
+
+/** One large pane over smaller ones: focus on one stream. */
+export function FocusIcon() {
+  return <Icon icon={PanelTop} />;
+}
+
+/** Four panes: every stream as a tile again. */
+export function GridIcon() {
+  return <Icon icon={LayoutGrid} />;
+}
+
+/** Rising bars: a connection's quality. */
+export function SignalIcon() {
+  return <Icon icon={SignalHigh} />;
+}
+
+/** Two sliders: the voice settings. */
+export function SlidersIcon() {
+  return <Icon icon={SlidersHorizontal} />;
+}
+
+/** A window with its title bar: an application's window to share. */
+export function WindowIcon() {
+  return <Icon icon={AppWindow} />;
+}
+
+/** A monitor on its stand: a whole screen to share. */
+export function MonitorIcon() {
+  return <Icon icon={Monitor} />;
 }

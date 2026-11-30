@@ -29,7 +29,7 @@ export async function nextPicker(app: ElectronApplication): Promise<Page> {
  * Presses `button` in the picker, which answers and closes it: the window may be gone
  * before the click returns, which is no failure.
  */
-export async function answerPicker(picker: Page, button: 'Share' | 'Cancel'): Promise<void> {
+export async function answerPicker(picker: Page, button: 'Go live' | 'Cancel'): Promise<void> {
   const closed = picker.waitForEvent('close');
   await picker
     .getByRole('button', { name: button })
@@ -42,13 +42,21 @@ export async function answerPicker(picker: Page, button: 'Share' | 'Cancel'): Pr
   await closed;
 }
 
-/** Chooses the first screen in `picker` and shares it. */
-export async function shareFirstScreen(picker: Page): Promise<void> {
+/**
+ * Chooses the first screen in `picker`, and the stream quality `preset` if given (by its
+ * name, such as `Maximum`), and goes live.
+ */
+export async function shareFirstScreen(picker: Page, preset?: string): Promise<void> {
+  await picker.getByRole('tab', { name: /^Screens/ }).click();
   const screens = picker.getByRole('radiogroup', { name: 'Screens' });
-  // The radio button itself is hidden; its picture and name are what is clicked.
   await screens.locator('label').first().click();
   await expect(screens.getByRole('radio').first()).toBeChecked();
-  await answerPicker(picker, 'Share');
+  if (preset) {
+    const choice = picker.getByRole('radio', { name: new RegExp(`^${preset}`) });
+    await choice.check();
+    await expect(picker.locator('.picker__summary')).toContainText(/ · \d+ Mbps · 1080p60$/);
+  }
+  await answerPicker(picker, 'Go live');
 }
 
 /** What `getDisplayMedia()` comes to in `page`: `granted`, or the error's name. */

@@ -56,7 +56,9 @@ function setup() {
   const media = new FakeMedia();
   const settings = new FakeSettings();
   const capture = {
-    pick: vi.fn<CapturePort['pick']>(() => Promise.resolve({ ok: true, audio: true })),
+    pick: vi.fn<CapturePort['pick']>(() =>
+      Promise.resolve({ ok: true, audio: true, quality: 'standard' }),
+    ),
     cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
   };
   const session = new VoiceSession({ createRoom: rooms.create, media, settings, capture });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TitleBar } from '../app/TitleBar';
 import { type ChatFixture, connectChat, settle } from '../test-support/chat';
+import { described } from '../test-support/described';
 import { renderWith } from '../test-support/render';
 
 const LOUNGE = build('Channel', { id: 5, name: 'Lounge', kind: 'voice', position: 1 });
@@ -42,7 +43,10 @@ describe('sharing a screen from the voice panel', () => {
     fireEvent.click(panel().getByRole('button', { name: 'Share your screen' }));
     await settle();
     expect(services.bridge.capture.pick).toHaveBeenCalledWith({ audio: true });
-    expect(room.setScreenShare).toHaveBeenCalledWith({ audio: false, bitrate: 8_000_000 });
+    expect(room.setScreenShare).toHaveBeenCalledWith({
+      audio: false,
+      preset: { bitrate: 8_000_000, width: 1920, height: 1080, frameRate: 60 },
+    });
     expect(panel().getByText('You are sharing your screen')).toBeTruthy();
     fireEvent.change(panel().getByLabelText('Quality'), { target: { value: 'high' } });
     expect(room.setShareBitrate).toHaveBeenCalledWith(12_000_000);
@@ -80,7 +84,7 @@ describe('sharing a screen from the voice panel', () => {
     await inLounge({ voice: sharing });
     const share = panel().getByRole('button', { name: 'Share your screen' });
     expect(share).toHaveProperty('disabled', true);
-    expect(share.getAttribute('title')).toBe('Four people are already sharing in this channel');
+    expect(described(share)).toBe('Four people are already sharing in this channel');
   });
 
   it('says when the share is starting, and when it fails', async () => {
@@ -94,40 +98,5 @@ describe('sharing a screen from the voice panel', () => {
       'There is no screen or window to share.',
     );
     expect(room.setScreenShare).not.toHaveBeenCalled();
-  });
-});
-
-describe('watching screen shares', () => {
-  it('marks who shares, and watches their share on the stage, tiled or focused', async () => {
-    const { room } = await inLounge({ voice: [voiceState(2, true), voiceState(3, true)] });
-    expect(screen.getAllByTitle('Sharing their screen')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: /Watch/ })).toBeNull();
-    await act(async () => room.events.shares(['2', '3']));
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Bruno’s screen' }));
-    const stage = within(screen.getByRole('main', { name: 'Screens and cameras' }));
-    const video = stage.getByLabelText('Bruno’s screen');
-    expect(room.shown.get('screen:2')).toBe(video);
-    expect(stage.getByText('Waiting for the picture…')).toBeTruthy();
-    fireEvent.playing(video);
-    expect(stage.queryByText('Waiting for the picture…')).toBeNull();
-    fireEvent.click(stage.getByRole('button', { name: 'Focus on Bruno’s screen' }));
-    expect(video.closest('li')?.className).toContain('video-tile--focused');
-    fireEvent.click(stage.getByRole('button', { name: 'Show all' }));
-    expect(video.closest('li')?.className).not.toContain('video-tile--focused');
-    fireEvent.click(stage.getByRole('button', { name: 'Back to chat' }));
-    expect(screen.queryByRole('main', { name: 'Screens and cameras' })).toBeNull();
-    expect(room.shown.has('screen:2')).toBe(false);
-  });
-
-  it('stops watching a share that ends', async () => {
-    const { room } = await inLounge();
-    await act(async () => room.events.shares(['2']));
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Bruno’s screen' }));
-    const stage = within(screen.getByRole('main', { name: 'Screens and cameras' }));
-    fireEvent.click(stage.getByRole('button', { name: 'Stop watching Bruno’s screen' }));
-    expect(screen.queryByRole('main', { name: 'Screens and cameras' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Bruno’s screen' }));
-    await act(async () => room.events.shares([]));
-    expect(screen.queryByRole('main', { name: 'Screens and cameras' })).toBeNull();
   });
 });

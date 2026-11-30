@@ -56,8 +56,10 @@ const LOCAL_SCHEMES = new Set(['app:', 'data:', 'blob:', 'devtools:']);
 /**
  * Permissions the app's own pages may use; every other permission is denied, and screen
  * capture (`display-capture`) is granted only through the capture gate (capture/gate.ts).
+ * `fullscreen` lets a stream watched in the voice view fill the screen (ADR 0018); the
+ * page can only enter it in answer to the person's click, and Escape always leaves.
  */
-const APP_PERMISSIONS = new Set(['display-capture', 'media']);
+const APP_PERMISSIONS = new Set(['display-capture', 'media', 'fullscreen']);
 
 /**
  * What `media` may capture: the microphone and the camera, which the voice settings ask
@@ -118,8 +120,9 @@ export interface PermissionAsk {
 
 /**
  * Whether a page at `url` may use `permission`: only `APP_PERMISSIONS`, only for
- * `appOrigin`, `media` only for the microphone and camera (`mediaTypes`), and
- * `display-capture` only when `capture` says the person chose a source to share.
+ * `appOrigin`, `media` only for the microphone and camera (`mediaTypes`),
+ * `display-capture` only when `capture` says the person chose a source to share, and
+ * `fullscreen`.
  */
 export function isPermissionGranted(ask: PermissionAsk): boolean {
   const { permission, url, appOrigin, mediaTypes = [] } = ask;
@@ -128,6 +131,9 @@ export function isPermissionGranted(ask: PermissionAsk): boolean {
   }
   if (permission === 'display-capture') {
     return ask.capture?.(mediaTypes) ?? false;
+  }
+  if (permission === 'fullscreen') {
+    return true;
   }
   // `media` names what it captures; a request that names nothing is not granted.
   return mediaTypes.length > 0 && mediaTypes.every((type) => MEDIA_TYPES.has(type));

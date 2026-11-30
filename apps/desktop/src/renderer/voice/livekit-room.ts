@@ -1,7 +1,7 @@
 // The voice room over livekit-client (docs/architecture.md, media policy): Opus with DTX,
 // noise suppression and echo cancellation; `autoSubscribe` off, so only microphones are
 // subscribed here and screen shares stay the viewer's to choose; audio mixed through Web
-// Audio, so volumes can go above 100%. The microphone track stops whenever the member is
+// Audio, so volumes can go above 100%, and each screen share's sound has its own. The microphone track stops whenever the member is
 // muted, deafened or not holding push-to-talk (ADR 0008). Covered by the voice end-to-end
 // tests.
 
@@ -19,6 +19,7 @@ import {
   Track,
 } from 'livekit-client';
 
+import { onlyChanges } from './identities';
 import { LiveKitCamera } from './livekit-camera';
 import { LiveKitShares } from './livekit-shares';
 import { LiveKitVideos } from './livekit-videos';
@@ -91,6 +92,7 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     switchDevice: (kind, deviceId) =>
       room.switchActiveDevice(kindOf(kind), deviceId).then(() => undefined),
     setVolume: (identity, volume) => playback.setVolume(identity, volume),
+    setStreamVolume: (identity, volume) => playback.setStreamVolume(identity, volume),
     setDeafened: (deafened) => playback.setDeafened(deafened),
     stats: () => collectStats(room, meter),
     ...media,
@@ -127,9 +129,13 @@ async function collectStats(room: Room, meter: VoiceMeter) {
   return meter.measure(sent ?? [], received);
 }
 
-/** The audio heard: each participant at their volume, or silent while deafened. */
+/**
+ * The audio heard: each participant's microphone at their volume and their screen share's
+ * sound at its own (ADR 0018), or silence while deafened.
+ */
 class Playback {
   private readonly volumes = new Map<string, number>();
+  private readonly streamVolumes = new Map<string, number>();
   private readonly playing = new Set<RemoteTrack>();
   private deafened = false;
 
@@ -137,6 +143,14 @@ class Playback {
 
   setVolume(identity: string, volume: number): void {
     this.volumes.set(identity, volume);
+    const participant = this.room.remoteParticipants.get(identity);
+    if (participant) {
+      this.apply(participant);
+    }
+  }
+
+  setStreamVolume(identity: string, volume: number): void {
+    this.streamVolumes.set(identity, volume);
     const participant = this.room.remoteParticipants.get(identity);
     if (participant) {
       this.apply(participant);
@@ -170,15 +184,18 @@ class Playback {
     this.playing.clear();
   }
 
-  /** Their microphone at its volume, their screen share's audio as it comes; none deafened. */
+  /** Their microphone and their screen share's sound, each at its volume; none deafened. */
   private apply(participant: RemoteParticipant): void {
-    const volume = this.volumes.get(participant.identity) ?? 1;
+    const { identity } = participant;
+    const volume = this.volumes.get(identity) ?? 1;
+    const stream = this.streamVolumes.get(identity) ?? 1;
     participant.setVolume(this.deafened ? 0 : volume, Track.Source.Microphone);
-    participant.setVolume(this.deafened ? 0 : 1, Track.Source.ScreenShareAudio);
+    participant.setVolume(this.deafened ? 0 : stream, Track.Source.ScreenShareAudio);
   }
 }
 
 function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () => boolean) {
+  const speakers = onlyChanges(events.speakers);
   room
     .on(RoomEvent.ConnectionStateChanged, (state) => {
       if (state !== ConnectionState.Disconnected) {
@@ -189,8 +206,8 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
       playback.stopAll();
       events.state('disconnected', leaving() ? undefined : endOf(reason));
     })
-    .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) =>
-      events.speakers(speakers.map((speaker) => speaker.identity)),
+    .on(RoomEvent.ActiveSpeakersChanged, (active: Participant[]) =>
+      speakers(active.map((speaker) => speaker.identity)),
     )
     .on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
       if (participant.isLocal) {

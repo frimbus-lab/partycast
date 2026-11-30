@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { Tooltip } from '../ui/Tooltip';
 import { CameraIcon, CameraOffIcon } from '../ui/voice-icons';
 import type { VoiceView } from './voice-session';
 
@@ -23,17 +24,18 @@ export function CameraButton({ view }: { view: VoiceView }) {
     });
   };
   return (
-    <button
-      type="button"
-      className="icon-button voice-panel__button"
-      aria-pressed={on}
-      aria-label={t('voice.camera.on')}
-      title={on ? t('voice.camera.off') : t('voice.camera.on')}
-      disabled={view.phase !== 'connected' || state === 'stopping'}
-      onClick={toggle}
-    >
-      {on ? <CameraIcon /> : <CameraOffIcon />}
-    </button>
+    <Tooltip content={on ? t('voice.camera.off') : t('voice.camera.on')}>
+      <button
+        type="button"
+        className="icon-button voice-panel__button"
+        aria-pressed={on}
+        aria-label={t('voice.camera.on')}
+        disabled={view.phase !== 'connected' || state === 'stopping'}
+        onClick={toggle}
+      >
+        {on ? <CameraIcon /> : <CameraOffIcon />}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -45,7 +47,7 @@ export function CameraPreview({ view }: { view: VoiceView }) {
   const { state } = view.camera;
   useEffect(() => {
     const element = video.current;
-    return element && state === 'on' ? voice.previewCamera(element) : undefined;
+    return element && state === 'on' ? voice.preview('camera', element) : undefined;
   }, [voice, state]);
   if (state === 'off' || state === 'stopping') {
     return null;

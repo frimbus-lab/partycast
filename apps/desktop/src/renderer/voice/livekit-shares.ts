@@ -1,7 +1,8 @@
 // The member's own screen share over livekit-client (docs/architecture.md, media policy):
-// H.264 in one layer, motion content, frame rate kept over resolution, at a preset bitrate
-// changeable while live; and what the server lets the member publish. Others' shares are
-// livekit-videos.ts's. Covered by the voice end-to-end tests.
+// H.264 in one layer, motion content, frame rate kept over resolution, at the size, frame
+// rate and bitrate of the preset chosen in the picker, the bitrate changeable while live;
+// a silent preview of it for the member; and what the server lets the member publish.
+// Others' shares are livekit-videos.ts's. Covered by the voice end-to-end tests.
 
 import type { MediaSource } from '@partycast/protocol';
 import {
@@ -14,25 +15,27 @@ import {
   type TrackPublishOptions,
 } from 'livekit-client';
 
+import type { SharePreset } from '../../shared/capture';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
 
-function captureOptions(audio: boolean): ScreenShareCaptureOptions {
+function captureOptions({ audio, preset }: ScreenShare): ScreenShareCaptureOptions {
+  const { width, height, frameRate } = preset;
   return {
     audio,
     systemAudio: audio ? 'include' : 'exclude',
-    resolution: { width: 1920, height: 1080, frameRate: 60 },
+    resolution: { width, height, frameRate },
     contentHint: 'motion',
     selfBrowserSurface: 'exclude',
     surfaceSwitching: 'exclude',
   };
 }
 
-function publishOptions(bitrate: number): TrackPublishOptions {
+function publishOptions({ bitrate, frameRate }: SharePreset): TrackPublishOptions {
   return {
     videoCodec: 'h264',
     backupCodec: false,
     simulcast: false,
-    screenShareEncoding: { maxBitrate: bitrate, maxFramerate: 60 },
+    screenShareEncoding: { maxBitrate: bitrate, maxFramerate: frameRate },
     degradationPreference: 'maintain-framerate',
   };
 }
@@ -72,10 +75,24 @@ export class LiveKitShares {
   }
 
   /** The room's screen-share methods. */
-  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate'> {
+  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate' | 'previewShare'> {
     return {
       setScreenShare: (share) => this.set(share),
       setShareBitrate: (bitrate) => this.setBitrate(bitrate),
+      previewShare: (video) => this.preview(video),
+    };
+  }
+
+  /**
+   * Shows the share being sent in `video`: the local track, so it costs no encode and no
+   * bandwidth. The element is muted, so the member never hears their own sound back.
+   */
+  private preview(video: HTMLVideoElement): () => void {
+    video.muted = true;
+    const track = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track;
+    track?.attach(video);
+    return () => {
+      track?.detach(video);
     };
   }
 
@@ -85,11 +102,7 @@ export class LiveKitShares {
       await local.setScreenShareEnabled(false);
       return;
     }
-    await local.setScreenShareEnabled(
-      true,
-      captureOptions(share.audio),
-      publishOptions(share.bitrate),
-    );
+    await local.setScreenShareEnabled(true, captureOptions(share), publishOptions(share.preset));
   }
 
   async setBitrate(bitrate: number): Promise<void> {

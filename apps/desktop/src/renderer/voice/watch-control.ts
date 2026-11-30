@@ -1,14 +1,23 @@
 // Watching others' videos in a voice session, screen shares and cameras alike: which are
-// published, which the member watches, the one focused, and showing each in an element.
+// published, which the member watches (at most four), the one focused, the one in full
+// screen, each share's sound, and showing each in an element (ADR 0018).
 
 import { memberIds } from './identities';
 import type { RoomEvents, VoiceRoom } from './room';
+import { StreamMeter, type StreamStats } from './stream-stats';
 import {
+  gainOf,
   parseVideoKey,
+  type StreamAudio,
+  streamAudio,
   type VideoKind,
   type WatchView,
+  withAudible,
+  withAudio,
   withAvailable,
   withFocus,
+  withFullscreen,
+  withPublished,
   withWatching,
 } from './videos';
 
@@ -17,21 +26,45 @@ export interface WatchHost {
   room(): VoiceRoom | undefined;
   watch(): WatchView;
   setWatch(watch: WatchView): void;
+  /** Voice is reconnecting, so LiveKit's reports of who publishes are passing. */
+  reconnecting(): boolean;
 }
 
 export class WatchControl {
+  private meter = new StreamMeter();
+  /** The room `meter` measures; another room starts it afresh. */
+  private measured: VoiceRoom | undefined;
+
   constructor(private readonly host: WatchHost) {}
 
-  watch(key: string, on: boolean): void {
-    this.host.setWatch(withWatching(this.host.watch(), key, on));
-  }
-
-  stopWatching(): void {
-    this.host.setWatch({ ...this.host.watch(), watching: [], focused: undefined });
+  /** Watches a video or stops; returns whether it is watched now (a fifth is refused). */
+  watch(key: string, on: boolean): boolean {
+    const next = withWatching(this.host.watch(), key, on);
+    this.change(next);
+    return next.watching.includes(key);
   }
 
   focus(key: string | undefined): void {
-    this.host.setWatch(withFocus(this.host.watch(), key));
+    this.change(withFocus(this.host.watch(), key));
+  }
+
+  /** Mutes, unmutes or changes the volume of a watched share; plays it so at once. */
+  setAudio(key: string, change: Partial<StreamAudio>): void {
+    this.change(withAudio(this.host.watch(), key, change));
+  }
+
+  /** Follows the document: which watched video is in full screen, if any. */
+  setFullscreen(key: string | undefined): void {
+    this.change(withFullscreen(this.host.watch(), key));
+  }
+
+  dismissRefusal(): void {
+    this.host.setWatch({ ...this.host.watch(), refused: false });
+  }
+
+  /** Hides or shows the preview of the member's own screen share. */
+  setPreviewHidden(previewHidden: boolean): void {
+    this.host.setWatch({ ...this.host.watch(), previewHidden });
   }
 
   /** Shows the video `key` names in `element` while watched; returns how to stop. */
@@ -40,13 +73,47 @@ export class WatchControl {
     return this.host.room()?.watchVideo(String(memberId), kind, element) ?? (() => undefined);
   }
 
+  /** Measures the videos shown now, for their statistics and the downlink warning. */
+  async measure(): Promise<StreamStats> {
+    const room = this.host.room();
+    if (room !== this.measured) {
+      this.measured = room;
+      this.meter = new StreamMeter();
+    }
+    return this.meter.measure(room ? await room.videoStats() : new Map());
+  }
+
   /** What LiveKit reports of others' videos, for the room's events. */
-  readonly events: Pick<RoomEvents, 'shares' | 'cameras'> = {
+  readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'audible'> = {
     shares: (identities) => this.available('screen', identities),
     cameras: (identities) => this.available('camera', identities),
+    audible: (identities) => this.change(withAudible(this.host.watch(), memberIds(identities))),
   };
 
+  /**
+   * Voice connected again: stops watching what is no longer published, a microtask later.
+   * LiveKit says it is connected before it sends the publications it held back meanwhile.
+   */
+  settled(): void {
+    queueMicrotask(() => this.change(withPublished(this.host.watch())));
+  }
+
   private available(kind: VideoKind, identities: readonly string[]): void {
-    this.host.setWatch(withAvailable(this.host.watch(), kind, memberIds(identities)));
+    const ids = memberIds(identities);
+    this.change(withAvailable(this.host.watch(), kind, ids, this.host.reconnecting()));
+  }
+
+  /** Sets the view, and plays each share whose sound changed at its new gain. */
+  private change(next: WatchView): void {
+    const before = this.host.watch();
+    this.host.setWatch(next);
+    const room = this.host.room();
+    const keys = new Set([...before.audio.keys(), ...next.audio.keys()]);
+    for (const key of keys) {
+      const gain = gainOf(streamAudio(next, key));
+      if (room && gain !== gainOf(streamAudio(before, key))) {
+        room.setStreamVolume(String(parseVideoKey(key).memberId), gain);
+      }
+    }
   }
 }

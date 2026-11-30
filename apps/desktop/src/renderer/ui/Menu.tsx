@@ -47,6 +47,8 @@ export interface MenuPlacement {
   /** Viewport coordinates of the menu's top left corner. */
   readonly x: number;
   readonly y: number;
+  /** Where the menu's bottom goes instead when it does not fit below: its opener's top. */
+  readonly above?: number;
 }
 
 export interface MenuOptions {
@@ -162,23 +164,28 @@ function useMenuKeys(
   }, [ref, close]);
 }
 
-/** `at`, moved left or up as far as needed for the whole menu to stay in the window. */
+/**
+ * `at`, above its opener if it does not fit below, then moved left or up as far as needed
+ * for the whole menu to stay in the window.
+ */
 function useOnScreen(ref: RefObject<HTMLElement | null>, at: MenuPlacement): MenuPlacement {
   const [placed, setPlaced] = useState(at);
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
     const width = box?.width ?? 0;
     const height = box?.height ?? 0;
+    const fits = at.y + height <= window.innerHeight;
+    const y = fits || at.above === undefined ? at.y : at.above - height;
     setPlaced({
       x: Math.max(0, Math.min(at.x, window.innerWidth - width)),
-      y: Math.max(0, Math.min(at.y, window.innerHeight - height)),
+      y: Math.max(0, Math.min(y, window.innerHeight - height)),
     });
   }, [ref, at]);
   return placed;
 }
 
-/** Where a menu opened from `element` with the keyboard goes: just below it. */
+/** Where a menu opened from `element` goes: just below it, or just above if it must. */
 export function placementBelow(element: Element): MenuPlacement {
   const box = element.getBoundingClientRect();
-  return { x: box.left, y: box.bottom };
+  return { x: box.left, y: box.bottom, above: box.top };
 }

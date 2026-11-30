@@ -2,12 +2,13 @@
 // validates every change; the renderer reads and changes them through the bridge. Plain
 // types and defaults only, so the renderer can import them without the schema.
 
+import type { ShareQuality } from './capture';
 import { DEFAULT_DEVICES, type DeviceSettings } from './devices';
 import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -108,12 +109,15 @@ export interface VoiceSettings {
    * heard at 100%.
    */
   readonly volumes: Readonly<Record<string, number>>;
+  /** The stream quality last chosen in the share picker, which it starts at next time. */
+  readonly shareQuality: ShareQuality;
 }
 
 export const DEFAULT_VOICE: VoiceSettings = {
   inputMode: 'voiceActivity',
   pushToTalkKey: 'Backquote',
   volumes: {},
+  shareQuality: 'standard',
 };
 
 /**

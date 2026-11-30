@@ -66,14 +66,18 @@ run_voice() {
   trap 'stop_release_server; stop_livekit' EXIT
 
   # An owner invitation for the app, and one for the test's own member, who seeds the
-  # voice channel; and one each used three times by the screen-share and camera tests, for
-  # their own seeding member and their two apps. Given to Playwright alone, never printed.
+  # voice channel; one each used three times by the screen-share and camera tests, for
+  # their own seeding member and their two apps; and one used four times by the voice view
+  # test, for its seeding member and its three apps. Given to Playwright alone, never
+  # printed.
   owner="$("${server}" invite create --role owner)"
   seeder="$("${server}" invite create --role owner)"
   share="$("${server}" invite create --role owner --uses 3)"
   camera="$("${server}" invite create --role owner --uses 3)"
+  view="$("${server}" invite create --role owner --uses 4)"
   PARTYCAST_E2E_INVITATION="${owner}" PARTYCAST_E2E_UI_INVITATION="${seeder}" \
     PARTYCAST_E2E_SHARE_INVITATION="${share}" PARTYCAST_E2E_CAMERA_INVITATION="${camera}" \
+    PARTYCAST_E2E_VIEW_INVITATION="${view}" \
     pnpm --filter @partycast/desktop exec playwright test --project=voice "$@" ||
     { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; status=1; }
   stop_release_server

@@ -1,37 +1,39 @@
 // The server's voice channels in the sidebar, each with who is in it (voice.md §3): their
-// microphone and speakers switches, and who is speaking in the channel the member is in.
-// Choosing a channel joins it. Shown only when the server offers voice.
+// microphone and speakers switches, LIVE while they share a screen and a camera while it
+// is on, and who is speaking in the channel the member is in, where LIVE and the camera
+// watch the video. Choosing a channel joins it and opens the voice view. Shown only when
+// the server offers voice.
 
 import type { Channel, VoiceState } from '@partycast/protocol';
 import { type MouseEvent, type ReactNode, useId, useState } from 'react';
 
 import { type Administration, channelAdminEntries } from '../admin/menu-entries';
 import { canManageChannels } from '../admin/roles';
-import type { AdminServer } from '../admin/server';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { Avatar } from '../shell/Avatar';
-import { offersVoice, presenceOf } from '../store/server-state';
+import { offersVoice, presenceOf, type ServerState } from '../store/server-state';
 import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
-import {
-  CameraIcon,
-  HeadphonesOffIcon,
-  MicrophoneOffIcon,
-  ScreenShareIcon,
-  SpeakerIcon,
-  WatchIcon,
-} from '../ui/voice-icons';
+import { Tooltip } from '../ui/Tooltip';
+import { CameraIcon, HeadphonesOffIcon, MicrophoneOffIcon, SpeakerIcon } from '../ui/voice-icons';
 import { useVoiceView } from './hooks';
-import { videoLabel } from './VideoStage';
 import { VolumeDialog } from './VolumeDialog';
 import { VIDEO_KINDS, type VideoKind, videoKey } from './videos';
-import type { VoiceView } from './voice-session';
+import { videoLabel } from './view/labels';
+import { WatchVideoButton } from './view/WatchVideoButton';
+import type { VoiceServer, VoiceView } from './voice-session';
+
+/** What the voice channels need of their server: a connection voice can join through. */
+export interface VoiceChannelsServer {
+  readonly connection: VoiceServer;
+  readonly state: ServerState;
+}
 
 export interface VoiceChannelsProps {
-  readonly server: AdminServer;
+  readonly server: VoiceChannelsServer;
   readonly admin: Administration;
 }
 
@@ -70,22 +72,23 @@ function VoiceHeading({ admin, titleId }: { admin: Administration; titleId: stri
         {t('voice.channels')}
       </h2>
       {canManageChannels(admin.me) ? (
-        <button
-          type="button"
-          className="icon-button channels-heading__add"
-          aria-label={label}
-          title={label}
-          onClick={() => admin.open({ kind: 'createChannel', voice: true })}
-        >
-          <PlusIcon />
-        </button>
+        <Tooltip content={label}>
+          <button
+            type="button"
+            className="icon-button channels-heading__add"
+            aria-label={label}
+            onClick={() => admin.open({ kind: 'createChannel', voice: true })}
+          >
+            <PlusIcon />
+          </button>
+        </Tooltip>
       ) : null}
     </div>
   );
 }
 
 interface ItemContext {
-  readonly server: AdminServer;
+  readonly server: VoiceChannelsServer;
   readonly view: VoiceView;
   readonly menu: (channel: Channel, at: MenuPlacement, opener: HTMLElement) => void;
   readonly volume: (memberId: number) => void;
@@ -117,10 +120,11 @@ function VoiceChannelItem({ channel, context }: { channel: Channel; context: Ite
   );
 }
 
-/** Joining the channel on click, and its menu on a right click. */
+/** Joining the channel, and showing its voice view, on click; its menu on a right click. */
 function useChannelActions(channel: Channel, context: ItemContext) {
-  const { voice } = useServices();
+  const { voice, navigation } = useServices();
   const join = () => {
+    navigation.showVoice(context.server.connection.server.origin, true);
     voice.join(context.server.connection, channel.id).catch((error: unknown) => {
       console.error('Could not join voice', error);
     });
@@ -164,19 +168,17 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
   return (
     <li className={classes} data-voice-member={person.memberId}>
       <MemberRow title={t('voice.member.volume', { name })} volume={volume}>
-        <Avatar name={name} presence={presenceOf(state, person.memberId)} />
+        <Avatar
+          name={name}
+          presence={presenceOf(state, person.memberId)}
+          picture={state.members.get(person.memberId)?.avatar}
+        />
         <span className="voice-member__name">
           {speaking ? t('voice.member.speaking', { name }) : name}
         </span>
         <Switches person={person} />
       </MemberRow>
-      {watchable.map((kind) => (
-        <WatchButton
-          key={kind}
-          video={{ key: videoKey(kind, person.memberId), label: videoLabel(t, kind, name) }}
-          view={context.view}
-        />
-      ))}
+      <LiveMarks person={person} member={{ name, watchable }} origin={connection.server.origin} />
     </li>
   );
 }
@@ -195,9 +197,11 @@ function MemberRow({
     return <span className="voice-member__row">{children}</span>;
   }
   return (
-    <button type="button" className="voice-member__row" title={title} onClick={volume}>
-      {children}
-    </button>
+    <Tooltip content={title}>
+      <button type="button" className="voice-member__row" onClick={volume}>
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -206,33 +210,54 @@ function videosOf(view: VoiceView, memberId: number): VideoKind[] {
   return VIDEO_KINDS.filter((kind) => view.watch.available.has(videoKey(kind, memberId)));
 }
 
-/** Watches or stops watching someone's screen share or camera, on the stage. */
-function WatchButton(props: { video: { key: string; label: string }; view: VoiceView }) {
+/**
+ * LIVE while the person shares a screen, and a camera while theirs is on; in the member's
+ * own channel, where the video is published, each is the button that watches it.
+ */
+function LiveMarks(props: {
+  person: VoiceState;
+  member: { name: string; watchable: readonly VideoKind[] };
+  origin: string;
+}) {
   const { t } = useI18n();
-  const { voice } = useServices();
-  const { key, label: video } = props.video;
-  const watching = props.view.watch.watching.includes(key);
-  const label = t(watching ? 'voice.watch.stop' : 'voice.watch.watch', { video });
+  const { person, member } = props;
+  const marks = VIDEO_KINDS.filter((kind) => (kind === 'screen' ? person.screen : person.video));
   return (
-    <button
-      type="button"
-      className="icon-button voice-member__watch"
-      aria-pressed={watching}
-      aria-label={label}
-      title={label}
-      onClick={() => voice.videos.watch(key, !watching)}
-    >
-      <WatchIcon />
-    </button>
+    <>
+      {marks.map((kind) =>
+        member.watchable.includes(kind) ? (
+          <WatchVideoButton
+            key={kind}
+            origin={props.origin}
+            video={{
+              key: videoKey(kind, person.memberId),
+              label: videoLabel(t, kind, member.name),
+            }}
+          />
+        ) : (
+          <LiveMark key={kind} kind={kind} />
+        ),
+      )}
+    </>
   );
 }
 
-/** The person's camera, screen share and switches, as icons with text for screen readers. */
+/** LIVE or a camera that cannot be watched from here: in another channel, or the member's own. */
+function LiveMark({ kind }: { kind: VideoKind }) {
+  const { t } = useI18n();
+  const text = t(kind === 'screen' ? 'voice.member.sharing' : 'voice.member.camera');
+  return (
+    <span className={`watch-video watch-video--${kind} watch-video--mark`} title={text}>
+      {kind === 'screen' ? <span aria-hidden="true">{t('voice.view.live')}</span> : <CameraIcon />}
+      <span className="visually-hidden">{text}</span>
+    </span>
+  );
+}
+
+/** The person's microphone and speakers switches, as icons with text for screen readers. */
 function Switches({ person }: { person: VoiceState }) {
   const { t } = useI18n();
   const marks = [
-    { on: person.video, text: t('voice.member.camera'), icon: <CameraIcon />, live: true },
-    { on: person.screen, text: t('voice.member.sharing'), icon: <ScreenShareIcon />, live: true },
     {
       on: person.selfMute && !person.selfDeaf,
       text: t('voice.member.muted'),
@@ -244,12 +269,8 @@ function Switches({ person }: { person: VoiceState }) {
     <>
       {marks
         .filter((mark) => mark.on)
-        .map(({ text, icon, live }) => (
-          <span
-            key={text}
-            className={`voice-member__switch${live ? ' voice-member__live' : ''}`}
-            title={text}
-          >
+        .map(({ text, icon }) => (
+          <span key={text} className="voice-member__switch" title={text}>
             {icon}
             <span className="visually-hidden">{text}</span>
           </span>

@@ -104,7 +104,9 @@ export function fakeBridge(): FakeBridge {
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
     profile: fakeProfile(settings),
     capture: {
-      pick: vi.fn<DesktopApi['capture']['pick']>(() => Promise.resolve({ ok: true, audio: false })),
+      pick: vi.fn<DesktopApi['capture']['pick']>(() =>
+        Promise.resolve({ ok: true, audio: false, quality: 'standard' }),
+      ),
       cancel: vi.fn<DesktopApi['capture']['cancel']>(() => Promise.resolve()),
     },
     themes: {

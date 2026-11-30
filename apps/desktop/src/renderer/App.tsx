@@ -1,5 +1,5 @@
 // The renderer's root: provides the services and the translator, applies the theme and
-// language from the settings, and routes to the developer-only stream check.
+// language from the settings, and routes to the developer-only stream and voice view checks.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
@@ -8,6 +8,7 @@ import { type Services, ServicesContext, useServices } from './app/services';
 import { usePresenceReporting } from './app/usePresence';
 import { useAppearance } from './appearance/useAppearance';
 import { StreamCheck } from './dev/StreamCheck';
+import { isVoiceViewScenario, VOICE_VIEW_ROUTE, VoiceViewCheck } from './dev/VoiceViewCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
 import { createTranslator, type Translator } from './i18n/translate';
@@ -43,11 +44,23 @@ export function App({ services }: { services: Services }) {
     <ServicesContext value={services}>
       <I18nContext value={translator}>
         <HighlightingContext value={services.highlighting}>
-          {route === STREAM_CHECK_ROUTE ? <StreamCheckPage /> : <Root />}
+          <Routed route={route} />
         </HighlightingContext>
       </I18nContext>
     </ServicesContext>
   );
+}
+
+/** The app, or a developer-only check its route names. */
+function Routed({ route }: { route: string }) {
+  if (route === STREAM_CHECK_ROUTE) {
+    return <StreamCheckPage />;
+  }
+  const scenario = route.startsWith(VOICE_VIEW_ROUTE) ? route.slice(VOICE_VIEW_ROUTE.length) : '';
+  if (isVoiceViewScenario(scenario)) {
+    return <VoiceViewCheck key={scenario} scenario={scenario} />;
+  }
+  return <Root />;
 }
 
 /** The document's language and title, and the language of the main process's dialogs. */

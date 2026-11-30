@@ -1,6 +1,7 @@
 // Asking the person what to share, in the main process's own picker window: the app's
 // window is untrusted (ADR 0008), so it can ask for the picker but never choose. Only a
-// source the picker listed may be chosen, with audio only where it was offered.
+// source the picker listed may be chosen, with audio only where it was offered; the
+// quality chosen is remembered for next time.
 
 import type {
   CaptureAudio,
@@ -8,6 +9,7 @@ import type {
   PickerRequest,
   PickOptions,
   PickResult,
+  ShareQuality,
 } from '../../shared/capture';
 import { isPickerChoice } from '../../shared/capture';
 import type { CaptureGate } from './gate';
@@ -19,6 +21,8 @@ export interface PickerPorts {
   look(): Pick<PickerRequest, 'locale' | 'theme' | 'appearance'>;
   /** Whether the system can capture its audio with a screen. */
   readonly systemAudio: boolean;
+  /** The stream quality chosen last, and remembering a new choice, in the settings. */
+  readonly quality: { last(): ShareQuality; remember(quality: ShareQuality): void };
   /** Shows the picker; resolves with its untrusted answer, or `null` once it closes. */
   show(request: PickerRequest): Promise<unknown>;
   /** Closes the picker, if it is open, as if the person cancelled. */
@@ -65,15 +69,19 @@ export class ScreenPicker {
       return { ok: false, reason: 'unavailable' };
     }
     const audio = this.audio(options);
-    const answer = await this.ports.show({ ...this.ports.look(), sources, audio });
-    const source =
-      isPickerChoice(answer) && sources.find((candidate) => candidate.id === answer.sourceId);
-    if (!source || this.cancelled) {
+    const quality = this.ports.quality.last();
+    const answer = await this.ports.show({ ...this.ports.look(), sources, audio, quality });
+    const choice = isPickerChoice(answer) ? answer : undefined;
+    const source = choice && sources.find((candidate) => candidate.id === choice.sourceId);
+    if (!choice || !source || this.cancelled) {
       return { ok: false, reason: 'cancelled' };
     }
-    const withAudio = audio === 'available' && isPickerChoice(answer) && answer.audio;
+    const withAudio = audio === 'available' && choice.audio;
     this.gate.allow({ source: { id: source.id, name: source.name }, audio: withAudio });
-    return { ok: true, audio: withAudio };
+    if (choice.quality !== quality) {
+      this.ports.quality.remember(choice.quality);
+    }
+    return { ok: true, audio: withAudio, quality: choice.quality };
   }
 
   private audio({ audio }: PickOptions): CaptureAudio {

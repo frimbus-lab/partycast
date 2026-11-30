@@ -1,6 +1,6 @@
 /*
- * Voice: the voice channels and who is in them, the voice panel, the volume dialog, and
- * the screen shares watched on the stage.
+ * Voice: the voice channels and who is in them, the voice panel and the volume dialog.
+ * The voice view is voice-view.css's.
  */
 
 .voice-channels {
@@ -22,6 +22,8 @@
 
 .voice-members {
   display: grid;
+  /* One column no wider than the sidebar, so long names give way to LIVE and the marks. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 2px 0 var(--space-1);
   padding: 0 0 0 var(--space-5);
@@ -65,23 +67,21 @@ button.voice-member__row:hover {
   color: var(--color-ink-muted);
 }
 
-.voice-member__live {
-  color: var(--color-live);
-}
-
-/* Sharing members carry a watch button beside their row. */
-.voice-member:has(.voice-member__watch) {
+/* LIVE and the camera sit beside the row of a member who shares or shows one. */
+.voice-member:has(.watch-video) {
   display: flex;
+  gap: var(--space-1);
   align-items: center;
 }
 
-.voice-member__watch[aria-pressed="true"] {
-  color: var(--color-accent-ink);
+.voice-member:has(.watch-video) .voice-member__row {
+  flex: 1;
+  min-width: 0;
 }
 
-/* Speaking: a ring around the chip, in the accent, without motion. */
+/* Speaking: a ring around the chip, in the healthy green, apart from LIVE's accent. */
 .voice-member--speaking .chip {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-live);
 }
 
 .voice-member--speaking .voice-member__name {
@@ -90,6 +90,7 @@ button.voice-member__row:hover {
 
 .voice-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   border-top: 1px solid var(--color-line);
@@ -103,8 +104,14 @@ button.voice-member__row:hover {
 
 .voice-panel__state {
   margin: 0;
-  color: var(--color-success-ink);
+  color: var(--color-live);
   font-weight: 700;
+}
+
+/* Joining and reconnecting are not yet well: the theme's warning colour, not green. */
+.voice-panel__state[data-phase="joining"],
+.voice-panel__state[data-phase="reconnecting"] {
+  color: var(--color-warning);
 }
 
 .voice-panel__where,
@@ -128,7 +135,15 @@ button.voice-member__row:hover {
 }
 
 .voice-panel__button[aria-pressed="true"] {
-  color: var(--color-danger-ink);
+  color: var(--color-danger);
+}
+
+.voice-panel__view {
+  gap: var(--space-2);
+}
+
+.voice-panel__view[aria-pressed="true"] {
+  border-color: var(--color-ink-muted);
 }
 
 .voice-panel__leave {
@@ -152,8 +167,10 @@ button.voice-member__row:hover {
   margin: 0;
 }
 
+/* A long "Stop sharing" wraps under the quality rather than widen the sidebar. */
 .voice-panel__sharing-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
 }
@@ -162,100 +179,19 @@ button.voice-member__row:hover {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
-  background: var(--color-night);
+  background: var(--color-video);
   object-fit: cover;
   /* As in a mirror, the way people expect to see themselves. */
   transform: scaleX(-1);
 }
 
+/* In the sharing note's green, the choice still reads as a field. */
 .voice-panel__quality {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
-}
-
-.video-stage {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  align-content: stretch;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.video-stage__header {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.video-stage__title {
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-
-.video-stage__tiles {
-  display: grid;
-  gap: var(--space-3);
-  grid-auto-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Focused: the one share across the stage, the others in a row of small tiles below. */
-.video-stage__tiles--focused {
-  grid-template-rows: minmax(0, 1fr) 8rem;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-}
-
-.video-tile--focused {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-
-.video-tile {
-  position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-night);
-}
-
-.video-tile__video {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: contain;
-}
-
-.video-tile__waiting {
-  position: absolute;
-  margin: 0;
-  color: var(--color-ink-muted);
-  inset: 40% 0 auto;
-  text-align: center;
-}
-
-.video-tile__caption {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-raised);
-  font-size: var(--text-sm);
-}
-
-.video-tile__name {
-  flex: 1;
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 2.25rem;
+  color: var(--color-ink);
+  font-weight: 400;
 }
 
 .volume-dialog__row {

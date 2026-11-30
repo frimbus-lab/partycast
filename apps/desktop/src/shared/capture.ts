@@ -17,7 +17,43 @@ export interface CaptureSource {
   readonly kind: CaptureKind;
   /** A small picture of it, as a `data:image/png` URL; empty when the system gave none. */
   readonly thumbnail: string;
+  /** A window's application icon, as a `data:image/png` URL; empty for screens, or none. */
+  readonly icon: string;
 }
+
+/**
+ * The stream quality presets (docs/architecture.md, media policy): each sends Full HD at
+ * 60 frames a second in H.264; the bitrate is what changes, and with it how much detail
+ * survives fast motion and how much the sharer uploads.
+ */
+export type ShareQuality = 'standard' | 'high' | 'highest';
+
+export const SHARE_QUALITIES: readonly ShareQuality[] = ['standard', 'high', 'highest'];
+
+export const isShareQuality = (value: unknown): value is ShareQuality =>
+  (SHARE_QUALITIES as readonly unknown[]).includes(value);
+
+/** What a preset asks of the capture and the encoder. */
+export interface SharePreset {
+  /** Bits per second, the encoder's most. */
+  readonly bitrate: number;
+  readonly width: number;
+  readonly height: number;
+  readonly frameRate: number;
+}
+
+const fullHd = (bitrate: number): SharePreset => ({
+  bitrate,
+  width: 1920,
+  height: 1080,
+  frameRate: 60,
+});
+
+export const SHARE_PRESETS: Readonly<Record<ShareQuality, SharePreset>> = {
+  standard: fullHd(8_000_000),
+  high: fullHd(12_000_000),
+  highest: fullHd(20_000_000),
+};
 
 /**
  * Whether the picker offers to share the computer's audio with the screen: `available`;
@@ -33,12 +69,15 @@ export interface PickerRequest {
   readonly appearance: AppearanceSettings;
   readonly sources: readonly CaptureSource[];
   readonly audio: CaptureAudio;
+  /** The quality chosen last time, which the picker starts at. */
+  readonly quality: ShareQuality;
 }
 
-/** The source the person chose in the picker, and whether to share audio with it. */
+/** The source the person chose in the picker, whether to share audio, and the quality. */
 export interface PickerChoice {
   readonly sourceId: string;
   readonly audio: boolean;
+  readonly quality: ShareQuality;
 }
 
 /**
@@ -59,7 +98,7 @@ export interface PickerApi {
 
 /** What asking to share came to: a choice, with or without audio, or none. */
 export type PickResult =
-  | { readonly ok: true; readonly audio: boolean }
+  | { readonly ok: true; readonly audio: boolean; readonly quality: ShareQuality }
   /** `busy`: a picker is already open; `unavailable`: there is nothing to share. */
   | { readonly ok: false; readonly reason: 'cancelled' | 'busy' | 'unavailable' };
 
@@ -76,7 +115,8 @@ export function isPickerChoice(value: unknown): value is PickerChoice {
     isRecord(value) &&
     typeof value.sourceId === 'string' &&
     value.sourceId.length <= 256 &&
-    typeof value.audio === 'boolean'
+    typeof value.audio === 'boolean' &&
+    isShareQuality(value.quality)
   );
 }
 

@@ -20,7 +20,7 @@ import { MediaActivityStore } from './activity';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
-import { startScreenCapture } from './capture';
+import { shareQualityIn, startScreenCapture } from './capture';
 import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
@@ -265,6 +265,7 @@ function startCapture(locale: () => Locale, settings: SettingsStore, appearance:
       const chosen = settings.get().appearance;
       return { locale: locale(), theme: appearance.theme(chosen), appearance: chosen };
     },
+    quality: shareQualityIn(settings),
   });
 }
 
