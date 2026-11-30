@@ -162,9 +162,21 @@ describe('the dock’s device menu', () => {
     expect(document.activeElement).toBe(button);
     fireEvent.click(button);
     await settle();
-    fireEvent.pointerDown(button);
+    fireEvent.mouseDown(button);
     fireEvent.click(button);
     await settle();
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('cancels opening on a second press while the devices are still listed', async () => {
+    await joinLounge();
+    const button = voiceView().getByRole('button', { name: 'Choose a microphone' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await settle();
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(button);
+    await settle();
+    expect(screen.getByRole('menu', { name: 'Choose a microphone' })).toBeTruthy();
   });
 });

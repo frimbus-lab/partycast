@@ -52,11 +52,12 @@ export function DropdownMenu({ trigger, label, entries }: DropdownMenuProps) {
 /**
  * Where the menu is open, if it is, and opening and closing it from its button. `before`,
  * if given, runs first when opening, such as listing what the menu offers; the menu opens
- * once it settles, either way.
+ * once it settles, either way, unless a second press meanwhile cancelled it.
  */
 export function useMenuOpen() {
   const [open, setOpen] = useState<{ at: MenuPlacement; opener: HTMLElement }>();
   const closedAt = useRef(Number.NEGATIVE_INFINITY);
+  const opening = useRef(false);
   const close = (restore: boolean) => {
     setOpen(undefined);
     closedAt.current = restore ? Number.NEGATIVE_INFINITY : performance.now();
@@ -65,15 +66,23 @@ export function useMenuOpen() {
     }
   };
   const toggle = (opener: HTMLElement, before?: () => Promise<void>) => {
-    if (performance.now() - closedAt.current <= REOPEN_AFTER) {
+    if (performance.now() - closedAt.current <= REOPEN_AFTER || endOpening(opening)) {
       return;
     }
     if (open || !before) {
       setOpen((was) => (was ? undefined : { at: placementBelow(opener), opener }));
       return;
     }
-    const show = () => setOpen({ at: placementBelow(opener), opener });
+    opening.current = true;
+    const show = () => endOpening(opening) && setOpen({ at: placementBelow(opener), opener });
     void before().then(show, show);
   };
   return { at: open?.at, toggle, close };
+}
+
+/** Whether an opening was under way, which this ends: a second press, or its menu shown. */
+function endOpening(opening: { current: boolean }): boolean {
+  const was = opening.current;
+  opening.current = false;
+  return was;
 }

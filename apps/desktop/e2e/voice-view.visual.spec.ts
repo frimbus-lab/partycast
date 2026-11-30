@@ -65,6 +65,9 @@ test('the layouts of streams (classic, en)', async () => {
         await showCheck(page, name);
         await shot(`voice-${name}`);
       }
+      await deviceMenu(page);
+      await shot('voice-device-menu');
+      await closeMenu(page);
       await resize(app, { width: 900, height: 1000 });
       await shot('voice-focus-second-narrow');
       await showCheck(page, 'grid-3');
@@ -78,6 +81,19 @@ test('the layouts of streams (classic, en)', async () => {
     RENDERING,
   );
 });
+
+/** The dock's microphone menu, open. */
+async function deviceMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Choose a microphone' }).click();
+  await expect(page.getByRole('menu', { name: 'Choose a microphone' })).toBeVisible();
+}
+
+/** Closes a menu, and takes focus off the button it returns to, and so its tooltip. */
+async function closeMenu(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
 
 /** Sizes the app's window, and waits for the page to take it. */
 async function resize(app: ElectronApplication, size: { width: number; height: number }) {

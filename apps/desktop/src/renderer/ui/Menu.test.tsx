@@ -31,7 +31,19 @@ describe('the menu', () => {
 
   it('opens below an element', () => {
     const element = document.createElement('div');
-    element.getBoundingClientRect = () => ({ left: 10, bottom: 30 }) as DOMRect;
-    expect(placementBelow(element)).toEqual({ x: 10, y: 30 });
+    element.getBoundingClientRect = () => ({ left: 10, top: 20, bottom: 30 }) as DOMRect;
+    expect(placementBelow(element)).toEqual({ x: 10, y: 30, above: 20 });
+  });
+
+  it('opens above its opener when there is no room below', () => {
+    const entries: MenuEntry[] = [{ kind: 'item', key: 'a', label: 'A', select: vi.fn() }];
+    const at = { x: 10, y: window.innerHeight - 10, above: window.innerHeight - 50 };
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 100, height: 120 } as DOMRect);
+    render(<Menu options={{ label: 'Options', entries, at, close: vi.fn() }} />);
+    const menu = screen.getByRole('menu');
+    expect(menu.style.top).toBe(`${window.innerHeight - 170}px`);
+    box.mockRestore();
   });
 });
