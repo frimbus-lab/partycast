@@ -29,19 +29,7 @@ export function WelcomeChannelField({ server }: TabProps) {
         {t('admin.settings.welcome')}
       </label>
       <div className="welcome-field__row">
-        <Select
-          id={id}
-          value={choice.shown}
-          aria-describedby={`${id}-hint`}
-          onChange={({ target }: ChangeEvent<HTMLSelectElement>) => choice.choose(target.value)}
-        >
-          <option value={NONE}>{t('admin.settings.welcomeNone')}</option>
-          {server.state.channels.map((channel) => (
-            <option key={channel.id} value={String(channel.id)}>
-              #{channel.name}
-            </option>
-          ))}
-        </Select>
+        <WelcomeSelect id={id} server={server} choice={choice} />
         <ApplyWelcome server={server} choice={choice} />
       </div>
       <p id={`${id}-hint`} className="field-hint">
@@ -49,6 +37,32 @@ export function WelcomeChannelField({ server }: TabProps) {
       </p>
       <FailureNote text={refused} />
     </div>
+  );
+}
+
+interface WelcomeSelectProps extends TabProps {
+  readonly id: string;
+  readonly choice: WelcomeChoice;
+}
+
+/** None, or one of the text channels: the server refuses a voice channel. */
+function WelcomeSelect({ id, server, choice }: WelcomeSelectProps) {
+  const { t } = useI18n();
+  const texts = server.state.channels.filter((channel) => channel.kind === 'text');
+  return (
+    <Select
+      id={id}
+      value={choice.shown}
+      aria-describedby={`${id}-hint`}
+      onChange={({ target }: ChangeEvent<HTMLSelectElement>) => choice.choose(target.value)}
+    >
+      <option value={NONE}>{t('admin.settings.welcomeNone')}</option>
+      {texts.map((channel) => (
+        <option key={channel.id} value={String(channel.id)}>
+          #{channel.name}
+        </option>
+      ))}
+    </Select>
   );
 }
 
@@ -65,7 +79,8 @@ function useWelcomeChoice({ state, connection }: AdminServer) {
     const channel = value === NONE ? null : Number(value);
     request.run(
       () => setWelcomeChannel(connection.rest, channel),
-      () => setChosen(undefined),
+      // A choice made while this one was sent stays, to be applied in turn.
+      () => setChosen((latest) => (latest === value ? undefined : latest)),
     );
   };
   return {

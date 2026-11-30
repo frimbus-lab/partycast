@@ -27,17 +27,10 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
     return null;
   }
   const name = member.nickname;
-  const label = t('shell.memberOptions', { name });
   const entries = () => [...approve.entries(t), ...removalEntries(t, name, setAsking)];
   return (
     <>
-      <span className="member__menu">
-        <DropdownMenu
-          trigger={{ label, content: <Icon icon={Ellipsis} size="sm" /> }}
-          label={label}
-          entries={entries}
-        />
-      </span>
+      <MemberMenu label={t('shell.memberOptions', { name })} entries={entries} />
       <FailureNote text={approve.refused} />
       {asking ? (
         <RemoveDialog
@@ -48,6 +41,19 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
         />
       ) : null}
     </>
+  );
+}
+
+/** The ⋯ button on a member's row, opening their menu. */
+function MemberMenu({ label, entries }: { label: string; entries: () => MenuEntry[] }) {
+  return (
+    <span className="member__menu">
+      <DropdownMenu
+        trigger={{ label, content: <Icon icon={Ellipsis} size="sm" /> }}
+        label={label}
+        entries={entries}
+      />
+    </span>
   );
 }
 

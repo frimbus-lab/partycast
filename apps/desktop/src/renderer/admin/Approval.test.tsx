@@ -171,6 +171,43 @@ describe('the welcome channel setting', () => {
     expect(posted(api.requests)).toEqual([['PATCH', '/server', { welcomeChannelId: null }]]);
   });
 
+  it('offers text channels only, which the server accepts', async () => {
+    const channels = [
+      build('Channel', { id: 1, name: 'general', kind: 'text', position: 0 }),
+      build('Channel', { id: 2, name: 'lounge', kind: 'voice', position: 1 }),
+    ];
+    await connectChat({ me: ME, members: MEMBERS, channels, answer: approvalApi() });
+    const dialog = openSettings();
+    const select = within(dialog).getByRole('combobox', { name: 'Welcome channel' });
+    const options = within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(['None', '#general']);
+  });
+
+  it('keeps a newer choice when an earlier one is applied', async () => {
+    const channels = [
+      build('Channel', { id: 1, name: 'general', kind: 'text', position: 0 }),
+      build('Channel', { id: 2, name: 'random', kind: 'text', position: 1 }),
+    ];
+    const { api } = await connectChat({
+      me: ME,
+      members: MEMBERS,
+      channels,
+      answer: approvalApi(),
+    });
+    const dialog = openSettings();
+    const select = within(dialog).getByRole('combobox', { name: 'Welcome channel' });
+    fireEvent.change(select, { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Have no welcome channel' }));
+    fireEvent.change(select, { target: { value: '2' } });
+    await settle();
+    expect(posted(api.requests)).toHaveLength(1);
+    expect((select as HTMLSelectElement).value).toBe('2');
+    const apply = 'Make #random the welcome channel';
+    expect(within(dialog).getByRole('button', { name: apply })).toBeDefined();
+  });
+
   it('drops the Apply button when the current channel is chosen again', async () => {
     await as(ME, MEMBERS);
     const dialog = openSettings();
