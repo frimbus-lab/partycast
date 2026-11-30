@@ -136,8 +136,9 @@ impl Voice {
 }
 
 /// The member's role if `member_id` may be in `channel_id`: both exist, the
-/// channel is a voice channel, and the member sees it, which a new member
-/// never does (ADR 0024).
+/// channel is a voice channel, and the member may join voice and sees the
+/// channel, neither of which a new member does (ADR 0024). The webhook and
+/// the reconciliation with LiveKit admit by it.
 fn may_join(
     connection: &Connection,
     member_id: u64,
@@ -150,7 +151,10 @@ fn may_join(
     }
     let welcome = server_profile::welcome_channel(connection)?;
     let role = members::get(connection, member_id)?.map(|member| member.role);
-    Ok(role.filter(|&role| permissions::sees_channel(role, welcome, channel_id)))
+    Ok(role.filter(|&role| {
+        permissions::allows(role, Permission::JoinVoice)
+            && permissions::sees_channel(role, welcome, channel_id)
+    }))
 }
 
 /// A participant LiveKit described, in channel `channel_id`.

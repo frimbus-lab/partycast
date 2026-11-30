@@ -12,6 +12,7 @@ use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{FeatureDisabled, NotFound, RateLimited};
+use crate::permissions::{self, Permission};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(voice_token))
@@ -41,6 +42,10 @@ async fn voice_token(
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let voice = (state.voice.clone()).ok_or_else(|| ApiError::feature_disabled("voice"))?;
     let member_id = session.member.id;
+    // Someone who may not join voice, a new member, sees no voice channel.
+    if !permissions::allows(session.member.role, Permission::JoinVoice) {
+        return Err(ApiError::missing("channel"));
+    }
     let channel = state
         .db
         .call(move |connection| visible_channel(connection, member_id, id))

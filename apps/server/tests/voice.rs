@@ -216,6 +216,8 @@ async fn a_member_made_a_new_member_cannot_rejoin_voice() {
     let path = format!("/members/{}", member.id);
     let (status, _) = server.act(&admin, Method::PATCH, &path, demote).await;
     assert_eq!(status, StatusCode::OK);
+    let refused = server.voice_token(&member, channel.id).await;
+    assert_eq!(error(refused), expected(StatusCode::NOT_FOUND, "not_found"));
     let (mut watcher, _) = connect(address, &admin, Value::Null).await;
     let (room, who) = (server.room(channel.id), member.id.to_string());
     let joined = event("EV_1", "participant_joined", &room, &who, "PA_1");

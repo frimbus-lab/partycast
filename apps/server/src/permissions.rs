@@ -22,6 +22,9 @@ pub enum Permission {
     ViewAuditLog,
     /// See the server's version and whether a newer release exists.
     ViewUpdates,
+    /// Join voice channels: get a voice token and be admitted to the room.
+    /// New members never do (ADR 0024).
+    JoinVoice,
     /// Publish a microphone in voice channels.
     Speak,
     /// Publish a camera in voice channels.
@@ -48,6 +51,7 @@ pub const fn rank(role: Role) -> u8 {
 pub const fn allows(role: Role, permission: Permission) -> bool {
     let needed = match permission {
         Permission::CreateInvitations
+        | Permission::JoinVoice
         | Permission::Speak
         | Permission::Video
         | Permission::ShareScreen
@@ -171,6 +175,36 @@ mod tests {
         assert!(!allows(Role::NewMember, Permission::CreateInvitations));
         assert!(!allows(Role::NewMember, Permission::Speak));
         assert!(can_remove(Role::Moderator, Role::NewMember));
+    }
+
+    /// Every permission, so the matrix below cannot miss one.
+    const ALL: [Permission; 13] = [
+        Permission::CreateInvitations,
+        Permission::ManageMessages,
+        Permission::ManageChannels,
+        Permission::ManageInvitations,
+        Permission::ManageMembers,
+        Permission::RemoveMembers,
+        Permission::ManageServer,
+        Permission::ViewAuditLog,
+        Permission::ViewUpdates,
+        Permission::JoinVoice,
+        Permission::Speak,
+        Permission::Video,
+        Permission::ShareScreen,
+    ];
+
+    /// A new member may do nothing a permission guards: no voice at all, no
+    /// media, no invitations, no administration.
+    #[test]
+    fn a_new_member_has_no_permission() {
+        for permission in ALL {
+            assert!(!allows(Role::NewMember, permission), "{permission:?}");
+            assert!(!allows(Role::Unknown, permission), "{permission:?}");
+        }
+        for permission in [Permission::JoinVoice, Permission::Speak, Permission::Video] {
+            assert!(allows(Role::Member, permission), "{permission:?}");
+        }
     }
 
     #[test]
