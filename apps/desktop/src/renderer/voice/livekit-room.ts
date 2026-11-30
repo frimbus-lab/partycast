@@ -1,7 +1,8 @@
 // The voice room over livekit-client (docs/architecture.md, media policy): Opus with DTX,
 // noise suppression and echo cancellation; `autoSubscribe` off, so only microphones are
 // subscribed here and screen shares stay the viewer's to choose; audio mixed through Web
-// Audio, so volumes can go above 100%, and each screen share's sound has its own. The microphone track stops whenever the member is
+// Audio, so volumes can go above 100%, and each screen share's sound has its own; and who
+// speaks, from LiveKit and from the levels heard here. The microphone track stops whenever the member is
 // muted, deafened or not holding push-to-talk (ADR 0008). Covered by the voice end-to-end
 // tests.
 
@@ -19,12 +20,15 @@ import {
   Track,
 } from 'livekit-client';
 
+import { AUDIENCE_TOPIC } from './audience';
 import { onlyChanges } from './identities';
+import { LiveKitActivity } from './livekit-activity';
 import { LiveKitCamera } from './livekit-camera';
 import { LiveKitShares } from './livekit-shares';
 import { LiveKitVideos } from './livekit-videos';
 import type { AudioDevice, Quality, RoomDevices, RoomEnd, RoomEvents, VoiceRoom } from './room';
 import { VoiceMeter } from './stats';
+import { speakersOf } from './voice-activity';
 
 const QUALITY: Readonly<Record<ConnectionQuality, Quality>> = {
   [ConnectionQuality.Excellent]: 'excellent',
@@ -75,7 +79,7 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
   const media = { ...new LiveKitShares(room, events).port(), ...videos.port(), ...camera };
   const meter = new VoiceMeter();
   let leaving = false;
-  listen(room, events, playback, () => leaving);
+  listen(room, { ...events, speakers: speakersHeard(room, events) }, playback, () => leaving);
   return {
     connect: async (url, token) => {
       await room.connect(url, token, { autoSubscribe: false });
@@ -95,7 +99,33 @@ export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom
     setStreamVolume: (identity, volume) => playback.setStreamVolume(identity, volume),
     setDeafened: (deafened) => playback.setDeafened(deafened),
     stats: () => collectStats(room, meter),
+    identity: () => room.localParticipant.identity,
+    sendData: (payload, to) =>
+      room.localParticipant.publishData(payload, {
+        reliable: true,
+        topic: AUDIENCE_TOPIC,
+        ...(to ? { destinationIdentities: [...to] } : {}),
+      }),
     ...media,
+  };
+}
+
+/**
+ * Who speaks: LiveKit's active speakers, which the server measures, with those whose
+ * microphone the member hears speaking now (voice-activity.ts), which comes sooner.
+ */
+function speakersHeard(room: Room, events: RoomEvents): RoomEvents['speakers'] {
+  let fromLiveKit: readonly string[] = [];
+  let heard: ReadonlySet<string> = new Set();
+  const speakers = onlyChanges(events.speakers);
+  const emit = () => speakers(speakersOf(fromLiveKit, heard));
+  new LiveKitActivity(room, (speaking) => {
+    heard = speaking;
+    emit();
+  });
+  return (identities) => {
+    fromLiveKit = identities;
+    emit();
   };
 }
 
@@ -218,7 +248,13 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
     .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
       playback.play(track, participant),
     )
-    .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track));
+    .on(RoomEvent.TrackUnsubscribed, (track) => playback.stop(track))
+    .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+      if (participant && topic === AUDIENCE_TOPIC) {
+        events.data(participant.identity, payload);
+      }
+    })
+    .on(RoomEvent.ParticipantDisconnected, (participant) => events.departed(participant.identity));
 }
 
 /** A resume restores the signal connection only; a reconnect starts over (room.ts). */

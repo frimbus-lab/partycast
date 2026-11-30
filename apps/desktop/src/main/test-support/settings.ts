@@ -65,6 +65,8 @@ export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
     { maxKeys: 8 },
   ),
   shareQuality: fc.constantFrom(...SHARE_QUALITIES),
+  sounds: fc.boolean(),
+  soundVolume: fc.integer({ min: 0, max: 100 }),
 });
 
 const sentProfile = fc.record(

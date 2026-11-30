@@ -1,5 +1,6 @@
 // Sharing a screen from the voice panel: the button that opens the main process's picker
-// or stops the share, and, while sharing, a note that says so with the quality and Stop.
+// or stops the share, and, while sharing, a note that says so with the quality, who
+// watches, and Stop.
 
 import { useId, useSyncExternalStore } from 'react';
 
@@ -9,6 +10,7 @@ import { inChannel } from '../store/voice-state';
 import { Select } from '../ui/controls';
 import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
+import { AudienceNote } from './AudienceNote';
 import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
 import type { VoiceView } from './voice-session';
 
@@ -66,6 +68,7 @@ export function SharingNote({ view }: { view: VoiceView }) {
           {t('voice.share.stop')}
         </button>
       </div>
+      <AudienceNote view={view} />
     </div>
   );
 }

@@ -47,7 +47,7 @@ pub struct Participant {
     pub permission: Option<Permission>,
 }
 
-/// `livekit.ParticipantPermission`, the part about publishing.
+/// `livekit.ParticipantPermission`, the part about publishing media and data.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Permission {
     #[serde(default, alias = "canPublish")]
@@ -55,6 +55,9 @@ pub struct Permission {
     /// Source names such as `SCREEN_SHARE`. Empty means every source.
     #[serde(default, alias = "canPublishSources")]
     pub can_publish_sources: Vec<String>,
+    /// Left out when false.
+    #[serde(default, alias = "canPublishData")]
+    pub can_publish_data: bool,
 }
 
 impl Participant {

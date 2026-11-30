@@ -1,11 +1,12 @@
-// React access to the voice session, push-to-talk, and leaving voice on a server the
-// person forgot or that stopped offering voice.
+// React access to the voice session, push-to-talk, sound cues, and leaving voice on a
+// server the person forgot or that stopped offering voice.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { VoiceSettings } from '../../shared/settings';
 import { type Services, useServices } from '../app/services';
 import { offersVoice } from '../store/server-state';
+import { VoiceCues } from './voice-cues';
 import type { VoiceView } from './voice-session';
 
 export function useVoiceView(): VoiceView {
@@ -54,6 +55,11 @@ export function usePushToTalk(services: Services, voice: VoiceSettings): void {
       release();
     };
   }, [services, inputMode, pushToTalkKey]);
+}
+
+/** Plays voice's sound cues while the app runs. */
+export function useVoiceCues(services: Services): void {
+  useEffect(() => new VoiceCues(services).start(), [services]);
 }
 
 /** Leaves voice when its server is no longer joined, or no longer offers voice. */

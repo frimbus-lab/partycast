@@ -2,15 +2,15 @@
 //! start-up and periodically, so missed webhooks, failed calls and server
 //! restarts heal (`docs/spec/voice.md` §4).
 
-use std::collections::HashSet;
 use std::time::Duration;
 
-use partycast_protocol::{MediaSource, Role};
+use partycast_protocol::Role;
 use rusqlite::Connection;
 use tokio::time::{Instant, MissedTickBehavior};
 
+use super::grants::{Granted, granted, wanted};
 use super::state::{Action, Session};
-use super::{Voice, decimal_id, granted_sources, may_join, session, wanted_sources};
+use super::{Voice, decimal_id, may_join, session};
 use crate::api::ApiError;
 use crate::http::AppState;
 use crate::livekit::models::Participant;
@@ -39,7 +39,7 @@ struct Listed {
     member_id: u64,
     session: Session,
     /// What LiveKit lets it publish, if it said.
-    granted: Option<HashSet<MediaSource>>,
+    granted: Option<Granted>,
 }
 
 /// Lists this server's rooms and their participants, and corrects voice
@@ -120,7 +120,7 @@ struct Grant {
     member_id: u64,
     channel_id: u64,
     role: Role,
-    granted: Option<HashSet<MediaSource>>,
+    granted: Option<Granted>,
 }
 
 impl Grant {
@@ -130,10 +130,7 @@ impl Grant {
         let (channel_id, screen) = hub
             .with_voice(|voice| voice.screen_allowed(self.member_id))
             .filter(|(channel_id, _)| *channel_id == self.channel_id)?;
-        let wanted: HashSet<_> = wanted_sources(self.role, features, screen)
-            .into_iter()
-            .collect();
-        (self.granted? != wanted).then_some(Action::AllowScreen {
+        (self.granted? != wanted(self.role, features, screen)).then_some(Action::AllowScreen {
             channel_id,
             member_id: self.member_id,
             allowed: screen,
@@ -166,6 +163,6 @@ fn listing(voice: &Voice, channel_id: u64, participant: &Participant) -> Option<
     participant.is_active().then(|| Listed {
         member_id,
         session: session(channel_id, participant),
-        granted: granted_sources(participant.permission.as_ref()),
+        granted: granted(participant.permission.as_ref()),
     })
 }

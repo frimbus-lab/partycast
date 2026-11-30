@@ -75,7 +75,8 @@ one with:
 - `video`: `room` (the room of §4), `roomJoin: true`,
   `canSubscribe: true`, `canPublish` (whether `sources` is non-empty),
   `canPublishSources` (LiveKit's names for `sources`: `microphone`,
-  `camera`, `screen_share`, `screen_share_audio`), `canPublishData: false`
+  `camera`, `screen_share`, `screen_share_audio`), `canPublishData` (whether
+  the role may watch, which every role may: for the audience messages of §7)
   and `canUpdateOwnMetadata: false`.
 
 ## 3. Voice state
@@ -226,3 +227,32 @@ A host turns media features on in the server's configuration, under
 `media.features` is new within v1. Clients treat a missing `media`, or a
 `media` without `features`, as chat only: servers that predate it offer no
 voice.
+
+## 7. Audience
+
+A member sharing a screen sees who watches it. Viewers say what they watch
+with LiveKit data messages, sent reliably, on the topic
+`partycast.audience.v1`, and only to the participants concerned
+(`destinationIdentities`). Each is UTF-8 JSON:
+
+| Message                                            | Meaning                                                                                 |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `{"v": 1, "type": "watch-state", "watching": […]}` | The receiver's identity if the sender watches its screen share now; else an empty list. |
+| `{"v": 1, "type": "sync-request"}`                 | Send me your `watch-state`.                                                             |
+
+- A viewer tells a sharer whenever the answer for that sharer changes, and
+  each message is the whole answer, so a lost or late message is repaired by
+  the next. It names no other sharer: a viewer only ever tells a sharer about
+  that sharer's own share.
+- A viewer answers a `sync-request` with its `watch-state`, to the sender
+  alone, only if the sender publishes a screen share it can see, and at most
+  once a second for each sender.
+- A sharer sends a `sync-request` to everyone when its share starts and after
+  its connection to LiveKit starts over; it counts as watching it those whose
+  latest `watch-state` lists it, and forgets a participant who leaves.
+- Clients never relay another's state, and read no payload over 1 KiB.
+  Messages with another topic, version or shape are ignored. Receivers accept
+  up to four identities in `watching`, and look only for their own.
+
+It is advisory: a modified client can say what it likes about itself. Servers
+take no part; they only grant data publishing in tokens (§2).

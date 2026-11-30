@@ -74,6 +74,8 @@ pub struct Participant<'a> {
     pub name: &'a str,
     /// What the participant may publish; nothing when empty.
     pub sources: &'a [MediaSource],
+    /// Whether it may send data messages: telling sharers it watches them.
+    pub data: bool,
 }
 
 /// An access token that joins `participant` to its room until `expires_at`.
@@ -89,7 +91,8 @@ pub fn access_token(api: &Credentials, participant: Participant<'_>, expires_at:
             can_subscribe: Some(true),
             // LiveKit reads an empty source list as "any source".
             can_publish: Some(!participant.sources.is_empty()),
-            can_publish_data: Some(false),
+            // Viewers tell a sharer they watch through data messages (ADR 0020).
+            can_publish_data: Some(participant.data),
             can_update_own_metadata: Some(false),
             can_publish_sources: token_sources(participant.sources),
             ..Grant::default()

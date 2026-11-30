@@ -41,6 +41,7 @@ import { ServerConnections } from './store/server-connections';
 import { UpdatesClient } from './updates/updates-client';
 import { livekitRoom } from './voice/livekit-room';
 import { VoiceSession } from './voice/voice-session';
+import { webAudioCues } from './voice/web-audio-cues';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -73,6 +74,7 @@ const services: Services = {
     settings,
     capture: window.partycast.capture,
   }),
+  cues: webAudioCues(),
   overlays: new Overlays(),
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),

@@ -41,6 +41,10 @@ export interface RoomEvents {
   shares(identities: readonly string[]): void;
   /** Of those sharing a screen, the identities whose share carries its sound. */
   audible(identities: readonly string[]): void;
+  /** Another participant sent an audience message (voice.md §7). */
+  data(from: string, payload: Uint8Array): void;
+  /** Another participant left the room. */
+  departed(identity: string): void;
   /** The member's own camera stopped by itself: unplugged, or taken by the system. */
   cameraLost(): void;
   /** Identities of the other participants with their camera on. */
@@ -114,6 +118,13 @@ export interface VoiceRoom {
    * identity, for the stream statistics and the downlink warning (stream-stats.ts).
    */
   videoStats(): Promise<ReadonlyMap<string, Iterable<unknown>>>;
+  /** The member's identity in the room, once connected. */
+  identity(): string;
+  /**
+   * Sends an audience message reliably to the participants `to` names, or to everyone;
+   * rejects when it cannot be sent.
+   */
+  sendData(payload: Uint8Array<ArrayBuffer>, to: readonly string[] | undefined): Promise<void>;
 }
 
 /** The devices a room starts with: device ids, `default` for the system's. */

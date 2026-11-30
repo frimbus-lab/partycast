@@ -75,8 +75,9 @@ viewer its full bitrate: four at 20 Mbps is 80 Mbps down.
 ## Consequences
 
 - The viewer's bandwidth is theirs to spend, and the cap bounds it.
-- "Who is watching" needs something the server does not relay yet (tokens
-  grant `canPublishData: false`); it is issue #15.
+- "Who is watching" needed something the server did not relay (tokens
+  granted `canPublishData: false`); [ADR 0020](0020-who-is-watching-over-livekit-data-messages.md)
+  adds it.
 - The voice view's visual baselines come from a developer-only route
   (`#/dev/voice-view/…`) that renders the real view over a demo room of
   stills, since a real LiveKit session is not deterministic enough for

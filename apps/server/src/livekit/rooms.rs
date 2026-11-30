@@ -66,8 +66,8 @@ impl RoomService {
         self.call_absent_ok("RemoveParticipant", room, body).await
     }
 
-    /// Replaces what a participant may publish; LiveKit unpublishes tracks
-    /// of sources no longer allowed.
+    /// Replaces what a participant may publish, media `sources` and data
+    /// when `data`; LiveKit unpublishes tracks of sources no longer allowed.
     ///
     /// # Errors
     /// Fails when LiveKit is unreachable or refuses the call.
@@ -76,6 +76,7 @@ impl RoomService {
         room: &str,
         identity: &str,
         sources: &[MediaSource],
+        data: bool,
     ) -> anyhow::Result<()> {
         let names: Vec<String> = (sources.iter())
             .filter_map(|&source| auth::source_name(source))
@@ -84,7 +85,7 @@ impl RoomService {
         let permission = json!({
             "canSubscribe": true,
             "canPublish": !names.is_empty(),
-            "canPublishData": false,
+            "canPublishData": data,
             "canUpdateMetadata": false,
             "canPublishSources": names,
         });

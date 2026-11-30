@@ -190,6 +190,17 @@ export const voiceEn = {
       unknown: 'Measuring…',
     },
   },
+  audience: {
+    count: { one: '{count} watching', other: '{count} watching' },
+    nobody: 'Nobody is watching yet',
+  },
+  sounds: {
+    title: 'Sounds',
+    on: 'Play sounds in voice',
+    hint: 'A short chime when you join or leave, when others join or leave your channel, and when you mute. While you are deafened, only leaving chimes.',
+    volume: 'Sound volume',
+    failed: 'The sound setting was not changed. Try again.',
+  },
   input: {
     mode: 'Input mode',
     voiceActivity: 'Voice activity',

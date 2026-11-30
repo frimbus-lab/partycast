@@ -28,6 +28,9 @@ pub enum Permission {
     Video,
     /// Share a screen, with its audio, in voice channels.
     ShareScreen,
+    /// Watch screen shares and cameras in voice channels, telling the sharers
+    /// watched through LiveKit data messages (ADR 0020).
+    Watch,
 }
 
 /// Owner 3, admin 2, moderator 1, member 0. Unknown roles rank as members.
@@ -45,7 +48,8 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
         Permission::CreateInvitations
         | Permission::Speak
         | Permission::Video
-        | Permission::ShareScreen => Role::Member,
+        | Permission::ShareScreen
+        | Permission::Watch => Role::Member,
         Permission::ManageMessages | Permission::RemoveMembers => Role::Moderator,
         Permission::ManageChannels
         | Permission::ManageInvitations
@@ -92,6 +96,7 @@ mod tests {
         assert!(allows(Role::Moderator, Permission::ManageMessages));
         assert!(!allows(Role::Moderator, Permission::ManageChannels));
         assert!(allows(Role::Admin, Permission::ManageMembers));
+        assert!(allows(Role::Unknown, Permission::Watch));
         assert!(!allows(Role::Unknown, Permission::ManageMessages));
         assert!(allows(Role::Admin, Permission::ViewUpdates));
         assert!(!allows(Role::Moderator, Permission::ViewUpdates));

@@ -194,6 +194,17 @@ export const voicePtBR: Dictionary['voice'] = {
       unknown: 'Medindo…',
     },
   },
+  audience: {
+    count: { one: '{count} assistindo', other: '{count} assistindo' },
+    nobody: 'Ninguém está assistindo ainda',
+  },
+  sounds: {
+    title: 'Sons',
+    on: 'Tocar sons na voz',
+    hint: 'Um toque curto quando você entra ou sai, quando outros entram ou saem do seu canal e quando você silencia o microfone. Com o áudio desligado, só a saída toca.',
+    volume: 'Volume dos sons',
+    failed: 'A configuração de sons não foi alterada. Tente de novo.',
+  },
   input: {
     mode: 'Modo de entrada',
     voiceActivity: 'Detecção de voz',

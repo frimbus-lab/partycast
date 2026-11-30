@@ -1,7 +1,8 @@
 // The voice view against a real partycast-server and a real LiveKit, with three apps:
 // Nina and Otto share the virtual display; Rita sees everyone as cards, watches both
 // shares side by side, focuses one over the other, takes Otto's full screen and back,
-// removes one, which unsubscribes it, and is back at the people when the other ends.
+// removes one, which unsubscribes it, and is back at the people when the other ends;
+// Nina sees Rita among those watching her share while she does.
 // On Linux a share has no sound (Electron captures system audio on Windows only), so the
 // per-stream mute shows as "no sound" here; unit tests cover muting.
 // `mise run test:desktop-voice` starts LiveKit and the server.
@@ -108,12 +109,16 @@ test('watches two shares, focuses, goes full screen, and removes one', async () 
     await share(nina, ninaApp);
     await inArcade(1, 'Otto', async (otto, ottoApp) => {
       await share(otto, ottoApp);
-      await inArcade(2, 'Rita', (rita) => watch(rita, otto), recordConnections);
+      await inArcade(2, 'Rita', (rita) => watch(rita, { nina, otto }), recordConnections);
     });
   });
 });
 
-async function watch(rita: Page, otto: Page): Promise<void> {
+async function watch(rita: Page, sharers: { nina: Page; otto: Page }): Promise<void> {
+  const { nina, otto } = sharers;
+  await test.step('Nina sees nobody watching her share yet', async () => {
+    await expect(voicePanel(nina)).toContainText('Nobody is watching yet');
+  });
   await test.step('Rita sees everyone as cards, and nothing is watched by itself', async () => {
     const people = stage(rita).getByRole('list', { name: 'People in Arcade' });
     await expect(people.getByRole('listitem')).toHaveCount(3, { timeout: MEDIA_TIMEOUT });
@@ -133,9 +138,17 @@ async function watch(rita: Page, otto: Page): Promise<void> {
     await expect(streams(rita).getByText('Nina’s screen has no sound')).toBeVisible();
   });
   await focusAndFullscreen(rita);
+  await test.step('Nina sees Rita watching her share', async () => {
+    const audience = voicePanel(nina).locator('.audience');
+    await expect(audience).toContainText('1 watching', { timeout: MEDIA_TIMEOUT });
+    await expect(audience).toContainText('Rita');
+  });
   await test.step('removing one unsubscribes it; when the other ends, the people return', async () => {
     await streams(rita).getByRole('button', { name: 'Stop watching Nina’s screen' }).click();
     await expect(streams(rita)).toHaveAttribute('data-count', '1');
+    await expect(voicePanel(nina)).toContainText('Nobody is watching yet', {
+      timeout: MEDIA_TIMEOUT,
+    });
     await expect.poll(() => videosReceived(rita), { timeout: MEDIA_TIMEOUT }).toBe(1);
     const titleBar = otto.getByRole('banner').filter({ hasText: 'Sharing your screen' });
     await titleBar.getByRole('button', { name: 'Stop sharing' }).click();

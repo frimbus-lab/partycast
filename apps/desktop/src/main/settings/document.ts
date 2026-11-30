@@ -50,7 +50,9 @@ export const MIGRATIONS: readonly Migration[] = [
   // each default field lost waits to be confirmed on its own (ADR 0016).
   ({ profile, ...rest }) => ({ ...rest, profile: profileByField(profile) }),
   // Version 7: the share picker's stream quality, Balanced (8 Mbps) until one is chosen.
-  ({ voice, ...rest }) => ({ ...rest, voice: withShareQuality(voice) }),
+  ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['shareQuality']) }),
+  // Version 8: sounds for voice, on at half volume.
+  ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['sounds', 'soundVolume']) }),
 ];
 
 /** The theme of version 1's dark or light setting, from version 2 on. */
@@ -59,11 +61,12 @@ const VERSION_1_THEMES = new Map<unknown, { theme: string }>([
   ['light', { theme: 'partycast-light' }],
 ]);
 
-/** Voice settings with the default share quality; ones that are not an object stay. */
-function withShareQuality(voice: unknown): unknown {
-  return typeof voice === 'object' && voice !== null && !Array.isArray(voice)
-    ? { ...voice, shareQuality: DEFAULT_VOICE.shareQuality }
-    : voice;
+/** Voice settings with the defaults of `fields`; ones that are not an object stay. */
+function withVoice(voice: unknown, fields: readonly (keyof typeof DEFAULT_VOICE)[]): unknown {
+  if (typeof voice !== 'object' || voice === null || Array.isArray(voice)) {
+    return voice;
+  }
+  return { ...voice, ...Object.fromEntries(fields.map((field) => [field, DEFAULT_VOICE[field]])) };
 }
 
 /**

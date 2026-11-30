@@ -228,3 +228,27 @@ button.voice-member__row:hover {
   font-family: var(--font-mono);
   text-align: center;
 }
+
+/* Who watches the member's share: a count badge, then their names. */
+.audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 400;
+}
+
+.audience--nobody {
+  color: var(--color-ink-muted);
+}
+
+.audience__count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-indicator);
+  color: var(--color-on-indicator);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}

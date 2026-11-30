@@ -1,7 +1,9 @@
 // Watching others' videos in a voice session, screen shares and cameras alike: which are
 // published, which the member watches (at most four), the one focused, the one in full
-// screen, each share's sound, and showing each in an element (ADR 0018).
+// screen, each share's sound, and showing each in an element (ADR 0018); and, through
+// the audience control, who watches the member's own share (ADR 0020).
 
+import { AudienceControl } from './audience-control';
 import { memberIds } from './identities';
 import type { RoomEvents, VoiceRoom } from './room';
 import { StreamMeter, type StreamStats } from './stream-stats';
@@ -28,6 +30,8 @@ export interface WatchHost {
   setWatch(watch: WatchView): void;
   /** Voice is reconnecting, so LiveKit's reports of who publishes are passing. */
   reconnecting(): boolean;
+  /** The member's own screen share is live. */
+  sharing(): boolean;
 }
 
 export class WatchControl {
@@ -35,7 +39,17 @@ export class WatchControl {
   /** The room `meter` measures; another room starts it afresh. */
   private measured: VoiceRoom | undefined;
 
-  constructor(private readonly host: WatchHost) {}
+  /** Who watches the member's share, and telling sharers what the member watches. */
+  readonly audience: AudienceControl;
+
+  constructor(private readonly host: WatchHost) {
+    this.audience = new AudienceControl({
+      room: () => host.room(),
+      watch: () => host.watch(),
+      sharing: () => host.sharing(),
+      setAudience: (audience) => host.setWatch({ ...host.watch(), audience }),
+    });
+  }
 
   /** Watches a video or stops; returns whether it is watched now (a fifth is refused). */
   watch(key: string, on: boolean): boolean {
@@ -84,18 +98,24 @@ export class WatchControl {
   }
 
   /** What LiveKit reports of others' videos, for the room's events. */
-  readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'audible'> = {
+  readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'audible' | 'data' | 'departed'> = {
     shares: (identities) => this.available('screen', identities),
     cameras: (identities) => this.available('camera', identities),
     audible: (identities) => this.change(withAudible(this.host.watch(), memberIds(identities))),
+    data: (from, payload) => this.audience.events.data(from, payload),
+    departed: (identity) => this.audience.events.departed(identity),
   };
 
   /**
-   * Voice connected again: stops watching what is no longer published, a microtask later.
-   * LiveKit says it is connected before it sends the publications it held back meanwhile.
+   * Voice connected again, a microtask later, since LiveKit says so before it sends the
+   * publications it held back meanwhile: stops watching what is no longer published, and
+   * tells the audience again (voice.md §7).
    */
   settled(): void {
-    queueMicrotask(() => this.change(withPublished(this.host.watch())));
+    queueMicrotask(() => {
+      this.change(withPublished(this.host.watch()));
+      this.audience.resync();
+    });
   }
 
   private available(kind: VideoKind, identities: readonly string[]): void {
@@ -107,6 +127,7 @@ export class WatchControl {
   private change(next: WatchView): void {
     const before = this.host.watch();
     this.host.setWatch(next);
+    this.audience.watched();
     const room = this.host.room();
     const keys = new Set([...before.audio.keys(), ...next.audio.keys()]);
     for (const key of keys) {

@@ -107,4 +107,6 @@ export class DemoRoom implements VoiceRoom {
   };
 
   videoStats = () => Promise.resolve(this.steady.report([...this.shown]));
+  identity = () => '1';
+  sendData = () => Promise.resolve();
 }

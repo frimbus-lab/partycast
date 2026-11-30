@@ -8,6 +8,7 @@ import { Listeners } from '../app/listeners';
 import type { VoiceSwitches } from '../connection/standing';
 import { CameraControl, cameraAllowed, NO_CAMERA } from './camera-control';
 import { cameraDevice, roomDevices } from './devices';
+import { gated } from './gated';
 import { memberIds } from './identities';
 import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats } from './room';
 import { ShareControl } from './share-control';
@@ -73,6 +74,7 @@ export class VoiceSession {
       watch: () => this.view.watch,
       setWatch: (watch) => this.set({ watch }),
       reconnecting: () => this.view.phase === 'reconnecting',
+      sharing: () => this.view.share.state === 'on',
     });
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
@@ -252,29 +254,27 @@ export class VoiceSession {
   }
 
   private roomEvents(generation: number): RoomEvents {
-    const current = () => generation === this.generation;
-    return {
-      state: (state, end) => current() && this.stateChanged(state, end),
-      speakers: (identities) => current() && this.set({ speaking: memberIds(identities) }),
-      quality: (quality) => current() && this.set({ quality }),
-      sharing: (sharing) => current() && this.shares.events.sharing(sharing),
-      shares: (identities) => current() && this.videos.events.shares(identities),
-      audible: (identities) => current() && this.videos.events.audible(identities),
-      cameraLost: () => current() && this.camera.events.cameraLost(),
-      cameras: (identities) => current() && this.videos.events.cameras(identities),
-      sources: (sources) => {
-        if (current()) {
-          this.shares.events.sources(sources);
-          this.camera.events.sources(sources);
-        }
+    return gated(() => generation === this.generation, {
+      state: (state, end) => this.stateChanged(state, end),
+      speakers: (identities) => this.set({ speaking: memberIds(identities) }),
+      quality: (quality) => this.set({ quality }),
+      sharing: (sharing) => {
+        this.shares.events.sharing(sharing);
+        this.videos.audience.sharing(sharing);
       },
-    };
+      cameraLost: () => this.camera.events.cameraLost(),
+      sources: (sources) => {
+        this.shares.events.sources(sources);
+        this.camera.events.sources(sources);
+      },
+      ...this.videos.events,
+    });
   }
 
   /**
    * Follows the room: a resume or reconnect shows as reconnecting; a reconnect, which
    * starts over, also turns the camera off until the member turns it on again. Videos
-   * watched are kept through it, and settled once connected again.
+   * watched are kept through it, then settled, and the audience told again (voice.md §7).
    */
   private stateChanged(state: RoomState, end: RoomEnd | undefined): void {
     if (state === 'disconnected') {
