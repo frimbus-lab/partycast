@@ -1,6 +1,6 @@
 // The voice view against a real partycast-server and a real LiveKit, with three apps:
-// Ana and Bruno share the virtual display; Carla sees everyone as cards, watches both
-// shares side by side, focuses one over the other, takes Bruno's full screen and back,
+// Nina and Otto share the virtual display; Rita sees everyone as cards, watches both
+// shares side by side, focuses one over the other, takes Otto's full screen and back,
 // removes one, which unsubscribes it, and is back at the people when the other ends.
 // On Linux a share has no sound (Electron captures system audio on Windows only), so the
 // per-stream mute shows as "no sound" here; unit tests cover muting.
@@ -20,7 +20,7 @@ let profiles: string[];
 test.beforeAll(async () => {
   expect(invitation, 'run `mise run test:desktop-voice`').not.toBe('');
   profiles = await Promise.all([temporaryProfile(), temporaryProfile(), temporaryProfile()]);
-  const host = await joinAsMember(invitation, 'Host');
+  const host = await joinAsMember(invitation, 'Arcade host');
   await host.createChannel('Arcade', 'voice');
 });
 
@@ -104,63 +104,63 @@ async function share(page: Page, app: ElectronApplication): Promise<void> {
 }
 
 test('watches two shares, focuses, goes full screen, and removes one', async () => {
-  await inArcade(0, 'Ana', async (ana, anaApp) => {
-    await share(ana, anaApp);
-    await inArcade(1, 'Bruno', async (bruno, brunoApp) => {
-      await share(bruno, brunoApp);
-      await inArcade(2, 'Carla', (carla) => watch(carla, bruno), recordConnections);
+  await inArcade(0, 'Nina', async (nina, ninaApp) => {
+    await share(nina, ninaApp);
+    await inArcade(1, 'Otto', async (otto, ottoApp) => {
+      await share(otto, ottoApp);
+      await inArcade(2, 'Rita', (rita) => watch(rita, otto), recordConnections);
     });
   });
 });
 
-async function watch(carla: Page, bruno: Page): Promise<void> {
-  await test.step('Carla sees everyone as cards, and nothing is watched by itself', async () => {
-    const people = stage(carla).getByRole('list', { name: 'People in Arcade' });
+async function watch(rita: Page, otto: Page): Promise<void> {
+  await test.step('Rita sees everyone as cards, and nothing is watched by itself', async () => {
+    const people = stage(rita).getByRole('list', { name: 'People in Arcade' });
     await expect(people.getByRole('listitem')).toHaveCount(3, { timeout: MEDIA_TIMEOUT });
-    await expect(liveMark(carla, 'Bruno', 'screen')).toBeVisible({ timeout: MEDIA_TIMEOUT });
-    expect(await videosReceived(carla)).toBe(0);
+    await expect(liveMark(rita, 'Otto', 'screen')).toBeVisible({ timeout: MEDIA_TIMEOUT });
+    expect(await videosReceived(rita)).toBe(0);
   });
   await test.step('she watches both, side by side', async () => {
-    await stage(carla).getByRole('button', { name: 'Watch Ana’s screen' }).click();
-    await stage(carla).getByRole('button', { name: 'Watch Bruno’s screen' }).click();
-    await expect(streams(carla)).toHaveAttribute('data-count', '2');
-    for (const name of ['Ana', 'Bruno']) {
+    await stage(rita).getByRole('button', { name: 'Watch Nina’s screen' }).click();
+    await stage(rita).getByRole('button', { name: 'Watch Otto’s screen' }).click();
+    await expect(streams(rita)).toHaveAttribute('data-count', '2');
+    for (const name of ['Nina', 'Otto']) {
       await expect
-        .poll(() => pictureWidth(carla, name), { timeout: MEDIA_TIMEOUT })
+        .poll(() => pictureWidth(rita, name), { timeout: MEDIA_TIMEOUT })
         .toBeGreaterThan(0);
     }
-    await expect.poll(() => videosReceived(carla), { timeout: MEDIA_TIMEOUT }).toBe(2);
-    await expect(streams(carla).getByText('Ana’s screen has no sound')).toBeVisible();
+    await expect.poll(() => videosReceived(rita), { timeout: MEDIA_TIMEOUT }).toBe(2);
+    await expect(streams(rita).getByText('Nina’s screen has no sound')).toBeVisible();
   });
-  await focusAndFullscreen(carla);
+  await focusAndFullscreen(rita);
   await test.step('removing one unsubscribes it; when the other ends, the people return', async () => {
-    await streams(carla).getByRole('button', { name: 'Stop watching Ana’s screen' }).click();
-    await expect(streams(carla)).toHaveAttribute('data-count', '1');
-    await expect.poll(() => videosReceived(carla), { timeout: MEDIA_TIMEOUT }).toBe(1);
-    const titleBar = bruno.getByRole('banner').filter({ hasText: 'Sharing your screen' });
+    await streams(rita).getByRole('button', { name: 'Stop watching Nina’s screen' }).click();
+    await expect(streams(rita)).toHaveAttribute('data-count', '1');
+    await expect.poll(() => videosReceived(rita), { timeout: MEDIA_TIMEOUT }).toBe(1);
+    const titleBar = otto.getByRole('banner').filter({ hasText: 'Sharing your screen' });
     await titleBar.getByRole('button', { name: 'Stop sharing' }).click();
-    await expect(streams(carla)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
-    await expect(stage(carla).getByRole('list', { name: 'People in Arcade' })).toBeVisible();
-    await expect.poll(() => videosReceived(carla), { timeout: MEDIA_TIMEOUT }).toBe(0);
+    await expect(streams(rita)).toHaveCount(0, { timeout: MEDIA_TIMEOUT });
+    await expect(stage(rita).getByRole('list', { name: 'People in Arcade' })).toBeVisible();
+    await expect.poll(() => videosReceived(rita), { timeout: MEDIA_TIMEOUT }).toBe(0);
   });
 }
 
-async function focusAndFullscreen(carla: Page): Promise<void> {
-  const tile = (key: string) => streams(carla).locator(`[data-video="${key}"]`);
-  const bruno = await memberKey(carla, 'Bruno');
-  await test.step('she focuses Bruno’s, with Ana’s as a thumbnail, and Escape unfocuses', async () => {
-    await streams(carla).getByRole('button', { name: 'Focus on Bruno’s screen' }).click();
-    await expect(tile(bruno)).toHaveAttribute('data-layout', 'focused');
-    await expect(streams(carla).locator('[data-layout="thumbnail"]')).toHaveCount(1);
-    await carla.keyboard.press('Escape');
-    await expect(tile(bruno)).toHaveAttribute('data-layout', 'tile');
+async function focusAndFullscreen(rita: Page): Promise<void> {
+  const tile = (key: string) => streams(rita).locator(`[data-video="${key}"]`);
+  const otto = await memberKey(rita, 'Otto');
+  await test.step('she focuses Otto’s, with Nina’s as a thumbnail, and Escape unfocuses', async () => {
+    await streams(rita).getByRole('button', { name: 'Focus on Otto’s screen' }).click();
+    await expect(tile(otto)).toHaveAttribute('data-layout', 'focused');
+    await expect(streams(rita).locator('[data-layout="thumbnail"]')).toHaveCount(1);
+    await rita.keyboard.press('Escape');
+    await expect(tile(otto)).toHaveAttribute('data-layout', 'tile');
   });
   await test.step('full screen follows the document, and leaving keeps the focus', async () => {
-    await streams(carla).getByRole('button', { name: 'Watch Bruno’s screen full screen' }).click();
-    await expect.poll(() => fullscreenVideo(carla)).toBe(bruno);
-    await streams(carla).getByRole('button', { name: 'Leave full screen' }).click();
-    await expect.poll(() => fullscreenVideo(carla)).toBe('');
-    await expect(tile(bruno)).toHaveAttribute('data-layout', 'focused');
+    await streams(rita).getByRole('button', { name: 'Watch Otto’s screen full screen' }).click();
+    await expect.poll(() => fullscreenVideo(rita)).toBe(otto);
+    await streams(rita).getByRole('button', { name: 'Leave full screen' }).click();
+    await expect.poll(() => fullscreenVideo(rita)).toBe('');
+    await expect(tile(otto)).toHaveAttribute('data-layout', 'focused');
   });
 }
 
