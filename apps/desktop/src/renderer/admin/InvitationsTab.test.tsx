@@ -47,6 +47,12 @@ describe('the invitations tab', () => {
     ]);
   });
 
+  it('names a creator who has left by the nickname the server kept', async () => {
+    const left = invitation(3, { createdBy: 30, creatorNickname: 'Gone Admin' });
+    const { dialog } = await invitationsTab({ invitations: [left], audit: [] });
+    expect(within(dialog).getByRole('listitem').textContent).toContain('Created by Gone Admin');
+  });
+
   it('asks before revoking, then focuses the next invitation', async () => {
     const two = { invitations: [invitation(2), invitation(1, { role: 'moderator' })], audit: [] };
     const { api, dialog } = await invitationsTab(two);

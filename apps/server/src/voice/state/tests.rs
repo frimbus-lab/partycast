@@ -237,3 +237,27 @@ fn a_listing_keeps_the_shown_shares_and_revokes_the_newest_extra() {
     assert_eq!(states.screen_allowed(5), Some((1, false)));
     assert_eq!(states.screen_allowed(7), None);
 }
+
+#[test]
+fn a_removed_member_leaves_voice_and_is_disconnected() {
+    let mut states = VoiceStates::default();
+    let now = Instant::now();
+    states.join(7, session(3, "PA_a", 1), now);
+    let removed = states.remove(7, now);
+    let left = Change::Left {
+        member_id: 7,
+        channel_id: 3,
+    };
+    assert_eq!(removed.changes, [left]);
+    let disconnect = Action::Remove {
+        channel_id: 3,
+        member_id: 7,
+    };
+    assert_eq!(removed.actions, [disconnect]);
+    assert_eq!(states.snapshot(), []);
+    // A listing taken before the removal cannot bring them back.
+    let listed = vec![(7, session(3, "PA_a", 1))];
+    let reconciled = states.reconcile(listed, now - Duration::from_secs(1));
+    assert!(reconciled.changes.is_empty(), "{reconciled:?}");
+    assert_eq!(states.remove(8, now), Update::default());
+}

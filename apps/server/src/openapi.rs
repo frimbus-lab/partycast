@@ -54,6 +54,7 @@ use crate::http::{self, AppState};
         InvalidImage,
         Busy,
         TooManyUploads,
+        NicknameTaken,
     )),
 )]
 struct Document;
@@ -112,6 +113,11 @@ pub struct Busy(pub ErrorBody);
 /// (`too_many_uploads`); show one before uploading more.
 #[derive(Debug, ToResponse)]
 pub struct TooManyUploads(pub ErrorBody);
+
+/// Another member's nickname matches this one, ignoring letter case,
+/// accents and compatibility forms (`nickname_taken`).
+#[derive(Debug, ToResponse)]
+pub struct NicknameTaken(pub ErrorBody);
 
 /// An image's bytes, as a request or response body.
 #[derive(Debug, utoipa::ToSchema)]

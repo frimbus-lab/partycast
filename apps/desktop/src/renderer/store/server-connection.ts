@@ -28,7 +28,7 @@ import {
   withMedia,
   withStatus,
 } from './server-state';
-import { fetchCounts, fetchSnapshot } from './snapshot';
+import { fetchCounts, fetchServerProfile, fetchSnapshot } from './snapshot';
 
 type Listener = () => void;
 
@@ -58,6 +58,8 @@ export class ServerConnection {
   /** A refetch of the counts is due once the current refetch finishes. */
   private countsStale = false;
   private typingTimer: { readonly at: number; readonly handle: TimerHandle } | undefined;
+  /** Counts `serverUpdated` events, so a profile fetched before one cannot undo it. */
+  private profiles = 0;
   /** The LiveKit URL the server gave at the last sign-in, if any. */
   private livekitUrl: string | undefined;
 
@@ -268,6 +270,7 @@ export class ServerConnection {
     const sync = ++this.syncs;
     this.pending = [];
     this.update({ ...this.state, synced: false });
+    this.loadProfile();
     const snapshot = await fetchSnapshot(this.rest);
     if (sync !== this.syncs) {
       return;
@@ -290,7 +293,24 @@ export class ServerConnection {
     }
   }
 
+  /**
+   * The server's profile (chat.md §8), beside the snapshot rather than in it: it is not
+   * needed to show anything else, and servers that predate it answer `404`.
+   */
+  private loadProfile(): void {
+    const seen = this.profiles;
+    fetchServerProfile(this.rest).then(
+      (result) => {
+        if (result.ok && seen === this.profiles) {
+          this.update({ ...this.state, server: result.value });
+        }
+      },
+      (error: unknown) => console.error('Could not load the server’s profile', error),
+    );
+  }
+
   private apply(frame: DeliveredFrame): void {
+    this.profiles += frame.type === 'serverUpdated' ? 1 : 0;
     const counts =
       frame.type === 'messageDeleted' &&
       deletionChangesCounts(this.state, frame.channelId, frame.messageId);

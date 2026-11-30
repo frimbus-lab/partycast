@@ -18,9 +18,27 @@ export function canManageChannels(me: Member | undefined): boolean {
   return me !== undefined && rank(me.role) >= ADMIN;
 }
 
-/** Open the server settings: members' roles, invitations and the audit log. */
+/** Change the server's own profile, its icon, and see invitations and the audit log. */
 export function canManageServer(me: Member | undefined): boolean {
   return canManageChannels(me);
+}
+
+const MODERATOR = rank('moderator');
+
+/** Open the server settings: moderators see members and bans, admins everything. */
+export function canOpenSettings(me: Member | undefined): boolean {
+  return me !== undefined && rank(me.role) >= MODERATOR;
+}
+
+/**
+ * Kick or ban `member`, or lift a ban on someone who had their role (chat.md §9):
+ * moderators and above, on a role below their own; owners on anyone. Never themselves.
+ */
+export function canRemove(me: Member | undefined, member: Pick<Member, 'id' | 'role'>): boolean {
+  if (me === undefined || me.id === member.id || rank(me.role) < MODERATOR) {
+    return false;
+  }
+  return me.role === 'owner' || rank(member.role) < rank(me.role);
 }
 
 /** The roles `me` may invite as: `member`, and every role below their own, highest first. */

@@ -17,6 +17,7 @@ mod discovery;
 pub mod markdown;
 mod profile;
 mod realtime;
+mod server;
 mod version;
 mod voice;
 
@@ -29,13 +30,15 @@ pub use chat::{
     SendMessage, UpdateChannel,
 };
 pub use community::{
-    AuditAction, AuditEntry, CreateInvitation, CreatedInvitation, Invitation, UpdateMember,
+    AuditAction, AuditEntry, Ban, CreateBan, CreateInvitation, CreatedInvitation, Invitation,
+    UpdateMember,
 };
 pub use discovery::{AccessMode, Discovery, MediaFeature, MediaInfo, ProtocolRange, ServerInfo};
 pub use profile::{UpdateProfile, UploadedAvatar};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
 };
+pub use server::{ServerProfile, UpdateServerProfile};
 pub use version::ServerVersion;
 pub use voice::{MediaSource, VoiceState, VoiceToken};
 

@@ -18,7 +18,7 @@ let profiles: string[];
 test.beforeAll(async () => {
   expect(invitation, 'run `mise run test:desktop-voice`').not.toBe('');
   profiles = await Promise.all([temporaryProfile(), temporaryProfile()]);
-  const host = await joinAsMember(invitation, 'Host');
+  const host = await joinAsMember(invitation, 'Stage host');
   await host.createChannel('Stage', 'voice');
 });
 

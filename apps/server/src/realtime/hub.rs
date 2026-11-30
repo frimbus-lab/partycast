@@ -26,11 +26,21 @@ pub struct Event {
     /// `None`: everyone. `Some(id)`: only that member's connections.
     pub audience: Option<u64>,
     pub frame: ServerFrame,
+    /// A member whose connections close, with this code, once they have
+    /// passed the event on.
+    pub closes: Option<(u64, u16)>,
 }
 
 impl Event {
     pub fn is_for(&self, member_id: u64) -> bool {
         self.audience.is_none_or(|id| id == member_id)
+    }
+
+    /// The close code that ends `member_id`'s connections after this event.
+    pub fn closing(&self, member_id: u64) -> Option<u16> {
+        self.closes
+            .filter(|&(closed, _)| closed == member_id)
+            .map(|(_, code)| code)
     }
 }
 
@@ -111,6 +121,14 @@ impl Hub {
         self.publish(None, true, frame);
     }
 
+    /// Tells everyone a member was removed, then closes that member's
+    /// connections with `code` (`KICKED` or `BANNED`).
+    pub fn remove_member(&self, member_id: u64, code: u16) {
+        let mut state = self.lock();
+        let frame = |seq| ServerFrame::MemberRemoved { seq, member_id };
+        self.publish_event(&mut state, (None, Some((member_id, code))), true, frame);
+    }
+
     /// Sends an event to one member's connections only.
     pub fn notify(&self, member_id: u64, frame: impl FnOnce(u64) -> ServerFrame) {
         self.publish(Some(member_id), true, frame);
@@ -140,12 +158,24 @@ impl Hub {
         replayable: bool,
         frame: impl FnOnce(u64) -> ServerFrame,
     ) {
+        self.publish_event(state, (audience, None), replayable, frame);
+    }
+
+    /// [`Hub::publish_locked`], with the member whose connections it closes.
+    fn publish_event(
+        &self,
+        state: &mut State,
+        (audience, closes): (Option<u64>, Option<(u64, u16)>),
+        replayable: bool,
+        frame: impl FnOnce(u64) -> ServerFrame,
+    ) {
         state.seq += 1;
         let seq = state.seq;
         let event = Arc::new(Event {
             seq,
             audience,
             frame: frame(seq),
+            closes,
         });
         if replayable {
             if state.recent.len() == REPLAY {

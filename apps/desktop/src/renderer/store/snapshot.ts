@@ -3,7 +3,7 @@
 // reaches the store. A list that does not match throws `MalformedResponse`: retrying
 // would get the same data, so the connection stops with `unexpected`.
 
-import type { Channel, Member, ReadState } from '@partycast/protocol';
+import type { Channel, Member, ReadState, ServerProfile } from '@partycast/protocol';
 
 import { isDigest } from '../../shared/profile';
 import type { RestClient, RestResult } from '../connection/rest';
@@ -33,6 +33,12 @@ export function cleanMember(member: Member): Member {
   }
   const { avatar: _, ...rest } = member;
   return rest;
+}
+
+/** The server's profile with only what this client shows: an icon that is a digest. */
+export function cleanServer(value: unknown): ServerProfile {
+  const icon = isRecord(value) ? value.icon : undefined;
+  return typeof icon === 'string' && isDigest(icon) ? { icon } : {};
 }
 
 export const isChannel = (value: unknown): value is Channel =>
@@ -65,6 +71,15 @@ export async function fetchSnapshot(rest: RestClient): Promise<RestResult<Snapsh
     return members;
   }
   return counts.ok ? { ok: true, value: { members: members.value, ...counts.value } } : counts;
+}
+
+/** The server's profile; a server that predates it (`404`) has none. */
+export async function fetchServerProfile(rest: RestClient): Promise<RestResult<ServerProfile>> {
+  const result = await rest.get<unknown>('/server');
+  if (result.ok) {
+    return { ok: true, value: cleanServer(result.value) };
+  }
+  return result.reason === 'not_found' ? { ok: true, value: {} } : result;
 }
 
 /** Channels and read states: what unread and mention badges are counted from. */

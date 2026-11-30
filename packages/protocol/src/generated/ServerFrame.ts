@@ -6,6 +6,7 @@ import type { MemberPresence } from "./MemberPresence";
 import type { Message } from "./Message";
 import type { PresenceStatus } from "./PresenceStatus";
 import type { ReadState } from "./ReadState";
+import type { ServerProfile } from "./ServerProfile";
 import type { VoiceState } from "./VoiceState";
 
 /**
@@ -31,7 +32,7 @@ cursor: Cursor, resumed: boolean,
  * Everyone in a voice channel. Absent from servers without media or
  * that predate voice.
  */
-voice?: Array<VoiceState>, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "presence", seq: number, memberId: number, online: boolean, 
+voice?: Array<VoiceState>, } | { "type": "messageCreated", seq: number, message: Message, } | { "type": "messageUpdated", seq: number, message: Message, } | { "type": "messageDeleted", seq: number, channelId: number, messageId: number, } | { "type": "channelCreated", seq: number, channel: Channel, } | { "type": "channelUpdated", seq: number, channel: Channel, } | { "type": "channelDeleted", seq: number, channelId: number, } | { "type": "memberJoined", seq: number, member: Member, } | { "type": "memberUpdated", seq: number, member: Member, } | { "type": "memberRemoved", seq: number, memberId: number, } | { "type": "serverUpdated", seq: number, server: ServerProfile, } | { "type": "presence", seq: number, memberId: number, online: boolean, 
 /**
  * Absent from servers that predate idle presence.
  */

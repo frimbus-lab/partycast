@@ -205,6 +205,11 @@ export interface DesktopApi {
      * an invitation with a new fingerprint can be joined. The server keeps the membership.
      */
     forget(origin: string): Promise<Result<null>>;
+    /**
+     * Leaves a joined server after the user confirms in a native dialog: the server
+     * removes the membership (chat.md §9), then this device forgets the server.
+     */
+    leave(origin: string): Promise<Result<null>>;
     /** The latest invitation link opened with the app, once; `null` when there is none. */
     takeInvitation(): Promise<string | null>;
     /** Calls `listener` with each invitation link opened while the app runs. */
@@ -276,6 +281,7 @@ export const IpcChannel = {
   serversSignIn: 'servers:sign-in',
   serversProbe: 'servers:probe',
   serversForget: 'servers:forget',
+  serversLeave: 'servers:leave',
   invitationTake: 'invitation:take',
   serversCopyInvitation: 'servers:copy-invitation',
   capturePick: 'capture:pick',

@@ -40,6 +40,23 @@ describe('describeEntry (chat.md §4)', () => {
     expect(describeEntry(t, state, changed)).toBe('Someone made former member Unknown role');
   });
 
+  it('names a removed actor by the nickname the server kept for them', () => {
+    const kick = entry({
+      action: 'memberKicked',
+      actorId: 7,
+      actorNickname: 'Former Mod',
+      detail: 'Caio',
+    });
+    expect(describeEntry(t, state, kick)).toBe('Former Mod kicked Caio');
+    const renamed = entry({
+      action: 'memberRenamed',
+      actorId: 1,
+      actorNickname: 'Old',
+      detail: 'x',
+    });
+    expect(describeEntry(t, state, renamed)).toBe('Ana changed their nickname from x');
+  });
+
   it('reads an action from a newer server as unknown, in Brazilian Portuguese too', () => {
     const newer = entry({ action: 'serverRenamed' as never });
     expect(describeEntry(t, state, newer)).toBe(

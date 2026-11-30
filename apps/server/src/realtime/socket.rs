@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::State;
-use axum::extract::ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{Message as WsMessage, WebSocket, WebSocketUpgrade};
 use axum::response::{IntoResponse, Response};
 use partycast_protocol::{
     ChannelKind, ClientFrame, ClientStatus, Cursor, Member, ServerFrame, close,
 };
-use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::broadcast;
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until, timeout};
 use utoipa_axum::router::OpenApiRouter;
@@ -17,6 +17,7 @@ use utoipa_axum::routes;
 
 use super::hub::{Event, Hub, Subscription};
 use super::presence::{StatusThrottle, Throttle};
+use super::send::{End, finish, forward, send, transmit};
 use crate::api::ClientIp;
 use crate::db::unix_time;
 use crate::http::AppState;
@@ -31,8 +32,6 @@ const HEARTBEAT: Duration = Duration::from_secs(30);
 /// A client that has sent nothing, not even a pong, for this long is gone.
 /// Checked at each heartbeat, so a dead client goes within `SILENCE + HEARTBEAT`.
 const SILENCE: Duration = Duration::from_secs(75);
-/// A client that cannot take a frame for this long has stopped reading.
-const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 /// Voice switch changes closer together than this wait.
 const SWITCH_INTERVAL: Duration = Duration::from_secs(1);
 /// Typing frames closer together than this are ignored.
@@ -41,9 +40,6 @@ const TYPING_INTERVAL: Duration = Duration::from_secs(3);
 const MAX_FRAME: usize = 16 * 1024;
 /// The standard close code for a server going down.
 const GOING_AWAY: u16 = 1001;
-
-/// Why a connection ends: the peer left, or the server closes it with a code.
-type End = Option<(u16, &'static str)>;
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(upgrade))
@@ -76,13 +72,9 @@ async fn upgrade(
 }
 
 async fn run(state: AppState, mut socket: WebSocket) {
-    let (member, token, cursor) = match hello(&state, &mut socket).await {
+    let (member, token, subscription) = match hello(&state, &mut socket).await {
         Ok(signed_in) => signed_in,
         Err(end) => return finish(socket, end).await,
-    };
-    let Some(subscription) = state.hub.connect(member.id, cursor.as_ref()) else {
-        let end = Some((close::TOO_MANY_CONNECTIONS, "too many connections"));
-        return finish(socket, end).await;
     };
     let online = Online {
         hub: Arc::clone(&state.hub),
@@ -109,11 +101,8 @@ impl Drop for Online {
     }
 }
 
-/// Waits for `hello` and checks its session token.
-async fn hello(
-    state: &AppState,
-    socket: &mut WebSocket,
-) -> Result<(Member, String, Option<Cursor>), End> {
+/// Waits for `hello`, then signs the connection in.
+async fn hello(state: &AppState, socket: &mut WebSocket) -> Result<SignedIn, End> {
     let protocol = Some((close::PROTOCOL, "expected hello"));
     let Ok(Some(Ok(WsMessage::Text(text)))) = timeout(HELLO_TIMEOUT, socket.recv()).await else {
         return Err(protocol);
@@ -121,9 +110,31 @@ async fn hello(
     let Ok(ClientFrame::Hello { token, resume }) = serde_json::from_str(&text) else {
         return Err(protocol);
     };
-    match authenticate(state, &token).await {
-        Some(member) => Ok((member, token, resume)),
-        None => Err(Some((close::UNAUTHORIZED, "invalid session"))),
+    sign_in(state, token, resume).await
+}
+
+/// The member a connection is for, its session token and its subscription.
+type SignedIn = (Member, String, Subscription);
+
+/// Checks the session token and subscribes while holding the database, as
+/// removals do when they publish. A member removed meanwhile is therefore
+/// either refused here or sent their removal on this connection.
+async fn sign_in(state: &AppState, token: String, cursor: Option<Cursor>) -> Result<SignedIn, End> {
+    let hub = Arc::clone(&state.hub);
+    let signed_in = state
+        .db
+        .call(move |connection| {
+            let member = sessions::authenticate(connection, &token, unix_time())?;
+            Ok::<_, anyhow::Error>(member.map(|member| {
+                let subscription = hub.connect(member.id, cursor.as_ref());
+                subscription.map(|subscription| (member, token, subscription))
+            }))
+        })
+        .await;
+    match signed_in {
+        Ok(Some(Some(signed_in))) => Ok(signed_in),
+        Ok(Some(None)) => Err(Some((close::TOO_MANY_CONNECTIONS, "too many connections"))),
+        Ok(None) | Err(_) => Err(Some((close::UNAUTHORIZED, "invalid session"))),
     }
 }
 
@@ -196,6 +207,7 @@ async fn greet(
         voice,
         ..
     } = subscription;
+    let member_id = member.id;
     let ready = ServerFrame::Ready {
         member,
         online: presences
@@ -208,8 +220,9 @@ async fn greet(
         voice,
     };
     send(socket, &ready).await?;
+    // A replayed removal closes the connection, as a live one would.
     for event in replay {
-        send(socket, &event.frame).await?;
+        forward(socket, member_id, Ok(event)).await?;
     }
     Ok(receiver)
 }
@@ -218,20 +231,6 @@ async fn greet(
 async fn shutting_down(closing: &mut watch::Receiver<bool>) {
     // Mapping the result away drops its non-`Send` guard before returning.
     let _ = closing.wait_for(|closing| *closing).await;
-}
-
-/// Sends an event on if it is meant for this member.
-async fn forward(
-    socket: &mut WebSocket,
-    member_id: u64,
-    event: Result<Arc<Event>, RecvError>,
-) -> Result<(), End> {
-    match event {
-        Ok(event) if event.is_for(member_id) => send(socket, &event.frame).await,
-        Ok(_) => Ok(()),
-        Err(RecvError::Lagged(_)) => Err(Some((close::LAGGING, "resume from your cursor"))),
-        Err(RecvError::Closed) => Err(None),
-    }
 }
 
 /// The signed-in client on the other end, as the event loop tracks it.
@@ -371,27 +370,4 @@ async fn authenticate(state: &AppState, token: &str) -> Option<Member> {
         .await
         .ok()
         .flatten()
-}
-
-async fn send(socket: &mut WebSocket, frame: &ServerFrame) -> Result<(), End> {
-    let text = serde_json::to_string(frame).map_err(|_| None)?;
-    transmit(socket, WsMessage::Text(text.into())).await
-}
-
-/// Sends a message; failing or stalling means the peer is gone.
-async fn transmit(socket: &mut WebSocket, message: WsMessage) -> Result<(), End> {
-    match timeout(SEND_TIMEOUT, socket.send(message)).await {
-        Ok(Ok(())) => Ok(()),
-        _ => Err(None),
-    }
-}
-
-async fn finish(mut socket: WebSocket, end: End) {
-    if let Some((code, reason)) = end {
-        let frame = CloseFrame {
-            code,
-            reason: reason.into(),
-        };
-        let _ = transmit(&mut socket, WsMessage::Close(Some(frame))).await;
-    }
 }

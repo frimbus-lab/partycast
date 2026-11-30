@@ -27,6 +27,11 @@ pub fn find_by_key(connection: &Connection, public_key: &str) -> rusqlite::Resul
 
 /// Creates a member that signs in with `public_key`.
 ///
+/// Nicknames are unique (ADR 0021): the caller checks with
+/// [`crate::nicknames::is_taken`] in the same transaction. That holds because
+/// the server has one connection, and sign-in's transaction is `IMMEDIATE`:
+/// no other write can add a matching nickname between the check and this.
+///
 /// # Errors
 /// Fails on a database error, including when the key already belongs to a member.
 pub fn create(
@@ -120,4 +125,59 @@ pub fn set_avatar(connection: &Connection, id: u64, avatar: Option<&str>) -> rus
         params![id, avatar],
     )?;
     Ok(())
+}
+
+/// SQL for a column holding the nickname a former member had, where `id` is
+/// the SQL expression of their id; NULL while they are still a member.
+/// Removed members are kept in `former_members`, so the audit log,
+/// invitations and bans keep naming them.
+pub(crate) fn former_nickname(id: &str) -> String {
+    format!(
+        "(SELECT nickname FROM former_members WHERE former_members.id = {id} \
+         AND NOT EXISTS (SELECT 1 FROM members WHERE members.id = {id}))"
+    )
+}
+
+/// Remembers who member `member` was before they are deleted.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn remember(connection: &Connection, member: &Member, now: i64) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT OR REPLACE INTO former_members (id, nickname, removed_at) VALUES (?1, ?2, ?3)",
+        params![member.id, member.nickname, now],
+    )?;
+    Ok(())
+}
+
+/// The public keys member `id` signs in with.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn keys(connection: &Connection, id: u64) -> rusqlite::Result<Vec<String>> {
+    let mut statement =
+        connection.prepare("SELECT public_key FROM member_keys WHERE member_id = ?1")?;
+    statement.query_map([id], |row| row.get(0))?.collect()
+}
+
+/// Deletes member `id` with their keys and sessions, reactions, mentions and
+/// read states. Messages they wrote stay, without an author. Returns whether
+/// the member existed.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn delete(connection: &Connection, id: u64) -> rusqlite::Result<bool> {
+    Ok(connection.execute("DELETE FROM members WHERE id = ?1", [id])? > 0)
+}
+
+/// How many members have `role`.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn count_of(connection: &Connection, role: Role) -> rusqlite::Result<u32> {
+    connection.query_row(
+        "SELECT count(*) FROM members WHERE role = ?1",
+        [role.as_str()],
+        |row| row.get(0),
+    )
 }

@@ -144,11 +144,14 @@ async fn sign_in(
     verify_server_proof(server_key, &context, &decode_signature(&challenge.proof)?)
         .context("the server could not prove its key")?;
     api.step("the server proved its key");
+    // Nicknames are unique on a server, and every run joins with a new key.
+    let public = PublicKey::of(key).to_string();
+    let nickname = format!("Protocol client {}", &public[public.len() - 6..]);
     let request = json!({
-        "key": PublicKey::of(key).to_string(),
+        "key": public,
         "serverNonce": challenge.server_nonce,
         "signature": encode_signature(&sign_member_auth(key, &context)),
-        "join": { "invitation": invitation.code, "nickname": "Protocol client" },
+        "join": { "invitation": invitation.code, "nickname": nickname },
     });
     api.post("/api/v1/auth/session", request).await
 }

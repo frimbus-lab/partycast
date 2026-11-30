@@ -3,6 +3,7 @@
 
 mod hub;
 mod presence;
+mod send;
 mod socket;
 
 pub use hub::Hub;

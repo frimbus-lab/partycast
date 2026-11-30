@@ -162,6 +162,22 @@ pub(super) fn is_avatar(connection: &Connection, digest: &str) -> Result<bool, A
     Ok(records::get(connection, digest)?.is_some_and(|blob| blob.kind == BlobKind::Avatar))
 }
 
+/// Removes the bytes of pictures whose records a committed change deleted
+/// (ADR 0013). A failure only leaves a file behind, so it is logged.
+pub(super) async fn discard(state: &AppState, digests: Vec<String>) {
+    if digests.is_empty() {
+        return;
+    }
+    let store = state.blobs.clone();
+    let removed = tokio::task::spawn_blocking(move || {
+        digests.iter().try_for_each(|digest| store.remove(digest))
+    })
+    .await;
+    if let Err(error) = removed.map_err(anyhow::Error::from).and_then(|r| Ok(r?)) {
+        tracing::warn!(%error, "could not remove a picture no one shows");
+    }
+}
+
 /// `{digest}` in a path.
 #[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Path)]

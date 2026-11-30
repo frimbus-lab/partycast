@@ -9,11 +9,12 @@ import type {
   Message,
   PresenceStatus,
   ReadState,
+  ServerProfile,
 } from '@partycast/protocol';
 
 import type { DeliveredFrame, ServerEvent } from '../connection/frames';
 import type { RealtimeStatus } from '../connection/realtime-status';
-import { cleanMember } from './snapshot';
+import { cleanMember, cleanServer } from './snapshot';
 import {
   NO_VOICE,
   type VoiceStates,
@@ -47,6 +48,8 @@ export interface ServerState {
   readonly idle: ReadonlySet<number>;
   /** Channel id → member id → when the indicator expires (milliseconds). */
   readonly typing: ReadonlyMap<number, ReadonlyMap<number, number>>;
+  /** The community's own profile: its icon (chat.md §8). */
+  readonly server: ServerProfile;
 }
 
 export interface Counts {
@@ -71,6 +74,7 @@ export const initialState: ServerState = {
   online: new Set(),
   idle: new Set(),
   typing: new Map(),
+  server: {},
 };
 
 export function withStatus(state: ServerState, status: RealtimeStatus): ServerState {
@@ -131,6 +135,10 @@ function applyEvent(state: ServerState, event: ServerEvent, now: number): Server
     case 'memberJoined':
     case 'memberUpdated':
       return withMember(state, event.member);
+    case 'memberRemoved':
+      return withoutMember(state, event.memberId);
+    case 'serverUpdated':
+      return { ...state, server: cleanServer(event.server) };
     case 'presence':
       return withPresence(state, event.memberId, presenceStatus(event));
     case 'channelCreated':
@@ -161,6 +169,26 @@ function withMember(state: ServerState, received: Member): ServerState {
   const member = cleanMember(received);
   const me = state.me?.id === member.id ? member : state.me;
   return { ...state, me, members: upsert(state.members, member.id, member) };
+}
+
+/**
+ * A member who left or was removed (chat.md §9): gone from the list, presence, typing and
+ * voice. Their messages stay and show as a former member's. The member's own removal is
+ * followed by the connection closing, which says why.
+ */
+function withoutMember(state: ServerState, memberId: number): ServerState {
+  if (state.me?.id === memberId) {
+    return state;
+  }
+  const typing = new Map([...state.typing].map(([id, typists]) => [id, remove(typists, memberId)]));
+  return {
+    ...state,
+    members: remove(state.members, memberId),
+    online: toggle(state.online, memberId, false),
+    idle: toggle(state.idle, memberId, false),
+    typing,
+    voice: withoutVoiceState(state.voice, memberId, state.voice.get(memberId)?.channelId),
+  };
 }
 
 function withChannels(state: ServerState, channels: readonly Channel[]): ServerState {

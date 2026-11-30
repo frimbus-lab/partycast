@@ -87,7 +87,8 @@ describe('ServerConnection', () => {
     sockets.last.open();
     sockets.last.receive(hello(true));
     sockets.last.receive({ type: 'presence', seq: 1, memberId: 2, online: true });
-    expect(fetch).toHaveBeenCalledTimes(3);
+    // The members, channels, read states and the server's profile, once.
+    expect(fetch).toHaveBeenCalledTimes(4);
     expect(connection.getState().online.has(2)).toBe(true);
   });
 

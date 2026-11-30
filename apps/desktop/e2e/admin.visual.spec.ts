@@ -1,7 +1,8 @@
 // Visual scenarios of administering the test community as its owner, in both themes and
 // both languages: creating and deleting a channel, a new invitation's link, and the
-// server settings' members, invitations and audit log. Rendering is fixed as in
-// visual.spec.ts; the invitation link, whose port varies, is masked with the origin.
+// server settings' members, a kick's question, the bans, invitations and audit log.
+// Rendering is fixed as in visual.spec.ts; the invitation link, whose port varies, is
+// masked with the origin.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -55,6 +56,10 @@ const labels = {
     audit: 'Audit log',
     revoke: 'Revoke',
     everything: 'That is everything recorded.',
+    kickCarla: 'Kick Carla',
+    cancel: 'Cancel',
+    bans: 'Bans',
+    liftFabi: 'Lift the ban on Fabi',
   },
   'pt-BR': {
     continue: 'Continuar',
@@ -72,6 +77,10 @@ const labels = {
     audit: 'Registro de auditoria',
     revoke: 'Revogar',
     everything: 'Isso é tudo o que foi registrado.',
+    kickCarla: 'Expulsar Carla',
+    cancel: 'Cancelar',
+    bans: 'Banimentos',
+    liftFabi: 'Retirar o banimento de Fabi',
   },
 } as const;
 
@@ -132,6 +141,13 @@ async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
   const dialog = page.getByRole('dialog', { name: ui.settings });
   await expect(dialog.getByRole('combobox')).toHaveCount(4);
   await shot('settings-members');
+  await dialog.getByRole('button', { name: ui.kickCarla }).click();
+  await expect(dialog.getByRole('button', { name: ui.cancel })).toBeFocused();
+  await shot('settings-kick');
+  await dialog.getByRole('button', { name: ui.cancel }).click();
+  await dialog.getByRole('tab', { name: ui.bans }).click();
+  await expect(dialog.getByRole('button', { name: ui.liftFabi })).toBeVisible();
+  await shot('settings-bans');
   await dialog.getByRole('tab', { name: ui.invitations }).click();
   await expect(dialog.getByRole('button', { name: ui.revoke })).toHaveCount(2);
   await shot('settings-invitations');

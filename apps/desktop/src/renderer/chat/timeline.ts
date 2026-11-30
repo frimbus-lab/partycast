@@ -80,6 +80,23 @@ export function withUpdate(timeline: Timeline, message: Message): Timeline {
   return { ...timeline, messages };
 }
 
+/** `timeline` without the reactions of a member who was removed (chat.md §9). */
+export function withoutReactionsOf(timeline: Timeline, memberId: number): Timeline {
+  const strip = (message: Message): Message => {
+    if (!message.reactions.some((reaction) => reaction.memberIds.includes(memberId))) {
+      return message;
+    }
+    const reactions = message.reactions
+      .map((reaction) => ({
+        ...reaction,
+        memberIds: reaction.memberIds.filter((id) => id !== memberId),
+      }))
+      .filter((reaction) => reaction.memberIds.length > 0);
+    return { ...message, reactions };
+  };
+  return { ...timeline, messages: timeline.messages.map(strip) };
+}
+
 export function withoutMessage(timeline: Timeline, id: number): Timeline {
   const index = indexOf(timeline.messages, id);
   if (index === -1) {

@@ -14,6 +14,10 @@ pub enum Permission {
     ManageInvitations,
     /// Change the roles of members ranked below oneself.
     ManageMembers,
+    /// Kick and ban members ranked below oneself, list bans and lift them.
+    RemoveMembers,
+    /// Change the server's profile, such as its icon.
+    ManageServer,
     /// Read the audit log.
     ViewAuditLog,
     /// See the server's version and whether a newer release exists.
@@ -42,10 +46,11 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
         | Permission::Speak
         | Permission::Video
         | Permission::ShareScreen => Role::Member,
-        Permission::ManageMessages => Role::Moderator,
+        Permission::ManageMessages | Permission::RemoveMembers => Role::Moderator,
         Permission::ManageChannels
         | Permission::ManageInvitations
         | Permission::ManageMembers
+        | Permission::ManageServer
         | Permission::ViewAuditLog
         | Permission::ViewUpdates => Role::Admin,
     };
@@ -65,6 +70,15 @@ pub const fn can_change_role(actor: Role, current: Role, new: Role) -> bool {
     allows(actor, Permission::ManageMembers)
         && rank(actor) > rank(current)
         && rank(actor) > rank(new)
+}
+
+/// Whether `actor` may kick or ban a member of role `target`, or lift a ban
+/// on one: moderators and above, on a member ranked below them, and owners on
+/// anyone, other owners included, so a lost device's owner can be removed.
+/// Nobody removes themselves this way; they leave.
+pub const fn can_remove(actor: Role, target: Role) -> bool {
+    allows(actor, Permission::RemoveMembers)
+        && (rank(actor) > rank(target) || matches!(actor, Role::Owner))
 }
 
 #[cfg(test)]
@@ -89,6 +103,19 @@ mod tests {
         assert!(!can_invite_as(Role::Moderator, Role::Moderator));
         assert!(can_invite_as(Role::Admin, Role::Moderator));
         assert!(!can_invite_as(Role::Owner, Role::Owner));
+    }
+
+    #[test]
+    fn moderators_and_above_remove_only_members_below_them() {
+        assert!(can_remove(Role::Moderator, Role::Member));
+        assert!(!can_remove(Role::Moderator, Role::Moderator));
+        assert!(can_remove(Role::Admin, Role::Moderator));
+        assert!(!can_remove(Role::Admin, Role::Admin));
+        assert!(can_remove(Role::Owner, Role::Admin));
+        assert!(can_remove(Role::Owner, Role::Owner));
+        assert!(!can_remove(Role::Admin, Role::Owner));
+        assert!(!can_remove(Role::Member, Role::Member));
+        assert!(!can_remove(Role::Unknown, Role::Member));
     }
 
     #[test]

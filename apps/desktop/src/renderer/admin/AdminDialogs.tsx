@@ -10,6 +10,7 @@ import type { RestClient, RestResult } from '../connection/rest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { ServerProfileDialog } from '../profile/ServerProfileDialog';
+import { useServerExit } from '../shell/useServerExit';
 import type { ServerState } from '../store/server-state';
 import { type FocusTarget, useFocusLater } from '../ui/useFocusLater';
 import { updateChannel } from './api';
@@ -17,7 +18,7 @@ import { ChannelNameDialog, DeleteChannelDialog } from './ChannelDialogs';
 import { type ChannelMove, moveChannel } from './channel-order';
 import { InviteDialog } from './InviteDialog';
 import type { Administration } from './menu-entries';
-import { canManageChannels, canManageServer, invitableRoles } from './roles';
+import { canManageChannels, canOpenSettings, invitableRoles } from './roles';
 import { ServerSettings } from './ServerSettings';
 import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
@@ -42,11 +43,13 @@ export function useAdministration(server: AdminServer, sidebar: RefObject<HTMLEl
   const [dialog, setDialog] = useState<AdminDialog>();
   const focusLater = useFocusLater();
   const moves = useChannelMoves(server);
+  const leaving = useServerExit(server.connection.server.origin, 'leave');
   const admin: Administration = {
     me: state.me,
     channels: state.channels,
     open: setDialog,
     move: (channel, offset) => moves.send(channel, moveChannel(state.channels, channel.id, offset)),
+    leave: leaving.run,
   };
   const close = (after?: FocusAfter) => {
     setDialog(undefined);
@@ -55,7 +58,13 @@ export function useAdministration(server: AdminServer, sidebar: RefObject<HTMLEl
       focusLater(find);
     }
   };
-  return { admin, dialog, close, moves: { notice: moves.notice, dismiss: moves.dismiss } };
+  return {
+    admin,
+    dialog,
+    close,
+    moves: { notice: moves.notice, dismiss: moves.dismiss },
+    leaving: { text: leaving.notice, dismiss: leaving.dismiss },
+  };
 }
 
 /**
@@ -133,7 +142,7 @@ function isAllowed(dialog: AdminDialog, state: ServerState): boolean {
     case 'invite':
       return invitableRoles(state.me).length > 0;
     case 'settings':
-      return canManageServer(state.me);
+      return canOpenSettings(state.me);
     case 'profile':
       return state.me !== undefined;
     case 'createChannel':

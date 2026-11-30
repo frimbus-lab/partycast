@@ -30,9 +30,22 @@ roles below it may.
 | Read the audit log                          | admin       |                                                    |
 | See the server version and updates          | admin       |                                                    |
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
+| Kick or ban a member, list and lift bans    | moderator   | A role below one's own; owners act on anyone else  |
+| Change the server's icon                    | admin       |                                                    |
+| Leave the server                            | member      | Not the last owner (`403 last_owner`)              |
 
 An additional owner can only be made from the host's command line
-(`partycast-server invite create --role owner`).
+(`partycast-server invite create --role owner`). An owner may kick or ban
+another owner, never themselves, so the last owner stays.
+
+Nicknames are unique on a server ([ADR 0021](../adr/0021-nicknames-are-unique-per-server.md)):
+joining or renaming with a nickname that matches another member's is a
+`409 nickname_taken`. Two nicknames match when they are equal after trimming,
+NFKC, Unicode full case folding and removing the combining marks of the
+blocks U+0300–U+036F, U+1AB0–U+1AFF, U+1DC0–U+1DFF and U+FE20–U+FE2F, the
+zero-width joiner U+200D and the variation selectors U+FE00–U+FE0F (after
+NFD, recomposing with NFC), and collapsing runs of whitespace into one
+space. Members who already share a nickname keep it.
 
 ## 2. Endpoints
 
@@ -40,6 +53,13 @@ An additional owner can only be made from the host's command line
 | ----------------------------------------- | ------------------------------------------------- |
 | `GET /members`                            | → `Member[]`                                      |
 | `PATCH /members/{id}`                     | `UpdateMember` → `Member`                         |
+| `DELETE /members/{id}`                    | → `204`; kicks the member (§9)                    |
+| `GET /bans`                               | → `Ban[]`, newest first                           |
+| `POST /bans`                              | `CreateBan` → `201 Ban`; bans the member (§9)     |
+| `DELETE /bans/{id}`                       | → `204`; lifts the ban                            |
+| `GET /server`                             | → `ServerProfile` (§8)                            |
+| `PATCH /server`                           | `UpdateServerProfile` → `ServerProfile`           |
+| `DELETE /server/icon`                     | → `ServerProfile`                                 |
 | `GET /invitations`                        | → usable `Invitation[]`, newest first             |
 | `POST /invitations`                       | `CreateInvitation` → `201 CreatedInvitation`      |
 | `DELETE /invitations/{id}`                | → `204`                                           |
@@ -116,8 +136,9 @@ test against it.
 ## 4. Audit log
 
 Role changes, invitations created or revoked, channels created, changed or
-deleted, members joining or changing their nickname, and moderators deleting
-others' messages are recorded with who acted, when, and on what. Entries are
+deleted, members joining, leaving or changing their nickname, members kicked
+or banned and bans lifted, changes to the server's profile, and moderators
+deleting others' messages are recorded with who acted, when, and on what. Entries are
 never edited.
 
 `GET /audit-log` returns entries newest first: `limit` is 1 to 100, default
@@ -125,20 +146,31 @@ never edited.
 invitation, channel or message acted on. `detail` is the new role for
 `roleChanged`, the invitation's role for `invitationCreated` and
 `memberJoined`, the channel's name for channel actions, the author's id for
-`messageDeleted`, and the former nickname for `memberRenamed`
-([`profiles.md`](profiles.md) §2).
+`messageDeleted`, the former nickname for `memberRenamed`
+([`profiles.md`](profiles.md) §2), the nickname the member had for
+`memberKicked`, `memberBanned` and `memberLeft`, the banned nickname for
+`memberUnbanned`, whose `targetId` is the ban, and the field that changed
+(`icon`) for `serverUpdated`. `memberLeft`'s actor is the member who left.
+
+`actorId` is absent when the host acted from the command line. It stays
+when the actor is no longer a member, and the entry then adds
+`actorNickname`, the nickname they had when they were removed. Invitations
+likewise add `creatorNickname` and bans `bannedByNickname` for a creator or
+moderator who is gone.
 
 ## 5. Errors
 
-| Status | `error`                | Meaning                                                                                  |
-| ------ | ---------------------- | ---------------------------------------------------------------------------------------- |
-| 400    | `invalid_channel_name` | Channel names follow the nickname rules of joining §2                                    |
-| 400    | `invalid_message`      | The content breaks the rules in §3                                                       |
-| 403    | `forbidden`            | The member's role does not allow the action                                              |
-| 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)  |
-| 404    | `not_found`            | The member, channel, message or invitation is missing, or `around` is not in the channel |
-| 409    | `reaction_limit`       | Adding the reaction would give the message more than 20 distinct emoji                   |
-| 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                      |
+| Status | `error`                | Meaning                                                                                                |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| 400    | `invalid_channel_name` | Channel names follow the nickname rules of joining §2                                                  |
+| 400    | `invalid_message`      | The content breaks the rules in §3                                                                     |
+| 403    | `forbidden`            | The member's role does not allow the action                                                            |
+| 403    | `last_owner`           | The last owner tries to leave (§9)                                                                     |
+| 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)                |
+| 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
+| 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
+| 409    | `reaction_limit`       | Adding the reaction would give the message more than 20 distinct emoji                                 |
+| 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                                    |
 
 ## 6. Message formatting
 
@@ -287,3 +319,43 @@ failed check changes nothing here and never affects serving.
 Clients build links to release notes and update guides themselves, from
 `latest` and the project's releases, and show nothing from a server that
 answers `404` (one that predates this endpoint).
+
+## 8. Server profile
+
+`GET /server` returns the community's own profile: `icon`, the digest of its
+icon, or absent ([ADR 0023](../adr/0023-the-server-icon-is-an-avatar-blob.md)).
+The name stays the host's to configure, in the discovery document.
+
+Admins change the icon with `PATCH /server` and `{ "icon": <digest> }`, a
+digest from `POST /avatars` ([`profiles.md`](profiles.md) §1), and remove it
+with `DELETE /server/icon`. A value that is not a digest, `null` included, is
+a `bad_request`; a digest of no stored picture is `not_found`. Members fetch
+the icon at `GET /avatars/{digest}`. A change is recorded in the audit log as
+`serverUpdated` and announced to every member as `serverUpdated` with the
+whole profile ([`realtime.md`](realtime.md)); a request that changes nothing
+announces nothing. An icon nothing shows any more is deleted.
+
+## 9. Removing members
+
+A member stops being one when they are kicked (`DELETE /members/{id}`),
+banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
+[`profiles.md`](profiles.md) §2) ([ADR 0022](../adr/0022-kicking-banning-and-leaving.md)).
+
+- The member is deleted with their keys and sessions, reactions, mentions,
+  read states and pictures nothing else shows. Their messages stay, without
+  `authorId`. Member ids are never reused, and the server keeps each former
+  member's nickname so the audit log, invitations and bans can still name
+  them (§4).
+- Kicking or banning revokes the unexpired invitations the member made, each
+  recorded as the moderator's `invitationRevoked`. Leaving keeps them usable.
+- Everyone receives `memberRemoved`; the member's own connections then close
+  with `4005` (kicked), `4006` (banned) or `4007` (left), and their voice
+  participant is disconnected, which everyone hears as `voiceLeft`. A
+  connection that opens during the removal is refused or receives it.
+- Clients SHOULD drop the member's reactions from the messages they show,
+  and show their messages as a former member's.
+- A ban records the member's id, nickname and role and bans every key they
+  signed in with: those keys get `403 banned` when they sign in or join,
+  until a moderator ranked above the role they had lifts the ban with
+  `DELETE /bans/{id}`. A kicked member, or one whose ban was lifted, may join
+  again with an invitation, as a new member.

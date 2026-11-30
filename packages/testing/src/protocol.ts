@@ -7,10 +7,12 @@ import type {
   ApiError,
   AuditAction,
   AuditEntry,
+  Ban,
   Challenge,
   ChallengeRequest,
   Channel,
   ChannelKind,
+  CreateBan,
   CreateChannel,
   CreatedInvitation,
   CreateInvitation,
@@ -31,12 +33,14 @@ import type {
   Role,
   SendMessage,
   ServerInfo,
+  ServerProfile,
   ServerVersion,
   Session,
   SessionRequest,
   UpdateChannel,
   UpdateMember,
   UpdateProfile,
+  UpdateServerProfile,
   UploadedAvatar,
   VoiceToken,
 } from '@partycast/protocol';
@@ -49,10 +53,12 @@ export interface Protocol {
   ApiError: ApiError;
   AuditAction: AuditAction;
   AuditEntry: AuditEntry;
+  Ban: Ban;
   Challenge: Challenge;
   ChallengeRequest: ChallengeRequest;
   Channel: Channel;
   ChannelKind: ChannelKind;
+  CreateBan: CreateBan;
   CreateChannel: CreateChannel;
   CreatedInvitation: CreatedInvitation;
   CreateInvitation: CreateInvitation;
@@ -73,12 +79,14 @@ export interface Protocol {
   Role: Role;
   SendMessage: SendMessage;
   ServerInfo: ServerInfo;
+  ServerProfile: ServerProfile;
   ServerVersion: ServerVersion;
   Session: Session;
   SessionRequest: SessionRequest;
   UpdateChannel: UpdateChannel;
   UpdateMember: UpdateMember;
   UpdateProfile: UpdateProfile;
+  UpdateServerProfile: UpdateServerProfile;
   UploadedAvatar: UploadedAvatar;
   VoiceToken: VoiceToken;
 }

@@ -17,6 +17,7 @@ import {
   withNewer,
   withOlder,
   withoutMessage,
+  withoutReactionsOf,
   withUpdate,
 } from './timeline';
 
@@ -30,6 +31,24 @@ function expectWellFormed(timeline: Timeline): void {
   expect(list).toEqual([...new Set(list)].sort((a, b) => a - b));
   expect(list.length).toBeLessThanOrEqual(MAX_RETAINED);
 }
+
+describe('a removed member’s reactions (chat.md §9)', () => {
+  it('go from every message, and a reaction left without anyone goes too', () => {
+    const reacted = (id: number, reactions: Message['reactions']) =>
+      build('Message', { id, reactions });
+    const timeline = fromLatest([
+      reacted(1, [
+        { emoji: '👍', memberIds: [3] },
+        { emoji: '🎉', memberIds: [2, 3] },
+      ]),
+      reacted(2, [{ emoji: '👍', memberIds: [2] }]),
+    ]);
+    const kept = timeline.messages[1];
+    const after = withoutReactionsOf(timeline, 3);
+    expect(after.messages[0]?.reactions).toEqual([{ emoji: '🎉', memberIds: [2] }]);
+    expect(after.messages[1]).toBe(kept);
+  });
+});
 
 describe('timeline', () => {
   test.prop([

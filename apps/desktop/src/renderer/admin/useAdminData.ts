@@ -1,12 +1,12 @@
-// What the settings tabs load over HTTP: the usable invitations, which have no realtime
-// events, and the audit log, a page at a time (docs/spec/chat.md §4).
+// What the settings tabs load over HTTP: the usable invitations and the bans, which have
+// no realtime events, and the audit log, a page at a time (docs/spec/chat.md §4).
 
-import type { AuditEntry, Invitation } from '@partycast/protocol';
+import type { AuditEntry, Ban, Invitation } from '@partycast/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { RestClient, RestResult } from '../connection/rest';
 import type { Failure } from '../i18n/failures';
-import { AUDIT_PAGE_SIZE, fetchAuditLog, listInvitations } from './api';
+import { AUDIT_PAGE_SIZE, fetchAuditLog, listBans, listInvitations } from './api';
 import type { RequestState } from './useRequest';
 
 export type Loaded<T> =
@@ -19,17 +19,27 @@ function failed(result: Extract<RestResult<unknown>, { ok: false }>) {
   return { state: 'failed', failure } as const;
 }
 
-/** The usable invitations, loaded on mount and whenever `reload` is called. */
-export function useInvitations(rest: RestClient) {
-  const [list, setList] = useState<Loaded<Invitation[]>>({ state: 'loading' });
+/** A list loaded on mount and whenever `reload` is called. */
+function useList<T>(rest: RestClient, fetch: (rest: RestClient) => Promise<RestResult<T[]>>) {
+  const [list, setList] = useState<Loaded<T[]>>({ state: 'loading' });
   const reload = useCallback(() => {
-    listInvitations(rest).then(
+    fetch(rest).then(
       (result) => setList(result.ok ? { state: 'loaded', value: result.value } : failed(result)),
       () => setList({ state: 'failed', failure: { reason: 'unexpected' } }),
     );
-  }, [rest]);
+  }, [rest, fetch]);
   useEffect(reload, [reload]);
   return { list, reload };
+}
+
+/** The usable invitations, which have no realtime events. */
+export function useInvitations(rest: RestClient) {
+  return useList<Invitation>(rest, listInvitations);
+}
+
+/** The bans, newest first; they have no realtime events either. */
+export function useBans(rest: RestClient) {
+  return useList<Ban>(rest, listBans);
 }
 
 export interface AuditLog {

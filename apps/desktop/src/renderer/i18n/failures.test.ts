@@ -37,10 +37,18 @@ const codes: Record<ErrorCode, true> = {
   too_many_uploads: true,
   rate_limited: true,
   busy: true,
+  nickname_taken: true,
+  banned: true,
+  last_owner: true,
   not_found: true,
   internal: true,
 };
-const realtime: Record<RealtimeFailure, true> = { too_many_connections: true, protocol: true };
+const realtime: Record<RealtimeFailure, true> = {
+  too_many_connections: true,
+  protocol: true,
+  kicked: true,
+  left: true,
+};
 
 const failures: Failure[] = [
   ...[connection, request, codes, realtime].flatMap((reasons) =>

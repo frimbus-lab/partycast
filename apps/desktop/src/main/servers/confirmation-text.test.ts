@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { forgetText, joinText, linkText } from './confirmation-text';
+import { forgetText, joinText, leaveText, linkText } from './confirmation-text';
 
 const join = {
   name: 'Os Amigos',
@@ -72,5 +72,22 @@ describe('linkText', () => {
     expect(pt.message).toBe('Abrir este link?');
     expect(pt.detail).toContain('Endereço: https://xn--exmple-cua.com/a?b');
     expect(pt.buttons).toEqual(['Abrir', 'Cancelar']);
+  });
+});
+
+describe('leaveText', () => {
+  it('names the server and says a new invitation is needed to come back', () => {
+    const server = {
+      origin: 'https://amigos.example.com',
+      fingerprint: 'pc1-x',
+      name: 'Os Amigos',
+      addedAt: 0,
+    };
+    const en = leaveText('en', { server });
+    expect(en.message).toBe('Leave Os Amigos?');
+    expect(en.detail).toContain('https://amigos.example.com');
+    expect(en.detail).toContain('new invitation');
+    expect(en.buttons).toEqual(['Leave server', 'Cancel']);
+    expect(leaveText('pt-BR', { server }).message).toBe('Sair de Os Amigos?');
   });
 });

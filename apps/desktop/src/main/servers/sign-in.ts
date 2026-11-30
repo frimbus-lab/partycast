@@ -138,7 +138,7 @@ async function challenge(
 }
 
 /** A response, or `unreachable` when none arrived. */
-async function reach(request: () => Promise<JsonResponse>): Promise<Result<JsonResponse>> {
+export async function reach(request: () => Promise<JsonResponse>): Promise<Result<JsonResponse>> {
   try {
     return success(await request());
   } catch {
@@ -150,7 +150,7 @@ async function reach(request: () => Promise<JsonResponse>): Promise<Result<JsonR
  * The server's error code; `server_down` for a proxy's answer that the server behind it is
  * down; or `unexpected` for an answer the protocol does not allow.
  */
-function serverFailure(response: JsonResponse): Result<never> {
+export function serverFailure(response: JsonResponse): Result<never> {
   const code = response.status >= 400 ? decodeErrorCode(response.body) : undefined;
   return failure(code ?? (isGatewayFailure(response.status) ? 'server_down' : 'unexpected'));
 }

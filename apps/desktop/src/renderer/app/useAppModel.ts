@@ -24,6 +24,8 @@ export interface AppActions {
   leave(): void;
   /** Reloads the server list after one was forgotten. */
   refresh(): Promise<void>;
+  /** Reloads the list after the shown server was left or forgotten, and shows the next. */
+  forgotten(): Promise<void>;
 }
 
 export interface AppModel {
@@ -88,6 +90,7 @@ function useActions({ servers, load, setView }: ActionContext): AppActions {
       },
       leave: () => setView(home(servers)),
       refresh: () => load().then(() => undefined, reportLoadFailure),
+      forgotten: () => load().then((list) => setView(home(list)), reportLoadFailure),
     }),
     [bridge, connections, settings, profileSync, load, servers, setView],
   );

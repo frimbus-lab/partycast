@@ -25,6 +25,7 @@ export interface ServerHandlers {
   signIn(origin: unknown): Promise<Result<ServerSession>>;
   probe(origin: unknown): Promise<Result<ServerProbe>>;
   forget(origin: unknown): Promise<Result<null>>;
+  leave(origin: unknown): Promise<Result<null>>;
   takeInvitation(): string | null;
   /** Copies `link`, but only if it is an invitation link of the joined server `origin`. */
   copyInvitationLink(origin: unknown, link: unknown): Result<null>;
@@ -51,6 +52,7 @@ export function serverHandlers(
     signIn: (origin) => (isOriginText(origin) ? settle(service.signIn(origin)) : invalidRequest()),
     probe: (origin) => (isOriginText(origin) ? settle(service.probe(origin)) : invalidRequest()),
     forget: (origin) => (isOriginText(origin) ? settle(service.forget(origin)) : invalidRequest()),
+    leave: (origin) => (isOriginText(origin) ? settle(service.leave(origin)) : invalidRequest()),
     takeInvitation: () => inbox.take(),
     copyInvitationLink: (origin, link) => {
       const server = service.list().find((joined) => joined.origin === origin);

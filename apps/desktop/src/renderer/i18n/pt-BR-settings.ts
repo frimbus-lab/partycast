@@ -188,6 +188,8 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
       '{server} não aceitou a foto que você escolheu ao entrar. Ele recebe sua foto padrão quando você mantiver uma em Meu perfil.',
     pictureNotSent:
       'Não foi possível enviar a {server} a foto que você escolheu ao entrar. Escolha de novo em Seu perfil aqui.',
+    nicknameTaken:
+      'Alguém em {server} já usa seu apelido padrão, então lá você mantém o apelido que já tem. Escolha outro em Seu perfil aqui.',
     saved: 'Salvo.',
     failed: 'Seu perfil aqui não foi alterado. Tente de novo.',
     syncFailed: 'Não foi possível enviar seu perfil padrão a este servidor. {reason}',

@@ -98,6 +98,7 @@ function afterFailure(
       on.conflict();
       return { outcome: { kind: 'idle' }, fieldError: false };
     case 'invalid_nickname':
+    case 'nickname_taken':
       return { outcome: { kind: 'idle' }, fieldError: true };
     case 'cancelled':
       return { outcome: { kind: 'cancelled' }, fieldError: false };

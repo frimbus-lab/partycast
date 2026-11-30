@@ -58,6 +58,9 @@ export function dropped(overlay: Overlay, key: number): Overlay {
 
 /** A realtime event: accepted changes it shows applied are no longer needed. */
 export function observed(overlay: Overlay, event: LiveEvent, me: number | undefined): Overlay {
+  if (event.kind === 'removed') {
+    return overlay;
+  }
   const next = overlay.filter((pending) => {
     if (event.kind === 'deleted') {
       return pending.messageId !== event.id;

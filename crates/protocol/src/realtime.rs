@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Channel, Member, Message, ReadState, VoiceState};
+use crate::{Channel, Member, Message, ReadState, ServerProfile, VoiceState};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -178,6 +178,20 @@ pub enum ServerFrame {
         seq: u64,
         member: Member,
     },
+    /// A member left, or was kicked or banned. Their connections close right
+    /// after this event, with `LEFT`, `KICKED` or `BANNED`.
+    MemberRemoved {
+        #[ts(type = "number")]
+        seq: u64,
+        #[ts(type = "number")]
+        member_id: u64,
+    },
+    /// The server's profile changed, such as its icon.
+    ServerUpdated {
+        #[ts(type = "number")]
+        seq: u64,
+        server: ServerProfile,
+    },
     /// A member's status changed. `online` is false only for `offline`.
     Presence {
         #[ts(type = "number")]
@@ -246,6 +260,12 @@ pub mod close {
     pub const PROTOCOL: u16 = 4003;
     /// The member has too many connections open. Close one and retry.
     pub const TOO_MANY_CONNECTIONS: u16 = 4004;
+    /// A moderator removed the member. Joining again needs a new invitation.
+    pub const KICKED: u16 = 4005;
+    /// A moderator removed the member and banned their keys.
+    pub const BANNED: u16 = 4006;
+    /// The member left the server, possibly from another device.
+    pub const LEFT: u16 = 4007;
 }
 
 #[cfg(test)]

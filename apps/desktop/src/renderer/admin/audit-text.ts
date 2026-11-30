@@ -1,11 +1,12 @@
 // One audit entry as a sentence (docs/spec/chat.md §4): who did what, to whom or to
 // which channel. `detail` is the new role, the invitation's role, the channel's name, a
-// deleted message's author id or a renamed member's former nickname; an action a newer
+// deleted message's author id, the nickname a renamed, removed or banned member had, or the
+// server field changed; an action a newer
 // server adds reads as unknown.
 
 import type { AuditEntry } from '@partycast/protocol';
 
-import { authorName } from '../chat/names';
+import { authorName, formerName } from '../chat/names';
 import type { Translate } from '../i18n/types';
 import type { ServerState } from '../store/server-state';
 import { adminRoleLabel } from './roles';
@@ -41,11 +42,22 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
     t('admin.audit.action.messageDeleted', { actor, author: name(Number(detail)) }),
   memberRenamed: ({ t, actor, detail }) =>
     t('admin.audit.action.memberRenamed', { actor, previous: detail }),
+  memberKicked: ({ t, actor, detail }) =>
+    t('admin.audit.action.memberKicked', { actor, previous: detail }),
+  memberBanned: ({ t, actor, detail }) =>
+    t('admin.audit.action.memberBanned', { actor, previous: detail }),
+  memberUnbanned: ({ t, actor, detail }) =>
+    t('admin.audit.action.memberUnbanned', { actor, previous: detail }),
+  memberLeft: ({ t, detail }) => t('admin.audit.action.memberLeft', { previous: detail }),
+  serverUpdated: ({ t, actor }) => t('admin.audit.action.serverUpdated', { actor }),
 };
 
 export function describeEntry(t: Translate, state: ServerState, entry: AuditEntry): string {
   const name = (id: number | undefined) => authorName(t, state, id);
-  const actor = entry.actorId === undefined ? t('admin.someone') : name(entry.actorId);
+  const actor =
+    entry.actorId === undefined
+      ? t('admin.someone')
+      : formerName(t, state, entry.actorId, entry.actorNickname);
   const parts = { t, actor, detail: entry.detail ?? '', name, targetId: entry.targetId };
   const sentence = Object.hasOwn(SENTENCES, entry.action) ? SENTENCES[entry.action] : undefined;
   return sentence ? sentence(parts) : t('admin.audit.action.unknown', { actor });

@@ -109,6 +109,7 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
   handle(IpcChannel.serversProbe, (origin) => servers.probe(origin));
   handle(IpcChannel.serversForget, (origin) => servers.forget(origin));
+  handle(IpcChannel.serversLeave, (origin) => servers.leave(origin));
   handle(IpcChannel.invitationTake, () => servers.takeInvitation());
   handle(IpcChannel.serversCopyInvitation, (origin, link) =>
     servers.copyInvitationLink(origin, link),

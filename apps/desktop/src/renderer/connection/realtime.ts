@@ -1,6 +1,6 @@
 // The realtime WebSocket of one server, exactly as docs/spec/realtime.md specifies: a
 // `hello` with the token and resume cursor, `ready`, ordered events that advance the
-// cursor, the 4001–4004 close codes, pings, and reconnects with backoff and jitter that
+// cursor, the 4001–4007 close codes, pings, and reconnects with backoff and jitter that
 // a wake, focus or the network coming back cut short. `trouble.ts` tells the outage.
 
 import { CLOSE, type Cursor, type ServerFrame } from '@partycast/protocol';
@@ -15,6 +15,7 @@ import { LinkStats } from './link-stats';
 import type { Clock, OpenSocket, Socket, TimerHandle } from './ports';
 import {
   CONNECT_TIMEOUT_MS,
+  closeFailure,
   FOCUS_RETRY_AFTER_MS,
   isTransient,
   MAX_PROTOCOL_CLOSES,
@@ -346,13 +347,14 @@ export class RealtimeClient {
     this.abandon();
     this.rejectedTokens = code === CLOSE.unauthorized ? this.rejectedTokens + 1 : 0;
     this.protocolCloses += code === CLOSE.protocol ? 1 : 0;
+    const stop = closeFailure(code);
     if (this.rejectedTokens > 1) {
       // A fresh token was rejected too: the membership or session is gone.
       this.fail({ reason: 'unauthorized' });
     } else if (code === CLOSE.unauthorized) {
       this.connectSafely('refresh');
-    } else if (code === CLOSE.tooManyConnections) {
-      this.fail({ reason: 'too_many_connections' });
+    } else if (stop) {
+      this.fail(stop);
     } else if (this.protocolCloses >= MAX_PROTOCOL_CLOSES) {
       this.fail({ reason: 'protocol' });
     } else {

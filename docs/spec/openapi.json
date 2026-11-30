@@ -198,7 +198,17 @@
             }
           },
           "403": {
-            "description": "The key is not a member (`not_a_member`), or the invitation is unknown, expired, revoked or used up (`invitation_invalid`)",
+            "description": "The key is not a member (`not_a_member`), the invitation is unknown, expired, revoked or used up (`invitation_invalid`), or the key is banned (`banned`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another member's nickname matches the one to join with (`nickname_taken`); choose another",
             "content": {
               "application/json": {
                 "schema": {
@@ -389,6 +399,148 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bans": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Every ban, newest first. Needs moderator.",
+        "operationId": "listBans",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ban"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Removes a member and bans every key they sign in with.",
+        "description": "As kicking, and no invitation lets those keys join again until the ban is\nlifted. Their connections close with `4006`.",
+        "operationId": "banMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ban"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bans/{id}": {
+      "delete": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Lifts a ban: its keys may join again with an invitation.",
+        "description": "Needs moderator, and a role above the one the banned member had.",
+        "operationId": "unbanMember",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The ban was lifted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -1072,12 +1224,49 @@
           }
         ]
       },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Leaves the server.",
+        "description": "The member is deleted as if kicked: their sessions end, their realtime\nconnections close with `4007` and they leave voice; their messages stay,\nwithout an author; their invitations stay usable. Joining again needs a new\ninvitation. The last owner cannot leave (`last_owner`).",
+        "operationId": "leaveServer",
+        "responses": {
+          "204": {
+            "description": "The member left"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The member is the server's last owner (`last_owner`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "profile"
         ],
         "summary": "Changes the signed-in member's nickname or picture.",
-        "description": "Only what is present and different changes; a request that changes\nnothing is answered without telling anyone. The picture is a digest from\n`POST /avatars`: an unknown one is `not_found`, and `null` is refused (use\n`DELETE /me/avatar`). Every member hears `memberUpdated`.",
+        "description": "A nickname that matches another member's, ignoring letter case, accents\nand compatibility forms, is `nickname_taken`. Only what is present and\ndifferent changes; a request that changes\nnothing is answered without telling anyone. The picture is a digest from\n`POST /avatars`: an unknown one is `not_found`, and `null` is refused (use\n`DELETE /me/avatar`). Every member hears `memberUpdated`.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {
@@ -1108,6 +1297,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/NicknameTaken"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -1194,6 +1386,55 @@
       }
     },
     "/api/v1/members/{id}": {
+      "delete": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Removes a member. They may join again with a new invitation.",
+        "description": "Needs moderator, and a role above the member's. Their sessions end, their\nrealtime connections close with `4005`, and they leave voice. Their\nmessages stay, without an author.",
+        "operationId": "kickMember",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The member was removed"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "community"
@@ -1561,6 +1802,129 @@
         }
       }
     },
+    "/api/v1/server": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "The server's profile: its icon.",
+        "operationId": "getServer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Changes the server's icon. Needs admin.",
+        "description": "The icon is a digest from `POST /avatars`: an unknown one is `not_found`,\nand `null` is refused (use `DELETE /server/icon`). Every member hears\n`serverUpdated`.",
+        "operationId": "updateServer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateServerProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/server/icon": {
+      "delete": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Removes the server's icon, so clients show its initials. Needs admin.",
+        "operationId": "removeServerIcon",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/server/version": {
       "get": {
         "tags": [
@@ -1712,7 +2076,12 @@
               "channelUpdated",
               "channelDeleted",
               "messageDeleted",
-              "memberRenamed"
+              "memberRenamed",
+              "memberKicked",
+              "memberBanned",
+              "memberLeft",
+              "memberUnbanned",
+              "serverUpdated"
             ]
           },
           {
@@ -1739,8 +2108,15 @@
               "null"
             ],
             "format": "int64",
-            "description": "Absent when the host acted from the command line, or the actor has\nsince left.",
+            "description": "Absent when the host acted from the command line.",
             "minimum": 1
+          },
+          "actorNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `actorId` had, when they are no longer a member."
           },
           "at": {
             "type": "integer",
@@ -1753,7 +2129,7 @@
               "string",
               "null"
             ],
-            "description": "The new role, a channel's name, or a deleted message's author id."
+            "description": "The new role, a channel's name, a deleted message's author id, or the\nnickname of a member removed or a ban lifted."
           },
           "id": {
             "type": "integer",
@@ -1766,8 +2142,62 @@
               "null"
             ],
             "format": "int64",
-            "description": "The member, invitation, channel or message acted on.",
+            "description": "The member, invitation, channel, message or ban acted on.",
             "minimum": 1
+          }
+        }
+      },
+      "Ban": {
+        "type": "object",
+        "description": "A banned former member: their keys cannot join again until the ban is\nlifted with `DELETE /api/v1/bans/{id}`.",
+        "required": [
+          "id",
+          "memberId",
+          "nickname",
+          "role",
+          "bannedAt"
+        ],
+        "properties": {
+          "bannedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "bannedBy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Who banned them, a current or former member.",
+            "minimum": 1
+          },
+          "bannedByNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `bannedBy` had, when they are no longer a member."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "memberId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The id the member had. Ids are never reused, so it still names them in\nthe audit log and in messages they wrote.",
+            "minimum": 1
+          },
+          "nickname": {
+            "type": "string",
+            "description": "The nickname they had."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "description": "The role they had, which decides who may lift the ban."
           }
         }
       },
@@ -1859,6 +2289,20 @@
             "description": "A value added by a newer server"
           }
         ]
+      },
+      "CreateBan": {
+        "type": "object",
+        "description": "`POST /api/v1/bans`: removes a member and bans every key they sign in with.",
+        "required": [
+          "memberId"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
       },
       "CreateChannel": {
         "type": "object",
@@ -2006,6 +2450,9 @@
               "rate_limited",
               "feature_disabled",
               "busy",
+              "nickname_taken",
+              "banned",
+              "last_owner",
               "not_found",
               "internal"
             ]
@@ -2039,6 +2486,13 @@
             "format": "int64",
             "description": "Absent when the host created it from the command line.",
             "minimum": 1
+          },
+          "creatorNickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nickname `createdBy` had, when they are no longer a member."
           },
           "expiresAt": {
             "type": [
@@ -2428,6 +2882,20 @@
           }
         }
       },
+      "ServerProfile": {
+        "type": "object",
+        "description": "`GET /api/v1/server`, and the `serverUpdated` realtime event.",
+        "properties": {
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 of the server's icon, served at `GET /api/v1/avatars/{digest}`.\nAbsent: no icon; clients show the name's initials.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
       "ServerVersion": {
         "type": "object",
         "description": "`GET /api/v1/server/version`: which version the server runs and whether\na newer stable release exists on GitHub Releases. Needs admin.",
@@ -2583,6 +3051,20 @@
           }
         }
       },
+      "UpdateServerProfile": {
+        "type": "object",
+        "description": "`PATCH /api/v1/server`: changes only what is present. Needs admin.\n`DELETE /api/v1/server/icon` removes the icon; `\"icon\": null` is refused.",
+        "properties": {
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The digest `POST /api/v1/avatars` returned.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
       "UploadedAvatar": {
         "type": "object",
         "description": "`201` from `POST /api/v1/avatars`: the stored picture, ready for\n`PATCH /api/v1/me`.",
@@ -2721,6 +3203,16 @@
       },
       "InvalidMessage": {
         "description": "The content breaks the message rules (`invalid_message`), or the request is\nmalformed (`bad_request`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "NicknameTaken": {
+        "description": "Another member's nickname matches this one, ignoring letter case,\naccents and compatibility forms (`nickname_taken`).",
         "content": {
           "application/json": {
             "schema": {

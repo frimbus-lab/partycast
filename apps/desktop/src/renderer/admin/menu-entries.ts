@@ -4,12 +4,21 @@
 // in the member and what each entry does.
 
 import type { Channel, Member } from '@partycast/protocol';
-import { ArrowDown, ArrowUp, Pencil, Settings, Trash2, UserPen, UserPlus } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  LogOut,
+  Pencil,
+  Settings,
+  Trash2,
+  UserPen,
+  UserPlus,
+} from 'lucide-react';
 
 import type { Translate } from '../i18n/types';
 import type { MenuEntry } from '../ui/Menu';
 import type { AdminDialog } from './AdminDialogs';
-import { canManageChannels, canManageServer, invitableRoles } from './roles';
+import { canManageChannels, canOpenSettings, invitableRoles } from './roles';
 
 export interface Administration {
   readonly me: Member | undefined;
@@ -17,6 +26,8 @@ export interface Administration {
   readonly channels: readonly Channel[];
   open(dialog: AdminDialog): void;
   move(channel: Channel, offset: -1 | 1): void;
+  /** Leaves the server, after the main process asks (chat.md §9). */
+  leave(): void;
 }
 
 /** Rename, move up or down where it can go, and delete, after a separator. */
@@ -50,7 +61,7 @@ export function channelAdminEntries(
   ];
 }
 
-/** Invite people, for anyone who may invite, and the settings for admins, then a separator. */
+/** Invite people, for anyone who may invite, and the settings for moderators and above. */
 export function serverAdminEntries(t: Translate, admin: Administration): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (invitableRoles(admin.me).length > 0) {
@@ -58,7 +69,7 @@ export function serverAdminEntries(t: Translate, admin: Administration): MenuEnt
     const label = t('admin.invite.open');
     entries.push({ kind: 'item', key: 'invite', label, icon: UserPlus, select: open });
   }
-  if (canManageServer(admin.me)) {
+  if (canOpenSettings(admin.me)) {
     const open = () => admin.open({ kind: 'settings' });
     const label = t('admin.settings.open');
     entries.push({ kind: 'item', key: 'settings', label, icon: Settings, select: open });
@@ -75,6 +86,24 @@ export function profileEntries(t: Translate, admin: Administration): MenuEntry[]
   return [
     { kind: 'item', key: 'profile', label: t('profile.open'), icon: UserPen, select: open },
     { kind: 'separator', key: 'profile-separator' },
+  ];
+}
+
+/** Leave server, for every member, after a separator: last, away from everyday entries. */
+export function leaveEntries(t: Translate, admin: Administration): MenuEntry[] {
+  if (!admin.me) {
+    return [];
+  }
+  return [
+    { kind: 'separator', key: 'leave-separator' },
+    {
+      kind: 'item',
+      key: 'leave',
+      label: t('shell.leave'),
+      icon: LogOut,
+      danger: true,
+      select: admin.leave,
+    },
   ];
 }
 

@@ -7,14 +7,25 @@ import type { RefObject } from 'react';
 import type { ServerConnection } from '../store/server-connection';
 
 import { isMessage, normalizeMessage } from './api';
-import { type Timeline, withArrival, withoutMessage, withUpdate } from './timeline';
+import {
+  type Timeline,
+  withArrival,
+  withoutMessage,
+  withoutReactionsOf,
+  withUpdate,
+} from './timeline';
 
 export type LiveEvent =
   | { readonly kind: 'created' | 'updated'; readonly message: Message }
-  | { readonly kind: 'deleted'; readonly id: number };
+  | { readonly kind: 'deleted'; readonly id: number }
+  /** A member left or was removed: their reactions go (chat.md §9). */
+  | { readonly kind: 'removed'; readonly memberId: number };
 
 /** The event `frame` makes for `channelId`, if any; a malformed message is ignored. */
 export function liveEvent(frame: ServerFrame, channelId: number): LiveEvent | undefined {
+  if (frame.type === 'memberRemoved') {
+    return { kind: 'removed', memberId: frame.memberId };
+  }
   if (frame.type === 'messageDeleted') {
     return frame.channelId === channelId ? { kind: 'deleted', id: frame.messageId } : undefined;
   }
@@ -35,6 +46,8 @@ export function applyLive(timeline: Timeline, event: LiveEvent, follow: boolean)
       return withArrival(timeline, event.message, follow);
     case 'updated':
       return withUpdate(timeline, event.message);
+    case 'removed':
+      return withoutReactionsOf(timeline, event.memberId);
     default:
       return withoutMessage(timeline, event.id);
   }

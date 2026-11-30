@@ -1,7 +1,7 @@
 // What the realtime client reports about its connection, which failures it outlasts,
 // and the timings it keeps.
 
-import { API_V1 } from '@partycast/protocol';
+import { API_V1, CLOSE } from '@partycast/protocol';
 
 import type { Failure, FailureReason } from '../i18n/failures';
 import type { LinkProblem } from './problem';
@@ -62,4 +62,23 @@ export const isTransient = (failure: Failure): boolean => TRANSIENT.has(failure.
 /** `wss://host/api/v1/realtime` for `https://host`, `ws://` for loopback `http`. */
 export function realtimeUrl(origin: string): string {
   return `${origin.replace(/^http/, 'ws')}${API_V1}/realtime`;
+}
+
+/**
+ * The failure a close code stops the client with, or `undefined` for one it reconnects
+ * after: the member has too many connections, or is no longer a member (chat.md §9).
+ */
+export function closeFailure(code: number): Failure | undefined {
+  switch (code) {
+    case CLOSE.tooManyConnections:
+      return { reason: 'too_many_connections' };
+    case CLOSE.kicked:
+      return { reason: 'kicked' };
+    case CLOSE.banned:
+      return { reason: 'banned' };
+    case CLOSE.left:
+      return { reason: 'left' };
+    default:
+      return undefined;
+  }
 }

@@ -204,6 +204,7 @@ const api: DesktopApi = {
     signIn: (origin) => invoke(IpcChannel.serversSignIn, origin),
     probe: (origin) => invoke(IpcChannel.serversProbe, origin),
     forget: (origin) => invoke(IpcChannel.serversForget, origin),
+    leave: (origin) => invoke(IpcChannel.serversLeave, origin),
     takeInvitation,
     copyInvitationLink: (origin, link) => invoke(IpcChannel.serversCopyInvitation, origin, link),
     onInvitation: (listener) => {

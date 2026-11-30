@@ -58,6 +58,10 @@ pub struct Invitation {
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub created_by: Option<u64>,
+    /// The nickname `createdBy` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub creator_nickname: Option<String>,
     #[ts(type = "number")]
     pub created_at: u64,
 }
@@ -86,22 +90,72 @@ pub struct AuditEntry {
     /// Unix seconds.
     #[ts(type = "number")]
     pub at: u64,
-    /// Absent when the host acted from the command line, or the actor has
-    /// since left.
+    /// Absent when the host acted from the command line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub actor_id: Option<u64>,
+    /// The nickname `actorId` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub actor_nickname: Option<String>,
     pub action: AuditAction,
-    /// The member, invitation, channel or message acted on.
+    /// The member, invitation, channel, message or ban acted on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub target_id: Option<u64>,
-    /// The new role, a channel's name, or a deleted message's author id.
+    /// The new role, a channel's name, a deleted message's author id, or the
+    /// nickname of a member removed or a ban lifted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub detail: Option<String>,
+}
+
+/// `POST /api/v1/bans`: removes a member and bans every key they sign in with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CreateBan {
+    #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    pub member_id: u64,
+}
+
+/// A banned former member: their keys cannot join again until the ban is
+/// lifted with `DELETE /api/v1/bans/{id}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Ban {
+    #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    pub id: u64,
+    /// The id the member had. Ids are never reused, so it still names them in
+    /// the audit log and in messages they wrote.
+    #[ts(type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    pub member_id: u64,
+    /// The nickname they had.
+    pub nickname: String,
+    /// The role they had, which decides who may lift the ban.
+    pub role: Role,
+    /// Who banned them, a current or former member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    pub banned_by: Option<u64>,
+    /// The nickname `bannedBy` had, when they are no longer a member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub banned_by_nickname: Option<String>,
+    /// Unix seconds.
+    #[ts(type = "number")]
+    pub banned_at: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -121,6 +175,17 @@ pub enum AuditAction {
     MessageDeleted,
     /// A member changed their nickname; `detail` is the one they had before.
     MemberRenamed,
+    /// A moderator removed a member; `detail` is the nickname they had.
+    MemberKicked,
+    /// A moderator removed a member and banned their keys; `detail` is the
+    /// nickname they had.
+    MemberBanned,
+    /// A member left the server; `detail` is the nickname they had.
+    MemberLeft,
+    /// A ban was lifted; `targetId` is the ban, `detail` the nickname it names.
+    MemberUnbanned,
+    /// The server's profile changed; `detail` names the field, such as `icon`.
+    ServerUpdated,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -128,7 +193,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 9] = [
+    const NAMED: [Self; 14] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -138,6 +203,11 @@ impl AuditAction {
         Self::ChannelDeleted,
         Self::MessageDeleted,
         Self::MemberRenamed,
+        Self::MemberKicked,
+        Self::MemberBanned,
+        Self::MemberLeft,
+        Self::MemberUnbanned,
+        Self::ServerUpdated,
     ];
 
     /// The name used on the wire and in storage.
@@ -152,6 +222,11 @@ impl AuditAction {
             Self::ChannelDeleted => "channelDeleted",
             Self::MessageDeleted => "messageDeleted",
             Self::MemberRenamed => "memberRenamed",
+            Self::MemberKicked => "memberKicked",
+            Self::MemberBanned => "memberBanned",
+            Self::MemberLeft => "memberLeft",
+            Self::MemberUnbanned => "memberUnbanned",
+            Self::ServerUpdated => "serverUpdated",
             Self::Unknown => "unknown",
         }
     }

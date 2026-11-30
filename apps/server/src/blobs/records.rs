@@ -90,30 +90,49 @@ pub fn get(connection: &Connection, digest: &str) -> rusqlite::Result<Option<Blo
     Ok(record.flatten())
 }
 
-/// How many avatars `member` uploaded that no member shows.
+/// An avatar blob nothing shows: no member's picture and not the server's
+/// icon (ADR 0023). `blobs.digest` is the blob in question.
+const UNSHOWN: &str = "blobs.kind = 'avatar' \
+     AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = blobs.digest) \
+     AND NOT EXISTS (SELECT 1 FROM server_profile WHERE server_profile.icon = blobs.digest)";
+
+/// How many avatars `member` uploaded that nothing shows.
 ///
 /// # Errors
 /// Fails on a database error.
 pub fn unused_uploads(connection: &Connection, member: u64) -> rusqlite::Result<u32> {
     connection.query_row(
-        "SELECT count(*) FROM blobs \
-         WHERE uploaded_by = ?1 AND kind = 'avatar' \
-         AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = blobs.digest)",
+        &format!("SELECT count(*) FROM blobs WHERE uploaded_by = ?1 AND {UNSHOWN}"),
         [member],
         |row| row.get(0),
     )
 }
 
-/// Forgets the avatar `digest` if no member shows it, and says whether it did:
+/// Forgets the avatar `digest` if nothing shows it, and says whether it did:
 /// its bytes can then be removed from the store.
 ///
 /// # Errors
 /// Fails on a database error.
 pub fn forget_unused_avatar(connection: &Connection, digest: &str) -> rusqlite::Result<bool> {
     let removed = connection.execute(
-        "DELETE FROM blobs WHERE digest = ?1 AND kind = 'avatar' \
-         AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = ?1)",
+        &format!("DELETE FROM blobs WHERE digest = ?1 AND {UNSHOWN}"),
         [digest],
     )?;
     Ok(removed > 0)
+}
+
+/// Forgets every avatar `member` uploaded that nothing shows, before they are
+/// deleted: nobody could show those afterwards. Returns their digests, whose
+/// bytes can then be removed from the store.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn forget_unused_uploads(
+    connection: &Connection,
+    member: u64,
+) -> rusqlite::Result<Vec<String>> {
+    let mut statement = connection.prepare(&format!(
+        "DELETE FROM blobs WHERE uploaded_by = ?1 AND {UNSHOWN} RETURNING digest"
+    ))?;
+    statement.query_map([member], |row| row.get(0))?.collect()
 }

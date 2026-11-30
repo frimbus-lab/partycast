@@ -10,15 +10,19 @@ export type AuditEntry = { id: number,
  */
 at: number, 
 /**
- * Absent when the host acted from the command line, or the actor has
- * since left.
+ * Absent when the host acted from the command line.
  */
-actorId?: number, action: AuditAction, 
+actorId?: number, 
 /**
- * The member, invitation, channel or message acted on.
+ * The nickname `actorId` had, when they are no longer a member.
+ */
+actorNickname?: string, action: AuditAction, 
+/**
+ * The member, invitation, channel, message or ban acted on.
  */
 targetId?: number, 
 /**
- * The new role, a channel's name, or a deleted message's author id.
+ * The new role, a channel's name, a deleted message's author id, or the
+ * nickname of a member removed or a ban lifted.
  */
 detail?: string, };

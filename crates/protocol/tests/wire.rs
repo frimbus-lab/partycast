@@ -5,12 +5,13 @@
 use std::fmt::Debug;
 
 use partycast_protocol::{
-    AccessMode, ApiError, AuditAction, AuditEntry, Challenge, ChallengeRequest, Channel,
-    ChannelKind, ClientFrame, ClientStatus, CreateChannel, CreateInvitation, CreatedInvitation,
-    Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest, MarkRead, MediaFeature,
-    MediaInfo, MediaSource, Member, MemberPresence, Message, PresenceStatus, ProtocolRange,
-    Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo, Session, SessionRequest,
-    UpdateChannel, UpdateMember, VoiceState, VoiceToken,
+    AccessMode, ApiError, AuditAction, AuditEntry, Ban, Challenge, ChallengeRequest, Channel,
+    ChannelKind, ClientFrame, ClientStatus, CreateBan, CreateChannel, CreateInvitation,
+    CreatedInvitation, Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest,
+    MarkRead, MediaFeature, MediaInfo, MediaSource, Member, MemberPresence, Message,
+    PresenceStatus, ProtocolRange, Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo,
+    ServerProfile, Session, SessionRequest, UpdateChannel, UpdateMember, UpdateServerProfile,
+    VoiceState, VoiceToken,
 };
 use proptest::prelude::*;
 use serde::Serialize;
@@ -70,12 +71,14 @@ wire_types! {
     api_error: ApiError,
     audit_action: AuditAction,
     audit_entry: AuditEntry,
+    ban: Ban,
     challenge: Challenge,
     challenge_request: ChallengeRequest,
     channel: Channel,
     channel_kind: ChannelKind,
     client_frame: ClientFrame,
     client_status: ClientStatus,
+    create_ban: CreateBan,
     create_channel: CreateChannel,
     create_invitation: CreateInvitation,
     created_invitation: CreatedInvitation,
@@ -100,10 +103,12 @@ wire_types! {
     send_message: SendMessage,
     server_frame: ServerFrame,
     server_info: ServerInfo,
+    server_profile: ServerProfile,
     session: Session,
     session_request: SessionRequest,
     update_channel: UpdateChannel,
     update_member: UpdateMember,
+    update_server_profile: UpdateServerProfile,
     voice_state: VoiceState,
     voice_token: VoiceToken,
 }

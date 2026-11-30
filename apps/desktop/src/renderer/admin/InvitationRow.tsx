@@ -4,7 +4,7 @@
 import type { Invitation } from '@partycast/protocol';
 import { useState } from 'react';
 
-import { authorName } from '../chat/names';
+import { formerName } from '../chat/names';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
@@ -131,10 +131,10 @@ function RevokeButtons({ pending, on }: RevokeButtonsProps) {
 function invitationFacts(
   t: Translate,
   state: ServerState,
-  invitation: Pick<Invitation, 'uses' | 'maxUses' | 'expiresAt' | 'createdBy'>,
+  invitation: Pick<Invitation, 'uses' | 'maxUses' | 'expiresAt' | 'createdBy' | 'creatorNickname'>,
   dateTime: (seconds: number) => string,
 ): string {
-  const { uses, maxUses, expiresAt, createdBy } = invitation;
+  const { uses, maxUses, expiresAt, createdBy, creatorNickname } = invitation;
   return [
     maxUses === undefined
       ? t('admin.invitations.uses', { uses })
@@ -144,6 +144,8 @@ function invitationFacts(
       : t('admin.invitations.expires', { date: dateTime(expiresAt) }),
     createdBy === undefined
       ? t('admin.invitations.createdByHost')
-      : t('admin.invitations.createdBy', { name: authorName(t, state, createdBy) }),
+      : t('admin.invitations.createdBy', {
+          name: formerName(t, state, createdBy, creatorNickname),
+        }),
   ].join(' · ');
 }

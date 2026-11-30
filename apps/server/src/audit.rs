@@ -40,10 +40,11 @@ pub fn list(
     before: Option<u64>,
     limit: u32,
 ) -> rusqlite::Result<Vec<AuditEntry>> {
-    let mut statement = connection.prepare(
-        "SELECT id, at, actor_id, action, target_id, detail FROM audit_log \
+    let mut statement = connection.prepare(&format!(
+        "SELECT id, at, actor_id, action, target_id, detail, {} FROM audit_log \
          WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
-    )?;
+        crate::members::former_nickname("audit_log.actor_id")
+    ))?;
     let before = before.unwrap_or(i64::MAX.unsigned_abs());
     statement
         .query_map(params![before, limit], |row| {
@@ -52,6 +53,7 @@ pub fn list(
                 id: row.get(0)?,
                 at: row.get(1)?,
                 actor_id: row.get(2)?,
+                actor_nickname: row.get(6)?,
                 action: AuditAction::from_name(&action),
                 target_id: row.get(4)?,
                 detail: row.get(5)?,

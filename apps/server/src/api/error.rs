@@ -74,6 +74,33 @@ impl ApiError {
         )
     }
 
+    /// Another member's nickname matches (ADR 0021).
+    pub fn nickname_taken() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::NicknameTaken,
+            "another member of this server has a nickname that matches this one",
+        )
+    }
+
+    /// The last owner may not leave (ADR 0022).
+    pub fn last_owner() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::LastOwner,
+            "the last owner cannot leave; make another owner from the host's command line first",
+        )
+    }
+
+    /// The key is banned (ADR 0022).
+    pub fn banned() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::Banned,
+            "this key is banned from this server",
+        )
+    }
+
     pub fn forbidden() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

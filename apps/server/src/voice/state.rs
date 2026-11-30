@@ -163,6 +163,23 @@ impl VoiceStates {
         update
     }
 
+    /// The member is no longer a member: they leave voice, and LiveKit is
+    /// asked to disconnect them. A listing taken before `now` cannot bring
+    /// them back.
+    pub fn remove(&mut self, member_id: u64, now: Instant) -> Update {
+        self.changed_at.insert(member_id, now);
+        self.switches.remove(&member_id);
+        let mut update = Update::default();
+        if let Some(entry) = self.entries.get(&member_id) {
+            update.actions.push(remove(member_id, &entry.session));
+            self.change(member_id, &mut update, |states| {
+                states.entries.remove(&member_id);
+                Vec::new()
+            });
+        }
+        update
+    }
+
     /// The channel is gone: everyone in it leaves. A listing taken before
     /// `now` cannot bring them back.
     pub fn close(&mut self, channel_id: u64, now: Instant) -> Update {

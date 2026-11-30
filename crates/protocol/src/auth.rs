@@ -180,6 +180,13 @@ pub enum ErrorCode {
     FeatureDisabled,
     /// The server is overloaded; retry later.
     Busy,
+    /// Another member of this server already has a nickname that matches
+    /// this one, ignoring letter case, accents and compatibility forms.
+    NicknameTaken,
+    /// The key is banned from this server; no invitation lets it join.
+    Banned,
+    /// The last owner of a server cannot leave it.
+    LastOwner,
     NotFound,
     Internal,
     /// A code added by a newer server.

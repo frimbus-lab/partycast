@@ -6,7 +6,7 @@ import { en } from './en';
 import type { MessageKey, Translate } from './types';
 
 /** Realtime closures the user has to act on (docs/spec/realtime.md §3). */
-export type RealtimeFailure = 'too_many_connections' | 'protocol';
+export type RealtimeFailure = 'too_many_connections' | 'protocol' | 'kicked' | 'left';
 
 /** Every failure the renderer shows. */
 export type Failure = ServerFailure | { readonly reason: RealtimeFailure };

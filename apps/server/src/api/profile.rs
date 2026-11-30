@@ -2,27 +2,29 @@
 
 use axum::Json;
 use axum::extract::State;
+use axum::http::StatusCode;
 use partycast_protocol::{AuditAction, Member, ServerFrame, UpdateProfile};
 use rusqlite::{Connection, Transaction};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use super::avatars::is_avatar;
-use super::{ApiError, ApiJson, Authenticated};
+use super::avatars::{discard, is_avatar};
+use super::moderation::{Removal, remove};
+use super::{ApiError, ApiJson, Authenticated, ErrorBody};
 use crate::archive::layout::is_sha256_hex;
 use crate::audit;
 use crate::blobs::records;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
-use crate::members;
-use crate::openapi::{BadRequest, NotFound, RateLimited};
+use crate::openapi::{BadRequest, NicknameTaken, NotFound, RateLimited};
 use crate::realtime::Hub;
 use crate::text::normalize_name;
+use crate::{members, nicknames};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(me, update_me))
+        .routes(routes!(me, update_me, leave))
         .routes(routes!(remove_avatar))
 }
 
@@ -37,9 +39,38 @@ async fn me(session: Authenticated) -> Json<Member> {
     Json(session.member)
 }
 
+/// Leaves the server.
+///
+/// The member is deleted as if kicked: their sessions end, their realtime
+/// connections close with `4007` and they leave voice; their messages stay,
+/// without an author; their invitations stay usable. Joining again needs a new
+/// invitation. The last owner cannot leave (`last_owner`).
+#[utoipa::path(
+    delete, path = "/me",
+    operation_id = "leaveServer", tag = "profile",
+    security(("session" = [])),
+    responses(
+        (status = 204, description = "The member left"),
+        (status = 403, body = ErrorBody, description = "The member is the server's last owner \
+            (`last_owner`)"),
+        (status = 429, response = RateLimited),
+    ),
+)]
+async fn leave(
+    State(state): State<AppState>,
+    session: Authenticated,
+) -> Result<StatusCode, ApiError> {
+    state.limit(Limit::Change, Client::Member(session.member.id))?;
+    let id = session.member.id;
+    remove(&state, (id, id), Removal::Leave).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Changes the signed-in member's nickname or picture.
 ///
-/// Only what is present and different changes; a request that changes
+/// A nickname that matches another member's, ignoring letter case, accents
+/// and compatibility forms, is `nickname_taken`. Only what is present and
+/// different changes; a request that changes
 /// nothing is answered without telling anyone. The picture is a digest from
 /// `POST /avatars`: an unknown one is `not_found`, and `null` is refused (use
 /// `DELETE /me/avatar`). Every member hears `memberUpdated`.
@@ -52,6 +83,7 @@ async fn me(session: Authenticated) -> Json<Member> {
         (status = 200, body = Member),
         (status = 400, response = BadRequest),
         (status = 404, response = NotFound),
+        (status = 409, response = NicknameTaken),
         (status = 429, response = RateLimited),
     ),
 )]
@@ -107,13 +139,7 @@ async fn apply(state: &AppState, id: u64, change: Profile) -> Result<Json<Member
     let changed = state
         .write(move |connection, hub| change_profile(connection, hub, id, &change))
         .await?;
-    if let Some(digest) = changed.unused {
-        let store = state.blobs.clone();
-        let removed = tokio::task::spawn_blocking(move || store.remove(&digest)).await;
-        if let Err(error) = removed.map_err(anyhow::Error::from).and_then(|r| Ok(r?)) {
-            tracing::warn!(%error, "could not remove a picture no one shows");
-        }
-    }
+    discard(state, changed.unused.into_iter().collect()).await;
     Ok(Json(changed.member))
 }
 
@@ -186,7 +212,11 @@ fn changes_avatar(before: &Member, change: &AvatarChange) -> bool {
 }
 
 /// Renames the member, and records the nickname they had in the audit log.
+/// A nickname another member's matches is refused (ADR 0021).
 fn rename(transaction: &Transaction<'_>, before: &Member, nickname: &str) -> Result<(), ApiError> {
+    if nicknames::is_taken(transaction, nickname, Some(before.id))? {
+        return Err(ApiError::nickname_taken());
+    }
     members::set_nickname(transaction, before.id, nickname)?;
     let change = audit::Change {
         actor: Some(before.id),

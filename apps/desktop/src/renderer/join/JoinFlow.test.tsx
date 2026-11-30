@@ -155,6 +155,16 @@ describe('JoinFlow', () => {
     );
   });
 
+  it('keeps the form open to pick another nickname when one on the server matches', async () => {
+    const { bridge } = show();
+    bridge.servers.join.mockResolvedValue({ ok: false, reason: 'nickname_taken' });
+    await join('en', 'Ana');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Someone on this server already uses that nickname. Pick another one.',
+    );
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /nickname/i }));
+  });
+
   it('reads a rejected bridge call as unexpected', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { bridge } = show();

@@ -37,6 +37,8 @@ MUST be `hello`.
 | `channelCreated`, `channelUpdated` | `channel`                                                     |
 | `channelDeleted`                   | `channelId`                                                   |
 | `memberJoined`, `memberUpdated`    | `member`; `memberUpdated` follows a role or profile change    |
+| `memberRemoved`                    | `memberId`: kicked, banned or left ([`chat.md`](chat.md) §9)  |
+| `serverUpdated`                    | `server`, the whole `ServerProfile` ([`chat.md`](chat.md) §8) |
 | `presence`                         | `memberId`, `online`, `status`                                |
 | `typing`                           | `channelId`, `memberId`                                       |
 | `readStateUpdated`                 | `readState`, sent only to its member                          |
@@ -77,6 +79,12 @@ upgrade with HTTP `429 rate_limited` and `Retry-After`.
 | 4002 | The client fell too far behind. Reconnect with your cursor to resume. |
 | 4003 | The first frame was not a valid `hello`, or a frame was invalid.      |
 | 4004 | The member already has 8 connections open.                            |
+| 4005 | The member was kicked. Do not reconnect; joining needs an invitation. |
+| 4006 | The member was banned. Do not reconnect.                              |
+| 4007 | The member left, possibly from another device. Do not reconnect.      |
+
+4005 to 4007 follow a `memberRemoved` event for the member, on the same
+connection.
 
 The server pings every 30 seconds and checks the session at the same time,
 so signing out or revocation closes connections within 30 seconds. It drops

@@ -115,6 +115,11 @@ export const ptBR: Dictionary = {
     memberSince: 'Membro desde {date}',
     showMembers: 'Mostrar a lista de membros',
     hideMembers: 'Ocultar a lista de membros',
+    memberOptions: 'Opções de {name}',
+    leave: 'Sair do servidor',
+    leaveFailed: 'Você não saiu do servidor. {reason}',
+    forget: 'Esquecer este servidor',
+    forgetFailed: 'O servidor não foi esquecido. {reason}',
   },
   chat: {
     messages: 'Mensagens em #{name}',
@@ -316,6 +321,13 @@ export const ptBR: Dictionary = {
     invitation_invalid:
       'Este convite expirou, foi revogado ou já foi usado. Peça um novo a quem hospeda.',
     invalid_nickname: 'O servidor não aceitou esse apelido. Escolha outro.',
+    kicked:
+      'Um moderador removeu você deste servidor. Para voltar, você precisa de um novo convite.',
+    left: 'Você saiu deste servidor.',
+    nickname_taken: 'Alguém neste servidor já usa esse apelido. Escolha outro.',
+    banned: 'Você foi banido deste servidor.',
+    last_owner:
+      'Você é o último dono, então não pode sair. Quem hospeda pode tornar outro membro dono pelo terminal do host antes.',
     forbidden: 'Seu cargo neste servidor não permite isso.',
     feature_disabled: 'Este servidor não oferece isso. Peça a quem hospeda para ativar.',
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',
