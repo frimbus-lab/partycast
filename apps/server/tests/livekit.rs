@@ -329,3 +329,38 @@ async fn reconciliation_corrects_a_grant_livekit_holds() {
     let ended = frame_of(&mut watcher, "voiceUpdated").await;
     assert_eq!(ended["voiceState"]["video"], false);
 }
+
+/// Reconciliation also restores the data grant viewers tell sharers with
+/// (ADR 0020) when LiveKit's has drifted from it.
+#[tokio::test]
+#[ignore = "needs Docker; run `mise run test:livekit`"]
+async fn reconciliation_restores_the_data_grant() {
+    let (media, [amigos]) = communities(["amigos"]).await;
+    let mut watcher = amigos.watch().await;
+    let _ana = amigos.join(false).await;
+    frame_of(&mut watcher, "voiceJoined").await;
+    let (rooms, room) = (amigos.rooms(&media), amigos.room());
+    let identity = amigos.admin.id.to_string();
+    let microphone = [partycast_protocol::MediaSource::Microphone];
+    let data_granted = || async {
+        let participants = rooms.list_participants(&room).await.unwrap();
+        let ana = participants.iter().find(|p| p.identity == identity);
+        ana.and_then(|p| p.permission.as_ref())
+            .map(|p| p.can_publish_data)
+    };
+    rooms
+        .set_sources(&room, &identity, &microphone, false)
+        .await
+        .unwrap();
+    eventually("the data grant drifts", || async {
+        data_granted().await == Some(false)
+    })
+    .await;
+    partycast_server::voice::reconcile(&amigos.server.state)
+        .await
+        .unwrap();
+    eventually("the data grant is restored", || async {
+        data_granted().await == Some(true)
+    })
+    .await;
+}

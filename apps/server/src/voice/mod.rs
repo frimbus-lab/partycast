@@ -166,8 +166,24 @@ fn wanted_sources(role: Role, features: MediaFeatures, screen: bool) -> Vec<Medi
         .collect()
 }
 
+/// What a participant may publish: media sources, and data.
+#[derive(Debug, PartialEq, Eq)]
+struct Granted {
+    sources: HashSet<MediaSource>,
+    data: bool,
+}
+
+/// What the server wants a member of `role` to be able to publish now:
+/// [`wanted_sources`] and data if they may watch.
+fn wanted(role: Role, features: MediaFeatures, screen: bool) -> Granted {
+    Granted {
+        sources: wanted_sources(role, features, screen).into_iter().collect(),
+        data: sends_data(role),
+    }
+}
+
 /// What LiveKit lets a participant publish; `None` when it did not say.
-fn granted_sources(permission: Option<&LiveKitPermission>) -> Option<HashSet<MediaSource>> {
+fn granted(permission: Option<&LiveKitPermission>) -> Option<Granted> {
     let permission = permission?;
     let all = [
         MediaSource::Microphone,
@@ -180,10 +196,13 @@ fn granted_sources(permission: Option<&LiveKitPermission>) -> Option<HashSet<Med
         let name = auth::source_name(source).unwrap_or_default();
         listed.is_empty() || listed.iter().any(|given| given.eq_ignore_ascii_case(name))
     };
-    let granted = all
+    let sources = all
         .into_iter()
         .filter(|&source| permission.can_publish && allowed(source));
-    Some(granted.collect())
+    Some(Granted {
+        sources: sources.collect(),
+        data: permission.can_publish_data,
+    })
 }
 
 const fn is_screen(source: MediaSource) -> bool {
@@ -352,17 +371,20 @@ mod tests {
         let permission = |can_publish, sources: &[&str]| LiveKitPermission {
             can_publish,
             can_publish_sources: sources.iter().map(|&name| name.to_owned()).collect(),
+            can_publish_data: true,
         };
-        let all = granted_sources(Some(&permission(true, &[]))).unwrap();
-        assert_eq!(all.len(), 4);
-        let microphone = granted_sources(Some(&permission(true, &["MICROPHONE"]))).unwrap();
-        assert_eq!(microphone, HashSet::from([MediaSource::Microphone]));
+        let all = granted(Some(&permission(true, &[]))).unwrap();
+        assert_eq!(all.sources.len(), 4);
+        assert!(all.data);
+        let microphone = granted(Some(&permission(true, &["MICROPHONE"]))).unwrap();
+        assert_eq!(microphone.sources, HashSet::from([MediaSource::Microphone]));
         assert!(
-            granted_sources(Some(&permission(false, &[])))
+            granted(Some(&permission(false, &[])))
                 .unwrap()
+                .sources
                 .is_empty()
         );
-        assert_eq!(granted_sources(None), None);
+        assert_eq!(granted(None), None);
         let without_screen = wanted_sources(Role::Member, MediaFeatures::ALL, false);
         assert_eq!(
             without_screen,
