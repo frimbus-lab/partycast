@@ -80,8 +80,43 @@ fn mac(secret: &str, signed: &str) -> Hmac<Sha256> {
 mod tests {
     use proptest::prelude::*;
     use serde_json::{Value, json};
+    use sha2::Digest;
 
     use super::*;
+    use crate::config::secret_problem;
+
+    /// A secret the configuration accepts (`config::secret_problem`).
+    fn secret() -> impl Strategy<Value = String> {
+        "[^\\x00]{32,80}".prop_filter("a secret the configuration accepts", |secret| {
+            secret_problem(secret).is_none()
+        })
+    }
+
+    /// The key HMAC-SHA-256 uses for `secret` (RFC 2104 §2): hashed if
+    /// longer than the 64-byte block, then padded with zero bytes.
+    fn hmac_key(secret: &str) -> [u8; 64] {
+        let mut key = [0; 64];
+        if secret.len() > key.len() {
+            key[..32].copy_from_slice(&Sha256::digest(secret.as_bytes()));
+        } else {
+            key[..secret.len()].copy_from_slice(secret.as_bytes());
+        }
+        key
+    }
+
+    #[test]
+    fn secrets_that_differ_by_trailing_nul_characters_are_one_key() {
+        // Why the configuration refuses NUL: found by the property below
+        // when it generated any strings (secret "", other "\0").
+        let token = sign(&json!({ "sub": "", "exp": 0 }), "");
+        assert!(verify::<Value>(&token, "\0").is_ok());
+        assert_eq!(hmac_key(""), hmac_key("\0"));
+        // Long enough, but the same key as the accepted secret before it.
+        let long = "a".repeat(32);
+        assert_eq!(hmac_key(&long), hmac_key(&format!("{long}\0")));
+        assert!(secret_problem(&long).is_none());
+        assert!(secret_problem(&format!("{long}\0")).is_some());
+    }
 
     #[test]
     fn matches_a_token_signed_elsewhere() {
@@ -114,15 +149,15 @@ mod tests {
     proptest! {
         #[test]
         fn tokens_verify_only_with_their_secret(
-            secret in ".{0,40}",
-            other in ".{0,40}",
+            secret in secret(),
+            other in secret(),
             subject in any::<String>(),
             exp in any::<u32>(),
         ) {
             let claims = json!({ "sub": subject, "exp": exp });
             let token = sign(&claims, &secret);
             prop_assert_eq!(verify::<Value>(&token, &secret), Ok(claims));
-            if other != secret {
+            if hmac_key(&other) != hmac_key(&secret) {
                 prop_assert_eq!(verify::<Value>(&token, &other), Err(Invalid::Signature));
             }
         }

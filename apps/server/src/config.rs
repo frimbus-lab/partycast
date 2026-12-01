@@ -162,12 +162,25 @@ impl ExternalLiveKit {
 /// such as an unset variable, must stop the server.
 pub const MIN_SECRET_BYTES: usize = 32;
 
+/// Why `secret` cannot sign LiveKit tokens, if it cannot. HS256 pads a key
+/// with zero bytes, so NUL bytes would count toward the length without
+/// making the secret any harder to guess: 31 of them after `a` is the key
+/// `a`. A configuration file can write one (`"\u0000"`).
+pub fn secret_problem(secret: &str) -> Option<String> {
+    if secret.len() < MIN_SECRET_BYTES {
+        Some(format!("is shorter than {MIN_SECRET_BYTES} bytes"))
+    } else if secret.contains('\0') {
+        Some("contains a NUL character".to_owned())
+    } else {
+        None
+    }
+}
+
 fn check_key(key_name: &str, secret_name: &str, key: &str, secret: &Secret) -> anyhow::Result<()> {
     anyhow::ensure!(!key.trim().is_empty(), "{key_name} is empty");
-    anyhow::ensure!(
-        secret.expose().len() >= MIN_SECRET_BYTES,
-        "{secret_name} is shorter than {MIN_SECRET_BYTES} bytes"
-    );
+    if let Some(problem) = secret_problem(secret.expose()) {
+        anyhow::bail!("{secret_name} {problem}");
+    }
     Ok(())
 }
 

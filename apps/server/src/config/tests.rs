@@ -235,6 +235,41 @@ fn livekit_webhook_keys_must_be_named_and_secrets_long() {
 }
 
 #[test]
+fn livekit_secrets_padded_with_nul_characters_are_refused() {
+    // HS256 pads its key with zero bytes: `a` and 31 NULs is the key `a`.
+    // Only a file can write one; variables cannot hold a NUL.
+    Jail::expect_with(|jail| {
+        let long = "a".repeat(super::MIN_SECRET_BYTES);
+        let padded = format!("a{}", r"\u0000".repeat(super::MIN_SECRET_BYTES - 1));
+        let write = |jail: &mut Jail, api: &str, webhook: &str| {
+            jail.create_file(
+                "partycast.toml",
+                &format!(
+                    "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n\
+                     [media]\nvoice = true\n[livekit]\nmode = \"external\"\n\
+                     url = \"http://livekit:7880\"\napi_key = \"server\"\napi_secret = \"{api}\"\n\
+                     webhook_api_key = \"hooks\"\nwebhook_api_secret = \"{webhook}\""
+                ),
+            )
+            .unwrap();
+            Config::load(Some("partycast.toml".as_ref())).map_err(|e| format!("{e:#}"))
+        };
+        assert!(
+            write(jail, &padded, &long)
+                .unwrap_err()
+                .contains("livekit.api_secret contains a NUL character")
+        );
+        assert!(
+            write(jail, &long, &padded)
+                .unwrap_err()
+                .contains("livekit.webhook_api_secret contains a NUL character")
+        );
+        write(jail, &long, &long)?;
+        Ok(())
+    });
+}
+
+#[test]
 fn client_address_settings_come_from_variables() {
     Jail::expect_with(|jail| {
         jail.set_env("PARTYCAST_ORIGIN", "https://a.example");
