@@ -206,7 +206,9 @@ pub(crate) fn requested_range(headers: &HeaderMap, size: u64) -> Ranged {
     };
     let number = |text: &str| text.trim().parse::<u64>().ok();
     let range = match (first.trim().is_empty(), number(first), number(last)) {
-        (true, None, Some(suffix)) if suffix > 0 => Some((size.saturating_sub(suffix), size - 1)),
+        (true, None, Some(suffix)) if suffix > 0 => {
+            Some((size.saturating_sub(suffix), size.saturating_sub(1)))
+        }
         (false, Some(start), None) if last.trim().is_empty() => {
             Some((start, size.saturating_sub(1)))
         }

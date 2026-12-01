@@ -37,6 +37,10 @@ const RANGES: [(&str, Ranged); 8] = [
 #[test]
 fn single_ranges_are_parsed_and_others_ignored() {
     assert_eq!(requested_range(&HeaderMap::new(), 100), Ranged::Whole);
+    assert_eq!(
+        requested_range(&with_range("bytes=-1"), 0),
+        Ranged::Unsatisfiable
+    );
     for (spec, expected) in RANGES {
         assert_eq!(requested_range(&with_range(spec), 100), expected, "{spec}");
     }
