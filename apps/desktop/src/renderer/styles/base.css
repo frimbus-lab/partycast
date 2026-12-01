@@ -396,6 +396,19 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   text-align: center;
 }
 
+/* A banner the person may dismiss: its words, then Dismiss beside them. */
+.banner--dismissible {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  justify-content: center;
+}
+
+.banner--dismissible > p {
+  margin: 0;
+}
+
 /*
  * A member's tile. Its hairline edge in the line colour keeps it visible on every
  * surface, raised ones too, in every theme, an imported one too, even where a theme's

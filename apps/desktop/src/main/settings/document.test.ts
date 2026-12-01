@@ -5,6 +5,7 @@ import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_LAYOUT,
+  DEFAULT_NOTICES,
   DEFAULT_SETTINGS,
   DEFAULT_UPDATES,
   DEFAULT_VOICE,
@@ -250,10 +251,22 @@ describe('migrations', () => {
         updates: DEFAULT_UPDATES,
         window: DEFAULT_WINDOW,
         layout: DEFAULT_LAYOUT,
+        notices: DEFAULT_NOTICES,
       },
       state: 'migrated',
     });
     expect(upgrade({ theme: 'dark' }, 1).appearance.theme).toBe('partycast-dark');
+  });
+
+  it('reads a file from before notices were kept as nothing dismissed', () => {
+    const { notices: _, ...before } = DEFAULT_SETTINGS;
+    const text = JSON.stringify({ version: SETTINGS_VERSION, ...before });
+    expect(readDocument(text).settings.notices).toEqual(DEFAULT_NOTICES);
+    const dismissed = { ...DEFAULT_SETTINGS, notices: { identityDismissed: true } };
+    const kept = JSON.stringify({ version: SETTINGS_VERSION, ...dismissed });
+    expect(readDocument(kept).settings.notices).toEqual({ identityDismissed: true });
+    const damaged = JSON.stringify({ version: SETTINGS_VERSION, notices: 'yes' });
+    expect(readDocument(damaged).settings.notices).toEqual(DEFAULT_NOTICES);
   });
 
   it('keeps the servers whose member list was hidden, dropping what does not fit', () => {
@@ -373,6 +386,7 @@ describe('migrations', () => {
       updates: DEFAULT_UPDATES,
       window: DEFAULT_WINDOW,
       layout: DEFAULT_LAYOUT,
+      notices: DEFAULT_NOTICES,
     });
     expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
   });

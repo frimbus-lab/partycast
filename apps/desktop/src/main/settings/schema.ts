@@ -19,6 +19,7 @@ import {
   type AppearanceSettings,
   DEFAULT_APPEARANCE,
   DEFAULT_LAYOUT,
+  DEFAULT_NOTICES,
   DEFAULT_SETTINGS,
   DEFAULT_VOICE,
   type FontChoice,
@@ -29,6 +30,7 @@ import {
   MAX_VOLUME,
   MAX_VOLUMES,
   MIN_VOLUME,
+  type NoticeSettings,
   OWN_FIELDS,
   PROFILE_FIELDS,
   type ProfileField,
@@ -273,6 +275,12 @@ const storedLayout = z
     membersHidden: [...DEFAULT_LAYOUT.membersHidden],
   })) as unknown as z.ZodType<LayoutSettings>;
 
+const notices: z.ZodType<NoticeSettings> = z.strictObject({ identityDismissed: z.boolean() });
+/** Stored notices: one missing, as before notices were kept, has not been dismissed. */
+const storedNotices = z
+  .object({ identityDismissed: z.boolean().catch(DEFAULT_NOTICES.identityDismissed) })
+  .catch({ ...DEFAULT_NOTICES }) as unknown as z.ZodType<NoticeSettings>;
+
 /** A change from the renderer: known settings only, each valid in full. */
 export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   locale: locale.exactOptional(),
@@ -283,6 +291,7 @@ export const changeSchema: z.ZodType<SettingsUpdate> = z.strictObject({
   updates: updates.exactOptional(),
   window: window.exactOptional(),
   layout: layout.exactOptional(),
+  notices: notices.exactOptional(),
 });
 
 /** Stored settings, each replaced by its default when it is missing or not valid. */
@@ -295,4 +304,5 @@ export const storedSchema: z.ZodType<Settings> = z.object({
   updates: storedUpdates,
   window: storedWindow,
   layout: storedLayout,
+  notices: storedNotices,
 });

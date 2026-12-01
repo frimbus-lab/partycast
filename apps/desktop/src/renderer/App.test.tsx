@@ -255,6 +255,26 @@ describe('identity notice', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/stored unencrypted/);
   });
 
+  it('can be dismissed for good, remembered by the main process, and stays in Advanced', async () => {
+    const services = testServices();
+    services.bridge.identity.status.mockResolvedValue({ protection: 'none' });
+    const { unmount } = render(<App services={services} />);
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(services.settings.get().notices).toEqual({ identityDismissed: true });
+    unmount();
+    // The next launch neither shows nor announces it.
+    render(<App services={services} />);
+    await screen.findByRole('heading', { name: 'Got an invitation?' });
+    await act(async () => undefined);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/stored unencrypted/)).toBeNull();
+    act(() => services.overlays.openSettings('advanced'));
+    const identity = await screen.findByRole('region', { name: 'Identity' });
+    expect(identity.textContent).toMatch(/stored unencrypted on this device/);
+  });
+
   it('says nothing when the keyring protects it', async () => {
     start();
     await screen.findByRole('heading', { name: 'Got an invitation?' });

@@ -20,6 +20,7 @@ export const en = {
     unprotected:
       'No system keyring was found, so your identity is stored unencrypted on this device.',
     failed: 'Your device identity could not be loaded. Restart PartyCast to try again.',
+    dismiss: 'Dismiss',
   },
   ...enSettings,
   languages: {

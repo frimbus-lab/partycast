@@ -21,6 +21,7 @@ export const ptBR: Dictionary = {
       'Nenhum chaveiro do sistema foi encontrado, então sua identidade está guardada sem criptografia neste dispositivo.',
     failed:
       'Não foi possível carregar a identidade deste dispositivo. Reinicie o PartyCast para tentar de novo.',
+    dismiss: 'Dispensar',
   },
   ...ptBRSettings,
   languages: {

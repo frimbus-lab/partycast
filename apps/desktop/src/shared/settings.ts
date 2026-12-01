@@ -171,9 +171,19 @@ export interface LayoutSettings {
   readonly membersHidden: readonly string[];
 }
 
+/** Notices the person dismissed on this device, which then stay away. */
+export interface NoticeSettings {
+  /**
+   * The warning that the identity is stored unencrypted, without a system keyring. Once
+   * dismissed, Advanced in the User Settings still says so.
+   */
+  readonly identityDismissed: boolean;
+}
+
 export const DEFAULT_UPDATES: UpdateSettings = { automatic: true };
 export const DEFAULT_WINDOW: WindowSettings = { closeToTray: true };
 export const DEFAULT_LAYOUT: LayoutSettings = { membersHidden: [] };
+export const DEFAULT_NOTICES: NoticeSettings = { identityDismissed: false };
 
 export interface Settings {
   readonly locale: LocaleChoice;
@@ -185,6 +195,7 @@ export interface Settings {
   readonly updates: UpdateSettings;
   readonly window: WindowSettings;
   readonly layout: LayoutSettings;
+  readonly notices: NoticeSettings;
 }
 
 /** A change to the settings: each key given replaces that setting whole. */
@@ -216,4 +227,5 @@ export const DEFAULT_SETTINGS: Settings = {
   updates: DEFAULT_UPDATES,
   window: DEFAULT_WINDOW,
   layout: DEFAULT_LAYOUT,
+  notices: DEFAULT_NOTICES,
 };

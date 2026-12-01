@@ -154,6 +154,11 @@ export const enSettings = {
       version: 'Version',
       versionUnknown: 'Unknown',
       settingsFormat: 'Settings file format: version {version}',
+      identity: 'Identity',
+      identityProtected: 'Your identity on this device is protected by the system keyring.',
+      identityUnprotected:
+        'No system keyring was found, so your identity is stored unencrypted on this device. Anyone who can read your files can act as you on your servers.',
+      identityFailed: 'Your device identity could not be loaded. Restart PartyCast to try again.',
     },
   },
   profile: {
