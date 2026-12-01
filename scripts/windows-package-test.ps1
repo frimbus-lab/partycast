@@ -22,10 +22,23 @@ function Get-Machine([string] $Path) {
   }
 }
 
-$dir = Join-Path $env:LOCALAPPDATA 'Programs\PartyCast'
+# Where the installer put PartyCast, as its uninstall entry says.
+function Get-UninstallEntry {
+  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -like 'PartyCast*' } | Select-Object -First 1
+}
+
 Write-Host "Installing $Installer ($Arch) on $env:PROCESSOR_ARCHITECTURE"
 $setup = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
 if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)" }
+$entry = Get-UninstallEntry
+if (-not $entry) { throw 'The installer registered no uninstall entry for PartyCast' }
+# UninstallString is the quoted uninstaller, in the install folder, perhaps with arguments.
+if (-not ($entry.UninstallString -match '^"([^"]+)"')) { throw "Unexpected UninstallString: $($entry.UninstallString)" }
+$uninstaller = $Matches[1]
+$dir = if ($entry.InstallLocation) { $entry.InstallLocation } else { Split-Path $uninstaller }
+Write-Host "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"
+Get-ChildItem $dir | Select-Object -ExpandProperty Name | Write-Host
 
 $exe = Join-Path $dir 'partycast.exe'
 if (-not (Test-Path $exe)) { throw "$exe is missing after the install" }
@@ -45,8 +58,9 @@ Get-Process -Name partycast -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 3
 
 # The uninstaller copies itself elsewhere and returns at once, so wait for the folder.
-$uninstall = Start-Process -FilePath (Join-Path $dir 'Uninstall PartyCast.exe') -ArgumentList '/S' -Wait -PassThru
+$uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/S', '/currentuser' -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "The uninstaller exited with $($uninstall.ExitCode)" }
 for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $exe) { throw "$exe is still there after uninstalling" }
+if (Get-UninstallEntry) { throw 'The uninstall entry is still registered' }
 Write-Host "PASS: the $Arch installer installs, starts and uninstalls."
