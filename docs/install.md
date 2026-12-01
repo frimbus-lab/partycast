@@ -13,12 +13,20 @@ below get past those warnings once; updates do not bring them back on Windows.
 
 ## Windows
 
-1. Download `PartyCast-<version>-win-x64.exe` and open it.
+PartyCast runs on Windows 10 22H2 and Windows 11.
+
+1. Download the installer for your PC: `PartyCast-<version>-win-x64.exe` for
+   Intel and AMD processors, `PartyCast-<version>-win-arm64.exe` for Windows on
+   Arm (such as Snapdragon laptops). **Settings → System → About** names your
+   processor and "System type". The x64 installer also runs on Arm, more
+   slowly, under emulation. Then open it.
 2. Microsoft Defender SmartScreen says "Windows protected your PC". Choose
    **More info**, then **Run anyway**.
 3. PartyCast installs for your user account and starts.
 
-It updates itself from then on: see [Updates](#updates).
+It updates itself from then on, keeping its architecture: see
+[Updates](#updates). To move an x64 install on an Arm PC to the arm64 build,
+run the arm64 installer over it; your servers and settings stay.
 
 ## macOS
 
@@ -59,6 +67,51 @@ that drops parts of it, such as a third-party unarchiver opening the zip.
 
 ## Linux
 
+PartyCast comes for x86-64 Linux as a deb (Debian, Ubuntu and their
+derivatives), an rpm (Fedora, openSUSE and others), a pacman package (Arch
+Linux and its derivatives), or an AppImage, which runs on most distributions
+without installing. A package installs PartyCast for every user of the
+computer, in `/opt/PartyCast` with `partycast` on the path, adds it to the
+applications menu, and makes it open `partycast://` invitation links; your
+package manager then updates and removes it like any other package. The
+AppImage keeps to your user and updates itself.
+
+### Debian and Ubuntu
+
+```sh
+sudo apt install ./PartyCast-<version>-linux-amd64.deb
+```
+
+Remove it with `sudo apt remove partycast`.
+
+### Fedora
+
+```sh
+sudo dnf install ./PartyCast-<version>-linux-x86_64.rpm
+```
+
+On openSUSE, use `sudo zypper install` with the same file. Remove it with
+`sudo dnf remove partycast`.
+
+### Arch Linux
+
+```sh
+sudo pacman -U PartyCast-<version>-linux-x86_64.pkg.tar.xz
+```
+
+Remove it with `sudo pacman -Rns partycast`.
+
+The packages are not signed: `SHA256SUMS.txt` on the release page is how to
+check one. Each package recommends, and installs by default where your package
+manager installs recommendations (pacman lists them as optional), three things
+PartyCast works without: libsecret, so the identity key that proves who you are
+is kept encrypted in the system keyring (GNOME Keyring, KWallet or another
+Secret Service), PipeWire and the desktop portal, which sharing a screen needs
+on Wayland. Without a keyring PartyCast still works, stores the key
+unencrypted in its profile folder, and says so in its settings.
+
+### AppImage
+
 1. Download `PartyCast-x86_64.AppImage` and keep it where you want it to stay,
    such as `~/Applications`, in a folder you can write to.
 2. Make it executable and run it:
@@ -71,11 +124,15 @@ that drops parts of it, such as a third-party unarchiver opening the zip.
 Run from the AppImage, PartyCast updates itself, replacing the file under the
 same name, so a launcher or shortcut pointing at it keeps working. It cannot
 update an AppImage in a folder it may not write to: it then says the update
-could not be installed, and you can download the new file by hand. Copies not
-run as an AppImage cannot check for updates; they point you to the releases
-page. Closing its window keeps it
-in the system tray where the desktop has one (KDE, most panels, GNOME with the
-AppIndicator extension, which Ubuntu ships); without one, closing quits.
+could not be installed, and you can download the new file by hand. Copies run
+neither as an AppImage nor from a package, such as an unpacked build, cannot
+check for updates; they point you to the releases page.
+
+### The system tray
+
+Closing PartyCast's window keeps it in the system tray where the desktop has
+one (KDE, most panels, GNOME with the AppIndicator extension, which Ubuntu
+ships); without one, closing quits.
 
 ## Updates
 
@@ -97,3 +154,11 @@ version, with its release notes, a **Check for updates** button, and
   **Download** opens its release page; install it as above, replacing the app
   in Applications. macOS installs updates automatically only for apps signed
   with an Apple Developer ID, which PartyCast does not use.
+- **Linux deb, rpm and pacman packages**: the package manager owns these, so
+  PartyCast never replaces its own files. It shows **Update available** when a
+  version is out, and **Download** opens its release page: download the
+  package for your system and install it over the old one with the same
+  command as above (`apt install ./…`, `dnf install ./…`, `pacman -U …`). Your
+  servers, settings and identity are kept. PartyCast is not in any
+  distribution's repository, so `apt upgrade` and the like do not find new
+  versions ([ADR 0028](adr/0028-linux-packages-and-windows-on-arm.md)).

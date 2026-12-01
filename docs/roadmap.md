@@ -170,7 +170,9 @@ drops on reference hardware, with server egress recorded in the sizing guide.
 ### Phase 7: macOS and Linux, then the public beta
 
 - macOS: ScreenCaptureKit, Core Audio process taps.
-- Linux: PipeWire portals, per-application audio, all four package formats.
+- Linux: PipeWire portals, per-application audio. The four package formats
+  and the Windows arm64 installer already ship
+  ([ADR 0028](adr/0028-linux-packages-and-windows-on-arm.md)).
 - Public website and documentation. Code signing (Authenticode, Developer ID
   with notarization) stays an option, not a plan
   ([ADR 0014](adr/0014-updates-and-the-tray.md)).

@@ -188,17 +188,21 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 
 ## Distribution and trust
 
-- Windows (NSIS, x64), macOS (dmg and zip, arm64 and x64) and Linux (AppImage)
-  builds come from GitHub Releases, with `SHA256SUMS.txt`. The Windows installer
-  carries the capture helper, built for its architecture, and its notices. Windows arm64 and
-  the deb, rpm and pacman packages come later. Builds are not code-signed;
-  macOS builds are ad-hoc signed ([ADR 0014](adr/0014-updates-and-the-tray.md),
+- Windows (an NSIS installer each for x64 and arm64), macOS (dmg and zip,
+  arm64 and x64) and Linux x64 (AppImage, deb, rpm and pacman) builds come
+  from GitHub Releases, with `SHA256SUMS.txt`, and from no package repository.
+  Each Windows installer carries the capture helper, built for its
+  architecture, and its notices. Builds are not code-signed; macOS builds are
+  ad-hoc signed ([ADR 0014](adr/0014-updates-and-the-tray.md),
+  [ADR 0028](adr/0028-linux-packages-and-windows-on-arm.md),
   [install guide](install.md)).
 - Updates come only from GitHub Releases, over HTTPS, never from community
-  servers. The Windows installer and the AppImage update themselves and check
-  each download's sha512 against the release's `latest*.yml`; macOS opens the
-  release page. The updater's requests go through their own session, which
-  may reach GitHub's release hosts and nothing else.
+  servers. The Windows installers and the AppImage update themselves, each to
+  its own architecture, and check each download's sha512 against the
+  release's `latest*.yml`; macOS and the deb, rpm and pacman packages, which
+  their package manager owns, only say a version is out and open its release
+  page. The updater's requests go through their own session, which may reach
+  GitHub's release hosts and nothing else.
 - Server releases are static binaries for x86_64 and aarch64 plus a container
   image, with checksums, attestations and an SBOM.
 - Servers check GitHub Releases for a newer version at start and daily, with
