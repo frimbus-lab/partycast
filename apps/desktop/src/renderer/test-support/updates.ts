@@ -59,6 +59,7 @@ export function fakeBackground() {
         quit.add(listener);
         return () => quit.delete(listener);
       }),
+      testHooks: vi.fn<App['testHooks']>(() => Promise.resolve(false)),
     },
     sendTrayCommand: (command: TrayCommand) => {
       for (const listener of tray) {

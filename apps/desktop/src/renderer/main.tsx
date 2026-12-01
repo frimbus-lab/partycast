@@ -40,6 +40,7 @@ import { SettingsClient } from './settings/settings-client';
 import { ServerConnections } from './store/server-connections';
 import { UpdatesClient } from './updates/updates-client';
 import { livekitRoom } from './voice/livekit-room';
+import { installTestHooks, TestRooms } from './voice/test-hooks';
 import { VoiceSession } from './voice/voice-session';
 import { webAudioCues } from './voice/web-audio-cues';
 
@@ -52,6 +53,7 @@ const settings = new SettingsClient(window.partycast.settings);
 const media = browserMedia(navigator.mediaDevices, navigator.permissions);
 const connections = new ServerConnections(browserPorts(window.partycast));
 const pendingWork = new PendingWork();
+const testRooms = new TestRooms();
 
 const services: Services = {
   bridge: window.partycast,
@@ -69,7 +71,7 @@ const services: Services = {
   appearance: new AppearanceClient(window.partycast),
   media,
   voice: new VoiceSession({
-    createRoom: livekitRoom,
+    createRoom: (events, devices) => livekitRoom(events, devices, testRooms.made),
     media,
     settings,
     capture: window.partycast.capture,
@@ -90,6 +92,9 @@ const services: Services = {
 };
 
 services.deletedMessages.follow(services.connections);
+installTestHooks(window.partycast.app.testHooks, window, testRooms).catch((error: unknown) =>
+  console.error('Could not ask whether to define the test hooks', error),
+);
 
 // The settings and themes load first, so the app opens in the chosen theme and language.
 Promise.all([services.settings.load(), services.appearance.load()])

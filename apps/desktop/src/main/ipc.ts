@@ -45,6 +45,8 @@ export interface IpcServices {
   readonly activity: Pick<MediaActivityStore, 'report'>;
   /** The window left voice before quitting. */
   readonly voiceLeft: () => void;
+  /** Whether the renderer may expose test hooks: never in a packaged build. */
+  readonly testHooks: boolean;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -66,6 +68,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
   registerUpdatesIpc(handle, services);
+  registerTestIpc(handle, services);
 }
 
 /** Updates, live media and quitting: no arguments, except media, which is checked. */
@@ -82,6 +85,11 @@ function registerUpdatesIpc(handle: Handle, { updates, activity, voiceLeft }: Ip
   handle(IpcChannel.updatesOpenReleaseNotes, () => updates.openReleaseNotes());
   handle(IpcChannel.appReportMedia, (media) => activity.report(media));
   handle(IpcChannel.appVoiceLeft, () => voiceLeft());
+}
+
+/** Whether the renderer may expose test hooks (test-hooks.ts). */
+function registerTestIpc(handle: Handle, { testHooks }: IpcServices): void {
+  handle(IpcChannel.appTestHooks, () => testHooks);
 }
 
 /** The language for native dialogs, and this device's identity. */

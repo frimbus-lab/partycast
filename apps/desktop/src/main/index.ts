@@ -45,6 +45,7 @@ import { InvitationInbox } from './servers/invitation-inbox';
 import { openServers } from './servers/setup';
 import { openSettings } from './settings/setup';
 import type { SettingsStore } from './settings/store';
+import { testHooksFor } from './test-hooks';
 import { startTray } from './tray/setup';
 import type { AppTray } from './tray/tray';
 import { startUpdates, type Updates } from './updates/setup';
@@ -114,8 +115,9 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 /**
- * What the window's own controls use: the settings, logs and chrome, the appearance, and
- * the default profile picture, picked with the system dialog and kept in `profile`.
+ * What the window's own controls use: the settings, logs and chrome, the appearance, the
+ * default profile picture, picked with the system dialog and kept in `profile`, and
+ * whether the end-to-end tests' hooks are allowed.
  */
 function windowServices(profile: string, settings: SettingsStore, appearance: AppearanceHandlers) {
   const files = pictureFiles(profile);
@@ -124,7 +126,8 @@ function windowServices(profile: string, settings: SettingsStore, appearance: Ap
   });
   const pickFile = () => pickOpenFile('picture');
   const pictures = profileHandlers({ files, settings, pickFile, readFile: readBounded });
-  return { settings, openLogs, setChrome, appearance, profile: pictures };
+  const testHooks = testHooksFor(app);
+  return { settings, openLogs, setChrome, appearance, profile: pictures, testHooks };
 }
 
 async function start(): Promise<void> {

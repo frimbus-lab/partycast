@@ -71,8 +71,14 @@ function roomOptions(devices: RoomDevices): RoomOptions {
   };
 }
 
-export function livekitRoom(events: RoomEvents, devices: RoomDevices): VoiceRoom {
+/** A voice room; `made`, if given, sees its LiveKit room, for the test hooks (test-hooks.ts). */
+export function livekitRoom(
+  events: RoomEvents,
+  devices: RoomDevices,
+  made?: (room: Room) => void,
+): VoiceRoom {
   const room = new Room(roomOptions(devices));
+  made?.(room);
   const playback = new Playback(room);
   const videos = new LiveKitVideos(room, events);
   const camera = cameraOf(room, events);
