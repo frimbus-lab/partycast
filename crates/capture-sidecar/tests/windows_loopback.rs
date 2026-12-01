@@ -49,16 +49,10 @@ impl Drop for Sleeper {
     }
 }
 
+/// The guard for the bug the first Windows runs found: dropping the blob cleared its
+/// variant, freeing Rust's memory with `CoTaskMemFree` (0xC0000374).
 #[test]
-fn step_0_does_nothing() {}
-
-#[test]
-fn step_1a_builds_the_parameters() {
-    assert_eq!(probe::parameters_size(std::process::id()), 12);
-}
-
-#[test]
-fn step_1_builds_the_activation_blob() {
+fn step_1_builds_and_drops_the_activation_blob() {
     assert!(probe::activation_blob(std::process::id()));
 }
 

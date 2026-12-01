@@ -4,31 +4,25 @@
 //! capture in the one format of `frame`: 48 kHz stereo signed 16-bit, which Windows
 //! converts to (`AUTOCONVERTPCM`). The capture ends when the process exits.
 
-use std::mem::ManuallyDrop;
 use std::time::Duration;
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED,
     AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-    AUDCLNT_STREAMFLAGS_LOOPBACK, AUDIOCLIENT_ACTIVATION_PARAMS, AUDIOCLIENT_ACTIVATION_PARAMS_0,
-    AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
-    ActivateAudioInterfaceAsync, IActivateAudioInterfaceAsyncOperation,
-    IActivateAudioInterfaceCompletionHandler, IAudioCaptureClient, IAudioClient,
-    PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
-    WAVE_FORMAT_PCM, WAVEFORMATEX,
+    AUDCLNT_STREAMFLAGS_LOOPBACK, ActivateAudioInterfaceAsync,
+    IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
+    IAudioCaptureClient, IAudioClient, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVE_FORMAT_PCM,
+    WAVEFORMATEX,
 };
-use windows::Win32::System::Com::StructuredStorage::{
-    PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
-};
-use windows::Win32::System::Com::{BLOB, COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{
     CreateEventW, OpenProcess, PROCESS_SYNCHRONIZE, WaitForMultipleObjects, WaitForSingleObject,
 };
-use windows::Win32::System::Variant::VT_BLOB;
 use windows::core::{HRESULT, IUnknown, Interface};
 
 use self::completion::Completion;
+use super::activation::ActivationBlob;
 use super::failure_of;
 use crate::clock::SampleClock;
 use crate::failure::Failure;
@@ -237,44 +231,10 @@ fn capture_format() -> WAVEFORMATEX {
     }
 }
 
-/// What to activate: process loopback of `pid` and its children.
-pub(super) fn loopback_params(pid: u32) -> AUDIOCLIENT_ACTIVATION_PARAMS {
-    AUDIOCLIENT_ACTIVATION_PARAMS {
-        ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
-        Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
-            ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
-                TargetProcessId: pid,
-                ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
-            },
-        },
-    }
-}
-
-/// `params` as the blob `ActivateAudioInterfaceAsync` takes. Never cleared: the blob
-/// points at `params`, which the caller owns, not at COM memory.
-pub(super) fn blob_variant(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> PROPVARIANT {
-    let blob = BLOB {
-        cbSize: u32::try_from(size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>()).expect("a small struct"),
-        pBlobData: std::ptr::from_ref(params).cast::<u8>().cast_mut(),
-    };
-    PROPVARIANT {
-        Anonymous: PROPVARIANT_0 {
-            Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
-                vt: VT_BLOB,
-                wReserved1: 0,
-                wReserved2: 0,
-                wReserved3: 0,
-                Anonymous: PROPVARIANT_0_0_0 { blob },
-            }),
-        },
-    }
-}
-
 /// Activates an `IAudioClient` that hears `pid` and its children, waiting for Windows.
 pub(super) unsafe fn activate(pid: u32) -> Result<IAudioClient, Failure> {
-    let params = loopback_params(pid);
-    let variant = blob_variant(&params);
-    // SAFETY: the event outlives the wait, and `params` and `variant` the activation.
+    let blob = ActivationBlob::for_process_tree(pid);
+    // SAFETY: the event outlives the wait, and `blob` the activation.
     unsafe {
         let done =
             Owned(CreateEventW(None, true, false, None).map_err(|_| Failure::ActivationFailed)?);
@@ -282,7 +242,7 @@ pub(super) unsafe fn activate(pid: u32) -> Result<IAudioClient, Failure> {
         let operation = ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
             &IAudioClient::IID,
-            Some(&raw const variant),
+            Some(blob.as_ptr()),
             &handler,
         )
         .map_err(|error| failure_of(&error, Failure::ActivationFailed))?;

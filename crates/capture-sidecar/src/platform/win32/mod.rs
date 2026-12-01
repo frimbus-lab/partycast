@@ -4,6 +4,7 @@
 
 #![allow(unsafe_code)]
 
+mod activation;
 mod loopback;
 pub mod probe;
 mod system;
