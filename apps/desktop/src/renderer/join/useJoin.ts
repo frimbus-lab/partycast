@@ -11,6 +11,7 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { type JoinChoices, usableNickname } from '../profile/custom';
+import { useFocusLater } from '../ui/useFocusLater';
 
 export interface JoinEvents {
   joined(session: ServerSession, choices: JoinChoices): void;
@@ -38,6 +39,7 @@ export function useJoin(link: string, on: JoinEvents, input: RefObject<HTMLInput
   const { bridge, settings } = useServices();
   const [fieldError, setFieldError] = useState<string>();
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+  const focusLater = useFocusLater();
 
   const submit = async (event: FormEvent, form: JoinInput) => {
     event.preventDefault();
@@ -55,6 +57,11 @@ export function useJoin(link: string, on: JoinEvents, input: RefObject<HTMLInput
       const next = afterFailure(result, on);
       setOutcome(next.outcome);
       setFieldError(next.fieldError ? failureMessage(t, result) : undefined);
+      if (next.fieldError) {
+        // The field was disabled while joining, which took focus from it; it takes the
+        // focus back once enabled, where its error is announced.
+        focusLater(() => input.current);
+      }
     }
   };
   return { fieldError, outcome, submit };

@@ -1,5 +1,5 @@
 import { build } from '@partycast/testing';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Result, ServerSession } from '../../shared/servers';
@@ -157,12 +157,18 @@ describe('JoinFlow', () => {
 
   it('keeps the form open to pick another nickname when one on the server matches', async () => {
     const { bridge } = show();
-    bridge.servers.join.mockResolvedValue({ ok: false, reason: 'nickname_taken' });
+    let refuse: (result: Result<ServerSession>) => void = () => undefined;
+    bridge.servers.join.mockReturnValue(new Promise((resolve) => (refuse = resolve)));
     await join('en', 'Ana');
+    const field = screen.getByRole('textbox', { name: /nickname/i });
+    expect(field).toHaveProperty('disabled', true);
+    // A browser takes focus from a field once it is disabled.
+    field.blur();
+    await act(async () => refuse({ ok: false, reason: 'nickname_taken' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Someone on this server already uses that nickname. Pick another one.',
     );
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /nickname/i }));
+    expect(document.activeElement).toBe(field);
   });
 
   it('reads a rejected bridge call as unexpected', async () => {
