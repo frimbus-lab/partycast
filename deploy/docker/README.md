@@ -1,5 +1,9 @@
 # Container image
 
+This is what is specific to running the server in a container. Hosting in
+general, the quick path with `install.sh`, sizing, `doctor` and the
+configuration reference are in [`docs/hosting.md`](../../docs/hosting.md).
+
 The server ships as a container image,
 `ghcr.io/frimbus-lab/partycast-server`, and as static binaries for Linux on
 x86_64 and aarch64, both from
@@ -336,34 +340,17 @@ fingerprint` prints the same value on both hosts.
 
 ### Knowing when to update
 
-The server checks GitHub Releases for a newer stable version at start and
-then once a day. When it finds one it logs, once per version:
-
-```text
-WARN partycast-server X.Y.Z is available current=... notes=https://github.com/... guide=...
-```
-
-Admins and owners also see it in the app, under **Server settings**, next to
-the version the server runs. The check is a single anonymous request to
-`api.github.com` with the `User-Agent` `partycast-server/<version>`; it sends
-nothing about your server or its members. A failed check is logged and
-retried the next day, and never affects the server. Set
-`PARTYCAST_UPDATE_CHECK=false` (or `update_check = false` in the file) to turn
-it off, for example on a host without internet access. The check connects
-to `api.github.com` directly, over TLS 1.2 or 1.3, and does not use
-`HTTPS_PROXY`; on a host that reaches the internet only through a proxy,
-turn it off and watch the releases page instead.
-
-To check by hand:
+The server logs each newer release once, and admins see it in the app
+([`docs/hosting.md`](../../docs/hosting.md#updating)). `PARTYCAST_UPDATE_CHECK=false`
+turns the daily check off, for example without internet access; the check
+does not use `HTTPS_PROXY`. To check by hand:
 
 ```sh
 docker exec <container> partycast-server update-check
-partycast-server --version
 ```
 
-`update-check` prints the running and newest versions and exits 1 if GitHub
-cannot be reached. Read the release notes before updating: they say when a
-release changes the database or needs a configuration change.
+Read the release notes before updating: they say when a release changes the
+database or needs a configuration change.
 
 ### Before you update
 
@@ -448,76 +435,17 @@ A resource built from the repository's `main` branch updates on every
 deploy instead, with whatever `main` holds; use a release tag for a
 community others depend on.
 
-### systemd with the static binary
+### On a host
 
-Each release has `partycast-server-X.Y.Z-linux-x86_64` and
-`partycast-server-X.Y.Z-linux-aarch64`, fully static, with their SHA-256
-sums in `partycast-server-X.Y.Z.sha256`. A minimal unit:
-
-```ini
-# /etc/systemd/system/partycast-server.service
-[Unit]
-Description=PartyCast server
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=partycast
-EnvironmentFile=/etc/partycast/partycast.env
-ExecStart=/usr/local/bin/partycast-server serve
-Restart=on-failure
-NoNewPrivileges=true
-ProtectSystem=strict
-ReadWritePaths=/var/lib/partycast
-
-[Install]
-WantedBy=multi-user.target
-```
-
-with `PARTYCAST_DATA_DIR=/var/lib/partycast`, `PARTYCAST_ORIGIN`,
-`PARTYCAST_SERVER_NAME` and the rest in `partycast.env` (mode `0600`). To
-install or update:
-
-```sh
-version=X.Y.Z arch=x86_64   # or aarch64
-base=https://github.com/frimbus-lab/partycast/releases/download/v${version}
-curl -fLO "${base}/partycast-server-${version}-linux-${arch}"
-curl -fLO "${base}/partycast-server-${version}.sha256"
-sha256sum --check --ignore-missing "partycast-server-${version}.sha256"
-# Optional: check that GitHub's release workflow built it.
-gh attestation verify "partycast-server-${version}-linux-${arch}" --repo frimbus-lab/partycast
-sudo install -m 0755 "partycast-server-${version}-linux-${arch}" /usr/local/bin/partycast-server
-sudo systemctl restart partycast-server
-journalctl -u partycast-server -f
-```
-
-`install` replaces the file atomically; the running server keeps the old one
-until it restarts. Or let the binary do the same steps itself:
-
-```sh
-sudo partycast-server self-update
-sudo systemctl restart partycast-server
-```
-
-`self-update` downloads the newest release for this architecture, checks it
-against the release's checksums, runs it once to check that it reports the
-new version, keeps the current executable as
-`/usr/local/bin/partycast-server.previous`, replaces it and asks you to
-restart. It prints the `gh attestation verify` command for the new binary.
-The new binary keeps the old one's mode and owner. Run again before the
-restart, it changes nothing and says to restart first, so `.previous` stays
-the version the server runs.
-It works only for the static release binaries, and refuses to run in a
-container.
+A server installed with `install.sh` or from the static binaries updates
+with `partycast-server self-update` or a newer `install.sh`, and rolls back
+with `partycast-server rollback`: see
+[`docs/hosting.md`](../../docs/hosting.md#updating).
 
 ### Version notes
 
-- **From 0.1.x:** new members wait for approval in a `welcome` channel the
-  upgrade adds at the top ([ADR 0024](../../docs/adr/0024-new-members-wait-in-the-welcome-channel.md)).
-  Invitation links created before the upgrade keep their role, so they still
-  let people in as full members without approval. To have newcomers
-  approved, revoke those links in **Server settings → Invitations** and
-  create new ones with **Needs approval** on.
+What each release asks of hosts is in
+[`docs/hosting.md`](../../docs/hosting.md#version-notes).
 
 ### Rolling back
 
@@ -540,12 +468,10 @@ with `-v <backup-volume>:/backups`, and import
 `/backups/partycast-<time>-pre-migration-<from>-to-<to>.tar.zst.age`.
 `import` asks for the passphrase if it is not in the environment.
 
-Then start the container again on the old tag. With systemd, stop the
-service, put the old binary back (`self-update` kept it as
-`partycast-server.previous`), run `partycast-server import <backup>
---replace` as the service's user with its environment, and start it.
-Everything written since the update is lost; a release that did not change
-the database needs no import, only the old version.
+Then start the container again on the old tag. Everything written since the
+update is lost; a release that did not change the database needs no import,
+only the old tag. On a host, `partycast-server rollback` does all of this
+([`docs/hosting.md`](../../docs/hosting.md#rolling-back)).
 
 ### Why the server does not replace itself
 

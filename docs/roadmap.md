@@ -135,10 +135,15 @@ frame-rate, latency, packet-loss and game-impact targets, with cameras on.
   systemd, QR code), `doctor`, `update` and `rollback`. `backup` (scheduled,
   with retention), `export` and `import` landed early (ADR 0010), and so did
   update checks, `update-check`, `self-update` for release binaries and the
-  backup before a migration (ADR 0015).
+  backup before a migration (ADR 0015). The installer, `setup`, the server's
+  own HTTPS with Let's Encrypt, `doctor`, `probe` and `rollback` have landed
+  ([ADR 0026](adr/0026-the-self-hosting-toolkit.md)); they are tested in
+  containers and with fakes, not yet on a fresh VPS.
 - Docker image, cloud-init and Coolify templates, the hosting guide and sizing
   table. The image and its publishing with releases landed early
-  (`deploy/docker`, `release-server.yml`).
+  (`deploy/docker`, `release-server.yml`); the cloud-init and Coolify
+  templates and [the hosting guide](hosting.md) have landed, and the sizing
+  table still needs figures measured on a reference VPS.
 - The client's "Test this server" probe.
 
 **Exit:** from the installer command to the first voice call on a fresh Ubuntu
