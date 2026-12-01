@@ -70,8 +70,15 @@ describe('voice channels', () => {
     expect(panel.getByText('Voice connected')).toBeTruthy();
     expect(panel.getByText('Lounge · Os Amigos')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lounge, you are here, 1 person' })).toBeTruthy();
+    const name = () => document.querySelector('[data-voice-member="2"] .voice-member__name');
+    expect(name()?.textContent).toBe('Bruno');
     await act(async () => room.events.speakers(['2']));
-    expect(screen.getByText('Bruno, speaking')).toBeTruthy();
+    // Screen readers find "speaking" in the row; the name on screen stays as it was.
+    expect(screen.getByRole('button', { name: /^Bruno, speaking/ })).toBeTruthy();
+    expect(name()?.firstChild?.textContent).toBe('Bruno');
+    expect(within(name() as HTMLElement).getByText(', speaking').className).toBe('visually-hidden');
+    await act(async () => room.events.speakers([]));
+    expect(name()?.textContent).toBe('Bruno');
   });
 
   it('mute, deafen and leave from the panel, telling the server', async () => {

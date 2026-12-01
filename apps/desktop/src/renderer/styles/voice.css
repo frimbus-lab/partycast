@@ -30,12 +30,13 @@
   list-style: none;
 }
 
+/* 32px rows: a 24px chip with room around it, so neighbours never touch. */
 .voice-member__row {
   display: flex;
   width: 100%;
   gap: var(--space-2);
   align-items: center;
-  min-height: 1.75rem;
+  min-height: 2rem;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);

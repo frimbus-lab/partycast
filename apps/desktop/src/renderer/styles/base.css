@@ -408,6 +408,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   font-weight: var(--weight-semibold);
 }
 
+/* For dense rows, such as who is in a voice channel. */
+.chip--small {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--text-xs);
+}
+
 /* A member's picture in place of their initials: the same box, filled. */
 .chip--picture {
   object-fit: cover;

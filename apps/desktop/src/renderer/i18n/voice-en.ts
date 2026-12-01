@@ -13,7 +13,6 @@ export const voiceEn = {
   member: {
     muted: 'Muted',
     deafened: 'Deafened',
-    speaking: '{name}, speaking',
     volume: 'Volume for {name}',
     sharing: 'Sharing their screen',
     camera: 'Camera on',
