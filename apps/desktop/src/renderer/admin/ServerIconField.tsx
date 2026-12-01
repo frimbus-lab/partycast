@@ -38,7 +38,7 @@ export function ServerIconField({ server }: TabProps) {
           disabled={change.pending}
           onClick={change.choose}
         >
-          <Icon icon={ImagePlus} size="sm" />
+          <Icon icon={ImagePlus} />
           {t(
             change.pending
               ? 'admin.settings.iconSaving'
@@ -54,7 +54,7 @@ export function ServerIconField({ server }: TabProps) {
             disabled={change.pending}
             onClick={change.remove}
           >
-            <Icon icon={Trash2} size="sm" />
+            <Icon icon={Trash2} />
             {t('admin.settings.iconRemove')}
           </button>
         ) : null}

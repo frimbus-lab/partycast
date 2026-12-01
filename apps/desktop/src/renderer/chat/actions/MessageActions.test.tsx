@@ -221,7 +221,7 @@ describe('replying', () => {
     expect(document.querySelector('.reply-bar')).toBeNull();
     fireEvent.click(inRow(1).getByRole('button', { name: 'Reply' }));
     const icon = () =>
-      screen.getByRole('button', { name: 'Mention' }).querySelector('path')?.getAttribute('d');
+      screen.getByRole('button', { name: 'Mention' }).querySelector('svg')?.innerHTML;
     const on = icon();
     fireEvent.click(screen.getByRole('button', { name: 'Mention' }));
     expect(screen.getByRole('button', { name: 'Mention' }).getAttribute('aria-pressed')).toBe(

@@ -18,7 +18,7 @@ export function SettingsButton() {
         aria-label={label}
         onClick={() => overlays.openSettings()}
       >
-        <GearIcon size="lg" />
+        <GearIcon />
       </button>
     </Tooltip>
   );

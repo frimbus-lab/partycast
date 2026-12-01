@@ -6,6 +6,7 @@ import {
   AtSign,
   BellOff,
   ChevronDown,
+  createLucideIcon,
   Ellipsis,
   Hash,
   Keyboard,
@@ -22,6 +23,16 @@ import {
 } from 'lucide-react';
 
 import { Icon, type IconSize } from './Icon';
+
+/**
+ * The at sign struck through, which Lucide lacks: its at sign with the slash its other
+ * "off" icons use, so it shares their grid and weight.
+ */
+const AtSignOff = createLucideIcon('at-sign-off', [
+  ['circle', { cx: '12', cy: '12', r: '4', key: 'ring' }],
+  ['path', { d: 'M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8', key: 'tail' }],
+  ['path', { d: 'm2 2 20 20', key: 'slash' }],
+]);
 
 export { Icon };
 
@@ -109,11 +120,7 @@ export function MutedIcon(props: Sized) {
   return <Icon icon={BellOff} {...sized(props)} />;
 }
 
-/** The at sign struck through: a reply that does not mention its author. Lucide has none. */
+/** The at sign struck through: a reply that does not mention its author. */
 export function NoPingIcon(props: Sized) {
-  return (
-    <Icon {...sized(props)}>
-      <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm0 0v1a1.75 1.75 0 0 0 3.5 0V8A6 6 0 1 0 11 13.2M2 2l12 12" />
-    </Icon>
-  );
+  return <Icon icon={AtSignOff} {...sized(props)} />;
 }

@@ -128,7 +128,7 @@ function MenuItem({
   const className = entry.danger ? 'menu__item menu__item--danger' : 'menu__item';
   return (
     <button type="button" role="menuitem" tabIndex={-1} className={className} onClick={select}>
-      {entry.icon ? <Icon icon={entry.icon} size="sm" /> : null}
+      {entry.icon ? <Icon icon={entry.icon} /> : null}
       {entry.label}
     </button>
   );

@@ -53,7 +53,7 @@ function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal)
         aria-label={t('admin.members.kickLabel', { name })}
         onClick={() => ask('kick')}
       >
-        <Icon icon={UserMinus} size="sm" />
+        <Icon icon={UserMinus} />
         {t('admin.members.kick')}
       </button>
       <button
@@ -62,7 +62,7 @@ function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal)
         aria-label={t('admin.members.banLabel', { name })}
         onClick={() => ask('ban')}
       >
-        <Icon icon={Ban} size="sm" />
+        <Icon icon={Ban} />
         {t('admin.members.ban')}
       </button>
     </span>

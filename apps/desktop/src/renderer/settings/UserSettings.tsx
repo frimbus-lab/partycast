@@ -174,7 +174,7 @@ function SectionTab({ tab: { ids, section, selected }, select }: SectionTabProps
       tabIndex={selected ? 0 : -1}
       onClick={() => select(section)}
     >
-      <Icon icon={SECTION_ICONS[section]} size="sm" />
+      <Icon icon={SECTION_ICONS[section]} />
       {t(`settings.sections.${section}`)}
     </button>
   );

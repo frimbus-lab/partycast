@@ -12,15 +12,22 @@ describe('the icon', () => {
   it('draws a Lucide icon at a size token, hidden from assistive technology', () => {
     const { container } = render(<Icon icon={Users} size="lg" className="extra" />);
     const svg = container.querySelector('svg');
-    expect(svg?.getAttribute('class')).toContain('icon icon--lucide icon--lg extra');
+    expect(svg?.getAttribute('class')).toContain('icon icon--lg extra');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('draws its own paths on a 16-unit grid, at the default size', () => {
+  it('leaves the size to its surroundings when none is asked for', () => {
+    const { container } = render(<Icon icon={Users} />);
+    const classes = container.querySelector('svg')?.classList;
+    expect(classes?.contains('icon')).toBe(true);
+    expect([...(classes ?? [])].some((name) => name.startsWith('icon--'))).toBe(false);
+  });
+
+  it('composes the icons Lucide lacks on its own 24-unit grid', () => {
     const { container } = render(<NoPingIcon />);
     const svg = container.querySelector('svg');
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 16 16');
-    expect(svg?.getAttribute('class')).toBe('icon icon--drawn icon--md');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg?.querySelectorAll('path, circle')).toHaveLength(3);
   });
 
   it('names each icon of the app, sized when asked', () => {
@@ -126,7 +133,7 @@ describe('the dropdown menu', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     const item = screen.getByRole('menuitem', { name: 'Invite people' });
     expect(document.activeElement).toBe(item);
-    expect(item.querySelector('svg.icon--sm')).not.toBeNull();
+    expect(item.querySelector('svg.icon')).not.toBeNull();
     fireEvent.keyDown(item, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(button);
