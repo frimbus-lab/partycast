@@ -32,15 +32,16 @@ and one hostname.
 
 ## Repository
 
-| Path                | Contents                                                              |
-| ------------------- | --------------------------------------------------------------------- |
-| `apps/server`       | `partycast-server`                                                    |
-| `apps/desktop`      | Electron main process, preload bridge and React renderer              |
-| `crates/protocol`   | Wire types; source of the generated TypeScript in `packages/protocol` |
-| `crates/identity`   | Rust reference implementation of the identity specification           |
-| `packages/identity` | TypeScript reference implementation, for Node.js and Electron main    |
-| `deploy/`           | Development configuration, container image, installers and templates  |
-| `docs/`             | This document, the roadmap, ADRs and specifications                   |
+| Path                     | Contents                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `apps/server`            | `partycast-server`                                                            |
+| `apps/desktop`           | Electron main process, preload bridge and React renderer                      |
+| `crates/protocol`        | Wire types; source of the generated TypeScript in `packages/protocol`         |
+| `crates/identity`        | Rust reference implementation of the identity specification                   |
+| `crates/capture-sidecar` | `partycast-capture`, the Windows helper that captures one application's sound |
+| `packages/identity`      | TypeScript reference implementation, for Node.js and Electron main            |
+| `deploy/`                | Development configuration, container image, installers and templates          |
+| `docs/`                  | This document, the roadmap, ADRs and specifications                           |
 
 Rules:
 
@@ -98,6 +99,13 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   then fails.) It denies every navigation, pop-up and webview,
   and blocks every network request outside an allowlist of the app itself and
   the servers the user has joined.
+- One application's sound comes from the capture helper, a separate process the
+  main process starts for the window chosen in its own picker, and for nothing
+  else: the main window can open that choice once and close it, never name a
+  window or a process, and the helper refuses a process tree that holds the app.
+  The helper's output is untrusted: bounded, versioned frames
+  ([`spec/capture.md`](spec/capture.md)), a format, a deadline and a rate it must
+  keep, or it is stopped ([ADR 0027](adr/0027-one-applications-sound-from-a-capture-helper.md)).
 - IPC handlers accept calls only from the app's own origin and validate every
   argument.
 - Device seeds and signing stay in the main process. The renderer receives
@@ -152,14 +160,20 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 - **Screen-share audio:** the system mix where Electron can capture it, which
   is Windows only and includes the call itself; macOS and Linux share video
   only for now.
-- **Per-application audio:** captured by a sidecar process and published as
-  screen-share audio. If process capture fails, the client says so and falls
-  back to the system mix or video only; it never widens capture silently.
+- **Per-application audio:** on Windows 10 2004 and later, the sound of the
+  shared window's process tree alone, offered first for a window, captured by
+  the capture helper and played through an AudioWorklet into the share's
+  `screenShareAudio` track, about 60 ms behind, with the drift between the two
+  clocks corrected a frame at a time. If process capture fails, the client says
+  so and the share goes on with video only; it never widens capture to the
+  system mix by itself
+  ([ADR 0027](adr/0027-one-applications-sound-from-a-capture-helper.md)).
 
 ## Distribution and trust
 
 - Windows (NSIS, x64), macOS (dmg and zip, arm64 and x64) and Linux (AppImage)
-  builds come from GitHub Releases, with `SHA256SUMS.txt`. Windows arm64 and
+  builds come from GitHub Releases, with `SHA256SUMS.txt`. The Windows installer
+  carries the capture helper, built for its architecture, and its notices. Windows arm64 and
   the deb, rpm and pacman packages come later. Builds are not code-signed;
   macOS builds are ad-hoc signed ([ADR 0014](adr/0014-updates-and-the-tray.md),
   [install guide](install.md)).

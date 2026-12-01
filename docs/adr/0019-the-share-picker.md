@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Amended by:** [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md) (the sound column)
 
 ## Context
 
