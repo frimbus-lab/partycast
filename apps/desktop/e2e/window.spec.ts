@@ -125,7 +125,7 @@ test.describe('the native window buttons', () => {
 test('keeps the settings across restarts, in an owner-only file', async () => {
   await withApp(profile, async (page) => {
     await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
-    await page.keyboard.press('Control+Comma');
+    await page.keyboard.press('ControlOrMeta+Comma');
     await page.getByLabel('Default nickname').fill('Ana');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved.')).toBeVisible();

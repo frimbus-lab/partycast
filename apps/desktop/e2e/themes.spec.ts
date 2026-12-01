@@ -22,7 +22,7 @@ test.afterEach(async () => {
 
 async function openAppearance(page: Page) {
   await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
-  await page.keyboard.press('Control+Comma');
+  await page.keyboard.press('ControlOrMeta+Comma');
   await page.getByRole('tab', { name: 'Appearance' }).click();
 }
 
