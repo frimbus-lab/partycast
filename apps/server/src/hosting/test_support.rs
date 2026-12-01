@@ -7,11 +7,13 @@ use std::sync::Arc;
 use super::stun;
 use crate::tls::listener::{Certificates, TlsListener, server_config};
 
-/// A STUN server on loopback that answers Binding requests with the
-/// address they came from, as LiveKit's TURN server does.
+/// A STUN server that answers Binding requests with the address they came
+/// from, as LiveKit's TURN server does, and like it bound to every
+/// interface: Windows lets another socket bind the wildcard address beside
+/// one bound to loopback alone. Returns its loopback address.
 pub(crate) fn stun_responder() -> SocketAddr {
-    let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-    let address = socket.local_addr().unwrap();
+    let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
+    let address = SocketAddr::from(([127, 0, 0, 1], socket.local_addr().unwrap().port()));
     std::thread::spawn(move || {
         let mut buffer = [0_u8; 512];
         while let Ok((read, from)) = socket.recv_from(&mut buffer) {
