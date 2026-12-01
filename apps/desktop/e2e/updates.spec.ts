@@ -97,10 +97,12 @@ test('opens the app once the check takes too long', async () => {
 
 test('installs a newer release, and never retries one that did not install', async () => {
   const first = await launch('available');
-  const quit = first.waitForEvent('close');
-  const updater = await windowOf(first, 'updater.html');
-  await expect(updater.getByRole('status')).toHaveText(/Downloading update|Installing/);
-  await quit;
+  // The launch window lives only while the fake release downloads, a few hundred
+  // milliseconds, so polling for it or its status races the quit (UpdaterScreen.test.tsx
+  // covers what it shows). The record proves the install was tried before quitting.
+  await first.waitForEvent('close');
+  const record = JSON.parse(await readFile(join(profile, 'updates.json'), 'utf8'));
+  expect(record.attempted).toBe('99.0.0');
   // Still this version: the install did not happen. The next launch must not loop.
   const again = await launch('available');
   try {
