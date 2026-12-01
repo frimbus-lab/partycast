@@ -7,6 +7,7 @@ import type { ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 
 import { adminRoutes } from './community-admin';
+import { LIMITS, matchAttachmentRoute } from './community-attachments';
 import { historyPage } from './community-messages';
 import {
   PROXY_DOWN_PAGE,
@@ -68,6 +69,8 @@ export interface CommunityOptions {
   readonly port?: number;
   /** Fixes the server key, and so the fingerprint shown on screen. */
   readonly seed?: Uint8Array;
+  /** Takes files (ADR 0025); without it, the composer offers none, as before. */
+  readonly attachments?: boolean;
 }
 
 /** Starts the community; the same port with another seed models a reinstalled server. */
@@ -85,12 +88,15 @@ export async function startCommunityServer(
     ...options,
     routes: {
       ...adminRoutes(() => server.link('watchparty')),
+      ...(options.attachments
+        ? { '/api/v1/server': json({ welcomeChannelId: 1, attachments: LIMITS }) }
+        : {}),
       '/api/v1/me': json(COMMUNITY.me),
       '/api/v1/members': json(COMMUNITY.members),
       '/api/v1/channels': json(COMMUNITY.channels),
       '/api/v1/read-states': (_url, _request, response) => reply(response, 200, readStates),
     },
-    match: matchChannelRoute,
+    match: (url, method) => matchChannelRoute(url, method) ?? matchAttachmentRoute(url, method),
   });
   const { upgraded, peers } = acceptRealtime(server);
   return {
