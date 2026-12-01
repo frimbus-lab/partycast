@@ -28,7 +28,7 @@ for image in ubuntu:24.04 debian:12 fedora:42; do
   if docker run --rm --network bridge \
     --volume "${root}:/src:ro" \
     --env INSTALLER_RELEASES=file:///src/target/install-test \
-    --env VERSION="$version" \
+    --env RELEASE_VERSION="$version" \
     "$image" sh /src/deploy/install/tests/in-container.sh; then
     echo "=== ${image}: passed"
   else

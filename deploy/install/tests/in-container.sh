@@ -10,7 +10,6 @@ fail() {
   exit 1
 }
 
-# In a subshell: /etc/os-release sets VERSION too.
 # shellcheck disable=SC1091 # the container's own file
 ID="$(. /etc/os-release && printf '%s' "$ID")"
 say "Preparing ${ID}"
@@ -26,8 +25,8 @@ esac
 say "A tampered binary is refused, and nothing is installed"
 mkdir -p /tmp/tampered
 cp -r /src/target/install-test/. /tmp/tampered/
-printf 'x' >>"/tmp/tampered/v${VERSION}/partycast-server-${VERSION}-linux-x86_64"
-if INSTALLER_RELEASES=file:///tmp/tampered sh /src/deploy/install/install.sh --version "$VERSION" --no-setup 2>/tmp/refusal; then
+printf 'x' >>"/tmp/tampered/v${RELEASE_VERSION}/partycast-server-${RELEASE_VERSION}-linux-x86_64"
+if INSTALLER_RELEASES=file:///tmp/tampered sh /src/deploy/install/install.sh --version "$RELEASE_VERSION" --no-setup 2>/tmp/refusal; then
   fail "install.sh accepted a binary that does not match its checksum"
 fi
 cat /tmp/refusal
@@ -43,7 +42,7 @@ fi
 
 say "install.sh, then setup --yes (tls=$tls, voice=$voice) without the steps that need systemd"
 # shellcheck disable=SC2086 # $livekit is one option or nothing
-sh /src/deploy/install/install.sh --version "$VERSION" $livekit --yes \
+sh /src/deploy/install/install.sh --version "$RELEASE_VERSION" $livekit --yes \
   --hostname chat.example.com --server-name "Container test" --tls "$tls" --proxy local \
   --voice "$voice" --backups true --skip health,invite | tee /tmp/setup.log
 id partycast
