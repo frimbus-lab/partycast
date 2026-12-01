@@ -122,7 +122,7 @@ describe('PcmPlayer', () => {
     expect(full.buffered).toBe(TARGET_FRAMES + DRIFT_FRAMES + 10 - QUANTUM - 1);
     const empty = new PcmPlayer();
     empty.push(chunk(0, TARGET_FRAMES));
-    for (let quanta = 0; empty.buffered >= TARGET_FRAMES - DRIFT_FRAMES; quanta += 1) {
+    while (empty.buffered >= TARGET_FRAMES - DRIFT_FRAMES) {
       pull(empty);
     }
     const held = pull(empty);

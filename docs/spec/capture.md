@@ -38,24 +38,24 @@ standard output can no longer be written.
 Standard output is a sequence of frames, nothing else. Each is an 8-byte header and a
 payload; integers are little-endian.
 
-| Offset | Size | Field                                    |
-| ------ | ---- | ---------------------------------------- |
-| 0      | 2    | `PC` (0x50 0x43)                         |
-| 2      | 1    | Version: 1                               |
-| 3      | 1    | Kind                                     |
-| 4      | 4    | Payload length, at most 65,536 (64 KiB)  |
-| 8      | n    | Payload                                  |
+| Offset | Size | Field                                   |
+| ------ | ---- | --------------------------------------- |
+| 0      | 2    | `PC` (0x50 0x43)                        |
+| 2      | 1    | Version: 1                              |
+| 3      | 1    | Kind                                    |
+| 4      | 4    | Payload length, at most 65,536 (64 KiB) |
+| 8      | n    | Payload                                 |
 
 A reader MUST reject the stream at the first frame with another magic or version, an
 unknown kind, a payload over the limit (judged from the header, before reading it) or a
 payload of the wrong shape, and MUST NOT buffer more than one frame's worth of bytes.
 
-| Kind | Name        | Payload                                                                  |
-| ---- | ----------- | ------------------------------------------------------------------------ |
-| 1    | `hello`     | u32 sample rate, u16 channels, u16 format, u32 process id: 12 bytes       |
-| 2    | `audio`     | u64 position, u32 flags, then samples: at least 12 bytes                  |
-| 3    | `heartbeat` | empty                                                                    |
-| 4    | `failure`   | u16 code: 2 bytes                                                        |
+| Kind | Name        | Payload                                                             |
+| ---- | ----------- | ------------------------------------------------------------------- |
+| 1    | `hello`     | u32 sample rate, u16 channels, u16 format, u32 process id: 12 bytes |
+| 2    | `audio`     | u64 position, u32 flags, then samples: at least 12 bytes            |
+| 3    | `heartbeat` | empty                                                               |
+| 4    | `failure`   | u16 code: 2 bytes                                                   |
 
 **`hello`** comes first, once the capture runs. Version 1 has one format: 48,000 Hz,
 2 channels, format 1 (signed 16-bit PCM, interleaved). A reader MUST reject any other.
@@ -73,16 +73,16 @@ a helper that sends nothing for 3 seconds as stalled, and stop it.
 
 **`failure`** is the last frame; the helper then exits 1 (2 for `badArguments`).
 
-| Code | Name               | Meaning                                                        |
-| ---- | ------------------ | -------------------------------------------------------------- |
-| 1    | `unsupported`      | This system cannot capture one process's sound                 |
-| 2    | `badArguments`     | The command line was not as §1 says                            |
-| 3    | `windowNotFound`   | The window is gone, or belongs to no process                   |
-| 4    | `ownProcess`       | The window's process tree holds the app                        |
-| 5    | `accessDenied`     | Windows refused: an elevated or protected process              |
-| 6    | `activationFailed` | Windows could not start the capture                            |
-| 7    | `streamFailed`     | The capture stopped working while it ran                       |
-| 8    | `targetExited`     | The application quit                                           |
+| Code | Name               | Meaning                                           |
+| ---- | ------------------ | ------------------------------------------------- |
+| 1    | `unsupported`      | This system cannot capture one process's sound    |
+| 2    | `badArguments`     | The command line was not as §1 says               |
+| 3    | `windowNotFound`   | The window is gone, or belongs to no process      |
+| 4    | `ownProcess`       | The window's process tree holds the app           |
+| 5    | `accessDenied`     | Windows refused: an elevated or protected process |
+| 6    | `activationFailed` | Windows could not start the capture               |
+| 7    | `streamFailed`     | The capture stopped working while it ran          |
+| 8    | `targetExited`     | The application quit                              |
 
 A reader MUST reject an unknown code, and SHOULD treat a helper that exits without a
 `failure` frame, or before its `hello`, as crashed.
