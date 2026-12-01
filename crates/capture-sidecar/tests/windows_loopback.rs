@@ -1,9 +1,10 @@
 //! Windows only: process loopback for real, one step per test, so a fault points at its
 //! step (nextest runs each test in its own process). Hosted CI runners have no sound
 //! card; with the Windows Audio service running, activation still succeeds there, and a
-//! capture of a silent process delivers nothing or silence. `PARTYCAST_REQUIRE_LOOPBACK=1`
-//! (set by CI) makes a refused activation fail the test instead of being reported; a
-//! crash is never acceptable either way.
+//! capture of a silent process delivers nothing or silence. `CAPTURE_REQUIRE_LOOPBACK=1`
+//! (set by CI; not `PARTYCAST_*`, which the server reads as configuration) makes a
+//! refused activation fail the test instead of being reported; a crash is never
+//! acceptable either way.
 #![cfg(windows)]
 
 use std::process::{Child, Command};
@@ -15,7 +16,7 @@ use partycast_capture::probe;
 use partycast_capture::pump::Capture;
 
 fn required() -> bool {
-    std::env::var("PARTYCAST_REQUIRE_LOOPBACK").is_ok_and(|value| value == "1")
+    std::env::var("CAPTURE_REQUIRE_LOOPBACK").is_ok_and(|value| value == "1")
 }
 
 /// Passes on success; a refusal fails only where the loopback is required.
@@ -46,6 +47,14 @@ impl Drop for Sleeper {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+#[test]
+fn step_0_does_nothing() {}
+
+#[test]
+fn step_1a_builds_the_parameters() {
+    assert_eq!(probe::parameters_size(std::process::id()), 12);
 }
 
 #[test]

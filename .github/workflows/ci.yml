@@ -284,8 +284,14 @@ jobs:
           Get-Service -Name Audiosrv
       - run: mise run test
         env:
-          PARTYCAST_REQUIRE_LOOPBACK: "1"
           NEXTEST_PROFILE: windows-ci
+      # The capture helper's Windows tests again, now requiring a real process loopback.
+      # Its variable is not PARTYCAST_*: the server reads those as configuration.
+      - name: Capture helper with process loopback required
+        if: ${{ !cancelled() }}
+        run: mise exec -- cargo nextest run --locked --profile windows-ci -p partycast-capture
+        env:
+          CAPTURE_REQUIRE_LOOPBACK: "1"
 
   # Waits for the Linux desktop suite, for the same reason.
   windows-desktop:

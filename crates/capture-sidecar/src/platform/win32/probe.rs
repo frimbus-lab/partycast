@@ -8,6 +8,12 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use super::loopback::{activate, blob_variant, initialize_for_probe, loopback_params};
 use crate::failure::Failure;
 
+/// Builds the activation parameters alone and returns their size; no blob, no call.
+pub fn parameters_size(pid: u32) -> usize {
+    let params = std::hint::black_box(loopback_params(pid));
+    size_of_val(&params)
+}
+
 /// Builds the activation parameters and their blob, and checks the blob points at them
 /// with their size; calls nothing.
 pub fn activation_blob(pid: u32) -> bool {
