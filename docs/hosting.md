@@ -57,13 +57,13 @@ not yet been timed on one; please report how long it took you.
   only").
 - **These ports**, open to the internet:
 
-  | Port        | Protocol | Purpose                                                  |
-  | ----------- | -------- | -------------------------------------------------------- |
-  | 443         | TCP      | HTTPS, the realtime connection and voice signaling       |
-  | 7881        | TCP      | Voice and video over TCP, when UDP is blocked            |
-  | 7882        | UDP      | Voice and video                                          |
-  | 3478        | UDP      | The TURN relay for restrictive networks                  |
-  | 30000–40000 | UDP      | TURN relay allocations                                   |
+  | Port        | Protocol | Purpose                                            |
+  | ----------- | -------- | -------------------------------------------------- |
+  | 443         | TCP      | HTTPS, the realtime connection and voice signaling |
+  | 7881        | TCP      | Voice and video over TCP, when UDP is blocked      |
+  | 7882        | UDP      | Voice and video                                    |
+  | 3478        | UDP      | The TURN relay for restrictive networks            |
+  | 30000–40000 | UDP      | TURN relay allocations                             |
 
   A chat-only server needs 443 alone, and behind a reverse proxy it needs
   none of its own.
@@ -76,15 +76,15 @@ measured as described; the rest are **estimates** from the media policy in
 [`architecture.md`](architecture.md#media-policy), and need measuring on a
 reference VPS (Phase 3's exit criterion).
 
-| What                                          | Figure                         | Basis                                                       |
-| --------------------------------------------- | ------------------------------ | ----------------------------------------------------------- |
-| `partycast-server` memory, idle               | about 11 MB resident           | **measured**: once, below                                   |
-| `livekit-server` memory, idle                 | about 49 MB resident           | **measured**: once, below                                   |
-| Disk: binaries                                | about 15 MB + 57 MB            | **measured**: `partycast-server`, then `livekit-server`     |
-| Disk: data                                    | a few MB, plus pictures        | estimate; text messages are small, backups are compressed   |
-| Voice, per listener                           | about 32–64 kbps down per speaker | estimate: Opus with DTX                                  |
-| One screen share, per viewer                  | 8, 12 or 20 Mbps up from the server | estimate: the share presets, forwarded once per viewer |
-| A camera, per viewer                          | up to about 1.5 Mbps           | estimate: 720p simulcast, the top layer                     |
+| What                            | Figure                              | Basis                                                     |
+| ------------------------------- | ----------------------------------- | --------------------------------------------------------- |
+| `partycast-server` memory, idle | about 11 MB resident                | **measured**: once, below                                 |
+| `livekit-server` memory, idle   | about 49 MB resident                | **measured**: once, below                                 |
+| Disk: binaries                  | about 15 MB + 57 MB                 | **measured**: `partycast-server`, then `livekit-server`   |
+| Disk: data                      | a few MB, plus pictures             | estimate; text messages are small, backups are compressed |
+| Voice, per listener             | about 32–64 kbps down per speaker   | estimate: Opus with DTX                                   |
+| One screen share, per viewer    | 8, 12 or 20 Mbps up from the server | estimate: the share presets, forwarded once per viewer    |
+| A camera, per viewer            | up to about 1.5 Mbps                | estimate: 720p simulcast, the top layer                   |
 
 The memory figures were measured once, on 2026-12-01: a static x86_64
 release build of the server, on a new data directory, in an Ubuntu 24.04
@@ -104,18 +104,18 @@ streams you expect, not by CPU.
 first and offers only what is missing, so running it again is safe: it
 repairs what drifted and changes nothing else.
 
-| Step          | Changes                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `user`        | Creates the `partycast` system account, which cannot log in.                                  |
-| `directories` | Creates `/var/lib/partycast` (mode 0700) and `/etc/partycast` (mode 0750).                    |
+| Step          | Changes                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `user`        | Creates the `partycast` system account, which cannot log in.                                     |
+| `directories` | Creates `/var/lib/partycast` (mode 0700) and `/etc/partycast` (mode 0750).                       |
 | `network`     | Nothing. Asks two public STUN servers how the internet sees the machine; explains NAT and CGNAT. |
-| `dns`         | Nothing. Checks that the hostname resolves to this machine.                                   |
-| `firewall`    | Adds allow rules to ufw or firewalld. Never enables ufw, never removes rules.                  |
-| `backups`     | Generates `/etc/partycast/backup-passphrase`, which turns on daily backups.                   |
-| `config`      | Writes `/etc/partycast/partycast.toml`, keeping a different one as `partycast.toml.previous`. |
-| `service`     | Writes the systemd unit, checks it, enables and (re)starts `partycast-server`.                |
-| `health`      | Nothing. Waits for the server, then for its certificate.                                      |
-| `invite`      | Creates a single-use owner invitation and prints it with a QR code.                           |
+| `dns`         | Nothing. Checks that the hostname resolves to this machine.                                      |
+| `firewall`    | Adds allow rules to ufw or firewalld. Never enables ufw, never removes rules.                    |
+| `backups`     | Generates `/etc/partycast/backup-passphrase`, which turns on daily backups.                      |
+| `config`      | Writes `/etc/partycast/partycast.toml`, keeping a different one as `partycast.toml.previous`.    |
+| `service`     | Writes the systemd unit, checks it, enables and (re)starts `partycast-server`.                   |
+| `health`      | Nothing. Waits for the server, then for its certificate.                                         |
+| `invite`      | Creates a single-use owner invitation and prints it with a QR code.                              |
 
 It never installs packages, changes DNS, or touches your provider's
 firewall, another service or a reverse proxy. `--dry-run` shows everything
@@ -309,23 +309,23 @@ The server reads one TOML file: `--config`, `PARTYCAST_CONFIG`, or
 variables override it (`__` separates sections, as in
 `PARTYCAST_BACKUP__KEEP`). Unknown keys are errors.
 
-| Key                        | Meaning                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `origin`                   | **Required.** The address members use, `https://chat.example.com`. Changing it voids every invitation. |
-| `server_name`              | **Required.** The community's name.                                                                   |
-| `data_dir`                 | **Required.** The data directory ([`spec/data.md`](spec/data.md)).                                    |
-| `listen`                   | Plain HTTP, `127.0.0.1:8480` by default. Never expose it directly.                                    |
-| `[tls]`                    | The server's own HTTPS with a Let's Encrypt certificate. Absent: plain HTTP for a reverse proxy.      |
-| `tls.listen`               | `[::]:443` by default.                                                                                |
-| `tls.acme_email`           | Optional contact for the CA.                                                                          |
-| `tls.acme_directory`       | Let's Encrypt's production directory by default; its staging directory for tests.                     |
-| `tls.acme_ca_file`         | A PEM CA to trust for a private ACME directory.                                                       |
-| `backup.passphrase_file`   | A file holding the backup passphrase. `PARTYCAST_BACKUP_PASSPHRASE(_FILE)` take precedence.           |
-| `backup.interval`, `keep`, `dir` | `24h`, `7` and `<data_dir>/backups` by default.                                                 |
-| `[media]`, `[livekit]`     | Voice, cameras and screen sharing, and the LiveKit for them ([`deploy/docker/README.md#media`](../deploy/docker/README.md#media)). |
-| `client_ip_header`, `trusted_proxies`, `client_ip_header_sources` | Client addresses behind a proxy ([ADR 0017](adr/0017-trusted-proxies-for-client-addresses.md)). |
-| `download_url`             | Where the invitation page's download buttons lead.                                                    |
-| `update_check`             | `true`: check GitHub Releases daily.                                                                  |
+| Key                                                               | Meaning                                                                                                                            |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `origin`                                                          | **Required.** The address members use, `https://chat.example.com`. Changing it voids every invitation.                             |
+| `server_name`                                                     | **Required.** The community's name.                                                                                                |
+| `data_dir`                                                        | **Required.** The data directory ([`spec/data.md`](spec/data.md)).                                                                 |
+| `listen`                                                          | Plain HTTP, `127.0.0.1:8480` by default. Never expose it directly.                                                                 |
+| `[tls]`                                                           | The server's own HTTPS with a Let's Encrypt certificate. Absent: plain HTTP for a reverse proxy.                                   |
+| `tls.listen`                                                      | `[::]:443` by default.                                                                                                             |
+| `tls.acme_email`                                                  | Optional contact for the CA.                                                                                                       |
+| `tls.acme_directory`                                              | Let's Encrypt's production directory by default; its staging directory for tests.                                                  |
+| `tls.acme_ca_file`                                                | A PEM CA to trust for a private ACME directory.                                                                                    |
+| `backup.passphrase_file`                                          | A file holding the backup passphrase. `PARTYCAST_BACKUP_PASSPHRASE(_FILE)` take precedence.                                        |
+| `backup.interval`, `keep`, `dir`                                  | `24h`, `7` and `<data_dir>/backups` by default.                                                                                    |
+| `[media]`, `[livekit]`                                            | Voice, cameras and screen sharing, and the LiveKit for them ([`deploy/docker/README.md#media`](../deploy/docker/README.md#media)). |
+| `client_ip_header`, `trusted_proxies`, `client_ip_header_sources` | Client addresses behind a proxy ([ADR 0017](adr/0017-trusted-proxies-for-client-addresses.md)).                                    |
+| `download_url`                                                    | Where the invitation page's download buttons lead.                                                                                 |
+| `update_check`                                                    | `true`: check GitHub Releases daily.                                                                                               |
 
 With `[tls]`, the certificate and the ACME account are kept in
 `<data_dir>/keys/`, so backups carry them and a server restored on a new
