@@ -4,6 +4,7 @@
 import type { DesktopApi } from '../../shared/api';
 import type { Clock, ConnectionPorts, NetworkSignals, OpenSocket } from './ports';
 import type { Wake } from './realtime-status';
+import { xhrUpload } from './upload';
 
 export const browserClock: Clock = {
   now: () => Date.now(),
@@ -53,6 +54,7 @@ export function browserNetwork(bridge: DesktopApi): NetworkSignals {
 export function browserPorts(bridge: DesktopApi): ConnectionPorts {
   return {
     fetch: (url, init) => window.fetch(url, init),
+    upload: xhrUpload(() => new XMLHttpRequest()),
     openSocket: openBrowserSocket,
     clock: browserClock,
     random: Math.random,

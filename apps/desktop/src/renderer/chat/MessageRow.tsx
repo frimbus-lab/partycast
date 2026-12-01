@@ -21,6 +21,7 @@ import { MessageEditor } from './actions/MessageEditor';
 import { MessageToolbar } from './actions/MessageToolbar';
 import { canDelete, canEdit } from './actions/permissions';
 import type { MenuTarget } from './actions/useMessageActions';
+import { MessageAttachments } from './attachments/MessageAttachments';
 import { MessageFlags, MessageTime, ReplyPreview } from './MessageParts';
 import { localMentions } from './mentions/mention-text';
 import { authorName } from './names';
@@ -255,6 +256,7 @@ function MessageBody({ body }: { body: BodyProps }) {
       {mentioned ? <span className="visually-hidden">{t('chat.mentionsYou')} </span> : null}
       {editing ? <MessageEditor message={message} /> : <MessageText message={message} />}
       {editing ? null : <MessageFlags message={message} />}
+      <MessageAttachments attachments={message.attachments ?? []} />
     </div>
   );
 }
@@ -284,6 +286,7 @@ function PendingItem({ pending, head, place }: PendingItemProps) {
       <Author author={author} />
       <div className="message__content" id={`${pending.localId}-content`}>
         <PendingText content={pending.content} />
+        <MessageAttachments attachments={pending.attachments ?? []} />
       </div>
       <SendStatus pending={pending} />
     </Article>

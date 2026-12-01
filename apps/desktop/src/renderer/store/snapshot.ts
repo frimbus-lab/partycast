@@ -3,7 +3,13 @@
 // reaches the store. A list that does not match throws `MalformedResponse`: retrying
 // would get the same data, so the connection stops with `unexpected`.
 
-import type { Channel, Member, ReadState, ServerProfile } from '@partycast/protocol';
+import type {
+  AttachmentLimits,
+  Channel,
+  Member,
+  ReadState,
+  ServerProfile,
+} from '@partycast/protocol';
 
 import { isDigest } from '../../shared/profile';
 import type { RestClient, RestResult } from '../connection/rest';
@@ -40,11 +46,24 @@ export function cleanMember(member: Member): Member {
  * a welcome channel that is an id.
  */
 export function cleanServer(value: unknown): ServerProfile {
-  const { icon, welcomeChannelId } = isRecord(value) ? value : {};
+  const { icon, welcomeChannelId, attachments } = isRecord(value) ? value : {};
+  const limits = cleanLimits(attachments);
   return {
     ...(typeof icon === 'string' && isDigest(icon) ? { icon } : {}),
     ...(isId(welcomeChannelId) ? { welcomeChannelId } : {}),
+    ...(limits ? { attachments: limits } : {}),
   };
+}
+
+/** The attachment limits a server reports (chat.md §10), if they make sense. */
+function cleanLimits(value: unknown): AttachmentLimits | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { maxFileSize, maxFilesPerMessage } = value;
+  return isCount(maxFileSize) && isId(maxFilesPerMessage)
+    ? { maxFileSize: maxFileSize as number, maxFilesPerMessage }
+    : undefined;
 }
 
 export const isChannel = (value: unknown): value is Channel =>

@@ -58,6 +58,9 @@ export interface FakeBridge extends DesktopApi {
   readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
   readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
   readonly updates: { [K in keyof UpdatesPort]: ReturnType<typeof vi.fn<UpdatesPort[K]>> };
+  readonly attachments: {
+    save: ReturnType<typeof vi.fn<DesktopApi['attachments']['save']>>;
+  };
   /** Reports a new update status to the `updates.onChange` listeners. */
   changeUpdates(status: UpdateStatus): void;
   /** Plays a Mute or Deafen chosen in the tray. */
@@ -103,6 +106,11 @@ export function fakeBridge(): FakeBridge {
     },
     settings: settings.port,
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
+    attachments: {
+      save: vi.fn<DesktopApi['attachments']['save']>(() =>
+        Promise.resolve({ ok: true, value: null }),
+      ),
+    },
     profile: fakeProfile(settings),
     capture: fakeCapture(),
     appAudio: {

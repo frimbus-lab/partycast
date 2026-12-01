@@ -18,7 +18,7 @@
 // message: replacing it means a retry cannot send the message twice. A copy never sent
 // is never matched, so the same words from another device cannot swallow it.
 
-import type { Message } from '@partycast/protocol';
+import type { Attachment, Message } from '@partycast/protocol';
 
 import type { ServerFailure } from '../../shared/servers';
 
@@ -29,6 +29,8 @@ export interface PendingMessage {
   /** Local only; never sent. */
   readonly localId: string;
   readonly content: string;
+  /** Files it carries, already on the server (ADR 0025). */
+  readonly attachments?: readonly Attachment[];
   /** Unix seconds, when the member pressed Enter. */
   readonly createdAt: number;
   /** `queued` waits for the connection; `sending` waits for the server's answer. */
@@ -58,13 +60,20 @@ export type SendOutcome =
   | { readonly ok: true; readonly value: Message }
   | ({ readonly ok: false } & ServerFailure);
 
-export function queued(outbox: Outbox, content: string, localId: string, now: number): Outbox {
+export function queued(
+  outbox: Outbox,
+  content: string,
+  localId: string,
+  now: number,
+  attachments: readonly Attachment[] = [],
+): Outbox {
   const item: PendingMessage = {
     localId,
     content,
     createdAt: Math.floor(now / 1000),
     state: 'queued',
     attempts: 0,
+    ...(attachments.length > 0 ? { attachments } : {}),
   };
   return { ...outbox, pending: [...outbox.pending, item] };
 }
@@ -93,8 +102,18 @@ function matchesEcho(pending: PendingMessage, message: Message): boolean {
   return (
     pending.attempts > 0 &&
     pending.content === message.content &&
+    sameFiles(pending.attachments, message.attachments) &&
     Math.abs((pending.sentAt ?? pending.createdAt) - message.createdAt) <= ECHO_WINDOW_SECONDS
   );
+}
+
+/** Whether a copy and an echo carry the same files, by id, in order. */
+function sameFiles(
+  mine: readonly Attachment[] | undefined,
+  theirs: readonly Attachment[] | undefined,
+): boolean {
+  const ids = (files: readonly Attachment[] | undefined) => (files ?? []).map((file) => file.id);
+  return ids(mine).join() === ids(theirs).join();
 }
 
 /** The HTTP answer for `localId`: gone once sent, or kept with its failure. */
@@ -115,7 +134,11 @@ export function settled(outbox: Outbox, localId: string, outcome: SendOutcome): 
 }
 
 /** Failures a retry cannot fix: the server refused the message itself. */
-const REFUSALS: ReadonlySet<string> = new Set(['bad_request', 'invalid_message']);
+const REFUSALS: ReadonlySet<string> = new Set([
+  'bad_request',
+  'invalid_message',
+  'invalid_attachment',
+]);
 
 /** Whether sending again might work: the message was fine, the moment was not. */
 export function isRetriable(failure: ServerFailure | undefined): boolean {

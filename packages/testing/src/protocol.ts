@@ -5,6 +5,8 @@
 import type {
   AccessMode,
   ApiError,
+  Attachment,
+  AttachmentLimits,
   AuditAction,
   AuditEntry,
   Ban,
@@ -51,6 +53,8 @@ import type { SchemaName } from './schema';
 export interface Protocol {
   AccessMode: AccessMode;
   ApiError: ApiError;
+  Attachment: Attachment;
+  AttachmentLimits: AttachmentLimits;
   AuditAction: AuditAction;
   AuditEntry: AuditEntry;
   Ban: Ban;

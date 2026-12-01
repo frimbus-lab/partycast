@@ -8,6 +8,8 @@ import { Overlays } from '../app/overlays';
 import { PendingWork } from '../app/pending-work';
 import { type Services, ServicesContext } from '../app/services';
 import { AppearanceClient } from '../appearance/appearance-client';
+import { PreviewCache } from '../chat/attachments/previews';
+import { UploadRegistry } from '../chat/attachments/uploads';
 import { DeletedMessages } from '../chat/deleted';
 import { DraftStore } from '../chat/drafts';
 import { OutboxRegistry } from '../chat/outboxes';
@@ -106,6 +108,8 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     overlays: new Overlays(),
     outboxes: new OutboxRegistry(clock),
     drafts: new DraftStore(),
+    uploads: new UploadRegistry(testUrls()),
+    previews: new PreviewCache(connections, testUrls()),
     deletedMessages: new DeletedMessages(),
     recentReaction: new RecentReaction(),
     navigation: new Navigation(),

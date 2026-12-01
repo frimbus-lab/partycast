@@ -8,8 +8,8 @@ import { API_V1 } from '@partycast/protocol';
 
 import { decodeErrorCode, isGatewayFailure } from '../../shared/error-code';
 import type { ServerFailure } from '../../shared/servers';
-import type { Clock, HttpFetch, HttpResponse } from './ports';
-import type { SessionKeeper } from './session';
+import type { Clock, HttpFetch, HttpResponse, UploadPort } from './ports';
+import type { SessionKeeper, TokenResult } from './session';
 
 /** How many 429 answers to wait out before reporting `rate_limited`. */
 export const MAX_RATE_LIMIT_RETRIES = 2;
@@ -27,6 +27,8 @@ export interface RestOptions {
   readonly fetch: HttpFetch;
   readonly session: SessionKeeper;
   readonly clock: Clock;
+  /** Sends files with progress; `fetch` without it. */
+  readonly upload?: UploadPort;
 }
 
 export interface RequestOptions {
@@ -39,6 +41,16 @@ interface Call extends RequestOptions {
   readonly path: string;
   /** Sent as JSON, unless it is a `Blob`, which is sent as it is. */
   readonly body: unknown;
+  /** Cancels the request; it then fails as `unreachable`. */
+  readonly signal?: AbortSignal;
+  /** Hears the bytes of the body sent so far. */
+  readonly onProgress?: (sent: number) => void;
+}
+
+/** How a file upload goes: its progress, and how to cancel it. */
+export interface FileUpload {
+  readonly onProgress: (sent: number) => void;
+  readonly signal: AbortSignal;
 }
 
 /** Reads a successful response; failures are decoded the same for every call. */
@@ -67,6 +79,20 @@ export class RestClient {
   /** Sends raw bytes, such as a picture for `POST /avatars`. */
   upload<T>(path: string, bytes: Blob, options: RequestOptions = {}): Promise<RestResult<T>> {
     return this.call({ method: 'POST', path, body: bytes, ...options }, decode<T>);
+  }
+
+  /**
+   * Sends a file as the raw body, such as an attachment, reporting progress and
+   * cancelled by `upload.signal`. No deadline: a large file takes its time.
+   */
+  sendFile<T>(path: string, file: Blob, upload: FileUpload): Promise<RestResult<T>> {
+    const call = { method: 'POST', path, body: file, ...upload };
+    return this.call(call, decode<T>);
+  }
+
+  /** A session token for this server, for a request the main process makes for us. */
+  token(): Promise<TokenResult> {
+    return this.options.session.token();
   }
 
   /**
@@ -105,7 +131,8 @@ export class RestClient {
     }
   }
 
-  private async send({ method, path, body, timeoutMs }: Call, token: string): Promise<Attempt> {
+  private async send(call: Call, token: string): Promise<Attempt> {
+    const { method, path, body, timeoutMs, onProgress } = call;
     const headers: Record<string, string> = { authorization: `Bearer ${token}` };
     const binary = body instanceof Blob;
     if (body !== undefined) {
@@ -113,16 +140,23 @@ export class RestClient {
         ? body.type || 'application/octet-stream'
         : 'application/json';
     }
+    const signal =
+      call.signal ?? (timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs));
     const init = {
       method,
       headers,
       ...(body === undefined ? {} : { body: binary ? body : JSON.stringify(body) }),
-      ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs) }),
+      ...(signal === undefined ? {} : { signal }),
     };
+    const url = `${this.options.origin}${API_V1}${path}`;
+    const { upload } = this.options;
     try {
       return {
         ok: true,
-        response: await this.options.fetch(`${this.options.origin}${API_V1}${path}`, init),
+        response:
+          upload && onProgress
+            ? await upload(url, { ...init, onProgress })
+            : await this.options.fetch(url, init),
       };
     } catch {
       return { ok: false, reason: 'unreachable' };

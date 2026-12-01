@@ -1,3 +1,4 @@
+import type { Message } from '@partycast/protocol';
 import { build } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -34,6 +35,7 @@ describe('announcing arrivals', () => {
       authorId: 2,
       content: '**hi** <@1>, ||the ending||\n> see `this`',
       mentions: [1],
+      attachments: undefined,
     });
     expect(arrivalOf(t, stateWith(), message)).toEqual({
       id: message.id,
@@ -41,7 +43,12 @@ describe('announcing arrivals', () => {
       text: 'hi @Ana, spoiler see this',
       mentionsMe: true,
     });
-    const long = build('Message', { authorId: 2, content: 'a'.repeat(500), mentions: [] });
+    const long = build('Message', {
+      authorId: 2,
+      content: 'a'.repeat(500),
+      mentions: [],
+      attachments: undefined,
+    });
     const { text, mentionsMe } = arrivalOf(t, stateWith(), long);
     expect(text).toHaveLength(MAX_SPOKEN_LENGTH);
     expect(text.endsWith('…')).toBe(true);
@@ -71,5 +78,16 @@ describe('announcing arrivals', () => {
     ]);
     const crowd = ['A', 'B', 'C', 'D'].map((name) => arrival(name, 'hey'));
     expect(announcement(t, 'en', crowd)).toEqual(['4 new messages']);
+  });
+});
+
+describe('announcing files', () => {
+  it('says how many files a message carries, after its text', () => {
+    const file = build('Attachment');
+    const files = build('Message', { authorId: 2, content: 'look', mentions: [] });
+    const message = { ...files, attachments: [file, file] } as Message;
+    expect(arrivalOf(t, stateWith(), message).text).toBe('look 2 files');
+    const bare = { ...message, content: '', attachments: [file] } as Message;
+    expect(arrivalOf(t, stateWith(), bare).text).toBe('1 file');
   });
 });

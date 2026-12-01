@@ -24,7 +24,7 @@ export interface ObjectUrls {
   revoke(url: string): void;
 }
 
-const browserUrls: ObjectUrls = {
+export const browserUrls: ObjectUrls = {
   create: (blob) => URL.createObjectURL(blob),
   revoke: (url) => URL.revokeObjectURL(url),
 };

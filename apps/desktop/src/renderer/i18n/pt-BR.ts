@@ -1,5 +1,6 @@
 // Brazilian Portuguese messages. Typed `Dictionary`, so every English key must be here.
 
+import { attachmentsPtBR } from './attachments-pt-BR';
 import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import { ptBRSettings } from './pt-BR-settings';
@@ -99,6 +100,7 @@ export const ptBR: Dictionary = {
     retry: 'Reconectar',
   },
   connection: connectionPtBR,
+  attachments: attachmentsPtBR,
   voice: voicePtBR,
   updates: updatesPtBR,
   shell: {
@@ -358,6 +360,10 @@ export const ptBR: Dictionary = {
       'Você enviou várias fotos que não está usando. Use uma delas, ou espere, antes de enviar outra.',
     rate_limited: 'Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.',
     busy: 'O servidor está ocupado. Tente de novo daqui a pouco.',
+    file_too_large: 'Esse arquivo é maior do que este servidor aceita.',
+    storage_full:
+      'Este servidor não tem mais espaço para arquivos. Peça ao host para liberar espaço.',
+    invalid_attachment: 'Um arquivo desta mensagem não pôde ir com ela. Remova-o e anexe de novo.',
     not_found: 'O servidor não encontrou isso. Talvez tenha sido apagado.',
     internal:
       'O servidor teve um erro inesperado. Tente mais tarde; se continuar, peça a quem hospeda para verificar o log do servidor.',

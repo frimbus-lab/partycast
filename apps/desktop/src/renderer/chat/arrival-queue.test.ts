@@ -18,7 +18,7 @@ const context = {
   state: { ...initialState, me: members[0], members: new Map(members.map((m) => [m.id, m])) },
 };
 const message = (id: number, content: string, authorId = 2): Message =>
-  build('Message', { id, channelId: 1, authorId, content, mentions: [] });
+  build('Message', { id, channelId: 1, authorId, content, mentions: [], attachments: undefined });
 const created = (id: number, content: string, authorId?: number): LiveEvent => ({
   kind: 'created',
   message: message(id, content, authorId),

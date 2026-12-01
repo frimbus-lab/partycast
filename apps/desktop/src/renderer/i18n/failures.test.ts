@@ -40,6 +40,9 @@ const codes: Record<ErrorCode, true> = {
   nickname_taken: true,
   banned: true,
   last_owner: true,
+  file_too_large: true,
+  storage_full: true,
+  invalid_attachment: true,
   not_found: true,
   internal: true,
 };

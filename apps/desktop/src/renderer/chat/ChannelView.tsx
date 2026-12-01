@@ -13,6 +13,8 @@ import { HashIcon } from '../ui/icons';
 import { Skeleton } from '../ui/placeholders';
 import { useKeyDown } from '../ui/useKeyDown';
 import { markRead } from './api';
+import { useFileDrop } from './attachments/useFileDrop';
+import { useUploads } from './attachments/useUploads';
 import { ChatAnnouncer } from './ChatAnnouncer';
 import { Composer } from './composer/Composer';
 import { MessageList } from './MessageList';
@@ -24,10 +26,12 @@ export function ChannelView({ source }: { source: ChatSource }) {
   usePendingJump(chat);
   const main = useCatchUpKey(chat);
   const formatting = useMessageFormatting(source.state);
+  const drop = useFileDrop(useUploads(source.connection, source.channel.id));
   return (
     <ChatContext value={chat}>
       <FormattingContext value={formatting}>
-        <main ref={main} id="content" className="main chat" tabIndex={-1}>
+        <main ref={main} id="content" className="main chat" tabIndex={-1} {...drop.handlers}>
+          {drop.over ? <DropHint /> : null}
           <header className="main__header">
             <h2 className="main__title">
               <HashIcon />
@@ -107,6 +111,16 @@ function usePendingJump(chat: ChatModel) {
       jumpToMessage(messageId);
     }
   }, [waiting, ready, navigation, place, jumpToMessage]);
+}
+
+/** Where dropped files go, over the channel while they are dragged. */
+function DropHint() {
+  const { t } = useI18n();
+  return (
+    <div className="chat__drop" aria-hidden="true">
+      <p className="chat__drop-label">{t('attachments.dropHere')}</p>
+    </div>
+  );
 }
 
 /** A channel still loading, or one without messages yet. */

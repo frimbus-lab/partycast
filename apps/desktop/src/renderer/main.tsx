@@ -16,6 +16,7 @@ import './styles/title-bar.css';
 import './styles/settings.css';
 import './styles/voice.css';
 import './styles/voice-view.css';
+import './styles/attachments.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -25,6 +26,8 @@ import { Overlays } from './app/overlays';
 import { PendingWork } from './app/pending-work';
 import type { Services } from './app/services';
 import { AppearanceClient } from './appearance/appearance-client';
+import { PreviewCache } from './chat/attachments/previews';
+import { UploadRegistry } from './chat/attachments/uploads';
 import { DeletedMessages } from './chat/deleted';
 import { DraftStore } from './chat/drafts';
 import { OutboxRegistry } from './chat/outboxes';
@@ -35,7 +38,7 @@ import { browserHighlighting } from './markdown/browser-highlighting';
 import { Navigation } from './navigation/navigation';
 import { NotificationSettingsClient } from './notifications/settings-client';
 import { cropToSquare } from './profile/crop';
-import { PictureCache } from './profile/pictures';
+import { browserUrls, PictureCache } from './profile/pictures';
 import { ProfileSync } from './profile/sync';
 import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
@@ -88,6 +91,8 @@ const services: Services = {
   clock: browserClock,
   outboxes: new OutboxRegistry(browserClock),
   drafts: new DraftStore(),
+  uploads: new UploadRegistry(browserUrls),
+  previews: new PreviewCache(connections, browserUrls),
   deletedMessages: new DeletedMessages(),
   recentReaction: new RecentReaction(),
   navigation: new Navigation(),

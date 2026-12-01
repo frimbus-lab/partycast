@@ -1,6 +1,7 @@
 // English messages: the source of every key (see types.ts). Failures follow roadmap
 // principle 5: say what happened, then what to do, including what to ask the host.
 
+import { attachmentsEn } from './attachments-en';
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
@@ -97,6 +98,7 @@ export const en = {
     retry: 'Reconnect',
   },
   connection: connectionEn,
+  attachments: attachmentsEn,
   voice: voiceEn,
   updates: updatesEn,
   shell: {
@@ -355,6 +357,10 @@ export const en = {
       'You have uploaded several pictures you do not show. Show one of them, or wait, before uploading another.',
     rate_limited: 'Too many attempts in a short time. Wait a minute, then try again.',
     busy: 'The server is busy. Try again in a moment.',
+    file_too_large: 'That file is larger than this server accepts.',
+    storage_full: 'This server has no room left for files. Ask its host to make room.',
+    invalid_attachment:
+      'A file in this message could not be sent with it. Remove it and attach it again.',
     not_found: 'The server could not find that. It may have been deleted.',
     internal:
       'The server hit an unexpected error. Try again later; if it continues, ask the host to check the server log.',

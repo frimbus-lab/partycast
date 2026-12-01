@@ -15,6 +15,7 @@ import { build } from '@partycast/testing';
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
 import { useServices } from '../app/services';
+import { PreviewCache } from '../chat/attachments/previews';
 import type { HttpRequest, HttpResponse } from '../connection/ports';
 import { useI18n } from '../i18n/context';
 import type { Locale } from '../i18n/translate';
@@ -23,7 +24,14 @@ import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
 import { ServerConnections } from '../store/server-connections';
 import { useVoiceFollowsServers } from '../voice/hooks';
-import { ORIGIN, profileServices, renderWith, type TestServices, testServices } from './render';
+import {
+  ORIGIN,
+  profileServices,
+  renderWith,
+  type TestServices,
+  testServices,
+  testUrls,
+} from './render';
 import type { FakeSocket } from './sockets';
 
 const { avatar: _, ...ana } = build('Member', { id: 1, nickname: 'Ana', role: 'owner' });
@@ -168,7 +176,12 @@ export async function connectChat(fixture: ChatFixture = {}) {
     network: base.network,
   };
   const connections = new ServerConnections(ports);
-  const services = { ...base, connections, ...profileServices(connections, base.settings, base) };
+  const services = {
+    ...base,
+    connections,
+    ...profileServices(connections, base.settings, base),
+    previews: new PreviewCache(connections, testUrls()),
+  };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
   const member = fixture.me ?? ME;
   const session = { server, token: 't', expiresAt: 2 ** 40, member, media: fixture.media ?? [] };
@@ -259,6 +272,7 @@ export function chatMessage(id: number, overrides: Partial<Message> & { minute?:
       replyTo: undefined,
       editedAt: undefined,
       silent: undefined,
+      attachments: undefined,
     }),
     content: `message ${id}`,
     createdAt: 1_768_478_400 + minute * 60,
