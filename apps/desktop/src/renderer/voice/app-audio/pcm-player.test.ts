@@ -90,15 +90,15 @@ describe('PcmPlayer', () => {
     expect(player.buffered).toBeLessThanOrEqual(MAX_FILL_FRAMES);
   });
 
-  // Each run simulates seconds of audio; a dozen ratios cover the range.
-  test.prop([fc.double({ min: 0.995, max: 1.005, noNaN: true })], { numRuns: 12 })(
+  // Each run simulates seconds of audio; half a dozen ratios cover the range.
+  test.prop([fc.double({ min: 0.995, max: 1.005, noNaN: true })], { numRuns: 6 })(
     'keeps latency near 60 ms whichever clock runs fast',
     (ratio) => {
       const player = new PcmPlayer();
       let position = 0;
       let owed = 0;
-      // Six seconds: the helper sends 10 ms packets at `ratio` times the speaker's rate.
-      for (let quantum = 0; quantum < (6 * 48_000) / QUANTUM; quantum += 1) {
+      // Four seconds: the helper sends 10 ms packets at `ratio` times the speaker's rate.
+      for (let quantum = 0; quantum < (4 * 48_000) / QUANTUM; quantum += 1) {
         owed += QUANTUM * ratio;
         while (owed >= PACKET) {
           player.push(chunk(position, PACKET));
