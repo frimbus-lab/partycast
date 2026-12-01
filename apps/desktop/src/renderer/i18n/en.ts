@@ -106,7 +106,7 @@ export const en = {
     mentions: { one: '{count} mention', other: '{count} mentions' },
     noChannelPlaceholder: 'Pick a channel to start talking.',
     members: 'Members',
-    memberCount: { one: '{count} member', other: '{count} members' },
+    membersHeading: 'Members — {count}',
     online: 'Online — {count}',
     offline: 'Offline — {count}',
     you: '{name} (you)',

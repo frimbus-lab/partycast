@@ -127,17 +127,24 @@
 }
 
 .sidebar__header {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-5) var(--space-4) var(--space-4);
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  height: var(--header-height);
+  padding: 0 var(--space-2) 0 var(--space-4);
   border-bottom: 1px solid var(--color-line);
 }
 
 .sidebar__title {
-  font-size: var(--text-lg);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--text-md);
   font-weight: var(--weight-semibold);
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar__nav {
@@ -158,41 +165,60 @@
   padding: var(--space-4) var(--space-2);
 }
 
+/*
+ * The connection (StatusBadge.tsx): a light on the header's button at rest, and a line in
+ * words under the header while it is not well. Each state has its colour: healthy green,
+ * the warning colour on the way, the danger colour once it failed.
+ */
 .status {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  font-size: var(--text-sm);
+  display: inline-flex;
+  flex: none;
+  --status-color: var(--color-warning);
 }
 
-.status__line {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  color: var(--color-ink-muted);
+.status--connected {
+  --status-color: var(--color-live);
+}
+
+.status--failed {
+  --status-color: var(--color-danger);
+}
+
+.status__details {
+  position: relative;
 }
 
 .status__light {
+  flex: none;
   width: 0.625rem;
   height: 0.625rem;
-  border: 2px solid currentcolor;
   border-radius: 50%;
+  background: var(--status-color);
 }
 
-.status--connected .status__line {
-  color: var(--color-live);
+.status__details .status__light {
+  position: absolute;
+  right: 0.125rem;
+  bottom: 0.125rem;
+  border: 2px solid var(--color-surface);
 }
 
-.status--connected .status__light {
-  background: currentcolor;
+.status-line {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--status-color);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 
-.status--failed .status__line {
-  color: var(--color-danger);
-}
-
-.status__detail {
-  color: var(--color-ink);
+.status-line__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .channels {
@@ -318,36 +344,35 @@
   align-content: center;
 }
 
+/*
+ * A channel's header: its name, and its actions at the end, in the header band. The band
+ * and its rule run the whole width, as message highlights do; its content starts at the
+ * conversation's inset.
+ */
+.main__header {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 var(--space-3) 0 var(--chat-inset);
+  border-bottom: 1px solid var(--color-line);
+}
+
 .main__title {
   display: flex;
   gap: var(--space-1);
   align-items: center;
   min-width: 0;
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-line);
-  font-size: var(--text-lg);
+  overflow: hidden;
+  font-size: var(--text-md);
+  white-space: nowrap;
 }
 
 .main__title span,
 .main__title > .icon {
   color: var(--color-accent-ink);
-}
-
-/* A channel's header: its name, and its actions at the end. */
-.main__header {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.main__header > .main__title {
-  overflow: hidden;
-  padding-bottom: 0;
-  border-bottom: 0;
-  white-space: nowrap;
 }
 
 .main__header .icon-button[aria-pressed="true"] {
@@ -361,7 +386,7 @@
   min-height: 0;
   align-content: start;
   gap: var(--space-4);
-  padding: var(--space-5) var(--space-3);
+  padding: 0 var(--space-2) var(--space-4);
   overflow-y: auto;
   border-left: 1px solid var(--color-line);
   background: var(--color-surface);
@@ -381,17 +406,20 @@
   }
 }
 
-.members > .section-title,
+/* The list's header band, which stays while the list scrolls under it. */
 .members__header {
-  padding: 0 var(--space-2);
-}
-
-.members__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-  min-height: 1.75rem;
+  height: var(--header-height);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
 }
 
 .members__group {
@@ -459,20 +487,14 @@
   opacity: 0.55;
 }
 
-/* The server's name with its menu, and channels muted on this device. */
-
-.sidebar__heading {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  justify-content: space-between;
-}
+/* The server's icon beside its name, and channels muted on this device. */
 
 .sidebar__icon {
   display: grid;
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-end: var(--space-1);
   place-items: center;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
@@ -483,11 +505,6 @@
 
 .sidebar__icon.server-icon {
   object-fit: cover;
-}
-
-.sidebar__icon + .sidebar__title {
-  flex: 1;
-  align-self: center;
 }
 
 .channel--muted:not([aria-current="page"]) {

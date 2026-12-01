@@ -59,8 +59,7 @@ function MembersHeading({ count, panel }: { count: number; panel: MembersPanel |
   return (
     <div className="members__header">
       <h2 id="members-title" className="section-title" tabIndex={-1}>
-        {t('shell.members')}{' '}
-        <span className="section-title__count">{t('shell.memberCount', { count })}</span>
+        {t('shell.membersHeading', { count })}
       </h2>
       {over ? (
         <button

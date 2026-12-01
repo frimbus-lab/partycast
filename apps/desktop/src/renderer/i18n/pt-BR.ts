@@ -108,7 +108,7 @@ export const ptBR: Dictionary = {
     mentions: { one: '{count} menção', other: '{count} menções' },
     noChannelPlaceholder: 'Escolha um canal para começar a conversar.',
     members: 'Membros',
-    memberCount: { one: '{count} membro', many: '{count} de membros', other: '{count} membros' },
+    membersHeading: 'Membros — {count}',
     online: 'Online — {count}',
     offline: 'Offline — {count}',
     you: '{name} (você)',

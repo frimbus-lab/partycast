@@ -86,8 +86,7 @@ describe('ServerView', () => {
       ),
     ).toEqual(['general', 'game-night, unread, 2 mentions']);
     expect(screen.getByRole('heading', { name: 'general', level: 2 })).toBeDefined();
-    const members = screen.getByRole('complementary', { name: /Members/ });
-    expect(members.textContent).toContain('3 members');
+    expect(screen.getByRole('complementary', { name: 'Members — 3' })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Online — 2' })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Offline — 1' })).toBeDefined();
     expect(screen.getByText('Ana (you)').closest('li')?.getAttribute('title')).toBe(
@@ -147,11 +146,16 @@ describe('ServerView', () => {
   it('stays quiet through a blip, then explains a lost connection and reconnects on request', async () => {
     const { socket, services } = await connect();
     const banner = () => document.querySelector('.connection-banner')?.textContent;
+    // At rest the connection takes no line of its own; trouble shows one under the header.
+    const line = () => document.querySelector('.status-line')?.textContent;
+    expect(line()).toBeUndefined();
     act(() => socket.closeWith(1006));
     expect(screen.getByRole('status').textContent).toBe('Connected');
     expect(banner()).toBeUndefined();
+    expect(line()).toBeUndefined();
     await act(async () => services.clock.advance(3_000));
     expect(screen.getByRole('status').textContent).toBe('Connection lost. Reconnecting…');
+    expect(line()).toBe('Connection lost. Reconnecting…');
     expect(banner()).toBe('Lost the connection to Os Amigos. Trying again…Retry now');
     await act(async () => services.sockets.last.closeWith(1006));
     expect(banner()).toBe('Lost the connection to Os Amigos. Trying again in 1 second.Retry now');
@@ -164,6 +168,7 @@ describe('ServerView', () => {
     });
     expect(banner()).toBe('Reconnected');
     expect(screen.getByRole('status').textContent).toBe('Connected');
+    expect(line()).toBeUndefined();
     await act(async () => services.clock.advance(3_000));
     expect(banner()).toBeUndefined();
   });

@@ -35,7 +35,7 @@ import { MemberList, roleLabel } from './MemberList';
 import { NewMemberNotes } from './NewMemberNotes';
 import { ServerIcon } from './ServerIcon';
 import { ServerMenuButton, useChannelMenu } from './ShellMenus';
-import { StatusBadge } from './StatusBadge';
+import { StatusButton, StatusLine, useConnectionStatus } from './StatusBadge';
 import { MembersPanelContext, useMembersPanel } from './useMembersPanel';
 
 export function ServerView({ connection }: { connection: ServerConnection }) {
@@ -174,12 +174,16 @@ function ChannelsHeading({ admin }: { admin: Administration }) {
   );
 }
 
-/** The server's name with its menu, and its connection. */
+/**
+ * The server's name with its menu and its connection, in a band as tall as the chat's and
+ * the members' headers; and, under it, the connection in words while it is not well.
+ */
 function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administration }) {
   const { connection } = server;
+  const { status, panel } = useConnectionStatus(connection);
   return (
-    <header className="sidebar__header">
-      <div className="sidebar__heading">
+    <>
+      <header className="sidebar__header">
         {server.state.server.icon ? (
           <ServerIcon
             origin={connection.server.origin}
@@ -191,10 +195,12 @@ function SidebarHeader({ server, admin }: { server: AdminServer; admin: Administ
         <h1 className="sidebar__title" tabIndex={-1}>
           {connection.server.name}
         </h1>
+        <StatusButton status={status} />
         <ServerMenuButton connection={connection} admin={admin} />
-      </div>
-      <StatusBadge connection={connection} />
-    </header>
+      </header>
+      <StatusLine status={status} />
+      {panel}
+    </>
   );
 }
 
