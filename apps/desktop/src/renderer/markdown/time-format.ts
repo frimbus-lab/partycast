@@ -36,10 +36,7 @@ export function formatTimeToken(unix: number, style: TimeStyle, context: TimeCon
   if (style === 'R') {
     return formatRelative(unix, context);
   }
-  return new Intl.DateTimeFormat(context.locale, {
-    ...STYLES[style],
-    timeZone: context.timeZone,
-  }).format(unix * 1000);
+  return dateFormat(context.locale, context.timeZone, style).format(unix * 1000);
 }
 
 /** The full date and time, for a tooltip. */
@@ -50,6 +47,34 @@ export function formatFullTime(unix: number, context: TimeContext): string {
 function formatRelative(unix: number, { locale, now }: TimeContext): string {
   const seconds = unix - Math.round(now / 1000);
   const [unit, size] = UNITS.find(([, length]) => Math.abs(seconds) >= length) ?? ['second', 1];
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  return format.format(Math.trunc(seconds / size), unit);
+  return relativeFormat(locale).format(Math.trunc(seconds / size), unit);
+}
+
+// Building an `Intl` formatter costs far more than using one, and a channel formats two
+// times for every message it shows on every render, so formatters are kept, one per
+// locale, time zone and style: a handful in practice.
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
+
+function dateFormat(
+  locale: string,
+  timeZone: string | undefined,
+  style: Exclude<TimeStyle, 'R'>,
+): Intl.DateTimeFormat {
+  const key = `${locale} ${timeZone ?? ''} ${style}`;
+  let format = dateFormats.get(key);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat(locale, { ...STYLES[style], timeZone });
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
+function relativeFormat(locale: string): Intl.RelativeTimeFormat {
+  let format = relativeFormats.get(locale);
+  if (format === undefined) {
+    format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    relativeFormats.set(locale, format);
+  }
+  return format;
 }
