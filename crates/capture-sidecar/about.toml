@@ -1,0 +1,12 @@
+# cargo-about policy for the capture helper's third-party notices
+# (scripts/capture-notices.sh), which the Windows installer ships (ADR 0027).
+# Reference: https://embarkstudios.github.io/cargo-about/
+
+# The licenses deny.toml allows; keep the lists in step with apps/server/about.toml.
+accepted = ["Apache-2.0", "MIT", "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC"]
+# The helper ships in the Windows installer only, for these targets.
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# The workspace's own crates (publish = false) are PartyCast, under LICENSE.
+private = { ignore = true }
