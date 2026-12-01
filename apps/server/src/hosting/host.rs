@@ -78,7 +78,7 @@ impl Host for RealHost {
     }
 
     fn is_root(&self) -> bool {
-        rustix::process::geteuid().is_root()
+        is_root()
     }
 
     fn has_systemd(&self) -> bool {
@@ -90,25 +90,55 @@ impl Host for RealHost {
 /// renames it into place, so `path` is never half written.
 fn write_file(path: &Path, contents: &str, mode: u32) -> std::io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let temporary = path.with_extension("partycast-new");
     let _ = std::fs::remove_file(&temporary);
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(mode)
-        .open(&temporary)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(mode);
+    }
+    let mut file = options.open(&temporary)?;
     file.write_all(contents.as_bytes())?;
     file.sync_all()?;
-    // The mode given to `open` is reduced by the umask.
-    std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(mode))?;
+    set_mode(&temporary, mode)?;
     std::fs::rename(&temporary, path)
 }
 
-#[cfg(test)]
+/// Gives `path` exactly `mode`, which `open` reduced by the umask. Modes
+/// are Unix's; elsewhere the file keeps its folder's access rules, as
+/// `keys/` does.
+#[cfg(unix)]
+fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+}
+
+#[cfg(not(unix))]
+fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Whether this process runs as root. Never on other platforms, which
+/// have no root account.
+#[cfg(unix)]
+pub fn is_root() -> bool {
+    rustix::process::geteuid().is_root()
+}
+
+/// Whether this process runs as root. Never on other platforms, which
+/// have no root account.
+#[cfg(not(unix))]
+pub fn is_root() -> bool {
+    false
+}
+
+// Modes, `sh` and root are Unix's.
+#[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
 

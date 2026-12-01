@@ -73,7 +73,7 @@ mod tests {
         std::fs::write(&passphrase, "correct-horse-battery\n").unwrap();
         let config = dir.path().join("partycast.toml");
         let toml = format!(
-            "origin = \"https://chat.example.com\"\n[backup]\npassphrase_file = \"{}\"\n\
+            "origin = \"https://chat.example.com\"\n[backup]\npassphrase_file = '{}'\n\
              [livekit]\nmode = \"external\"\napi_key = \"server-a\"\napi_secret = \"s3cr3t-value\"\n",
             passphrase.display()
         );

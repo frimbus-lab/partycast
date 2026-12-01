@@ -10,11 +10,14 @@ mod media;
 pub mod outside;
 pub mod report;
 mod secrets;
+#[cfg(unix)]
+mod unix;
 
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use unix::{database, disk, permissions};
+
+use std::path::Path;
 use std::time::SystemTime;
-
-use anyhow::Context;
 
 use crate::Config;
 use crate::config::Storage;
@@ -108,9 +111,9 @@ fn storage_checks(report: &mut Report, storage: &Storage, path: Option<&Path>, h
         ));
         return;
     }
-    report.add(local::permissions(data_dir));
+    report.add(permissions(data_dir));
     report.add(database(data_dir, path, host));
-    report.add(local::disk(data_dir));
+    report.add(disk(data_dir));
     let passphrase =
         crate::archive::Passphrase::configured(storage.backup.passphrase_file.as_deref(), |name| {
             std::env::var(name).ok()
@@ -158,39 +161,25 @@ async fn config_checks(
     });
 }
 
-/// The database finding. As root, the check runs as the data directory's
-/// owner, so that SQLite never leaves a file root owns in it.
-fn database(data_dir: &Path, path: Option<&Path>, host: &dyn Host) -> Finding {
-    use std::os::unix::fs::MetadataExt;
-    let owner = std::fs::metadata(data_dir).map(|metadata| (metadata.uid(), metadata.gid()));
-    match owner {
-        Ok((uid, gid)) if host.is_root() && uid != 0 => {
-            as_owner(path, uid, gid).unwrap_or_else(|error| {
-                Finding::fail(
-                    "database",
-                    format!("cannot check it as its owner: {error:#}"),
-                    "run doctor as the service account: sudo -u partycast partycast-server doctor",
-                )
-            })
-        }
-        _ => local::database(data_dir),
-    }
+/// Owner-only modes are Unix's; elsewhere the data directory keeps its
+/// folder's access rules, as `keys/` does.
+#[cfg(not(unix))]
+fn permissions(_data_dir: &Path) -> Finding {
+    Finding::skip(
+        "permissions",
+        "file modes and owners are checked on Linux hosts only",
+    )
 }
 
-fn as_owner(path: Option<&Path>, uid: u32, gid: u32) -> anyhow::Result<Finding> {
-    use std::os::unix::process::CommandExt;
-    let mut command = std::process::Command::new(std::env::current_exe()?);
-    if let Some(path) = path {
-        command.arg("--config").arg(PathBuf::from(path));
-    }
-    let output = command
-        .args(["doctor", "--database-only"])
-        .uid(uid)
-        .gid(gid)
-        .output()?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    serde_json::from_str(text.trim())
-        .with_context(|| String::from_utf8_lossy(&output.stderr).trim().to_owned())
+#[cfg(not(unix))]
+fn disk(_data_dir: &Path) -> Finding {
+    Finding::skip("disk", "free space is measured on Linux hosts only")
+}
+
+/// Without a root account there is no one else to read the database as.
+#[cfg(not(unix))]
+fn database(data_dir: &Path, _path: Option<&Path>, _host: &dyn Host) -> Finding {
+    local::database(data_dir)
 }
 
 #[cfg(test)]

@@ -187,7 +187,7 @@ impl Plan {
 fn owner(data_dir: &Path) -> anyhow::Result<Option<(u32, u32)>> {
     let metadata = std::fs::metadata(data_dir)
         .with_context(|| format!("cannot read {}", data_dir.display()))?;
-    let root = rustix::process::geteuid().is_root();
+    let root = crate::hosting::host::is_root();
     Ok((root && metadata.uid() != 0).then(|| (metadata.uid(), metadata.gid())))
 }
 

@@ -6,6 +6,7 @@
 
 mod fetch;
 pub mod github;
+#[cfg(unix)]
 pub mod rollback;
 pub mod self_update;
 pub mod version;

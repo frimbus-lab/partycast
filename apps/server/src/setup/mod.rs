@@ -144,6 +144,7 @@ pub struct Machine<'a> {
 ///
 /// # Errors
 /// Fails if the answers are invalid, or setup is not run as root.
+#[cfg(unix)]
 pub fn run(args: &SetupArgs) -> anyhow::Result<bool> {
     let machine = Machine {
         host: &RealHost,
@@ -156,6 +157,19 @@ pub fn run(args: &SetupArgs) -> anyhow::Result<bool> {
     } else {
         run_on(args, &machine, &mut prompt::Terminal)
     }
+}
+
+/// `setup` configures a Linux host: a service account, its firewall and a
+/// systemd service. Elsewhere it says so and changes nothing.
+///
+/// # Errors
+/// Always, on this platform.
+#[cfg(not(unix))]
+pub fn run(_args: &SetupArgs) -> anyhow::Result<bool> {
+    anyhow::bail!(
+        "setup configures a Linux host (a service account, its firewall and a systemd service); \
+         run it on the Linux machine that will host the server"
+    )
 }
 
 /// Runs `setup` on `machine`, asking `prompter`.

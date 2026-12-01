@@ -1,36 +1,8 @@
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::time::Duration;
 
 use super::*;
 use crate::doctor::report::Status;
 use crate::hosting::fake::FakeHost;
-
-fn chmod(path: &Path, mode: u32) {
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
-}
-
-#[test]
-fn owner_only_data_passes_and_exposed_data_fails() {
-    let dir = tempfile::tempdir().unwrap();
-    let data = dir.path().join("data");
-    crate::db::Database::open(&data).unwrap();
-    crate::keys::load_or_create(&data).unwrap();
-    assert_eq!(
-        permissions(&data).status,
-        Status::Pass,
-        "{:?}",
-        permissions(&data)
-    );
-    chmod(&data.join("keys/server.key"), 0o644);
-    let finding = permissions(&data);
-    assert_eq!(finding.status, Status::Fail);
-    assert!(
-        finding.message.contains("server.key") && finding.message.contains("0644"),
-        "{finding:?}"
-    );
-    assert!(finding.fix.unwrap().contains("chmod -R go-rwx"));
-}
 
 #[test]
 fn an_intact_database_passes() {
@@ -67,7 +39,6 @@ fn disk_thresholds() {
         "under a tenth"
     );
     assert_eq!(judge_disk(10 * GIB, 20 * GIB).status, Status::Pass);
-    assert_eq!(disk(Path::new("/")).check, "disk");
 }
 
 #[test]

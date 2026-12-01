@@ -1,4 +1,5 @@
 use std::net::IpAddr;
+use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::hosting::fake::FakeHost;
@@ -39,7 +40,7 @@ fn server(dir: &Path, extra: &str) -> PathBuf {
     crate::keys::load_or_create(&data).unwrap();
     let config = dir.join("partycast.toml");
     let toml = format!(
-        "origin = \"https://chat.example.com\"\nserver_name = \"Friends\"\ndata_dir = \"{}\"\n\
+        "origin = \"https://chat.example.com\"\nserver_name = \"Friends\"\ndata_dir = '{}'\n\
          update_check = false\n{extra}",
         data.display()
     );
@@ -76,9 +77,16 @@ async fn a_healthy_chat_server_behind_a_proxy() {
         ..DoctorArgs::default()
     };
     let report = gather(Some(&config), &args, &FakeHost::default(), &Offline).await;
-    for check in ["config", "permissions", "database"] {
+    for check in ["config", "database"] {
         assert_eq!(status(&report, check), Status::Pass, "{check}: {report:?}");
     }
+    // File modes are a Unix check.
+    let modes = if cfg!(unix) {
+        Status::Pass
+    } else {
+        Status::Skip
+    };
+    assert_eq!(status(&report, "permissions"), modes);
     assert_eq!(status(&report, "certificate"), Status::Skip);
     assert_eq!(status(&report, "livekit"), Status::Skip);
     assert!(!report.failed(), "{}", report.text());

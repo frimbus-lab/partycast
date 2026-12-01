@@ -24,7 +24,7 @@ fn text(bytes: &[u8]) -> String {
 fn configured(dir: &Path) -> std::path::PathBuf {
     let config = dir.join("partycast.toml");
     let toml = format!(
-        "origin = \"https://chat.example.com\"\nserver_name = \"CLI\"\ndata_dir = \"{}\"\n\
+        "origin = \"https://chat.example.com\"\nserver_name = \"CLI\"\ndata_dir = '{}'\n\
          update_check = false\n",
         dir.join("data").display()
     );
@@ -61,6 +61,7 @@ fn doctor_checks_the_database_alone_when_asked() {
     assert_eq!(finding["status"], "warn", "no database yet");
 }
 
+#[cfg(unix)]
 #[test]
 fn setup_prints_the_unit_and_otherwise_needs_root() {
     let flags = [
@@ -104,5 +105,17 @@ fn rollback_refuses_builds_that_are_not_releases() {
     assert!(
         error.contains("rollback") || error.contains("previous release"),
         "{error}"
+    );
+}
+
+#[cfg(not(unix))]
+#[test]
+fn setup_says_it_needs_a_linux_host() {
+    let output = server(&["setup", "--dry-run"], None);
+    assert!(!output.status.success());
+    assert!(
+        text(&output.stderr).contains("Linux"),
+        "{}",
+        text(&output.stderr)
     );
 }

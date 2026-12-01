@@ -244,6 +244,11 @@ answer from LiveKit's TURN server on 3478/udp. 7882/udp answers only inside
 a call, so it cannot be probed; if TURN answers but calls fail, check that
 port.
 
+`probe` and `doctor` also work from a server built for Windows or macOS;
+there `doctor` skips the checks that read Unix file modes, owners and free
+space. `setup` and `rollback` configure a Linux host, so elsewhere they say
+so and change nothing. Release binaries are built for Linux only.
+
 ## Backups
 
 With a passphrase, from `setup` or `backup.passphrase_file`, the server

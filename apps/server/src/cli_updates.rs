@@ -47,6 +47,7 @@ pub async fn self_update(out: &mut dyn Write) -> anyhow::Result<()> {
 }
 
 /// Goes back to the previous release after the operator confirms.
+#[cfg(unix)]
 pub fn rollback(config: Option<&std::path::Path>, yes: bool) -> anyhow::Result<()> {
     use partycast_server::config::Storage;
     use partycast_server::updates::rollback;
@@ -79,6 +80,17 @@ pub fn rollback(config: Option<&std::path::Path>, yes: bool) -> anyhow::Result<(
     Ok(())
 }
 
+/// Rolling back swaps a Linux host's release binary and restores its data
+/// as the service account, which only a Linux host has.
+#[cfg(not(unix))]
+pub fn rollback(_config: Option<&std::path::Path>, _yes: bool) -> anyhow::Result<()> {
+    bail!(
+        "rollback restores a Linux host's previous release; run it on that host, or roll a \
+         container back by deploying the previous image tag"
+    )
+}
+
+#[cfg(unix)]
 fn confirm() -> anyhow::Result<bool> {
     use std::io::BufRead;
     print!("Roll back? [y/N]: ");

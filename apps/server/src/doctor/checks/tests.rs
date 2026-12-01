@@ -32,7 +32,7 @@ fn certificates_by_time_left() {
 fn config(extra: &str, data_dir: &std::path::Path) -> Config {
     use figment::providers::{Format, Toml};
     let toml = format!(
-        "origin = \"https://chat.example.com\"\nserver_name = \"F\"\ndata_dir = \"{}\"\n{extra}",
+        "origin = \"https://chat.example.com\"\nserver_name = \"F\"\ndata_dir = '{}'\n{extra}",
         data_dir.display()
     );
     figment::Figment::from(Toml::string(&toml))
