@@ -30,9 +30,9 @@ pub const REPOSITORY_SLUG: &str = repository!();
 /// The project's repository on GitHub.
 pub const REPOSITORY: &str = on_github!("");
 /// How to update a server, for operators.
-pub const UPDATE_GUIDE: &str = on_github!("/blob/main/deploy/docker/README.md#updating");
+pub const UPDATE_GUIDE: &str = on_github!("/blob/main/docs/hosting.md#updating");
 /// How to roll an update back, for operators.
-pub const ROLLBACK_GUIDE: &str = on_github!("/blob/main/deploy/docker/README.md#rolling-back");
+pub const ROLLBACK_GUIDE: &str = on_github!("/blob/main/docs/hosting.md#rolling-back");
 /// The base of release download URLs: an asset of release `X.Y.Z` is at
 /// `<base>/vX.Y.Z/<asset>`.
 pub const DOWNLOADS: &str = on_github!("/releases/download");

@@ -13,7 +13,9 @@ pub mod client_ip;
 pub mod config;
 pub mod db;
 pub mod decodes;
+pub mod doctor;
 pub mod health;
+pub mod hosting;
 pub mod http;
 pub mod invitations;
 pub mod keys;
@@ -30,6 +32,7 @@ pub mod proxy;
 pub mod realtime;
 pub mod server_profile;
 pub mod sessions;
+pub mod setup;
 pub mod supervisor;
 pub mod text;
 pub mod tls;
@@ -93,7 +96,10 @@ fn open_data(
     db::Database,
     Option<archive::Passphrase>,
 )> {
-    let passphrase = archive::Passphrase::from_env(|name| std::env::var(name).ok())?;
+    let passphrase =
+        archive::Passphrase::configured(config.backup.passphrase_file.as_deref(), |name| {
+            std::env::var(name).ok()
+        })?;
     let (lock, db) = backup::pre_migration::open_database(
         &config.data_dir,
         &config.backup,

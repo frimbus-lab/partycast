@@ -21,6 +21,7 @@ fn every(interval: Duration, keep: u32) -> BackupConfig {
         interval: Interval(Some(interval)),
         keep: keep.try_into().unwrap(),
         dir: None,
+        passphrase_file: None,
     }
 }
 

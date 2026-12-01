@@ -176,7 +176,7 @@ fn stage(directory: &Path, binary: &[u8], like: &Path) -> anyhow::Result<tempfil
 ///
 /// # Errors
 /// Fails if `binary` cannot be run.
-fn reported_version(binary: &Path) -> std::io::Result<Option<Version>> {
+pub(crate) fn reported_version(binary: &Path) -> std::io::Result<Option<Version>> {
     let output = std::process::Command::new(binary)
         .arg("--version")
         .output()?;

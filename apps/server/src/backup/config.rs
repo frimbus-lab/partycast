@@ -21,6 +21,11 @@ pub struct BackupConfig {
     /// another disk or volume also survives losing the data directory.
     #[serde(default)]
     pub dir: Option<PathBuf>,
+    /// A file holding the passphrase, used when neither
+    /// `PARTYCAST_BACKUP_PASSPHRASE` nor `PARTYCAST_BACKUP_PASSPHRASE_FILE`
+    /// is set. A path, not the secret, so it may live in the configuration.
+    #[serde(default)]
+    pub passphrase_file: Option<PathBuf>,
 }
 
 impl Default for BackupConfig {
@@ -29,6 +34,7 @@ impl Default for BackupConfig {
             interval: Interval::default(),
             keep: default_keep(),
             dir: None,
+            passphrase_file: None,
         }
     }
 }
