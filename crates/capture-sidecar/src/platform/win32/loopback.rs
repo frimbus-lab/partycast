@@ -139,6 +139,25 @@ impl Loopback {
     }
 }
 
+/// Activates, initialises and starts a client for `pid`, then releases it: a probe.
+///
+/// # Safety
+///
+/// COM must be initialised on the calling thread.
+pub(super) unsafe fn initialize_for_probe(pid: u32) -> Result<(), Failure> {
+    // SAFETY: as the caller promised; the event outlives the client.
+    unsafe {
+        let client = activate(pid)?;
+        let ready =
+            Owned(CreateEventW(None, false, false, None).map_err(|_| Failure::ActivationFailed)?);
+        let capture = initialize(&client, &ready)?;
+        let _ = client.Stop();
+        drop(capture);
+        drop(client);
+        Ok(())
+    }
+}
+
 /// Sets up the shared, event-driven loopback stream in the one format, and starts it.
 unsafe fn initialize(client: &IAudioClient, ready: &Owned) -> Result<IAudioCaptureClient, Failure> {
     let format = capture_format();
@@ -219,7 +238,7 @@ fn capture_format() -> WAVEFORMATEX {
 }
 
 /// What to activate: process loopback of `pid` and its children.
-fn loopback_params(pid: u32) -> AUDIOCLIENT_ACTIVATION_PARAMS {
+pub(super) fn loopback_params(pid: u32) -> AUDIOCLIENT_ACTIVATION_PARAMS {
     AUDIOCLIENT_ACTIVATION_PARAMS {
         ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
         Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
@@ -233,7 +252,7 @@ fn loopback_params(pid: u32) -> AUDIOCLIENT_ACTIVATION_PARAMS {
 
 /// `params` as the blob `ActivateAudioInterfaceAsync` takes. Never cleared: the blob
 /// points at `params`, which the caller owns, not at COM memory.
-fn blob_variant(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> PROPVARIANT {
+pub(super) fn blob_variant(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> PROPVARIANT {
     let blob = BLOB {
         cbSize: u32::try_from(size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>()).expect("a small struct"),
         pBlobData: std::ptr::from_ref(params).cast::<u8>().cast_mut(),
@@ -252,7 +271,7 @@ fn blob_variant(params: &AUDIOCLIENT_ACTIVATION_PARAMS) -> PROPVARIANT {
 }
 
 /// Activates an `IAudioClient` that hears `pid` and its children, waiting for Windows.
-unsafe fn activate(pid: u32) -> Result<IAudioClient, Failure> {
+pub(super) unsafe fn activate(pid: u32) -> Result<IAudioClient, Failure> {
     let params = loopback_params(pid);
     let variant = blob_variant(&params);
     // SAFETY: the event outlives the wait, and `params` and `variant` the activation.

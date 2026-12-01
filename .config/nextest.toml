@@ -14,3 +14,8 @@ fail-fast = false
 
 [profile.flake-hunt.junit]
 path = "junit.xml"
+
+# The Windows test job (ci.yml) runs every test whatever fails, so one costly
+# run reports each Windows failure, not just the first.
+[profile.windows-ci]
+fail-fast = false

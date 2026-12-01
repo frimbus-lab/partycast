@@ -4,7 +4,7 @@
 #[cfg(not(windows))]
 mod unsupported;
 #[cfg(windows)]
-mod win32;
+pub mod win32;
 
 #[cfg(not(windows))]
 pub use unsupported::open;

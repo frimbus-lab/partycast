@@ -5,6 +5,7 @@
 #![allow(unsafe_code)]
 
 mod loopback;
+pub mod probe;
 mod system;
 
 use crate::args::Target;

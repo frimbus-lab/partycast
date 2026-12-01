@@ -18,9 +18,13 @@ mod platform;
 pub mod pump;
 pub mod resolve;
 
-/// Windows' process-loopback capture, for the Windows CI test that activates it.
+/// Windows' process-loopback capture, and its steps one at a time, for the Windows CI
+/// tests that run them.
 #[cfg(windows)]
 pub use platform::Loopback;
+#[cfg(windows)]
+#[doc(hidden)]
+pub use platform::win32::probe;
 
 use std::io::Write;
 use std::sync::atomic::AtomicBool;

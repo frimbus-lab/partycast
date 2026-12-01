@@ -285,6 +285,7 @@ jobs:
       - run: mise run test
         env:
           PARTYCAST_REQUIRE_LOOPBACK: "1"
+          NEXTEST_PROFILE: windows-ci
 
   # Waits for the Linux desktop suite, for the same reason.
   windows-desktop:
