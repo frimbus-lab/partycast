@@ -8,7 +8,8 @@
 # Usage: scripts/linux-package-test.sh [deb|rpm|pacman ...]
 # Without arguments, tests every package in apps/desktop/dist. The containers are
 # removed when they finish, publish no ports, and see the packages and this script
-# read-only.
+# read-only. PARTYCAST_DEB_IMAGES replaces the deb's images, space-separated, for a
+# machine that cannot reach one distribution's mirrors; CI never sets it.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,8 +50,10 @@ for format in "${formats[@]}"; do
   case "${format}" in
     deb)
       deb="$(package '*.deb')"
-      run ubuntu:24.04 deb "${deb}"
-      run debian:stable deb "${deb}"
+      read -r -a images <<<"${PARTYCAST_DEB_IMAGES:-ubuntu:24.04 debian:stable}"
+      for image in "${images[@]}"; do
+        run "${image}" deb "${deb}"
+      done
       ;;
     rpm) run fedora:latest rpm "$(package '*.rpm')" ;;
     pacman) run archlinux:latest pacman "$(package '*.pkg.tar.zst')" ;;
