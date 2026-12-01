@@ -132,5 +132,11 @@ shipped, how the main process finds the chosen window's process, and macOS and L
 - The process loopback itself runs only on Windows; CI checks the helper up to a real
   activation on a Windows runner where the audio service allows it, and the end-to-end
   sound needs a person on Windows to hear it.
+- A silent application is never digitally silent: the engine dithers when it converts
+  to 16-bit, so its samples sit within ±1 LSB (about −90 dBFS, inaudible; measured on
+  Windows CI). It costs nothing extra in bitrate, because the share's audio is
+  published without DTX, as music should be: Opus spends little on near-silence either
+  way. A gate below a few LSB, in the helper or the worklet, would only matter if DTX
+  were ever turned on for it; it is not worth adding until then.
 - A launcher whose game runs outside its process tree (some stores start games through
   a broker) shares the launcher's silence; the person can pick the game's own window.
