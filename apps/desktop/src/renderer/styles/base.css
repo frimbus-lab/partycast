@@ -396,6 +396,12 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   text-align: center;
 }
 
+/*
+ * A member's tile. Its hairline edge in the line colour keeps it visible on every
+ * surface, raised ones too, in every theme, an imported one too, even where a theme's
+ * raised colour matches its sidebar. On a raised surface (dialogs, menus, the mention
+ * list) the tile takes the sidebar's colour instead, so it reads as a tile there too.
+ */
 .chip {
   display: inline-grid;
   flex: none;
@@ -404,8 +410,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   height: 2rem;
   border-radius: var(--radius-sm);
   background: var(--color-raised);
+  box-shadow: inset 0 0 0 1px var(--color-line);
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+}
+
+:is(.dialog, .menu, .mentions) .chip {
+  background: var(--color-surface);
 }
 
 /* For dense rows, such as who is in a voice channel. */
