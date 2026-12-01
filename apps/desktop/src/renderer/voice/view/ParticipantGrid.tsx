@@ -24,14 +24,20 @@ export function ParticipantGrid({ server }: { server: ViewServer }) {
   const view = useVoiceView();
   const people = peopleIn(server, view);
   const channel = server.state.voiceChannels.find((c) => c.id === view.channel?.channelId);
+  const columns = columnsFor(people.length);
   return (
     <ul
       className="voice-grid"
-      data-columns={columnsFor(people.length)}
+      data-columns={columns}
       aria-label={t('voice.view.people', { channel: channel?.name ?? '' })}
     >
-      {people.map((person) => (
-        <ParticipantCard key={person.memberId} person={person} server={server} />
+      {people.map((person, index) => (
+        <ParticipantCard
+          key={person.memberId}
+          person={person}
+          server={server}
+          start={centredStart(index, people.length, columns)}
+        />
       ))}
     </ul>
   );
@@ -68,7 +74,24 @@ export function columnsFor(count: number): number {
   return count <= 4 ? 2 : count <= 9 ? 3 : count <= 16 ? 4 : 5;
 }
 
-function ParticipantCard({ person, server }: { person: VoiceState; server: ViewServer }) {
+/**
+ * The half column the first card of an incomplete last row starts on, so that row is
+ * centred: each card spans two of the grid's half columns (voice-view.css). Undefined for
+ * every other card, which flows as it would.
+ */
+export function centredStart(index: number, count: number, columns: number): number | undefined {
+  const rest = count % columns;
+  return rest > 0 && index === count - rest ? columns - rest + 1 : undefined;
+}
+
+interface CardProps {
+  readonly person: VoiceState;
+  readonly server: ViewServer;
+  /** Where the card starts, when it leads a last row that is centred. */
+  readonly start: number | undefined;
+}
+
+function ParticipantCard({ person, server, start }: CardProps) {
   const { t } = useI18n();
   const view = useVoiceView();
   const { state } = server;
@@ -77,7 +100,12 @@ function ParticipantCard({ person, server }: { person: VoiceState; server: ViewS
   const speaking = view.speaking.has(person.memberId);
   const camera = me ? view.camera.state === 'on' : view.watch.available.has(cameraKey(person));
   return (
-    <li className="voice-card" data-speaking={speaking} data-voice-card={person.memberId}>
+    <li
+      className="voice-card"
+      data-speaking={speaking}
+      data-voice-card={person.memberId}
+      style={start === undefined ? undefined : { gridColumnStart: start }}
+    >
       {camera ? (
         <CardCamera person={{ key: cameraKey(person), me, label: videoLabel(t, 'camera', name) }} />
       ) : (

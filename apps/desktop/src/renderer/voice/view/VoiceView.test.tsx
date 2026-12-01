@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { settle } from '../../test-support/chat';
 import { inLounge, joinLounge, panel, sidebar, voiceView } from '../../test-support/lounge';
+import { centredStart } from './ParticipantGrid';
 
 describe('the voice view', () => {
   it('opens on joining, with everyone in the channel as cards, and goes back to chat', async () => {
@@ -269,5 +270,27 @@ describe('who watches the member’s share', () => {
     expect(panel().getByText('Bruno')).toBeTruthy();
     await act(async () => room.events.departed('2'));
     expect(panel().getByText('Nobody is watching yet')).toBeTruthy();
+  });
+});
+
+describe('the people grid', () => {
+  it('centres an incomplete last row on the half columns', () => {
+    // Five in three columns: the last two start one half column in.
+    expect([0, 1, 2, 3, 4].map((index) => centredStart(index, 5, 3))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      2,
+      undefined,
+    ]);
+    // Three in two columns: the last one starts half a card in; a full grid moves nothing.
+    expect(centredStart(2, 3, 2)).toBe(2);
+    expect([0, 1, 2, 3].map((index) => centredStart(index, 4, 2))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(centredStart(0, 1, 1)).toBeUndefined();
   });
 });
