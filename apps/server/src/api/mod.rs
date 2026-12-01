@@ -1,6 +1,7 @@
 //! Protocol v1 endpoints under `/api/v1`. Request and response bodies are the
 //! types in `partycast-protocol`.
 
+pub(crate) mod attachments;
 mod auth;
 mod avatars;
 mod channels;
@@ -10,6 +11,7 @@ mod json;
 mod messages;
 mod moderation;
 mod profile;
+mod reactions;
 mod server;
 mod version;
 mod visibility;
@@ -52,10 +54,12 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(community::routes())
         .merge(channels::routes())
         .merge(messages::routes())
+        .merge(reactions::routes())
         .merge(moderation::routes())
         .merge(server::routes())
         .merge(profile::routes())
         .merge(avatars::routes())
+        .merge(attachments::routes())
         .merge(voice::routes())
         .merge(version::routes())
         .merge(crate::realtime::routes())

@@ -4,6 +4,7 @@
 #![allow(dead_code, reason = "each test binary uses a different part")]
 
 pub mod archive;
+pub mod attachments;
 pub mod avatars;
 mod factories;
 pub mod images;
@@ -24,7 +25,7 @@ use partycast_identity::{
 };
 use partycast_protocol::{AccessMode, Role};
 use partycast_server::client_ip::AddressSet;
-use partycast_server::config::{BackupConfig, Secret, Unparsed};
+use partycast_server::config::{AttachmentsConfig, BackupConfig, Secret, Unparsed};
 use partycast_server::db::Database;
 use partycast_server::http::AppState;
 use partycast_server::invitations::NewInvitation;
@@ -53,6 +54,7 @@ pub fn config(data_dir: &Path) -> Config {
         client_ip_header_sources: None,
         download_url: None,
         update_check: false,
+        attachments: AttachmentsConfig::default(),
     }
 }
 
@@ -122,6 +124,27 @@ impl Server {
         let state = state_with(dir.path(), livekit, media);
         let runner = Mutex::new(factory_runner());
         Self { dir, state, runner }
+    }
+
+    /// A chat-only server with these attachment limits.
+    pub fn with_attachments(attachments: AttachmentsConfig) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let key = keys::load_or_create(dir.path()).unwrap();
+        let db = Database::open(dir.path()).unwrap();
+        let config = Config {
+            attachments,
+            ..config(dir.path())
+        };
+        let state = http::AppState::new(&config, key, db, None);
+        let runner = Mutex::new(factory_runner());
+        Self { dir, state, runner }
+    }
+
+    /// The same server, serving the data in `data_dir`, such as an import
+    /// of its archive.
+    pub fn moved_to(self, data_dir: &Path) -> Self {
+        let state = state(data_dir, None);
+        Self { state, ..self }
     }
 
     /// The same server restarted on its data with other media settings.
@@ -298,6 +321,18 @@ pub fn error((status, body): Response) -> (StatusCode, String) {
         status,
         body["error"].as_str().unwrap_or_default().to_owned(),
     )
+}
+
+/// A server profile as `GET /server` reports it with the default
+/// attachment limits, and `fields` (chat.md §8, §10).
+pub fn profile(fields: Value) -> Value {
+    let mut profile = json!({
+        "attachments": { "maxFileSize": 25 * 1024 * 1024, "maxFilesPerMessage": 10 },
+    });
+    if let (Value::Object(all), Value::Object(fields)) = (&mut profile, fields) {
+        all.extend(fields);
+    }
+    profile
 }
 
 pub fn expected(status: StatusCode, code: &str) -> (StatusCode, String) {

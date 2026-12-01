@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use partycast_protocol::{
-    AuditAction, Channel, ChannelKind, CreateChannel, MarkRead, ReadState, ServerFrame,
-    UpdateChannel,
+    AttachmentLimits, AuditAction, Channel, ChannelKind, CreateChannel, MarkRead, ReadState,
+    ServerFrame, UpdateChannel,
 };
 use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
@@ -177,8 +177,14 @@ async fn remove(
     let actor = session.member.id;
     let now = unix_time();
     session.require(Permission::ManageChannels)?;
+    let (limits, store) = (state.attachment_limits(), state.blobs.clone());
     let kind = state
-        .write(move |connection, hub| delete(connection, hub, id, (actor, now)))
+        .write(move |connection, hub| {
+            let kind = delete(connection, hub, id, (actor, now, limits))?;
+            // Its messages' files go with it (ADR 0025).
+            crate::api::attachments::forget_orphans(connection, &*store)?;
+            Ok(kind)
+        })
         .await?;
     if let Some(voice) = state.voice.as_ref().filter(|_| kind == ChannelKind::Voice) {
         voice.close(id);
@@ -192,7 +198,7 @@ fn delete(
     connection: &mut Connection,
     hub: &Hub,
     id: u64,
-    (actor, now): (u64, i64),
+    (actor, now, limits): (u64, i64, Option<AttachmentLimits>),
 ) -> Result<ChannelKind, ApiError> {
     let transaction = connection.transaction()?;
     let channel = channels::get(&transaction, id)?.ok_or(ApiError::missing("channel"))?;
@@ -213,7 +219,7 @@ fn delete(
     });
     if welcome {
         // The welcome channel went with it (ADR 0024).
-        let server = server_profile::get(connection)?;
+        let server = server_profile::get(connection, limits)?;
         hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
     }
     Ok(channel.kind)

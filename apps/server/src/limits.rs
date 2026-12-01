@@ -36,6 +36,11 @@ pub enum Limit {
     Change,
     /// Uploaded pictures, per member: each is decoded, which is costly.
     Upload,
+    /// Uploaded attachments, per member: each is written to disk.
+    Attachment,
+    /// Downloaded attachments, per member, generous enough for previews
+    /// while scrolling.
+    Download,
 }
 
 impl Limit {
@@ -50,6 +55,8 @@ impl Limit {
             Self::Reaction => (30, Duration::from_millis(500)),
             Self::Change => (30, Duration::from_secs(2)),
             Self::Upload => (5, Duration::from_secs(20)),
+            Self::Attachment => (10, Duration::from_secs(5)),
+            Self::Download => (80, Duration::from_millis(250)),
         }
     }
 }

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 mod common;
 
-use common::{Client, Server, error, expected};
+use common::{Client, Server, error, expected, profile as profile_with};
 
 /// Channel 2 is `welcome` on a new server, and channel 1 `general`.
 const WELCOME: u64 = 2;
@@ -35,7 +35,10 @@ async fn a_new_server_starts_with_a_welcome_channel_at_the_top() {
     let (_, profile) = server
         .act(&member, Method::GET, "/server", Value::Null)
         .await;
-    assert_eq!(profile, json!({ "welcomeChannelId": WELCOME }));
+    assert_eq!(
+        profile,
+        profile_with(json!({ "welcomeChannelId": WELCOME }))
+    );
     assert_eq!(channel_ids(&server, &member).await, [WELCOME, GENERAL]);
 }
 
@@ -118,7 +121,7 @@ async fn without_a_welcome_channel_a_new_member_sees_no_channel() {
     let (_, profile) = server
         .act(&admin, Method::GET, "/server", Value::Null)
         .await;
-    assert_eq!(profile, json!({}));
+    assert_eq!(profile, profile_with(json!({})));
     assert_eq!(channel_ids(&server, &newcomer).await, Vec::<u64>::new());
 }
 

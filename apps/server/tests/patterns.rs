@@ -81,10 +81,13 @@ fn nonce_is_valid(nonce: &str) -> bool {
 }
 
 proptest! {
+    /// Empty content is allowed too, for a message with attachments
+    /// (chat.md §3, §10).
     #[test]
     fn message_patterns_match_the_message_rules(text in text()) {
         for rule in [property("SendMessage", "content"), property("EditMessage", "content")] {
-            prop_assert_eq!(rule.allows(&text), is_valid_message(&text), "{:?}", text);
+            let valid = text.is_empty() || is_valid_message(&text);
+            prop_assert_eq!(rule.allows(&text), valid, "{:?}", text);
         }
     }
 

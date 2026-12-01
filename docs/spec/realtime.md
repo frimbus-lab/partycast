@@ -46,8 +46,9 @@ MUST be `hello`.
 | `voiceLeft`                        | `memberId`, `channelId`                                       |
 | `pong`                             | `nonce`, the answer to a `ping` (§5)                          |
 
-`messageUpdated` carries the whole message after an edit or a reaction
-change. `ready.voice` lists everyone in a voice channel; it is absent from
+`messageUpdated` carries the whole message after an edit, a reaction
+change or a removed attachment ([`chat.md`](chat.md) §10). Uploads are not
+announced: a file reaches other members with the message that takes it. `ready.voice` lists everyone in a voice channel; it is absent from
 servers without voice.
 
 ## 2. Resuming

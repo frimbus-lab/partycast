@@ -23,6 +23,7 @@ fn message(channel_id: u64) -> ServerFrame {
         reply_to: None,
         mentions: Vec::new(),
         reactions: Vec::new(),
+        attachments: Vec::new(),
         silent: false,
         created_at: 1,
         edited_at: None,
@@ -120,6 +121,7 @@ fn approval_demotion_and_a_new_welcome_channel_close_the_connection() {
     let moved = ServerProfile {
         icon: None,
         welcome_channel_id: Some(OTHER),
+        attachments: None,
     };
     let server = |server| event(ServerFrame::ServerUpdated { seq: 1, server });
     assert_eq!(new_member.closing(&server(moved.clone())), changed);
@@ -127,6 +129,7 @@ fn approval_demotion_and_a_new_welcome_channel_close_the_connection() {
     let icon_only = ServerProfile {
         icon: Some("a".repeat(64)),
         welcome_channel_id: Some(WELCOME),
+        attachments: None,
     };
     assert_eq!(new_member.closing(&server(icon_only)), None);
 }

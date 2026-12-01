@@ -52,6 +52,7 @@ impl Server {
             reply_to: None,
             mention_replied: None,
             silent: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -156,9 +157,16 @@ pub struct NewMessage<'a> {
     reply_to: Option<u64>,
     mention_replied: Option<bool>,
     silent: Option<bool>,
+    attachments: Vec<u64>,
 }
 
 impl NewMessage<'_> {
+    /// Sends the pending uploads `ids` with the message.
+    pub fn attachments(mut self, ids: &[u64]) -> Self {
+        self.attachments = ids.to_vec();
+        self
+    }
+
     pub fn channel(mut self, channel_id: u64) -> Self {
         self.channel_id = channel_id;
         self
@@ -206,6 +214,9 @@ impl NewMessage<'_> {
             if let Some(value) = value {
                 body[field] = value;
             }
+        }
+        if !self.attachments.is_empty() {
+            body["attachments"] = json!(self.attachments);
         }
         let path = format!("/channels/{}/messages", self.channel_id);
         let request = (Method::POST, path.as_str());

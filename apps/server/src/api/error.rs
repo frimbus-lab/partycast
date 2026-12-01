@@ -158,6 +158,51 @@ impl ApiError {
         )
     }
 
+    /// A member with as many pending attachments as allowed uploads another.
+    pub fn too_many_attachment_uploads() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::TooManyUploads,
+            "too many uploaded files are not sent; send or remove some first",
+        )
+    }
+
+    /// A file over the host's limit of `max` bytes (`file_too_large`).
+    pub fn file_too_large(max: u64) -> Self {
+        Self::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            ErrorCode::FileTooLarge,
+            format!("files on this server are at most {max} bytes"),
+        )
+    }
+
+    /// Attachments filled the host's quota (`storage_full`).
+    pub fn storage_full() -> Self {
+        Self::new(
+            StatusCode::INSUFFICIENT_STORAGE,
+            ErrorCode::StorageFull,
+            "the server has no room for more files; ask its host",
+        )
+    }
+
+    /// A `Range` outside the file.
+    pub fn range_not_satisfiable() -> Self {
+        Self::new(
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            ErrorCode::BadRequest,
+            "the range is outside the file",
+        )
+    }
+
+    /// A message names attachments it cannot take (`invalid_attachment`).
+    pub fn invalid_attachment(message: &'static str) -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::InvalidAttachment,
+            message,
+        )
+    }
+
     /// `what` names the missing resource, such as "channel".
     pub fn missing(what: &'static str) -> Self {
         Self::new(

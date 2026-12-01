@@ -12,8 +12,10 @@ use utoipa::IntoParams;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use super::attachments::forget;
 use super::visibility::{visible_channel, visible_message};
 use super::{ApiError, ApiJson, ApiPath, ApiQuery, Authenticated, ErrorBody, Id, current_role};
+use crate::attachments::records;
 use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
@@ -27,7 +29,6 @@ pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(history, send))
         .routes(routes!(edit, remove))
-        .routes(routes!(react, unreact))
 }
 
 /// One of `?before=<id>`, `?after=<id>` and `?around=<id>`, and `limit`.
@@ -64,25 +65,6 @@ impl HistoryQuery {
         }
         Ok((page, limit))
     }
-}
-
-/// The message and emoji of a reaction.
-#[derive(Debug, Deserialize, IntoParams)]
-#[into_params(parameter_in = Path)]
-struct ReactionPath {
-    /// The message's id.
-    #[param(minimum = 1)]
-    id: u64,
-    /// Percent-encoded; 1 to 16 characters without whitespace or control
-    /// characters, that show as an emoji (chat.md §2): one has the
-    /// `Emoji_Presentation` property, or U+FE0F follows one with the `Emoji`
-    /// property. The pattern states only the first part.
-    #[param(
-        min_length = 1,
-        max_length = 16,
-        pattern = "^[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]*$"
-    )]
-    emoji: String,
 }
 
 /// A page of history, oldest first.
@@ -144,8 +126,10 @@ async fn send(
     ApiJson(request): ApiJson<SendMessage>,
 ) -> Result<(StatusCode, Json<Message>), ApiError> {
     state.limit(Limit::Message, Client::Member(session.member.id))?;
-    if !text::is_valid_message(&request.content) {
-        return Err(ApiError::invalid_message());
+    let files = request.attachments.as_deref().unwrap_or_default();
+    check_content(&request.content, !files.is_empty())?;
+    if files.len() > state.attachments.max_files_per_message as usize {
+        return Err(ApiError::invalid_attachment("too many attachments"));
     }
     let (author_id, now) = (session.member.id, unix_time());
     let message = state
@@ -171,6 +155,7 @@ fn store(
     }
     check_reply(&transaction, channel_id, request.reply_to)?;
     let message = messages::create(&transaction, channel_id, author_id, request, now)?;
+    let message = bind_files(&transaction, message, author_id, request)?;
     channels::mark_read(&transaction, author_id, channel_id, message.id)?;
     let read_state = channels::read_state(&transaction, author_id, channel_id)?;
     transaction.commit()?;
@@ -210,7 +195,9 @@ async fn edit(
     ApiJson(request): ApiJson<EditMessage>,
 ) -> Result<Json<Message>, ApiError> {
     state.limit(Limit::Change, Client::Member(session.member.id))?;
-    if !text::is_valid_message(&request.content) {
+    if request.content.is_empty() {
+        // Allowed only for a message with files, checked below.
+    } else if !text::is_valid_message(&request.content) {
         return Err(ApiError::invalid_message());
     }
     let (member_id, now) = (session.member.id, unix_time());
@@ -220,6 +207,9 @@ async fn edit(
             let (_, author_id) = visible_message(&transaction, member_id, id)?;
             if author_id != Some(member_id) {
                 return Err(ApiError::forbidden());
+            }
+            if request.content.is_empty() && records::count_of_message(&transaction, id)? == 0 {
+                return Err(ApiError::invalid_message());
             }
             let message = messages::edit(&transaction, id, &request.content, now)?;
             transaction.commit()?;
@@ -252,7 +242,7 @@ async fn remove(
     if session.require(Permission::ManageMessages).is_err() {
         state.limit(Limit::Change, Client::Member(session.member.id))?;
     }
-    let member_id = session.member.id;
+    let (member_id, store) = (session.member.id, state.blobs.clone());
     state
         .write(move |connection, hub| {
             let transaction = connection.transaction()?;
@@ -262,6 +252,7 @@ async fn remove(
             if author_id != Some(member_id) && !moderator {
                 return Err(ApiError::forbidden());
             }
+            let files = records::digests_of_message(&transaction, id)?;
             messages::delete(&transaction, id)?;
             if author_id != Some(member_id) {
                 record_moderation(&transaction, member_id, id, author_id)?;
@@ -272,87 +263,11 @@ async fn remove(
                 channel_id,
                 message_id: id,
             });
-            Ok(())
+            // Its files go with it (ADR 0025).
+            forget(connection, &*store, &files)
         })
         .await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Adds the member's reaction. Adding one twice changes nothing.
-#[utoipa::path(
-    put, path = "/messages/{id}/reactions/{emoji}",
-    operation_id = "addReaction", tag = "messages",
-    security(("session" = [])),
-    params(ReactionPath),
-    responses(
-        (status = 204, description = "The reaction is present"),
-        (status = 404, response = NotFound),
-        (status = 409, body = ErrorBody, description = "The message already has 20 distinct emoji \
-            (`reaction_limit`)"),
-        (status = 429, response = RateLimited),
-    ),
-)]
-async fn react(
-    State(state): State<AppState>,
-    session: Authenticated,
-    ApiPath(ReactionPath { id, emoji }): ApiPath<ReactionPath>,
-) -> Result<StatusCode, ApiError> {
-    state.limit(Limit::Reaction, Client::Member(session.member.id))?;
-    change_reaction(&state, session.member.id, id, emoji, true).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// Removes the member's reaction.
-#[utoipa::path(
-    delete, path = "/messages/{id}/reactions/{emoji}",
-    operation_id = "removeReaction", tag = "messages",
-    security(("session" = [])),
-    params(ReactionPath),
-    responses(
-        (status = 204, description = "The reaction is absent"),
-        (status = 404, response = NotFound),
-        (status = 429, response = RateLimited),
-    ),
-)]
-async fn unreact(
-    State(state): State<AppState>,
-    session: Authenticated,
-    ApiPath(ReactionPath { id, emoji }): ApiPath<ReactionPath>,
-) -> Result<StatusCode, ApiError> {
-    state.limit(Limit::Reaction, Client::Member(session.member.id))?;
-    change_reaction(&state, session.member.id, id, emoji, false).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// Adds or removes a reaction and returns the message as it now is.
-async fn change_reaction(
-    state: &AppState,
-    member_id: u64,
-    id: u64,
-    emoji: String,
-    add: bool,
-) -> Result<Message, ApiError> {
-    if !text::is_valid_emoji(&emoji) {
-        return Err(ApiError::bad_request("invalid emoji"));
-    }
-    let now = unix_time();
-    state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            visible_message(&transaction, member_id, id)?;
-            if add {
-                if !messages::react(&transaction, id, &emoji, member_id, now)? {
-                    return Err(ApiError::reaction_limit());
-                }
-            } else {
-                messages::unreact(&transaction, id, &emoji, member_id)?;
-            }
-            let message = messages::get(&transaction, id)?.ok_or(ApiError::missing("message"))?;
-            transaction.commit()?;
-            updated(hub, &message);
-            Ok(message)
-        })
-        .await
 }
 
 /// Records a moderator deleting someone else's message.
@@ -373,9 +288,36 @@ fn record_moderation(
 }
 
 /// Tells every client about an edited message or changed reactions.
-fn updated(hub: &Hub, message: &Message) {
+pub(super) fn updated(hub: &Hub, message: &Message) {
     let message = message.clone();
     hub.broadcast(|seq| ServerFrame::MessageUpdated { seq, message });
+}
+
+/// Gives a new message the files the request lists, and returns it with them.
+fn bind_files(
+    connection: &Connection,
+    message: Message,
+    author_id: u64,
+    request: &SendMessage,
+) -> Result<Message, ApiError> {
+    let Some(files) = request.attachments.as_deref().filter(|f| !f.is_empty()) else {
+        return Ok(message);
+    };
+    if !records::bind(connection, message.id, message.channel_id, author_id, files)? {
+        return Err(ApiError::invalid_attachment(
+            "attachments must be your own pending uploads to this channel, each listed once",
+        ));
+    }
+    messages::get(connection, message.id)?.ok_or(ApiError::missing("message"))
+}
+
+/// Content follows the message rules, or is empty for a message with files.
+fn check_content(content: &str, with_files: bool) -> Result<(), ApiError> {
+    if (content.is_empty() && with_files) || text::is_valid_message(content) {
+        Ok(())
+    } else {
+        Err(ApiError::invalid_message())
+    }
 }
 
 /// A reply must point at a message in the same channel when it is sent.

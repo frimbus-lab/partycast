@@ -84,6 +84,9 @@ space. Members who already share a nickname keep it.
 | `DELETE /messages/{id}`                   | → `204`                                           |
 | `PUT /messages/{id}/reactions/{emoji}`    | → `204`; adding one twice changes nothing         |
 | `DELETE /messages/{id}/reactions/{emoji}` | → `204`                                           |
+| `POST /channels/{id}/attachments`         | file → `201 Attachment`, pending (§10)            |
+| `GET /attachments/{id}`                   | → the file (§10)                                  |
+| `DELETE /attachments/{id}`                | → `204` (§10)                                     |
 | `PUT /channels/{id}/read`                 | `MarkRead` → `204`                                |
 | `POST /channels/{id}/voice-token`         | → `VoiceToken` ([`voice.md`](voice.md) §2)        |
 | `GET /read-states`                        | → `ReadState[]`, one per channel                  |
@@ -117,7 +120,9 @@ test against it.
 - **Channels:** messages live in `text` channels. A `voice` channel holds
   none ([`voice.md`](voice.md) §1): sending to it is a `bad_request`.
 - **Content** is formatted text (§6), 1 to 4000 characters, not blank, with
-  no control characters except tab and line feed. Characters are Unicode
+  no control characters except tab and line feed. A message with
+  attachments (§10) may instead have empty content, and may be edited to
+  it. Characters are Unicode
   scalar values, _blank_ means only whitespace as §6 defines it, and control
   characters are those of general category `Cc`.
   [`test-vectors/messages-v1.json`](test-vectors/messages-v1.json) lists
@@ -137,7 +142,8 @@ test against it.
   notification (sound, system notification or attention request) for a
   silent message. Its mentions still count in read state, so the mentioned
   member sees them when they next look.
-- **Edits** change only the content and the mentions in it. Whether the
+- **Edits** change only the content and the mentions in it, never the
+  attachments. Whether the
   message is silent, and the mention its reply added, stay as sent.
 - **Read state** only moves forward, and never past the channel's newest
   message: marking an older message read changes nothing. Sending a message
@@ -149,15 +155,15 @@ test against it.
 Role changes, invitations created or revoked, channels created, changed or
 deleted, members joining, leaving or changing their nickname, members kicked
 or banned and bans lifted, changes to the server's profile, and moderators
-deleting others' messages are recorded with who acted, when, and on what. Entries are
+deleting others' messages or removing files from them are recorded with who acted, when, and on what. Entries are
 never edited.
 
 `GET /audit-log` returns entries newest first: `limit` is 1 to 100, default
 50, and `?before=<id>` continues from an entry. `targetId` is the member,
-invitation, channel or message acted on. `detail` is the new role for
+invitation, channel, message or attachment acted on. `detail` is the new role for
 `roleChanged`, the invitation's role for `invitationCreated` and
 `memberJoined`, the channel's name for channel actions, the author's id for
-`messageDeleted`, the former nickname for `memberRenamed`
+`messageDeleted` and `attachmentDeleted`, the former nickname for `memberRenamed`
 ([`profiles.md`](profiles.md) §2), the nickname the member had for
 `memberKicked`, `memberBanned` and `memberLeft`, the banned nickname for
 `memberUnbanned`, whose `targetId` is the ban, and the field that changed
@@ -182,7 +188,12 @@ moderator who is gone.
 | 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
 | 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
 | 409    | `reaction_limit`       | Adding the reaction would give the message more than 20 distinct emoji                                 |
+| 400    | `invalid_attachment`   | A message names attachments it cannot take (§10)                                                       |
+| 409    | `too_many_uploads`     | The member has as many unsent uploads as allowed (§10)                                                 |
+| 413    | `file_too_large`       | The file is larger than the server's `maxFileSize` (§10)                                               |
 | 429    | `rate_limited`         | Too many changes; retry after `Retry-After` seconds                                                    |
+| 503    | `busy`                 | Too many uploads at once; retry after `Retry-After` seconds                                            |
+| 507    | `storage_full`         | Attachments filled the storage the host set aside; members ask the host (§10)                          |
 
 ## 6. Message formatting
 
@@ -334,7 +345,8 @@ answers `404` (one that predates this endpoint).
 
 ## 8. Server profile
 
-`GET /server` returns the community's own profile: `icon`, the digest of its
+`GET /server` returns the community's own profile: `attachments`, the limits
+of §10, or absent on a server without attachments; `icon`, the digest of its
 icon, or absent ([ADR 0023](../adr/0023-the-server-icon-is-an-avatar-blob.md));
 and `welcomeChannelId`, the text channel new members land in and the only one
 they see, or absent for none (§1). A new server's welcome channel is `welcome`,
@@ -381,3 +393,68 @@ banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
   until a moderator ranked above the role they had lifts the ban with
   `DELETE /bans/{id}`. A kicked member, or one whose ban was lifted, may join
   again with an invitation, as a new member.
+
+## 10. Attachments
+
+Files sent with messages ([ADR 0025](../adr/0025-file-attachments.md)).
+
+- **Uploading:** `POST /channels/{id}/attachments?name=<file name>` with the
+  file as the raw body, to a text channel the member sees (a voice channel
+  is a `bad_request`, a channel they cannot see `not_found`). The answer is
+  `201` with an `Attachment`: `id`, `name`, `mediaType`, `size`, and `width`
+  and `height` for images whose header the server read. The upload is then
+  **pending**. A server that offers no uploads answers `403
+  feature_disabled`; `ServerProfile.attachments.maxFileSize` is then 0.
+- **Limits:** a file is at most `maxFileSize` bytes (`413 file_too_large`),
+  and empty files are a `bad_request`. A member may have at most twice
+  `maxFilesPerMessage` pending uploads (`409 too_many_uploads`). All
+  attachments together fit a quota the host sets (`507 storage_full`); a
+  file whose bytes the server already stores takes no more room. Uploads
+  are rate limited per member, and too many at once are `503 busy`.
+- **Sending:** `SendMessage.attachments` lists up to `maxFilesPerMessage`
+  ids of the sender's own pending uploads to the same channel, each once;
+  the message takes them in that order. Anything else is `400
+  invalid_attachment`, and the message is not sent. `Message.attachments`
+  lists them; it is absent for a message without files.
+- **Types:** the server ignores the request's `Content-Type` and the name's
+  extension, and names the type from the bytes: `image/png`, `image/jpeg`,
+  `image/gif`, `image/webp`, `audio/wav`, `application/pdf`,
+  `application/zip`, `application/gzip`, `application/x-7z-compressed`,
+  `video/quicktime`, `video/mp4`, `video/webm`, `video/x-matroska`,
+  `audio/ogg`, `audio/flac` and `audio/mpeg` by their signatures; then
+  `text/plain` for a file that is valid UTF-8 without NUL and whose first
+  character, after a byte-order mark and whitespace, is not `<`; otherwise
+  `application/octet-stream`. `width` and `height` are read from the header
+  of the four image types and are 1 to 16384; a header that claims more,
+  or none, gives no size.
+- **Names** are untrusted. The server keeps the part after the last `/` or
+  `\`, removes control characters, bidirectional and zero-width format
+  characters (U+00AD, U+061C, U+180E, U+200B–U+200F, U+202A–U+202E,
+  U+2060–U+2064, U+2066–U+206F, U+FEFF, U+FFF9–U+FFFB), replaces each of
+  `<>:"|?*` with `_`, trims dots and whitespace from both ends, keeps at
+  most 128 characters, prefixes `_` to a Windows device name (`CON`, `PRN`,
+  `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, with or without an
+  extension), and uses `file` for an empty result. Clients MUST apply the
+  same rule before saving a file, and MUST show names as text.
+- **Fetching:** `GET /attachments/{id}` serves the file to its uploader while
+  it is pending, and afterwards to every member who sees its message's
+  channel (§1); to anyone else it is `not_found`. Responses carry
+  `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
+  'none'; sandbox; frame-ancestors 'none'`, the digest as `ETag`, and
+  immutable private caching. `Content-Type` is the type the server found
+  (`text/plain; charset=utf-8` for text); `Content-Disposition` is `inline`
+  only for the four image types with a size, which are sent as their type,
+  and otherwise `attachment` with the name, while an image without a size
+  is sent as `application/octet-stream`. A `Range` of one `bytes=` range is
+  answered with `206`, one outside the file with `416`.
+- **Removing:** deleting a message deletes its attachments.
+  `DELETE /attachments/{id}` removes one: the uploader's while pending, the
+  author's own from their message, and a moderator's from anyone's, which is
+  recorded as `attachmentDeleted` (§4). Removing the last file of a message
+  with empty content deletes the message (`messageDeleted`); otherwise
+  members hear `messageUpdated`.
+- **Lifetime:** a pending upload nobody sends is deleted after 24 hours.
+  Stored bytes no attachment uses are deleted with the last one that did.
+- **Clients** SHOULD show only images they checked themselves: one of the
+  four types, bounded in bytes and pixels, read from the file's own header.
+  They MUST NOT open or run a downloaded file on their own.

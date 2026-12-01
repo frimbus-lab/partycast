@@ -159,7 +159,7 @@ fn adding_profiles_keeps_members_and_gives_them_no_picture() {
     assert_eq!(messages, 1);
     let digest = "a".repeat(64);
     let other_kind = "INSERT INTO blobs (digest, kind, media_type, size, created_at) \
-                      VALUES (?1, 'attachment', 'image/png', 1, 1)";
+                      VALUES (?1, 'emoji', 'image/png', 1, 1)";
     assert!(connection.execute(other_kind, [&digest]).is_err());
     let unknown = "UPDATE members SET avatar = ?1 WHERE id = 1";
     assert!(connection.execute(unknown, [&digest]).is_err());
