@@ -43,6 +43,7 @@ pub fn config(data_dir: &Path) -> Config {
         origin: ORIGIN.parse().unwrap(),
         data_dir: data_dir.to_path_buf(),
         backup: BackupConfig::default(),
+        tls: None,
         server_name: "Os Amigos".into(),
         media: MediaConfig::default(),
         livekit: Unparsed::default(),

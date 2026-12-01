@@ -24,6 +24,13 @@ hyper-util.workspace = true
 icu_casemap.workspace = true
 icu_normalizer.workspace = true
 image.workspace = true
+instant-acme.workspace = true
+qrcodegen.workspace = true
+rcgen.workspace = true
+rustix.workspace = true
+rustls-native-certs.workspace = true
+rustls-pki-types.workspace = true
+tokio-rustls.workspace = true
 partycast-identity.workspace = true
 partycast-protocol = { workspace = true, features = ["openapi"] }
 rpassword.workspace = true
