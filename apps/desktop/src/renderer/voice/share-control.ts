@@ -26,12 +26,15 @@ export class ShareControl {
   private attempt = 0;
   private readonly sound: ShareSound;
 
+  private readonly capture: CapturePort;
+
+  /** `ports`: the main process's picker, and one application's sound. */
   constructor(
     private readonly host: ShareHost,
-    private readonly capture: CapturePort,
-    appSound: AppSoundPort,
+    ports: { readonly capture: CapturePort; readonly appSound: AppSoundPort },
   ) {
-    this.sound = new ShareSound(host, appSound);
+    this.capture = ports.capture;
+    this.sound = new ShareSound(host, ports.appSound);
   }
 
   /** Asks the main process's picker what to share, and how well, then shares it. */
