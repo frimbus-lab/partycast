@@ -8,7 +8,7 @@
 # and lints it. Changing this file, ci.yml or mise.toml selects every job.
 set -euo pipefail
 
-jobs=(test smoke api image livekit desktop desktop_server desktop_voice)
+jobs=(test smoke api image livekit desktop desktop_server desktop_voice package)
 declare -A selected=()
 
 want() {
@@ -28,6 +28,12 @@ classify() {
     crates/protocol/*) want test smoke api image livekit desktop desktop_server desktop_voice ;;
     apps/server/* | crates/* | Cargo.toml | Cargo.lock | .cargo/* | .config/*)
       want test smoke api image livekit desktop_server desktop_voice ;;
+    # How the desktop app is packaged, and the Electron and electron-builder versions in
+    # its package.json: the packages are built and installed (Package jobs).
+    apps/desktop/electron-builder.yml | apps/desktop/build/* | apps/desktop/package.json)
+      want test desktop desktop_server desktop_voice package ;;
+    scripts/linux-package-*.sh | scripts/windows-package-test.ps1 | scripts/release-files.mjs | \
+      .github/workflows/release-desktop.yml) want package ;;
     apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
       want test desktop desktop_server desktop_voice ;;
     deploy/docker/* | .dockerignore | scripts/test-image.sh) want image ;;

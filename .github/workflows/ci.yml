@@ -8,8 +8,13 @@ name: CI
 #   requests too.
 # - Every push to main runs every job again, so a merge that passed on an
 #   older main is caught. Pushes to main also build the Windows installer
-#   (desktop-build.yml); macOS and the Linux AppImage build nightly when main
+#   (desktop-build.yml); macOS and the Linux packages build nightly when main
 #   has changed (nightly.yml); mutation testing runs weekly (mutation.yml).
+# - A pull request that changes how the desktop app is packaged (its
+#   electron-builder.yml, build resources, Electron version, or the package
+#   tests) builds every Linux and Windows package and installs them: the Linux
+#   ones in a container of each distribution, the Windows ones on x64 and on
+#   Windows on Arm.
 # - Every job runs on GitHub-hosted runners, free for public repositories.
 #   Pull requests from outside contributors wait for a maintainer's approval
 #   before they run.
@@ -47,6 +52,7 @@ jobs:
       desktop: ${{ steps.filter.outputs.desktop }}
       desktop_server: ${{ steps.filter.outputs.desktop_server }}
       desktop_voice: ${{ steps.filter.outputs.desktop_voice }}
+      package: ${{ steps.filter.outputs.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,6 +262,75 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The AppImage, deb, rpm and pacman packages, each installed, started and removed
+  # in Ubuntu 24.04, Debian stable, Fedora and Arch Linux containers.
+  package-linux:
+    name: Package (Linux)
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm
+          cache: true
+      # rpmbuild for the rpm, bsdtar for the pacman package.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm libarchive-tools
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @partycast/desktop package
+      - run: scripts/linux-package-test.sh
+
+  # Both Windows installers; the x64 one is installed and started here, the arm64 one
+  # on Windows on Arm (package-windows-arm64).
+  package-windows:
+    name: Package (Windows)
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @partycast/desktop package
+      # Both installers, their blockmaps and latest.yml, which lists both.
+      - shell: bash
+        run: node scripts/release-files.mjs windows "$(node -p "require('./apps/desktop/package.json').version")"
+      - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item apps/desktop/dist/*-win-x64.exe).FullName -Arch x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows-arm64
+          path: apps/desktop/dist/*-win-arm64.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  package-windows-arm64:
+    name: Package (Windows on Arm)
+    needs: [changes, package-windows]
+    if: needs.changes.outputs.package == 'true'
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/windows-package-test.ps1
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-windows-arm64
+          path: installer
+      - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item installer/*-win-arm64.exe).FullName -Arch arm64
+
   # Waits for Check, so a pull request that fails lint spends no Windows minutes.
   windows-test:
     name: Test (Windows)
@@ -340,6 +415,9 @@ jobs:
         desktop-voice,
         windows-test,
         windows-desktop,
+        package-linux,
+        package-windows,
+        package-windows-arm64,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
