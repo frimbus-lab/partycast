@@ -80,12 +80,13 @@ async function promote(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Server settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Server settings' });
+  await settings.getByRole('tab', { name: 'Members' }).click();
   await settings.getByLabel('Role of Caio').selectOption({ label: 'Admin' });
   await settings.getByRole('button', { name: 'Make Caio Admin' }).click();
   await expect(settings.getByLabel('Role of Caio')).toHaveValue('admin');
   await settings.getByRole('tab', { name: 'Audit log' }).click();
   await expect(settings.getByRole('list')).toContainText('Ana made Caio Admin');
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await settings.getByRole('button', { name: 'Close settings' }).click();
 }
 
 test('the owner creates a channel, invites a friend and promotes them', async () => {

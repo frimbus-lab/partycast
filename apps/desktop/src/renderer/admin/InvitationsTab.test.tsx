@@ -127,7 +127,10 @@ describe('the invitations tab', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(within(dialog).getByRole('tab', { name: 'Members' }));
     expect(within(dialog).getByRole('tab', { selected: true }).textContent).toBe('Invitations');
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true);
+    expect(within(dialog).getByRole('button', { name: 'Close settings' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     const created = invitation(9);
     await act(async () =>
       answer({ status: 201, body: { invitation: created, link: `${ORIGIN}/i/new9#pc1-x` } }),

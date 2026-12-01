@@ -78,7 +78,7 @@ export const enAdmin = {
     title: 'Server settings',
     name: 'Server name',
     nameHint: 'Set in the host’s configuration. Only the host can change it.',
-    sections: 'Settings sections',
+    overview: 'Overview',
     members: 'Members',
     bans: 'Bans',
     invitations: 'Invitations',

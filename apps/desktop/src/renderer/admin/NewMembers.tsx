@@ -1,6 +1,7 @@
-// The new members waiting for approval (ADR 0024), at the top of the members tab: Approve
-// makes one a member, who then sees every channel; Kick and Ban are there too. The list
-// is the store's, so an approval by anyone moves the person down at once.
+// The new members waiting for approval (ADR 0024), at the top of the members section:
+// Approve, a visible button, makes one a member, who then sees every channel; Kick and
+// Ban are in the row's menu. The list is the store's, so an approval by anyone moves the
+// person down at once.
 
 import type { Member } from '@partycast/protocol';
 import { UserCheck } from 'lucide-react';
@@ -8,10 +9,11 @@ import { useId } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { Avatar } from '../shell/Avatar';
+import { MemberActions } from '../shell/MemberActions';
 import { presenceOf } from '../store/server-state';
 import { Icon } from '../ui/Icon';
 import { FailureNote } from './Feedback';
-import { MemberRemoval } from './MemberRemoval';
+import { selectedSection } from './MemberRemoval';
 import { canApprove } from './roles';
 import type { AdminServer, TabProps } from './server';
 import { useApproval } from './useApproval';
@@ -55,9 +57,9 @@ function NewMemberRow({ server, member }: RowProps) {
         {canApprove(server.state.me, member) ? (
           <ApproveButton name={member.nickname} approval={approval} />
         ) : null}
+        <MemberActions server={server} member={member} focusAfter={selectedSection} />
       </div>
       <FailureNote text={approval.refused} />
-      <MemberRemoval server={server} member={member} />
     </li>
   );
 }

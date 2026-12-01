@@ -1,8 +1,8 @@
-// What a moderator or above may do to a member from the member list (chat.md §9): a menu
-// on the row with Approve for a new member (ADR 0024), and Kick and Ban for members ranked
-// below them, each of which asks first in an alert dialog with Cancel focused. The
-// server's `memberRemoved` takes the row away; focus then returns to the member list's
-// heading.
+// What a moderator or above may do to a member, from the member list and from the
+// server settings' members (chat.md §9): a menu on the row with Approve for a new member
+// (ADR 0024), and Kick and Ban for members ranked below them, each of which asks first in
+// an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
+// focus then returns to the list's heading, or wherever `removed` puts it.
 
 import type { Member } from '@partycast/protocol';
 import { Ban, Ellipsis, UserCheck, UserMinus } from 'lucide-react';
@@ -18,10 +18,26 @@ import { Dialog } from '../ui/Dialog';
 import { DropdownMenu } from '../ui/DropdownMenu';
 import { Icon } from '../ui/Icon';
 import type { MenuEntry } from '../ui/Menu';
+import { type FocusTarget, useFocusLater } from '../ui/useFocusLater';
 
-export function MemberActions({ server, member }: { server: AdminServer; member: Member }) {
+export interface MemberActionsProps {
+  readonly server: AdminServer;
+  readonly member: Member;
+  /** Where focus goes once the member is gone: the member list's heading unless given. */
+  readonly focusAfter?: FocusTarget;
+}
+
+const memberListTitle: FocusTarget = () => document.getElementById('members-title');
+
+export function MemberActions({
+  server,
+  member,
+  focusAfter = memberListTitle,
+}: MemberActionsProps) {
   const { t } = useI18n();
   const [asking, setAsking] = useState<Removal>();
+  // After the question has closed and handed focus back to the ⋯, which is about to go.
+  const focusLater = useFocusLater();
   const approve = useApprove(server, member);
   if (!canRemove(server.state.me, member)) {
     return null;
@@ -34,10 +50,9 @@ export function MemberActions({ server, member }: { server: AdminServer; member:
       <FailureNote text={approve.refused} />
       {asking ? (
         <RemoveDialog
-          server={server}
-          member={member}
-          removal={asking}
+          target={{ server, member, removal: asking }}
           close={() => setAsking(undefined)}
+          removed={() => focusLater(focusAfter)}
         />
       ) : null}
     </>
@@ -88,20 +103,19 @@ function removalEntries(t: Translate, name: string, ask: (removal: Removal) => v
 }
 
 interface RemoveDialogProps {
-  readonly server: AdminServer;
-  readonly member: Member;
-  readonly removal: Removal;
+  readonly target: { server: AdminServer; member: Member; removal: Removal };
   close(): void;
+  removed(): void;
 }
 
 /** "Kick Ana?", what it means, Cancel focused, and the refusal if the server says no. */
-function RemoveDialog({ server, member, removal, close }: RemoveDialogProps) {
+function RemoveDialog({ target, close, removed }: RemoveDialogProps) {
   const { t } = useI18n();
-  const name = member.nickname;
-  const [title, body, act, acting] = WORDS[removal];
-  const request = useRemoval({ server, member, removal }, () => {
+  const name = target.member.nickname;
+  const [title, body, act, acting] = WORDS[target.removal];
+  const request = useRemoval(target, () => {
     close();
-    document.getElementById('members-title')?.focus();
+    removed();
   });
   return (
     <Dialog options={{ label: t(title, { name }), alert: true, close, className: 'confirm' }}>

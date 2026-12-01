@@ -1,5 +1,5 @@
 /* Administering a server: the "+" beside the channels, the channel and invitation
-   dialogs, and the server settings with their tabs and lists. */
+   dialogs, and the server settings' sections and lists. */
 
 .channels-heading {
   display: flex;
@@ -75,65 +75,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Server settings */
+/*
+ * Server settings: the settings page (settings.css) with these sections. The overview's
+ * fields stack, the name read-only in a dashed field: the host sets it.
+ */
 
-.settings {
-  width: min(44rem, 100%);
-  height: min(40rem, 100%);
-  grid-template-rows: auto auto auto 1fr;
-  align-content: start;
-}
-
-.settings__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.settings__name {
+.server-settings__overview {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-5);
+  justify-items: start;
 }
 
-/* Read-only: the host sets the name. */
-.settings__name .text-input {
+.server-settings__name {
   border-style: dashed;
   background: var(--color-surface);
   color: var(--color-ink-muted);
-}
-
-.settings__panel {
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.tabs__tab {
-  margin-bottom: -1px;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-
-.tabs__tab:hover {
-  color: var(--color-ink);
-}
-
-.tabs__tab[aria-selected="true"] {
-  border-bottom-color: var(--color-indicator);
-  color: var(--color-ink);
 }
 
 .admin-heading {
@@ -182,24 +138,10 @@
   min-height: 2.25rem;
 }
 
-.admin-list__actions {
-  display: flex;
-  flex: none;
-  gap: var(--space-1);
-}
-
-/* Asking before a member is removed, inside their row. */
-.admin-list__question {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--color-danger);
-  border-radius: var(--radius-sm);
-  background: var(--color-raised);
-}
-
-.admin-list__question-title {
-  font-weight: var(--weight-semibold);
+/* A row's menu (shell/MemberActions.tsx) shows at all times here, at the row's end. */
+.admin-list .member__menu {
+  position: static;
+  opacity: 1;
 }
 
 /* The server's icon, beside its name in the settings. */

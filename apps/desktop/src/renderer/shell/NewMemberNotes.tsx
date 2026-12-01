@@ -24,7 +24,7 @@ export function NewMemberNotes({ server, admin }: { server: AdminServer; admin: 
       <button
         type="button"
         className="text-button"
-        onClick={() => admin.open({ kind: 'settings' })}
+        onClick={() => admin.open({ kind: 'settings', section: 'members' })}
       >
         {t('shell.review')}
       </button>
