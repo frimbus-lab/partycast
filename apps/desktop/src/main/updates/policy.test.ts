@@ -5,6 +5,7 @@ import {
   type InstallContext,
   installMode,
   isNoRelease,
+  isPackageType,
   isUpdateRequestAllowed,
 } from './policy';
 
@@ -37,27 +38,88 @@ describe('how this copy installs updates', () => {
   const packaged: InstallContext = {
     platform: 'win32',
     packaged: true,
+    packageType: undefined,
     appImage: undefined,
+    appDir: undefined,
+    execPath: 'C:\\Users\\a\\AppData\\Local\\Programs\\PartyCast\\PartyCast.exe',
     testFeed: false,
   };
+  // What the AppImage runtime sets: the file, and where it is mounted.
+  const appImage: InstallContext = {
+    ...packaged,
+    platform: 'linux',
+    appImage: '/home/a/Applications/PartyCast-x86_64.AppImage',
+    appDir: '/tmp/.mount_PartyCAbc123',
+    execPath: '/tmp/.mount_PartyCAbc123/partycast',
+  };
+  const installed = (packageType: string): InstallContext => ({
+    ...packaged,
+    platform: 'linux',
+    packageType,
+    execPath: '/opt/PartyCast/partycast',
+  });
 
   it('installs itself on Windows and from an AppImage', () => {
     expect(installMode(packaged)).toBe('automatic');
-    expect(installMode({ ...packaged, platform: 'linux', appImage: '/x.AppImage' })).toBe(
+    expect(installMode({ ...packaged, execPath: 'C:\\Program Files\\PartyCast.exe' })).toBe(
       'automatic',
     );
+    expect(installMode(appImage)).toBe('automatic');
+    expect(installMode({ ...appImage, appDir: '/tmp/.mount_PartyCAbc123/' })).toBe('automatic');
   });
 
   it('opens the release page on macOS, which needs Developer ID signing to install', () => {
     expect(installMode({ ...packaged, platform: 'darwin' })).toBe('manual');
   });
 
-  it('cannot update on Linux outside an AppImage, which electron-updater does not serve', () => {
-    expect(installMode({ ...packaged, platform: 'linux' })).toBe('unavailable');
+  it.each(['deb', 'rpm', 'pacman', 'deb\n'])(
+    'leaves a %j package to the package manager, telling the person instead',
+    (packageType) => {
+      expect(installMode(installed(packageType))).toBe('package');
+    },
+  );
+
+  it('never treats a package as an AppImage, whatever it inherited', () => {
+    // Started from a terminal that another AppImage opened: its variables come along.
+    expect(installMode({ ...appImage, ...installed('deb') })).toBe('package');
+    expect(installMode({ ...installed('rpm'), appImage: appImage.appImage })).toBe('package');
+  });
+
+  it('cannot update on Linux from neither an AppImage nor a package', () => {
+    const unpacked: InstallContext = {
+      ...packaged,
+      platform: 'linux',
+      execPath: '/opt/x/partycast',
+    };
+    expect(installMode(unpacked)).toBe('unavailable');
+    expect(installMode({ ...unpacked, packageType: 'snap' })).toBe('unavailable');
+    expect(installMode({ ...unpacked, packageType: '' })).toBe('unavailable');
+    // `$APPIMAGE` of another app, inherited, without this executable inside its mount.
+    expect(installMode({ ...unpacked, appImage: appImage.appImage })).toBe('unavailable');
+    expect(
+      installMode({ ...unpacked, appImage: appImage.appImage, appDir: '/tmp/.mount_Other' }),
+    ).toBe('unavailable');
+    expect(
+      installMode({
+        ...appImage,
+        appDir: '/tmp/.mount_Party',
+        execPath: '/tmp/.mount_PartyCAbc123/partycast',
+      }),
+    ).toBe('unavailable');
+    expect(installMode({ ...appImage, appImage: '' })).toBe('unavailable');
+  });
+
+  it('reads the package format electron-builder wrote', () => {
+    expect(isPackageType('pacman')).toBe(true);
+    expect(isPackageType(' rpm\n')).toBe(true);
+    expect(isPackageType(undefined)).toBe(false);
+    expect(isPackageType('AppImage')).toBe(false);
+    expect(isPackageType('debian')).toBe(false);
   });
 
   it('does nothing in development and test builds, unless a test feeds it', () => {
     expect(installMode({ ...packaged, packaged: false })).toBe('none');
+    expect(installMode({ ...installed('deb'), packaged: false })).toBe('none');
     expect(installMode({ ...packaged, platform: 'darwin', packaged: false, testFeed: true })).toBe(
       'automatic',
     );

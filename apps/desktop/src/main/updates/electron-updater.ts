@@ -16,9 +16,17 @@ export const UPDATER_PARTITION = 'electron-updater';
 /** An install that has not quit the app by now has failed. */
 export const INSTALL_TIMEOUT_MS = 5_000;
 
-export function githubUpdater(): UpdaterPort {
+/**
+ * The feed; `installs` is whether this copy installs updates itself. Where the person
+ * installs them (macOS, a Linux package) it only checks: electron-updater would install
+ * a deb, rpm or pacman package with sudo, and the package manager owns those (ADR 0028).
+ */
+export function githubUpdater(installs: boolean): UpdaterPort {
   hardenUpdaterSession();
-  const updater = configured(autoUpdater);
+  const updater = configured(autoUpdater, installs);
+  if (!installs) {
+    return { check: () => check(updater), download: checkOnly, install: checkOnly };
+  }
   return {
     check: () => check(updater),
     download: (progress) => download(updater, progress),
@@ -26,11 +34,15 @@ export function githubUpdater(): UpdaterPort {
   };
 }
 
+function checkOnly(): Promise<never> {
+  return Promise.reject(new Error('This copy of PartyCast does not install updates itself'));
+}
+
 /** Stable releases only, downloaded on request, never older than this version. */
-function configured(updater: AppUpdater): AppUpdater {
+function configured(updater: AppUpdater, installs: boolean): AppUpdater {
   updater.autoDownload = false;
   // A release downloaded in the background installs when the person next quits.
-  updater.autoInstallOnAppQuit = true;
+  updater.autoInstallOnAppQuit = installs;
   updater.allowPrerelease = false;
   updater.allowDowngrade = false;
   updater.fullChangelog = false;

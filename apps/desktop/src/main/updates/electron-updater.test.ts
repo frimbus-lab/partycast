@@ -49,7 +49,7 @@ afterEach(() => {
 
 describe('electron-updater as the release feed', () => {
   it('takes stable releases only, never older, downloading only when asked', () => {
-    githubUpdater();
+    githubUpdater(true);
     expect(updater).toMatchObject({
       autoDownload: false,
       autoInstallOnAppQuit: true,
@@ -59,8 +59,19 @@ describe('electron-updater as the release feed', () => {
     });
   });
 
+  it('only checks where the person installs updates, never installing on quit', async () => {
+    const port = githubUpdater(false);
+    expect(updater).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: false });
+    updater.checkForUpdates.mockResolvedValue(released('2.0.0'));
+    await expect(port.check()).resolves.toBe('2.0.0');
+    await expect(port.download(() => undefined)).rejects.toThrow('does not install updates');
+    await expect(port.install()).rejects.toThrow('does not install updates');
+    expect(updater.downloadUpdate).not.toHaveBeenCalled();
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
   it('lets its own session reach GitHub’s release hosts only', () => {
-    githubUpdater();
+    githubUpdater(true);
     expect(mocks.fromPartition).toHaveBeenCalledWith(UPDATER_PARTITION, { cache: false });
     const verdict = (url: string) => {
       let cancel: boolean | undefined;
@@ -76,7 +87,7 @@ describe('electron-updater as the release feed', () => {
   });
 
   it('reports a newer version, or none', async () => {
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     updater.checkForUpdates.mockResolvedValue(released('2.0.0'));
     await expect(port.check()).resolves.toBe('2.0.0');
     updater.checkForUpdates.mockResolvedValue(released('1.0.0', false));
@@ -84,7 +95,7 @@ describe('electron-updater as the release feed', () => {
   });
 
   it('counts a feed without releases as up to date, and other failures as failures', async () => {
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     const none = Object.assign(new Error('No published versions'), {
       code: 'ERR_UPDATER_NO_PUBLISHED_VERSIONS',
     });
@@ -97,7 +108,7 @@ describe('electron-updater as the release feed', () => {
   });
 
   it('reports download progress while downloading, and stops after', async () => {
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     updater.downloadUpdate.mockImplementation(() => {
       updater.emit('download-progress', { percent: 42 });
       return Promise.resolve([]);
@@ -152,7 +163,7 @@ describe('installing', () => {
 
   it('resolves once the app starts quitting, lending the lock on Linux', async () => {
     await on('linux', async () => {
-      const port = githubUpdater();
+      const port = githubUpdater(true);
       scriptInstall(() => 'installed');
       await expect(port.install()).resolves.toBeUndefined();
       expect(updater.quitAndInstall).toHaveBeenCalledWith(true, true);
@@ -164,7 +175,7 @@ describe('installing', () => {
 
   it('keeps the lock elsewhere', async () => {
     await on('win32', async () => {
-      const port = githubUpdater();
+      const port = githubUpdater(true);
       scriptInstall(() => 'installed');
       await port.install();
       expect(app.releaseSingleInstanceLock).not.toHaveBeenCalled();
@@ -173,7 +184,7 @@ describe('installing', () => {
 
   it('does not time a slow install, only the wait for the quit after it', async () => {
     vi.useFakeTimers();
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     scriptInstall(() => {
       // Moving the AppImage across disks takes a while, synchronously.
       vi.advanceTimersByTime(INSTALL_TIMEOUT_MS * 3);
@@ -184,7 +195,7 @@ describe('installing', () => {
 
   it('rejects when electron-updater reports an error, taking the lock back on Linux', async () => {
     await on('linux', async () => {
-      const port = githubUpdater();
+      const port = githubUpdater(true);
       scriptInstall(() => 'failed');
       await expect(port.install()).rejects.toThrow('EACCES');
       expect(app.requestSingleInstanceLock).toHaveBeenCalled();
@@ -194,7 +205,7 @@ describe('installing', () => {
 
   it('quits when a new copy took the lock while the install failed', async () => {
     await on('linux', async () => {
-      const port = githubUpdater();
+      const port = githubUpdater(true);
       scriptInstall(() => 'failed');
       app.requestSingleInstanceLock.mockReturnValue(false);
       await expect(port.install()).rejects.toThrow();
@@ -203,7 +214,7 @@ describe('installing', () => {
   });
 
   it('rejects when quitAndInstall throws', async () => {
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     updater.quitAndInstall.mockImplementation(() => {
       throw new Error('spawn failed');
     });
@@ -212,7 +223,7 @@ describe('installing', () => {
 
   it('rejects when the app does not quit in time, and never installs that copy twice', async () => {
     vi.useFakeTimers();
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     let attempt = 0;
     scriptInstall(() => {
       attempt += 1;
@@ -228,7 +239,7 @@ describe('installing', () => {
   });
 
   it('lets electron-updater try a failed install again', async () => {
-    const port = githubUpdater();
+    const port = githubUpdater(true);
     let attempt = 0;
     scriptInstall(() => (++attempt === 1 ? 'failed' : 'installed'));
     await expect(port.install()).rejects.toThrow('EACCES');

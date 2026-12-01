@@ -87,6 +87,14 @@ describe('the Updates section', () => {
     ).toBeDefined();
   });
 
+  it('from a Linux package, offers the release page and leaves installing to the package manager', async () => {
+    const services = await showSection({ mode: 'package', phase: 'available', latest: '2.0.0' });
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText(/installed with your package manager/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(services.bridge.updates.update).toHaveBeenCalledOnce();
+  });
+
   it('offers the releases page where the app cannot even check', async () => {
     const services = await showSection({ mode: 'unavailable', phase: 'idle' });
     expect(screen.getByText(/This copy of PartyCast cannot check for updates/)).toBeDefined();

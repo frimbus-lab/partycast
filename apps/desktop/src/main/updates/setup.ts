@@ -3,6 +3,7 @@
 // every window each status, updates at launch behind the updater window, and checks
 // every few hours. Covered by the e2e suite.
 
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { app, BrowserWindow, shell } from 'electron';
@@ -157,13 +158,27 @@ function releaseFeed(): { mode: ControllerPorts['mode']; updater: UpdaterPort } 
   const mode = installMode({
     platform: process.platform,
     packaged: app.isPackaged,
+    packageType: app.isPackaged ? packageType() : undefined,
     appImage: process.env.APPIMAGE,
+    appDir: process.env.APPDIR,
+    execPath: process.execPath,
     testFeed,
   });
+  // On standard output only; scripts/linux-package-test.sh reads it from each package.
+  console.info(`Install mode: ${mode}`);
   if (testFeed) {
     return { mode, updater: fakeUpdater(scenario, timers, () => app.quit()) };
   }
-  return { mode, updater: checksForUpdates(mode) ? githubUpdater() : INERT };
+  return { mode, updater: checksForUpdates(mode) ? githubUpdater(mode === 'automatic') : INERT };
+}
+
+/** `resources/package-type`, which only electron-builder's deb, rpm and pacman write. */
+function packageType(): string | undefined {
+  try {
+    return readFileSync(join(process.resourcesPath, 'package-type'), 'utf8');
+  } catch {
+    return undefined;
+  }
 }
 
 /** Checks every `CHECK_EVERY_MS`, the first time after `firstMs`. */
