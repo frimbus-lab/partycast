@@ -24,6 +24,10 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           setupFiles: ['./src/renderer/test-setup.ts'],
+          // Many tests render the whole app with a channel of 60 messages in jsdom, on a
+          // fake clock: pure CPU work, nothing to wait on. That takes about a second alone,
+          // and over five on a busy machine with coverage or on the 3-core macOS runner.
+          testTimeout: 15_000,
         },
       },
     ],
