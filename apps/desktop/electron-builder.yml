@@ -156,7 +156,9 @@ pacman:
   packageName: partycast
   afterInstall: build/linux/after-install.sh
   afterRemove: build/linux/after-remove.sh
-  artifactName: ${productName}-${version}-linux-x86_64.pkg.tar.xz
+  # zstd, as Arch's own packages are.
+  compression: zstd
+  artifactName: ${productName}-${version}-linux-x86_64.pkg.tar.zst
   depends:
     - alsa-lib
     - at-spi2-core
@@ -186,12 +188,8 @@ pacman:
     # .PKGINFO. The last --description wins.
     - --description
     - Group voice, chat and screen sharing for your own server
-    - --pacman-optional-depends
-    - "libsecret: keep the identity key in the system keyring"
-    - --pacman-optional-depends
-    - "libpipewire: share screens on Wayland"
-    - --pacman-optional-depends
-    - "xdg-desktop-portal: share screens on Wayland"
+    # No optional dependencies: the fpm electron-builder bundles (1.17.0) drops
+    # --pacman-optional-depends, so docs/install.md names them instead.
 # Invitation app links (docs/spec/joining.md §1); the app also registers itself at start.
 protocols:
   - name: PartyCast invitation

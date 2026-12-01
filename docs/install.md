@@ -96,15 +96,16 @@ On openSUSE, use `sudo zypper install` with the same file. Remove it with
 ### Arch Linux
 
 ```sh
-sudo pacman -U PartyCast-<version>-linux-x86_64.pkg.tar.xz
+sudo pacman -U PartyCast-<version>-linux-x86_64.pkg.tar.zst
 ```
 
 Remove it with `sudo pacman -Rns partycast`.
 
 The packages are not signed: `SHA256SUMS.txt` on the release page is how to
-check one. Each package recommends, and installs by default where your package
-manager installs recommendations (pacman lists them as optional), three things
-PartyCast works without: libsecret, so the identity key that proves who you are
+check one. The deb and rpm recommend, and install by default where your
+package manager installs recommendations, three things PartyCast works
+without (on Arch, install them yourself:
+`sudo pacman -S --needed libsecret libpipewire xdg-desktop-portal`): libsecret, so the identity key that proves who you are
 is kept encrypted in the system keyring (GNOME Keyring, KWallet or another
 Secret Service), PipeWire and the desktop portal, which sharing a screen needs
 on Wayland. Without a keyring PartyCast still works, stores the key

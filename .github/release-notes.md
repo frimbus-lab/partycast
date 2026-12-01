@@ -11,7 +11,7 @@ your system warns you the first time:
   **System Settings → Privacy & Security → Open Anyway**.
 - **Linux**, x64: `sudo apt install ./PartyCast-*-linux-amd64.deb` on Debian
   and Ubuntu, `sudo dnf install ./PartyCast-*-linux-x86_64.rpm` on Fedora,
-  `sudo pacman -U PartyCast-*-linux-x86_64.pkg.tar.xz` on Arch Linux; or make
+  `sudo pacman -U PartyCast-*-linux-x86_64.pkg.tar.zst` on Arch Linux; or make
   `PartyCast-x86_64.AppImage` executable (`chmod +x`) and run it.
 
 Step by step, with each distribution's commands and what to do if macOS calls the

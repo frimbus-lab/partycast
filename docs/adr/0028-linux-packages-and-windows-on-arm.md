@@ -35,18 +35,21 @@ file whose name holds its own `process.arch` (`findFile` in its providers).
 ### Packages
 
 - Linux, x86-64 only: the AppImage, a deb, an rpm and a pacman package
-  (`.pkg.tar.xz`), all from one electron-builder run. The packages install into
-  `/opt/PartyCast`, link `partycast` into `/usr/bin`, and install
-  `partycast.desktop`, whose `MimeType` makes PartyCast the `partycast://`
-  handler, with the icon in the hicolor sizes. Their scripts
-  (`apps/desktop/build/linux`) also leave an upgrade's link in place, which
-  electron-builder's own template removes during an rpm upgrade.
+  (`.pkg.tar.zst`, compressed as Arch's own are), all from one
+  electron-builder run. The packages install into `/opt/PartyCast`, link
+  `partycast` into `/usr/bin`, and install `partycast.desktop`, whose
+  `MimeType` makes PartyCast the `partycast://` handler, with the icon in the
+  hicolor sizes. Their scripts (`apps/desktop/build/linux`) also leave an
+  upgrade's link in place, which electron-builder's own template removes
+  during an rpm upgrade.
 - They depend on the libraries the Electron binary links, plus libnotify and
-  xdg-utils, and only recommend what it loads when present: libsecret (the
-  system keyring for the identity key, ADR 0003; without it the key is stored
-  unprotected and the app says so), and PipeWire with the desktop portal
-  (screen sharing on Wayland). Nothing is published to a package repository:
-  the packages are release assets, like the rest.
+  xdg-utils. The deb and rpm only recommend what it loads when present:
+  libsecret (the system keyring for the identity key, ADR 0003; without it
+  the key is stored unprotected and the app says so), and PipeWire with the
+  desktop portal (screen sharing on Wayland). The pacman package cannot list
+  them as optional yet, since the fpm that electron-builder bundles drops
+  them, so the install guide names them. Nothing is published to a package
+  repository: the packages are release assets, like the rest.
 - Windows: one NSIS installer for x64 and one for arm64, side by side in the
   release, with one `latest.yml`. An installed copy updates to its own
   architecture; an x64 copy running under emulation on Arm stays x64 until the

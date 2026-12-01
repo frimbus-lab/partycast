@@ -53,7 +53,7 @@ for format in "${formats[@]}"; do
       run debian:stable deb "${deb}"
       ;;
     rpm) run fedora:latest rpm "$(package '*.rpm')" ;;
-    pacman) run archlinux:latest pacman "$(package '*.pkg.tar.xz')" ;;
+    pacman) run archlinux:latest pacman "$(package '*.pkg.tar.zst')" ;;
     *)
       echo "usage: scripts/linux-package-test.sh [deb|rpm|pacman ...]" >&2
       exit 2

@@ -27,7 +27,7 @@ const FILES = {
       'PartyCast-x86_64.AppImage',
       `${name}-linux-amd64.deb`,
       `${name}-linux-x86_64.rpm`,
-      `${name}-linux-x86_64.pkg.tar.xz`,
+      `${name}-linux-x86_64.pkg.tar.zst`,
       'latest-linux.yml',
       `${name}-third-party-notices.txt`,
     ],

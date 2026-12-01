@@ -133,6 +133,6 @@ jobs:
             apps/desktop/dist/*.AppImage
             apps/desktop/dist/*.deb
             apps/desktop/dist/*.rpm
-            apps/desktop/dist/*.pkg.tar.xz
+            apps/desktop/dist/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 7
