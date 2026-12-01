@@ -1,0 +1,34 @@
+# documentation: https://github.com/frimbus-lab/partycast/blob/main/deploy/coolify/README.md
+# slogan: Self-hosted group voice, chat and game streaming for one community.
+# tags: chat,voice,community,screen-sharing,self-hosted
+# port: 8480
+#
+# A PartyCast server as a Coolify service: chat out of the box, behind
+# Coolify's proxy, with daily encrypted backups on their own volume. Voice
+# needs a LiveKit Coolify cannot publish well; see the README beside this file.
+
+services:
+  partycast:
+    image: ghcr.io/frimbus-lab/partycast-server:0.2.0
+    environment:
+      - SERVICE_URL_PARTYCAST_8480
+      # The address members use. Changing it voids every invitation.
+      - PARTYCAST_ORIGIN=${SERVICE_URL_PARTYCAST}
+      - PARTYCAST_SERVER_NAME=${PARTYCAST_SERVER_NAME:-PartyCast}
+      # Coolify's Traefik appends the client's address (ADR 0017). Behind
+      # Cloudflare's proxy, use CF-Connecting-IP and add
+      # PARTYCAST_CLIENT_IP_HEADER_SOURCES=cloudflare instead.
+      - PARTYCAST_CLIENT_IP_HEADER=${PARTYCAST_CLIENT_IP_HEADER:-X-Forwarded-For}
+      # Coolify generates the passphrase; copy it into a password manager:
+      # without it no backup can be restored.
+      - PARTYCAST_BACKUP_PASSPHRASE=${SERVICE_PASSWORD_64_PARTYCASTBACKUP}
+      - PARTYCAST_BACKUP__DIR=/backups
+    volumes:
+      - partycast-data:/data
+      - partycast-backups:/backups
+    healthcheck:
+      test: ["CMD", "partycast-server", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,48 @@
+#cloud-config
+# A PartyCast server on a fresh Ubuntu 24.04 or Debian 12 VPS, unattended.
+# Paste it as the "user data" when creating the machine. docs/hosting.md has
+# the details.
+#
+# Before you create the machine:
+#   1. Change hostname and server_name below.
+#   2. Reserve the machine's public IPv4 address, and point an A record for the
+#      hostname at it (DNS only, not proxied), so that the server can get its
+#      certificate. Without it the server keeps retrying, and succeeds once the
+#      record exists.
+#   3. In your provider's firewall, if it has one, allow 443/tcp, 7881/tcp,
+#      7882/udp, 3478/udp and 30000-40000/udp.
+#
+# About ten minutes after the machine starts, read the owner invitation:
+#   ssh root@<machine> grep -A3 'owner invitation' /var/log/partycast-install.log
+# or create a new one:
+#   ssh root@<machine> partycast-server invite create --role owner
+# The log holds that single-use invitation, so it is readable by root alone.
+
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+
+write_files:
+  - path: /root/partycast-answers.toml
+    permissions: "0600"
+    content: |
+      hostname = "chat.example.com"
+      server_name = "Friends"
+      tls = "acme"
+      voice = true
+      backups = true
+
+# install.sh is downloaded to a file, not piped into a shell. It checks every
+# binary it installs against the release's checksums, then runs
+# `partycast-server setup --yes`, which applies every step and writes what it
+# did to the log.
+runcmd:
+  - - sh
+    - -c
+    - >-
+      umask 077 &&
+      curl -fsSL --proto =https --tlsv1.2 -o /root/install.sh
+      https://github.com/frimbus-lab/partycast/releases/latest/download/install.sh &&
+      sh /root/install.sh --yes --answers /root/partycast-answers.toml
+      > /var/log/partycast-install.log 2>&1
