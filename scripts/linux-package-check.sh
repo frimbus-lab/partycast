@@ -171,7 +171,10 @@ if [ "${before}" != "${after}" ]; then
   fail "removing the package left files behind"
 fi
 for path in "${app}" /usr/bin/partycast /etc/apparmor.d/partycast /usr/share/applications/partycast.desktop; do
-  [ ! -e "${path}" ] && [ ! -L "${path}" ] || fail "${path} is still there"
+  if [ -e "${path}" ] || [ -L "${path}" ]; then
+    find "${path}" -maxdepth 3 >&2 || true
+    fail "${path} is still there"
+  fi
 done
 if grep -q partycast /usr/share/applications/mimeinfo.cache 2>/dev/null; then
   fail "mimeinfo.cache still names partycast.desktop"

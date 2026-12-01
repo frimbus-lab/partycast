@@ -35,6 +35,12 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 fi
 
+# The rpm owns PartyCast's files but not its folders, so rpm leaves them; they are
+# empty now, unless something else put files there.
+if [ -d "$app" ]; then
+  find "$app" -depth -type d -empty -delete || true
+fi
+
 profile="/etc/apparmor.d/$executable"
 if [ -f "$profile" ]; then
   # Unload it first, so it is not enforced until the next boot.
