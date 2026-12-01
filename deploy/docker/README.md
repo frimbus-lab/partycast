@@ -67,11 +67,11 @@ Members can send files with messages
 in `/data/blobs`, so they travel with backups and exports. Three limits,
 as variables or in an `[attachments]` table in the TOML file:
 
-| Variable                                    | Key                     | Default | Value                                    |
-| ------------------------------------------- | ----------------------- | ------- | ---------------------------------------- |
-| `PARTYCAST_ATTACHMENTS__MAX_FILE_SIZE`         | `max_file_size`         | `25`    | MiB per file; `0` turns uploads off.     |
-| `PARTYCAST_ATTACHMENTS__MAX_FILES_PER_MESSAGE` | `max_files_per_message` | `10`    | Files one message may carry, 1 to 20.    |
-| `PARTYCAST_ATTACHMENTS__QUOTA`                 | `quota`                 | `10240` | MiB all attachments may take together.   |
+| Variable                                       | Key                     | Default | Value                                  |
+| ---------------------------------------------- | ----------------------- | ------- | -------------------------------------- |
+| `PARTYCAST_ATTACHMENTS__MAX_FILE_SIZE`         | `max_file_size`         | `25`    | MiB per file; `0` turns uploads off.   |
+| `PARTYCAST_ATTACHMENTS__MAX_FILES_PER_MESSAGE` | `max_files_per_message` | `10`    | Files one message may carry, 1 to 20.  |
+| `PARTYCAST_ATTACHMENTS__QUOTA`                 | `quota`                 | `10240` | MiB all attachments may take together. |
 
 A proxy in front of the server must accept request bodies as large as
 `max_file_size`; nginx, for one, allows 1 MiB unless
