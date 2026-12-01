@@ -14,10 +14,25 @@ const name = `PartyCast-${version}`;
 
 /** Required files, then blockmaps that are uploaded when electron-builder made them. */
 const FILES = {
-  windows: [[`${name}-win-x64.exe`, `${name}-win-x64.exe.blockmap`, 'latest.yml'], []],
-  // The AppImage keeps one name across versions, so an update replaces it in place.
-  // The notices are the same for every platform, so one job uploads them.
-  linux: [['PartyCast-x86_64.AppImage', 'latest-linux.yml', `${name}-third-party-notices.txt`], []],
+  // One installer per architecture; latest.yml lists both, and each copy takes its own.
+  windows: [
+    [`${name}-win-x64.exe`, `${name}-win-arm64.exe`, 'latest.yml'],
+    [`${name}-win-x64.exe.blockmap`, `${name}-win-arm64.exe.blockmap`],
+  ],
+  // The AppImage keeps one name across versions, so an update replaces it in place; the
+  // deb, rpm and pacman packages are versioned, as package managers expect. The notices
+  // are the same for every platform, so one job uploads them.
+  linux: [
+    [
+      'PartyCast-x86_64.AppImage',
+      `${name}-linux-amd64.deb`,
+      `${name}-linux-x86_64.rpm`,
+      `${name}-linux-x86_64.pkg.tar.xz`,
+      'latest-linux.yml',
+      `${name}-third-party-notices.txt`,
+    ],
+    [],
+  ],
   macos: [
     [
       `${name}-mac-arm64.dmg`,
