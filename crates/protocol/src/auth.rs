@@ -197,6 +197,14 @@ pub enum ErrorCode {
     Banned,
     /// The last owner of a server cannot leave it.
     LastOwner,
+    /// The file is larger than the server's limit for attachments.
+    FileTooLarge,
+    /// Attachments have filled the storage the host set aside for them.
+    StorageFull,
+    /// An attachment named in a message is unknown, not the sender's own
+    /// pending upload in this channel, or already sent; or there are more
+    /// than the server allows.
+    InvalidAttachment,
     NotFound,
     Internal,
     /// A code added by a newer server.

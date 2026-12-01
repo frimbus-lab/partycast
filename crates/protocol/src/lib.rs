@@ -10,6 +10,7 @@
 
 #[cfg(feature = "arbitrary")]
 pub mod arbitrary;
+mod attachments;
 mod auth;
 mod chat;
 mod community;
@@ -21,6 +22,7 @@ mod server;
 mod version;
 mod voice;
 
+pub use attachments::{Attachment, AttachmentLimits};
 pub use auth::{
     ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,
     SessionRequest,
