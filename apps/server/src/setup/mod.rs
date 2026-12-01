@@ -16,9 +16,9 @@ use std::path::PathBuf;
 use anyhow::ensure;
 use clap::ValueEnum;
 
-use crate::hosting::host::{Host, RealHost};
-use crate::hosting::network::{Network, RealNetwork};
-use crate::hosting::probe::{Probes, RealProbes};
+use crate::hosting::host::Host;
+use crate::hosting::network::Network;
+use crate::hosting::probe::Probes;
 use change::Outcome;
 use plan::Answers;
 use prompt::Prompter;
@@ -146,6 +146,7 @@ pub struct Machine<'a> {
 /// Fails if the answers are invalid, or setup is not run as root.
 #[cfg(unix)]
 pub fn run(args: &SetupArgs) -> anyhow::Result<bool> {
+    use crate::hosting::{host::RealHost, network::RealNetwork, probe::RealProbes};
     let machine = Machine {
         host: &RealHost,
         network: &RealNetwork,
