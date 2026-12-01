@@ -14,8 +14,34 @@ use crate::hosting::firewall::MediaPorts;
 use crate::hosting::network::Network;
 use crate::hosting::probe;
 
+/// Where a server answers: HTTPS, and LiveKit's media ports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Endpoints {
+    pub https: u16,
+    pub media: MediaPorts,
+}
+
+impl Default for Endpoints {
+    fn default() -> Self {
+        Self {
+            https: 443,
+            media: MediaPorts::default(),
+        }
+    }
+}
+
 /// Probes the server at `target`, a hostname or `https://` origin.
 pub fn probe(target: &str, network: &dyn Network) -> Report {
+    probe_at(target, network, Endpoints::default(), probe::native_roots())
+}
+
+/// As [`probe`], at `endpoints`, trusting `roots` for HTTPS.
+pub fn probe_at(
+    target: &str,
+    network: &dyn Network,
+    endpoints: Endpoints,
+    roots: rustls::RootCertStore,
+) -> Report {
     let mut report = Report::new();
     let host = target
         .trim_start_matches("https://")
@@ -24,12 +50,13 @@ pub fn probe(target: &str, network: &dyn Network) -> Report {
     let Some(address) = resolve(&mut report, &host, network) else {
         return report;
     };
-    let Ok(discovery) = discover(&mut report, address, &host) else {
+    let https = SocketAddr::new(address, endpoints.https);
+    let Ok(discovery) = discover(&mut report, https, &host, roots) else {
         return report;
     };
     report.add(server(discovery.as_ref()));
     if offers_voice(discovery.as_ref()) {
-        for finding in media(address, MediaPorts::default()) {
+        for finding in media(address, endpoints.media) {
             report.add(finding);
         }
     } else {
@@ -57,8 +84,13 @@ fn resolve(report: &mut Report, host: &str, network: &dyn Network) -> Option<IpA
 
 /// The discovery document over HTTPS, with the certificate's verdict;
 /// an error when HTTPS fails, and `None` when the answer is not one.
-fn discover(report: &mut Report, address: IpAddr, host: &str) -> Result<Option<Discovery>, ()> {
-    match probe::https_get(SocketAddr::new(address, 443), host, DISCOVERY_PATH) {
+fn discover(
+    report: &mut Report,
+    address: SocketAddr,
+    host: &str,
+    roots: rustls::RootCertStore,
+) -> Result<Option<Discovery>, ()> {
+    match probe::https_get_trusting(address, host, DISCOVERY_PATH, roots) {
         Ok(answer) => {
             report.add(judge_certificate(
                 "https",
@@ -146,3 +178,6 @@ fn turn(address: SocketAddr) -> Finding {
     );
     Finding::fail("turn", format!("no answer over UDP from {address}"), fix)
 }
+
+#[cfg(test)]
+mod tests;

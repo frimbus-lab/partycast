@@ -176,3 +176,39 @@ impl<T: Write> Prompter for Writer<T> {
 /// Unattended, writing to any writer.
 #[derive(Debug)]
 pub struct Writer<T>(pub T);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unattended_takes_defaults_and_consents() {
+        assert_eq!(Unattended.ask("Mode", Some("acme")).unwrap(), "acme");
+        let error = Unattended.ask("Hostname", None).unwrap_err();
+        assert!(error.to_string().contains("\"Hostname\""), "{error}");
+        assert!(Unattended.confirm("Make these changes?", false).unwrap());
+        assert!(!Unattended.interactive());
+    }
+
+    #[test]
+    fn a_writer_records_what_is_said() {
+        let mut writer = Writer(Vec::new());
+        writer.say("hello");
+        assert_eq!(writer.ask("Mode", Some("proxy")).unwrap(), "proxy");
+        assert!(writer.confirm("Go?", false).unwrap() && !writer.interactive());
+        assert_eq!(writer.0, b"hello\n");
+    }
+
+    #[test]
+    fn scripted_replies_in_order_and_defaults_on_empty() {
+        let mut scripted = Scripted::replying(&["", "n", "x"]);
+        assert_eq!(scripted.ask("Mode", Some("acme")).unwrap(), "acme");
+        assert!(!scripted.confirm("Go?", true).unwrap());
+        assert!(
+            !scripted.confirm("Again?", true).unwrap(),
+            "anything but y declines"
+        );
+        assert!(scripted.ask("More", None).is_err(), "no reply left");
+        assert!(scripted.interactive());
+    }
+}

@@ -49,3 +49,22 @@ pub fn outbound_ip() -> Option<IpAddr> {
     socket.connect("192.0.2.1:9").ok()?;
     Some(socket.local_addr().ok()?.ip())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_names_with_the_system_resolver() {
+        let found = RealNetwork.resolve("localhost").unwrap();
+        assert!(found.iter().all(IpAddr::is_loopback), "{found:?}");
+        assert!(RealNetwork.resolve("partycast.invalid").is_err());
+    }
+
+    #[test]
+    fn finds_the_outbound_address_when_there_is_a_route() {
+        if let Some(ip) = outbound_ip() {
+            assert!(!ip.is_unspecified());
+        }
+    }
+}

@@ -182,3 +182,6 @@ pub fn firewall_rules(host: &dyn Host, rules: &[firewall::Rule]) -> Finding {
         "run `partycast-server setup --only firewall`",
     )
 }
+
+#[cfg(test)]
+mod tests;

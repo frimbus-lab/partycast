@@ -11,6 +11,8 @@ pub mod nat;
 pub mod network;
 pub mod probe;
 pub mod stun;
+#[cfg(test)]
+pub mod test_support;
 
 /// The service account `install.sh` creates and the service runs as.
 pub const USER: &str = "partycast";

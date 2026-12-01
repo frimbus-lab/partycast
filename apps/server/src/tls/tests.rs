@@ -178,3 +178,43 @@ fn the_challenge_certificate_carries_the_digest() {
     value.extend_from_slice(&digest);
     assert!(der.windows(value.len()).any(|window| window == value));
 }
+
+#[tokio::test]
+async fn the_acme_client_trusts_an_extra_ca() {
+    use instant_acme::HttpClient;
+    let router = axum::Router::new().fallback(|| async { "directory" });
+    let (address, _, pem) = crate::hosting::test_support::https(router, "localhost").await;
+    let dir = tempfile::tempdir().unwrap();
+    let ca = dir.path().join("ca.pem");
+    std::fs::write(&ca, pem).unwrap();
+    let url = format!("https://localhost:{}/dir", address.port());
+    let request = || {
+        hyper::Request::get(url.as_str())
+            .body(instant_acme::BodyWrapper::default())
+            .unwrap()
+    };
+    let trusting = super::client::AcmeHttp::new(Some(&ca)).unwrap();
+    let answer = trusting.request(request()).await.unwrap();
+    assert_eq!(answer.parts.status, 200);
+    let untrusted = super::client::AcmeHttp::new(None).unwrap();
+    assert!(untrusted.request(request()).await.is_err());
+    assert!(super::client::AcmeHttp::new(Some(&dir.path().join("missing.pem"))).is_err());
+    assert_eq!(format!("{trusting:?}"), "AcmeHttp");
+}
+
+#[tokio::test]
+async fn starting_tls_binds_and_keeps_retrying_an_unreachable_ca() {
+    let dir = tempfile::tempdir().unwrap();
+    let config =
+        toml_config("listen = \"127.0.0.1:0\"\nacme_directory = \"https://127.0.0.1:1/dir\"");
+    let started = start(&config, &origin("https://chat.example.com"), dir.path())
+        .await
+        .unwrap();
+    // The first attempt fails at once and is retried later; serving goes on.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!started.renewal.is_finished());
+    assert!(axum::serve::Listener::local_addr(&started.listener).is_ok());
+    started.renewal.abort();
+    let bad = start(&config, &origin("http://localhost:8480"), dir.path()).await;
+    assert!(bad.is_err());
+}

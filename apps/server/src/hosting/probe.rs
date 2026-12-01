@@ -68,8 +68,28 @@ pub fn served_certificate(address: SocketAddr, host: &str) -> anyhow::Result<Val
 /// Fails if nothing answers, the certificate is not trusted for `host`, or
 /// the answer is not HTTP.
 pub fn https_get(address: SocketAddr, host: &str, path: &str) -> anyhow::Result<Answer> {
-    let mut connection =
-        rustls::ClientConnection::new(client_config()?, ServerName::try_from(host.to_owned())?)?;
+    https_get_trusting(address, host, path, native_roots())
+}
+
+/// The system's CA certificates.
+pub fn native_roots() -> rustls::RootCertStore {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    roots
+}
+
+/// As [`https_get`], trusting `roots`.
+///
+/// # Errors
+/// As [`https_get`].
+pub fn https_get_trusting(
+    address: SocketAddr,
+    host: &str,
+    path: &str,
+    roots: rustls::RootCertStore,
+) -> anyhow::Result<Answer> {
+    let name = ServerName::try_from(host.to_owned())?;
+    let mut connection = rustls::ClientConnection::new(client_config(roots)?, name)?;
     let timeout = Duration::from_secs(5);
     let mut tcp = TcpStream::connect_timeout(&address, timeout)
         .with_context(|| format!("nothing answers on {address}"))?;
@@ -94,9 +114,7 @@ pub fn https_get(address: SocketAddr, host: &str, path: &str) -> anyhow::Result<
     })
 }
 
-fn client_config() -> anyhow::Result<Arc<rustls::ClientConfig>> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+fn client_config(roots: rustls::RootCertStore) -> anyhow::Result<Arc<rustls::ClientConfig>> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?

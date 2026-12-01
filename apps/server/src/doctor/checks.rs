@@ -149,3 +149,6 @@ pub async fn updates(config: &Config) -> Finding {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests;

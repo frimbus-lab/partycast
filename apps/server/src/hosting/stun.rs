@@ -113,6 +113,13 @@ pub fn ask(socket: &UdpSocket, server: &str) -> anyhow::Result<SocketAddr> {
     bail!("{server} did not answer over UDP")
 }
 
+/// A Binding success answer to transaction `id` reporting `mapped`, as a
+/// STUN server writes it.
+#[cfg(test)]
+pub fn success(id: [u8; 12], mapped: SocketAddr) -> Vec<u8> {
+    tests::answer(id, mapped, true)
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -120,7 +127,7 @@ mod tests {
     use super::*;
 
     /// A Binding success answer, as a STUN server writes it.
-    fn answer(id: [u8; 12], mapped: SocketAddr, xor: bool) -> Vec<u8> {
+    pub(super) fn answer(id: [u8; 12], mapped: SocketAddr, xor: bool) -> Vec<u8> {
         let mut value = vec![0, if mapped.is_ipv4() { 1 } else { 2 }];
         let mut mask = MAGIC_COOKIE.to_be_bytes().to_vec();
         mask.extend_from_slice(&id);
