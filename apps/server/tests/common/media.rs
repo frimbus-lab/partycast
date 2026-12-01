@@ -7,7 +7,9 @@
 //! host firewall leaves closed. Containers are removed when dropped.
 
 use std::fmt::Write as _;
+use std::hash::{BuildHasher, RandomState};
 use std::net::{SocketAddr, TcpListener, UdpSocket};
+use std::ops::Range;
 use std::time::Duration;
 
 use partycast_server::livekit::{Credentials, LiveKit};
@@ -147,14 +149,30 @@ impl Participant {
     }
 }
 
+/// Ports for LiveKit, below the ephemeral range (Linux: 32768 and up) from
+/// which the kernel gives outgoing connections their local ports. A port
+/// found by binding port 0 comes from that range, and between releasing it
+/// and LiveKit binding it, one of the tests' own connections can take it.
+/// Below 30000 too, where a PartyCast host's TURN relay range starts
+/// (docs/architecture.md), since the media port binds every interface.
+const PORTS: Range<u16> = 10_000..30_000;
+
+/// A random port in [`PORTS`] that `free` finds unused.
+fn unused_port(free: impl Fn(u16) -> bool) -> u16 {
+    let state = RandomState::new();
+    let span = u64::from(PORTS.end - PORTS.start);
+    (0..1000_u64)
+        .map(|n| PORTS.start + u16::try_from(state.hash_one(n) % span).unwrap())
+        .find(|&port| free(port))
+        .expect("an unused port below the ephemeral range")
+}
+
 fn free_tcp_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
+    unused_port(|port| TcpListener::bind(("127.0.0.1", port)).is_ok())
 }
 
 fn free_udp_port() -> u16 {
-    let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
-    socket.local_addr().unwrap().port()
+    unused_port(|port| UdpSocket::bind(("0.0.0.0", port)).is_ok())
 }
 
 /// Waits up to 20 seconds for `check` to pass.
