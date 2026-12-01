@@ -50,16 +50,16 @@ changes, is an owner decision (the plan, decision 7).
 
 ## 1. Primitives added
 
-| Primitive          | Definition                                                                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Key agreement      | X25519 (RFC 7748). Implementations MUST reject an all-zero shared secret (RFC 7748 §6.1).                                                                                 |
-| AEAD               | ChaCha20-Poly1305 (RFC 8439), 32-byte key, 12-byte nonce, 16-byte tag                                                                                                     |
-| Hybrid encryption  | HPKE (RFC 9180), base mode, suite DHKEM(X25519, HKDF-SHA256) `0x0020`, HKDF-SHA256 `0x0001`, ChaCha20-Poly1305 `0x0003`                                                   |
-| Password hash      | Argon2id (RFC 9106), version `0x13`                                                                                                                                       |
-| Phrase encoding    | BIP-39 entropy encoding with the English word list, 128-bit entropy only                                                                                                  |
-| `c32(x)`           | Crockford base32, alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, unpadded. Decoders accept lowercase, read `I` and `L` as `1` and `O` as `0`, and ignore `-` and spaces. |
-| `HKDF(ikm, s, i)`  | HKDF-SHA256 with input key material `ikm`, ASCII salt `s`, info `i` (UTF-8), output 32 bytes                                                                              |
-| `msg(a, b, …)`     | The UTF-8 lines `a`, `b`, … joined with `LF`, with no trailing `LF`                                                                                                       |
+| Primitive         | Definition                                                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Key agreement     | X25519 (RFC 7748). Implementations MUST reject an all-zero shared secret (RFC 7748 §6.1).                                                                              |
+| AEAD              | ChaCha20-Poly1305 (RFC 8439), 32-byte key, 12-byte nonce, 16-byte tag                                                                                                  |
+| Hybrid encryption | HPKE (RFC 9180), base mode, suite DHKEM(X25519, HKDF-SHA256) `0x0020`, HKDF-SHA256 `0x0001`, ChaCha20-Poly1305 `0x0003`                                                |
+| Password hash     | Argon2id (RFC 9106), version `0x13`                                                                                                                                    |
+| Phrase encoding   | BIP-39 entropy encoding with the English word list, 128-bit entropy only                                                                                               |
+| `c32(x)`          | Crockford base32, alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, unpadded. Decoders accept lowercase, read `I` and `L` as `1` and `O` as `0`, and ignore `-` and spaces. |
+| `HKDF(ikm, s, i)` | HKDF-SHA256 with input key material `ikm`, ASCII salt `s`, info `i` (UTF-8), output 32 bytes                                                                           |
+| `msg(a, b, …)`    | The UTF-8 lines `a`, `b`, … joined with `LF`, with no trailing `LF`                                                                                                    |
 
 **Libraries.** Rust: `ed25519-dalek`, `hkdf` and `sha2` (already used),
 `x25519-dalek` (BSD-3-Clause), `chacha20poly1305` (MIT OR Apache-2.0),
@@ -77,12 +77,12 @@ BIP-39's text states none, while `@scure/bip39` ships the list under MIT.
 
 A device keeps one master seed (identity §4) and derives from it:
 
-| Key                     | Derivation                                                   | Seen by                                                                     |
-| ----------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Member key, per server  | identity §5, unchanged                                       | That server                                                                 |
-| Sibling signing key     | Ed25519 with seed `HKDF(master_seed, "partycast/v1/sibling-sign", "")` | The person's other devices only, inside pairing (§5) and sibling messages (§6) |
-| Sibling box key         | X25519 with private key `HKDF(master_seed, "partycast/v1/sibling-box", "")` | The same                                                                    |
-| Device id               | `b64u(SHA-256(msg("partycast-device-id-v1", sibling signing public key))[0..16])` | The same                                                                    |
+| Key                    | Derivation                                                                        | Seen by                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Member key, per server | identity §5, unchanged                                                            | That server                                                                    |
+| Sibling signing key    | Ed25519 with seed `HKDF(master_seed, "partycast/v1/sibling-sign", "")`            | The person's other devices only, inside pairing (§5) and sibling messages (§6) |
+| Sibling box key        | X25519 with private key `HKDF(master_seed, "partycast/v1/sibling-box", "")`       | The same                                                                       |
+| Device id              | `b64u(SHA-256(msg("partycast-device-id-v1", sibling signing public key))[0..16])` | The same                                                                       |
 
 Sibling keys are the same on every server, so a device MUST NOT send them,
 or its device id, to a server outside a sealed payload.
@@ -97,12 +97,12 @@ step-up message = msg("partycast-step-up-v1", origin, fingerprint,
                       server_nonce, client_nonce, issued_at, action, subject)
 ```
 
-| `action`           | `subject`                                                      |
-| ------------------ | -------------------------------------------------------------- |
-| `deviceInvitation` | empty                                                          |
-| `revokeDevice`     | the device id on this server (§9), decimal                     |
-| `renameDevice`     | the device id, decimal, `LF`, the new label                   |
-| `recovery`         | the new commitment (§7.3), or `-` to remove the phrase          |
+| `action`           | `subject`                                              |
+| ------------------ | ------------------------------------------------------ |
+| `deviceInvitation` | empty                                                  |
+| `revokeDevice`     | the device id on this server (§9), decimal             |
+| `renameDevice`     | the device id, decimal, `LF`, the new label            |
+| `recovery`         | the new commitment (§7.3), or `-` to remove the phrase |
 
 The request sends `PartyCast-Proof: <server_nonce> <signature>`. The server
 takes the challenge (single use, identity §7 step 5), rebuilds the message
@@ -157,13 +157,13 @@ the relay's identity, authenticates the peer.
 Both devices connect to `wss://<host>/api/v1/pairing/<slot>`. Frames are JSON
 text.
 
-| From  | `type`  | Fields  | Meaning                                                                 |
-| ----- | ------- | ------- | ----------------------------------------------------------------------- |
-| host  | `host`  | `token` | First frame: the session token of the member who opened the slot       |
-| guest | `guest` |         | First frame                                                             |
-| relay | `peer`  |         | To the host: a guest arrived                                            |
-| any   | `data`  | `data`  | `b64u` bytes, forwarded unchanged to the other side                     |
-| relay | `end`   | `reason`| `expired`, `peerLeft`, `tooLarge`; the relay then closes the connection |
+| From  | `type`  | Fields   | Meaning                                                                 |
+| ----- | ------- | -------- | ----------------------------------------------------------------------- |
+| host  | `host`  | `token`  | First frame: the session token of the member who opened the slot        |
+| guest | `guest` |          | First frame                                                             |
+| relay | `peer`  |          | To the host: a guest arrived                                            |
+| any   | `data`  | `data`   | `b64u` bytes, forwarded unchanged to the other side                     |
+| relay | `end`   | `reason` | `expired`, `peerLeft`, `tooLarge`; the relay then closes the connection |
 
 A slot admits one host and one guest, lives 10 minutes from creation, and
 closes when either side disconnects. The relay forwards at most 64 frames
@@ -214,15 +214,15 @@ most 192 KiB. Any decryption failure ends the pairing.
 
 The bundle:
 
-| Field      | Content                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `v`        | `1`                                                                                                                                              |
-| `from`     | The host's `Sibling`                                                                                                                             |
-| `devices`  | The host's directory: every other `Sibling`, with `linkedBy` (device id), `linkedAt`, and `keys`, a map of fingerprint to key id (§9)            |
+| Field      | Content                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`        | `1`                                                                                                                                                     |
+| `from`     | The host's `Sibling`                                                                                                                                    |
+| `devices`  | The host's directory: every other `Sibling`, with `linkedBy` (device id), `linkedAt`, and `keys`, a map of fingerprint to key id (§9)                   |
 | `servers`  | `[{ origin, fingerprint, key, name, addedAt, invitation?, invitationExpiresAt? }]`; no `invitation` for a server not reached yet (ADR 0032 delivers it) |
-| `recovery` | `{ "key": "ed25519:…", "boxKey": b64u(32) }`, the phrase's public keys, or absent                                                                |
-| `profile`  | The default nickname, and which fields are custom per server (ADR 0016)                                                                          |
-| `settings` | The settings export of ADR 0011, without keys and without what belongs to the computer (audio and video devices, window, local fonts)            |
+| `recovery` | `{ "key": "ed25519:…", "boxKey": b64u(32) }`, the phrase's public keys, or absent                                                                       |
+| `profile`  | The default nickname, and which fields are custom per server (ADR 0016)                                                                                 |
+| `settings` | The settings export of ADR 0011, without keys and without what belongs to the computer (audio and video devices, window, local fonts)                   |
 
 ## 6. Sibling messages
 
@@ -247,15 +247,15 @@ directory, that `server` is this server's fingerprint, that `to` is its own
 device id, and that `id` was not seen in the last 30 days; otherwise it
 drops the message silently.
 
-| `type`          | `body`                                                                 |
-| --------------- | ---------------------------------------------------------------------- |
-| `serverJoined`  | `{ origin, fingerprint, key, name, invitation, invitationExpiresAt }`  |
-| `serverLeft`    | `{ fingerprint }`                                                      |
-| `deviceKey`     | `{ fingerprint, keyId }`: the sender's key id on that server           |
-| `directory`     | `{ devices: [Sibling with linkedBy, linkedAt, keys, revokedAt?] }`     |
-| `deviceRevoked` | `{ deviceId, revokedAt }`                                              |
-| `profile`       | `{ nickname?, picture?: digest on the sending server }`                |
-| `recovery`      | `{ key, boxKey }` or `null`: the phrase changed or was removed          |
+| `type`          | `body`                                                                |
+| --------------- | --------------------------------------------------------------------- |
+| `serverJoined`  | `{ origin, fingerprint, key, name, invitation, invitationExpiresAt }` |
+| `serverLeft`    | `{ fingerprint }`                                                     |
+| `deviceKey`     | `{ fingerprint, keyId }`: the sender's key id on that server          |
+| `directory`     | `{ devices: [Sibling with linkedBy, linkedAt, keys, revokedAt?] }`    |
+| `deviceRevoked` | `{ deviceId, revokedAt }`                                             |
+| `profile`       | `{ nickname?, picture?: digest on the sending server }`               |
+| `recovery`      | `{ key, boxKey }` or `null`: the phrase changed or was removed        |
 
 ## 7. Recovery phrase
 
@@ -377,14 +377,14 @@ one. Any failure, including no member with that commitment, is
 
 ### Devices
 
-| Endpoint                                | Who            | Body / result                                                                                  |
-| --------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
-| `GET /me/devices`                       | member         | `[Device]`                                                                                     |
-| `PATCH /me/devices/{id}`                | member, proof  | `{ label }` → `Device`                                                                          |
-| `DELETE /me/devices/{id}`               | member, proof  | `204`; `409 last_device` for the member's only key                                             |
-| `POST /me/device-invitations`           | member, proof  | `{ expiresIn? }` (seconds, at most 30 days) → `{ id, code, expiresAt }`                        |
-| `GET /members/{id}/devices`             | moderator      | `[Device]`                                                                                     |
-| `DELETE /members/{id}/devices/{device}` | moderator      | `204`; may remove the last key                                                                 |
+| Endpoint                                | Who           | Body / result                                                           |
+| --------------------------------------- | ------------- | ----------------------------------------------------------------------- |
+| `GET /me/devices`                       | member        | `[Device]`                                                              |
+| `PATCH /me/devices/{id}`                | member, proof | `{ label }` → `Device`                                                  |
+| `DELETE /me/devices/{id}`               | member, proof | `204`; `409 last_device` for the member's only key                      |
+| `POST /me/device-invitations`           | member, proof | `{ expiresIn? }` (seconds, at most 30 days) → `{ id, code, expiresAt }` |
+| `GET /members/{id}/devices`             | moderator     | `[Device]`                                                              |
+| `DELETE /members/{id}/devices/{device}` | moderator     | `204`; may remove the last key                                          |
 
 `Device` is `{ id, label?, enrolledVia, addedAt, addedBy?, lastSeenAt?, current }`:
 `id` is the key's stable id on this server; `enrolledVia` is `join`,
@@ -395,36 +395,36 @@ key is not listed.
 
 ### Sibling messages
 
-| Endpoint                 | Who    | Body / result                                                                    |
-| ------------------------ | ------ | -------------------------------------------------------------------------------- |
-| `POST /me/inbox`         | member | `{ toKey, sealed }` → `201 { id }`; `toKey` is a `Device.id` of another key of the member |
-| `GET /me/inbox`          | member | `[{ id, fromKey, sealed, createdAt }]` for the session's key, oldest first               |
-| `DELETE /me/inbox/{id}`  | member | `204`                                                                            |
+| Endpoint                | Who    | Body / result                                                                             |
+| ----------------------- | ------ | ----------------------------------------------------------------------------------------- |
+| `POST /me/inbox`        | member | `{ toKey, sealed }` → `201 { id }`; `toKey` is a `Device.id` of another key of the member |
+| `GET /me/inbox`         | member | `[{ id, fromKey, sealed, createdAt }]` for the session's key, oldest first                |
+| `DELETE /me/inbox/{id}` | member | `204`                                                                                     |
 
 At most 64 KiB per `sealed`, 200 waiting per recipient, 30 days, 60 posts per
 minute per member.
 
 ### Recovery
 
-| Endpoint                         | Who           | Body / result                                                                                         |
-| -------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------- |
-| `GET /me/recovery`               | member        | `{ set, createdAt?, pending?: { action: "replace" \| "remove", effectiveAt } }`                       |
-| `PUT /me/recovery`               | member, proof | `{ commitment }`: `200` when none was set; else `202` with `pending`, effective in 7 days             |
-| `DELETE /me/recovery`            | member, proof | `202` with `pending`                                                                                  |
-| `DELETE /me/recovery/pending`    | member        | `204`: cancels a pending change                                                                       |
-| `PUT /me/recovery/snapshot`      | member        | `{ sealed }` → `204`                                                                                  |
-| `DELETE /members/{id}/recovery`  | admin         | `204`: removes the phrase at once                                                                     |
+| Endpoint                        | Who           | Body / result                                                                             |
+| ------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| `GET /me/recovery`              | member        | `{ set, createdAt?, pending?: { action: "replace" \| "remove", effectiveAt } }`           |
+| `PUT /me/recovery`              | member, proof | `{ commitment }`: `200` when none was set; else `202` with `pending`, effective in 7 days |
+| `DELETE /me/recovery`           | member, proof | `202` with `pending`                                                                      |
+| `DELETE /me/recovery/pending`   | member        | `204`: cancels a pending change                                                           |
+| `PUT /me/recovery/snapshot`     | member        | `{ sealed }` → `204`                                                                      |
+| `DELETE /members/{id}/recovery` | admin         | `204`: removes the phrase at once                                                         |
 
 A pending change is applied when it is due, at the next request that reads
 it. Revoking the key that asked for it, or a recovery, cancels it.
 
 ### Recovery links
 
-| Endpoint                           | Who   | Body / result                                                                                                |
-| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------ |
-| `POST /members/{id}/recovery-links` | admin | `{ expiresIn?, signOutDevices? }` (default 24 hours, true) → `{ id, link, appLink, expiresAt }`             |
-| `GET /recovery-links`              | admin | Unused, unexpired links: `[{ id, memberId, createdBy, createdAt, expiresAt, signOutDevices }]`               |
-| `DELETE /recovery-links/{id}`      | admin | `204`                                                                                                        |
+| Endpoint                            | Who   | Body / result                                                                                   |
+| ----------------------------------- | ----- | ----------------------------------------------------------------------------------------------- |
+| `POST /members/{id}/recovery-links` | admin | `{ expiresIn?, signOutDevices? }` (default 24 hours, true) → `{ id, link, appLink, expiresAt }` |
+| `GET /recovery-links`               | admin | Unused, unexpired links: `[{ id, memberId, createdBy, createdAt, expiresAt, signOutDevices }]`  |
+| `DELETE /recovery-links/{id}`       | admin | `204`                                                                                           |
 
 Admins may create links for members ranked below them, owners for anyone.
 `partycast-server recovery-link create --member <id> [--expires 24h]
@@ -432,29 +432,29 @@ Admins may create links for members ranked below them, owners for anyone.
 
 ### Pairing relay
 
-| Endpoint                  | Who    | Body / result                                                                         |
-| ------------------------- | ------ | ------------------------------------------------------------------------------------- |
-| `POST /pairing`           | member | `201 { slot, expiresAt }`; one open slot per member                                   |
-| `GET /pairing/{slot}`     | anyone | WebSocket (§5.2); `404 not_found` for an unknown or closed slot, before the upgrade   |
+| Endpoint              | Who    | Body / result                                                                       |
+| --------------------- | ------ | ----------------------------------------------------------------------------------- |
+| `POST /pairing`       | member | `201 { slot, expiresAt }`; one open slot per member                                 |
+| `GET /pairing/{slot}` | anyone | WebSocket (§5.2); `404 not_found` for an unknown or closed slot, before the upgrade |
 
 Upgrades are rate-limited per client address (10 a minute).
 
 ### Server password
 
-| Endpoint                  | Who   | Body / result                                         |
-| ------------------------- | ----- | ----------------------------------------------------- |
-| `GET /server/access`      | admin | `{ password: { set, role, changedAt? } }`             |
-| `PUT /server/password`    | admin | `{ password, role? }` → `204`                         |
-| `DELETE /server/password` | admin | `204`                                                 |
+| Endpoint                  | Who   | Body / result                             |
+| ------------------------- | ----- | ----------------------------------------- |
+| `GET /server/access`      | admin | `{ password: { set, role, changedAt? } }` |
+| `PUT /server/password`    | admin | `{ password, role? }` → `204`             |
+| `DELETE /server/password` | admin | `204`                                     |
 
 ### New errors
 
-| Status | `error`              | Meaning                                                            |
-| ------ | -------------------- | ------------------------------------------------------------------ |
-| 403    | `device_revoked`     | This key was revoked from its member; link the device again        |
-| 403    | `password_incorrect` | The server password is wrong                                       |
-| 409    | `key_in_use`         | The key belongs to another member; leave that membership first     |
-| 409    | `last_device`        | The member's only key cannot be revoked; leave instead             |
+| Status | `error`              | Meaning                                                        |
+| ------ | -------------------- | -------------------------------------------------------------- |
+| 403    | `device_revoked`     | This key was revoked from its member; link the device again    |
+| 403    | `password_incorrect` | The server password is wrong                                   |
+| 409    | `key_in_use`         | The key belongs to another member; leave that membership first |
+| 409    | `last_device`        | The member's only key cannot be revoked; leave instead         |
 
 ### Audit log
 
@@ -466,11 +466,11 @@ the member; detail: the device id), `recoverySet`, `recoveryChangeRequested`,
 
 ## 10. Realtime additions
 
-| `type`            | Fields    | To                                                     |
-| ----------------- | --------- | ------------------------------------------------------ |
-| `devicesUpdated`  | `devices` | The member's own connections, after any device change  |
-| `recoveryUpdated` | `recovery`| The member's own connections                           |
-| `inbox`           | `message` | The recipient key's connections only                   |
+| `type`            | Fields     | To                                                    |
+| ----------------- | ---------- | ----------------------------------------------------- |
+| `devicesUpdated`  | `devices`  | The member's own connections, after any device change |
+| `recoveryUpdated` | `recovery` | The member's own connections                          |
+| `inbox`           | `message`  | The recipient key's connections only                  |
 
 Close code `4009`: this device's key was revoked. Do not reconnect.
 
@@ -517,15 +517,15 @@ changes.
 
 ## 13. Security considerations
 
-| Attacker                                          | Can                                                                                                                                                                                                          | Cannot                                                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A hostile server the person joined                | See its own member's keys, labels, device count and activity; refuse or delay sibling messages and snapshots; replay an old snapshot; occupy a pairing slot it relays and so abort the pairing                | Read sibling messages, snapshots or pairing traffic; forge any of them; learn the person's other servers; use a revealed recovery key elsewhere; enroll a device             |
-| A hostile network                                 | What TLS allows (identity §8); deny service                                                                                                                                                                  | Pair in the middle except with probability 10⁻⁶ per visible attempt                                                                                                          |
-| A stolen, unlocked device                         | Everything the device could do: use every membership, link a new device, revoke the owner's other devices, ask for a phrase change (pending 7 days)                                                         | Learn the phrase; replace it at once; outlast a recovery with the phrase, which revokes it and cancels its pending changes                                                    |
-| A stolen backup of the device's data directory    | With the OS keystore: nothing. Without one (Linux without a keyring, ADR 0008): the seed, hence every membership, until the device is revoked                                                               | Learn the phrase, which is never stored                                                                                                                                       |
-| A compromised renderer (ADR 0008)                 | Use the session tokens it holds, as today: read, write, kick if a moderator                                                                                                                                  | Create a device invitation, revoke a device or change the phrase without the person confirming a native dialog; see the phrase; see sibling or pairing keys                   |
-| A persuasive stranger                             | Talk an admin into a recovery link                                                                                                                                                                           | Do so unseen: the dialog warns on recent activity, the audit log and the member's devices show it                                                                            |
-| A server-password guesser                         | Five guesses per address per 15 minutes                                                                                                                                                                      | Lock everyone out; make the server compute more than two hashes at once                                                                                                       |
+| Attacker                                       | Can                                                                                                                                                                                            | Cannot                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hostile server the person joined             | See its own member's keys, labels, device count and activity; refuse or delay sibling messages and snapshots; replay an old snapshot; occupy a pairing slot it relays and so abort the pairing | Read sibling messages, snapshots or pairing traffic; forge any of them; learn the person's other servers; use a revealed recovery key elsewhere; enroll a device |
+| A hostile network                              | What TLS allows (identity §8); deny service                                                                                                                                                    | Pair in the middle except with probability 10⁻⁶ per visible attempt                                                                                              |
+| A stolen, unlocked device                      | Everything the device could do: use every membership, link a new device, revoke the owner's other devices, ask for a phrase change (pending 7 days)                                            | Learn the phrase; replace it at once; outlast a recovery with the phrase, which revokes it and cancels its pending changes                                       |
+| A stolen backup of the device's data directory | With the OS keystore: nothing. Without one (Linux without a keyring, ADR 0008): the seed, hence every membership, until the device is revoked                                                  | Learn the phrase, which is never stored                                                                                                                          |
+| A compromised renderer (ADR 0008)              | Use the session tokens it holds, as today: read, write, kick if a moderator                                                                                                                    | Create a device invitation, revoke a device or change the phrase without the person confirming a native dialog; see the phrase; see sibling or pairing keys      |
+| A persuasive stranger                          | Talk an admin into a recovery link                                                                                                                                                             | Do so unseen: the dialog warns on recent activity, the audit log and the member's devices show it                                                                |
+| A server-password guesser                      | Five guesses per address per 15 minutes                                                                                                                                                        | Lock everyone out; make the server compute more than two hashes at once                                                                                          |
 
 **Out of scope:** end-to-end encryption of chat, merging two members of one
 person, linking without any reachable server, hardware-backed keys, and
@@ -537,17 +537,17 @@ servers behind per-server commitments (§7.3), and the step-up binding (§3).
 
 ## 14. Failure cases, in plain language
 
-| Case                                             | What the person sees                                                                                                   |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| No server reachable for pairing                  | "Linking needs one of your servers to be online. None answers right now."                                             |
-| A server unreachable while linking               | "Linked on 4 of 5 servers. Os Amigos will follow when it is back online and one of your devices is."                   |
-| Digits do not match                              | "The numbers did not match, so nothing was shared. Someone may have tried to intercept the link. Start again."        |
-| A server too old                                 | "Os Amigos runs an older PartyCast server. Ask its host to update it to use this device there."                        |
-| The key already belongs to another membership    | "This computer already joined Os Amigos separately. Leave that membership to link it, or keep both."                    |
-| This device was revoked                          | "This device was signed out of Os Amigos from another of your devices."                                                |
-| Phrase wrong                                     | "One of the words is wrong" (checksum), or "This phrase does not belong to a member of Os Amigos."                       |
-| Revocation pending                               | "Revoked on 4 of 5 servers. Os Amigos is unreachable; the laptop can still use it until it comes back."                |
-| Password wrong, rate-limited                     | "That password is not right." Then: "Too many tries. Try again in 12 minutes."                                         |
+| Case                                          | What the person sees                                                                                           |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| No server reachable for pairing               | "Linking needs one of your servers to be online. None answers right now."                                      |
+| A server unreachable while linking            | "Linked on 4 of 5 servers. Os Amigos will follow when it is back online and one of your devices is."           |
+| Digits do not match                           | "The numbers did not match, so nothing was shared. Someone may have tried to intercept the link. Start again." |
+| A server too old                              | "Os Amigos runs an older PartyCast server. Ask its host to update it to use this device there."                |
+| The key already belongs to another membership | "This computer already joined Os Amigos separately. Leave that membership to link it, or keep both."           |
+| This device was revoked                       | "This device was signed out of Os Amigos from another of your devices."                                        |
+| Phrase wrong                                  | "One of the words is wrong" (checksum), or "This phrase does not belong to a member of Os Amigos."             |
+| Revocation pending                            | "Revoked on 4 of 5 servers. Os Amigos is unreachable; the laptop can still use it until it comes back."        |
+| Password wrong, rate-limited                  | "That password is not right." Then: "Too many tries. Try again in 12 minutes."                                 |
 
 ## 15. Test vectors needed
 
