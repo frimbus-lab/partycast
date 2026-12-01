@@ -1,0 +1,36 @@
+// The ports `save.ts` needs, from Electron: the joined servers, the system's save dialog
+// in the Downloads folder, and `net.fetch` on the app's own session, so a download goes
+// through the network allowlist like every other request.
+
+import { join } from 'node:path';
+
+import { app, BrowserWindow, dialog, net } from 'electron';
+
+import type { Result } from '../../shared/servers';
+import { saveAttachment } from './save';
+
+export interface AttachmentHandlers {
+  save(request: unknown): Promise<Result<null>>;
+}
+
+export function attachmentHandlers(
+  joined: () => readonly { origin: string }[],
+): AttachmentHandlers {
+  return {
+    save: (request) =>
+      saveAttachment(request, {
+        joined: (origin) => joined().some((server) => server.origin === origin),
+        choosePath,
+        fetch: (url, init) => net.fetch(url, init),
+      }),
+  };
+}
+
+async function choosePath(name: string): Promise<string | undefined> {
+  const options = { defaultPath: join(app.getPath('downloads'), name) };
+  const [window] = BrowserWindow.getAllWindows();
+  const chosen = window
+    ? await dialog.showSaveDialog(window, options)
+    : await dialog.showSaveDialog(options);
+  return chosen.canceled ? undefined : chosen.filePath;
+}

@@ -20,6 +20,7 @@ import { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
+import { attachmentHandlers } from './attachments/electron';
 import { readBounded } from './bounded-file';
 import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
@@ -196,7 +197,9 @@ async function startServices(
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
   followPage = capture.followMainWindow;
-  return { identity, servers, links, presence, notifications, ...window, ...capture.ipc };
+  const attachments = attachmentHandlers(() => servers.list());
+  const services = { identity, servers, links, presence, notifications, attachments };
+  return { ...services, ...window, ...capture.ipc };
 }
 
 /** The updater, with its launch window in the app's look and language. */

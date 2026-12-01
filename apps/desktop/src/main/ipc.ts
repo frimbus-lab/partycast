@@ -9,6 +9,7 @@ import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
+import type { AttachmentHandlers } from './attachments/electron';
 import type { ScreenPicker } from './capture/picker';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
@@ -59,6 +60,8 @@ export interface IpcServices {
   readonly voiceLeft: () => void;
   /** Whether the renderer may expose test hooks: never in a packaged build. */
   readonly testHooks: boolean;
+  /** Saves files sent with messages, checking each request. */
+  readonly attachments: AttachmentHandlers;
 }
 
 type Handler = (...args: unknown[]) => unknown;
@@ -138,8 +141,9 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
 
 /** Links from messages, the logs folder, this device's presence, and screen sharing. */
 function registerAppIpc(handle: Handle, services: IpcServices): void {
-  const { links, presence, openLogs } = services;
+  const { links, presence, openLogs, attachments } = services;
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
+  handle(IpcChannel.attachmentsSave, (request) => attachments.save(request));
   handle(IpcChannel.appOpenLogs, () => openLogs());
   handle(IpcChannel.presenceStatus, () => presence());
   registerCaptureIpc(handle, services);
