@@ -20,7 +20,8 @@ fail() {
 # missing hard dependency shows.
 pm_prepare() {
   case "${format}" in
-    deb) apt-get update -qq ;;
+    # A mirror that cannot be reached fails here, not as "held broken packages" later.
+    deb) apt-get update -qq --error-on=any ;;
     rpm) dnf -y -q makecache ;;
     pacman) pacman -Syu --noconfirm --needed >/dev/null ;;
     *) fail "unknown format ${format}" ;;
@@ -136,7 +137,8 @@ snapshot() {
     -o -path /var/lib/pacman -o -path /home \) -prune -o -print | sort
 }
 
-echo "== ${format}: $(. /etc/os-release && echo "${PRETTY_NAME}")"
+distro="$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
+echo "== ${format}: ${distro}"
 pm_prepare
 pm_install_app
 check_files
@@ -175,4 +177,4 @@ if grep -q partycast /usr/share/applications/mimeinfo.cache 2>/dev/null; then
   fail "mimeinfo.cache still names partycast.desktop"
 fi
 echo "Removing it left nothing behind."
-echo "PASS: ${format} on $(. /etc/os-release && echo "${PRETTY_NAME}")"
+echo "PASS: ${format} on ${distro}"
