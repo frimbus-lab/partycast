@@ -115,18 +115,21 @@ impl Plan {
     }
 
     /// Checks that the older release accepts the configuration, restores
-    /// the backup with it if needed, then puts it back in place. The server
-    /// must be stopped.
+    /// the backup with it if needed, then puts it back in place. The older
+    /// release runs as the owner of `data_dir`, so that what it restores
+    /// stays the service's. Its `import` refuses while the server runs.
     ///
     /// # Errors
     /// Fails, changing nothing, if the older release refuses the
     /// configuration or the import fails; or if the files cannot be swapped.
     pub fn execute(
         &self,
+        data_dir: &Path,
         config: Option<&Path>,
         passphrase_file: Option<&Path>,
     ) -> anyhow::Result<()> {
-        let mut check = self.previous_command(config);
+        let owner = owner(data_dir)?;
+        let mut check = self.previous_command(config, owner);
         let checked = check.arg("fingerprint").output()?;
         ensure!(
             checked.status.success(),
@@ -136,7 +139,7 @@ impl Plan {
             String::from_utf8_lossy(&checked.stderr).trim()
         );
         if let Some(backup) = &self.restore {
-            let mut import = self.previous_command(config);
+            let mut import = self.previous_command(config, owner);
             if let Some(file) = passphrase_file {
                 import.env(crate::archive::PASSPHRASE_FILE_ENV, file);
             }
@@ -150,8 +153,12 @@ impl Plan {
         self.swap()
     }
 
-    fn previous_command(&self, config: Option<&Path>) -> Command {
+    fn previous_command(&self, config: Option<&Path>, owner: Option<(u32, u32)>) -> Command {
+        use std::os::unix::process::CommandExt;
         let mut command = Command::new(&self.previous);
+        if let Some((uid, gid)) = owner {
+            command.uid(uid).gid(gid);
+        }
         if let Some(config) = config {
             command.arg("--config").arg(config);
         }
@@ -173,6 +180,15 @@ impl Plan {
             .with_context(|| format!("cannot put {} back", self.to))?;
         Ok(())
     }
+}
+
+/// The owner of `data_dir` to run the older release as, when this process
+/// is root and someone else owns it.
+fn owner(data_dir: &Path) -> anyhow::Result<Option<(u32, u32)>> {
+    let metadata = std::fs::metadata(data_dir)
+        .with_context(|| format!("cannot read {}", data_dir.display()))?;
+    let root = rustix::process::geteuid().is_root();
+    Ok((root && metadata.uid() != 0).then(|| (metadata.uid(), metadata.gid())))
 }
 
 /// Where a rollback keeps the release it replaced.

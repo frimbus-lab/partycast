@@ -66,13 +66,12 @@ pub fn rollback(config: Option<&std::path::Path>, yes: bool) -> anyhow::Result<(
         println!("Nothing was changed.");
         return Ok(());
     }
-    // The server must be stopped: an import refuses a data directory in use.
-    drop(
-        partycast_server::archive::lock_for_migration(&storage.data_dir).map_err(|_| {
-            anyhow::anyhow!("the server is running; stop it first: systemctl stop partycast-server")
-        })?,
-    );
-    plan.execute(config, storage.backup.passphrase_file.as_deref())?;
+    // A restore refuses while the server runs: its import locks the data.
+    plan.execute(
+        &storage.data_dir,
+        config,
+        storage.backup.passphrase_file.as_deref(),
+    )?;
     println!(
         "Rolled back to {}. Start the server: systemctl start partycast-server",
         plan.to

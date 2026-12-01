@@ -62,7 +62,7 @@ fn swaps_back_without_a_migration() {
     );
     assert_eq!(plan.restore, None);
     assert!(plan.describe().contains("No migration"));
-    plan.execute(None, None).unwrap();
+    plan.execute(installed.dir.path(), None, None).unwrap();
     assert_eq!(
         reported_version(&installed.executable)
             .unwrap()
@@ -89,6 +89,7 @@ fn restores_the_backup_the_newer_release_took() {
     assert_eq!(plan.restore.as_ref(), Some(&taken));
     let config = installed.dir.path().join("partycast.toml");
     plan.execute(
+        installed.dir.path(),
         Some(&config),
         Some(Path::new("/etc/partycast/backup-passphrase")),
     )
@@ -114,7 +115,9 @@ fn changes_nothing_when_the_older_release_refuses() {
     )
     .unwrap();
     std::fs::set_permissions(&refusing.previous, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let error = refusing.execute(None, None).unwrap_err();
+    let error = refusing
+        .execute(installed.dir.path(), None, None)
+        .unwrap_err();
     assert!(error.to_string().contains("unknown field `tls`"), "{error}");
     assert_eq!(
         reported_version(&installed.executable)
