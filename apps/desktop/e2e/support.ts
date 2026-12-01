@@ -1,15 +1,16 @@
 // Shared by the end-to-end suites: each test launches the production build with its own
 // temporary profile, so no test touches a real one.
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   type ElectronApplication,
   _electron as electron,
   expect,
   type Page,
+  test,
 } from '@playwright/test';
 
 export const MAIN = join(import.meta.dirname, '../out/main/index.js');
@@ -18,21 +19,54 @@ export function temporaryProfile(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'partycast-e2e-'));
 }
 
+/**
+ * Removes a profile; an app that died a moment ago may still have a child process writing
+ * into it, so removal tries again for a little while rather than failing on ENOTEMPTY.
+ */
 export function removeProfile(profile: string): Promise<void> {
-  return rm(profile, { recursive: true, force: true });
+  return rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
-/** Runs `run` against the app on `profile`, closing the app afterwards. */
+/**
+ * Runs `run` against the app on `profile`, closing the app afterwards. When `run` fails,
+ * the test's report gets how the app's process ended, if it did (a crash shows as a
+ * signal, a quit as an exit code), and the main process's log, which the profile holds
+ * and which goes with it.
+ */
 export async function withApp<T>(
   profile: string,
   run: (page: Page, app: ElectronApplication) => Promise<T>,
   extraArgs: readonly string[] = [],
 ): Promise<T> {
   const app = await electron.launch({ args: [MAIN, `--user-data-dir=${profile}`, ...extraArgs] });
+  const ended = new Promise<string>((resolve) =>
+    app.process().once('exit', (code, signal) => resolve(`exited: code ${code}, signal ${signal}`)),
+  );
   try {
     return await run(await app.firstWindow(), app);
+  } catch (error) {
+    // A page that closed because the app ended may say so before the process has exited.
+    const running = new Promise<string>((resolve) => setTimeout(resolve, 2_000, 'running'));
+    await reportApp(profile, await Promise.race([ended, running]));
+    throw error;
   } finally {
     await app.close();
+  }
+}
+
+/**
+ * Writes how the app ended and its main log to `app.log` in the test's output, which CI
+ * keeps with the test results, and attaches it to the report.
+ */
+async function reportApp(profile: string, ended: string): Promise<void> {
+  const log = await readFile(join(profile, 'logs', 'main.log'), 'utf8').catch(() => '(no log)');
+  try {
+    const path = test.info().outputPath('app.log');
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, `The app's process: ${ended}\n\n${log}`);
+    await test.info().attach('app', { path, contentType: 'text/plain' });
+  } catch (error) {
+    console.error('Could not keep the app log', error);
   }
 }
 
