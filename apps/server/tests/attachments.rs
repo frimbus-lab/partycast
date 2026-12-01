@@ -308,3 +308,21 @@ async fn a_message_with_files_may_be_edited_to_no_text() {
         expected(StatusCode::BAD_REQUEST, "invalid_message")
     );
 }
+
+#[tokio::test]
+async fn names_longer_than_documented_are_refused() {
+    let server = Server::new();
+    let ana = server.new_member().create().await;
+    let long = "a".repeat(1025);
+    let response = upload(&server, &ana, GENERAL, &long, b"hi".to_vec()).await;
+    assert_eq!(
+        error(response),
+        expected(StatusCode::BAD_REQUEST, "bad_request")
+    );
+    let kept = server
+        .new_attachment(&ana)
+        .name(&"b".repeat(1024))
+        .create()
+        .await;
+    assert_eq!(kept.name.chars().count(), 128);
+}

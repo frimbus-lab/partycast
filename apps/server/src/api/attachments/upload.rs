@@ -24,6 +24,9 @@ use crate::openapi::{
     AttachmentBytes, Busy, FileTooLarge, NotFound, RateLimited, StorageFull, TooManyUploads,
 };
 
+/// Longest name read, in characters; the server keeps at most 128.
+const MAX_NAME_INPUT: usize = 1024;
+
 /// `?name=<file name>`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -71,6 +74,11 @@ pub(super) async fn upload(
     let config = state.attachments;
     if !config.uploads() {
         return Err(ApiError::feature_disabled("attachments"));
+    }
+    if name.chars().count() > MAX_NAME_INPUT {
+        return Err(ApiError::bad_request(
+            "the name is longer than 1024 characters",
+        ));
     }
     let member = session.member.id;
     let declared = declared_length(&request);

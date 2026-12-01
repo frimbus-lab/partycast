@@ -17,6 +17,10 @@
 # - A voice token needs a voice channel; an id names a channel of any kind.
 # - An uploaded picture must decode as the image its magic bytes claim; a
 #   binary schema cannot describe one.
+# - An attachment goes to a text channel, and may not be empty; an id names
+#   a channel of any kind, and a binary schema cannot require a byte.
+# - A message's content may be empty only when it has attachments, which an
+#   edit's schema cannot see.
 # - A picture or icon may be absent but not `null` (use the DELETE endpoint),
 #   which the generated schema of an optional field cannot say.
 #
@@ -52,6 +56,7 @@ removable-members = { values = [4, 5, 6, 7, 8] }
 [[operations]]
 include-operation-id = "editMessage"
 parameters = { "path.id" = { dictionary = "seeded-message", probability = 0.8 } }
+checks.positive_data_acceptance.enabled = false
 
 [[operations]]
 include-operation-id-regex = "^(add|remove)Reaction$"
@@ -91,4 +96,10 @@ checks.positive_data_acceptance.enabled = false
 [[operations]]
 include-operation-id = "createVoiceToken"
 parameters = { "path.id" = { dictionary = "voice-channel", probability = 0.8 } }
+checks.positive_data_acceptance.enabled = false
+
+[[operations]]
+include-operation-id = "uploadAttachment"
+rate-limit = "1/s"
+generation.max-examples = 30
 checks.positive_data_acceptance.enabled = false

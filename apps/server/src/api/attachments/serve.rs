@@ -44,7 +44,7 @@ const POLICY: &str = "default-src 'none'; sandbox; frame-ancestors 'none'";
     security(("session" = [])),
     params(Id),
     responses(
-        (status = 200, body = inline(AttachmentBytes), content_type = "application/octet-stream",
+        (status = 200, body = inline(AttachmentBytes), content_type = "*/*",
             description = "The file, with the type the server found",
             headers(
                 ("Content-Disposition" = String, description = "`inline` for PNG, JPEG, GIF \
@@ -53,7 +53,7 @@ const POLICY: &str = "default-src 'none'; sandbox; frame-ancestors 'none'";
                 ("Content-Security-Policy" = String, description = "A sandbox without sources"),
                 ("ETag" = String, description = "The digest, quoted"),
             )),
-        (status = 206, body = inline(AttachmentBytes), content_type = "application/octet-stream",
+        (status = 206, body = inline(AttachmentBytes), content_type = "*/*",
             description = "The requested range of the file"),
         (status = 304, description = "The client has it already"),
         (status = 404, response = NotFound),

@@ -82,7 +82,7 @@
               }
             },
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "type": "string",
                   "format": "binary",
@@ -94,7 +94,7 @@
           "206": {
             "description": "The requested range of the file",
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "type": "string",
                   "format": "binary",
