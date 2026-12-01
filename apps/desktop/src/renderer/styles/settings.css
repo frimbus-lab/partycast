@@ -23,8 +23,10 @@
   inset: env(titlebar-area-height, var(--title-bar-height)) 0 0;
 }
 
+/* A <dialog> is as tall as its content unless told otherwise; the page fills the window. */
 .dialog.settings-page {
   width: auto;
+  height: auto;
   max-height: none;
   gap: 0;
   padding: 0;

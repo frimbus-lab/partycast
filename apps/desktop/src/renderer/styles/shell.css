@@ -170,14 +170,23 @@
  * words under the header while it is not well. Each state has its colour: healthy green,
  * the warning colour on the way, the danger colour once it failed.
  */
+.status,
+.status-line {
+  --status-color: var(--color-warning);
+}
+
 .status {
   display: inline-flex;
   flex: none;
-  --status-color: var(--color-warning);
 }
 
 .status--connected {
   --status-color: var(--color-live);
+}
+
+/* Offline, only the network coming back can help: muted, as the banner is. */
+.status--offline {
+  --status-color: var(--color-ink-muted);
 }
 
 .status--failed {
