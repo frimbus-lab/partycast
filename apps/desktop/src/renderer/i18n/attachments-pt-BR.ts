@@ -8,7 +8,7 @@ export const attachmentsPtBR: Dictionary['attachments'] = {
   pending: 'Arquivos para enviar',
   remove: 'Remover {name}',
   retry: 'Tentar de novo {name}',
-  waiting: 'Aguardando a conexão',
+  waiting: 'Aguardando para enviar',
   uploading: 'Enviando, {percent}%',
   ready: 'Pronto para enviar',
   dropHere: 'Solte os arquivos para anexá-los',

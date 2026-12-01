@@ -75,7 +75,8 @@ function jpeg(bytes: Uint8Array): ImageHeader | undefined {
     if (bytes[at] !== 0xff) {
       return undefined;
     }
-    const kind = bytes[at + 1] ?? 0;
+    // Inside the loop's bound, so always a byte.
+    const kind = bytes[at + 1] as number;
     if (kind >= 0xc0 && kind <= 0xcf && kind !== 0xc4 && kind !== 0xc8 && kind !== 0xcc) {
       return { type: 'image/jpeg', width: be16(bytes, at + 7), height: be16(bytes, at + 5) };
     }

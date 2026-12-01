@@ -90,6 +90,7 @@ describe('attaching files in the composer', () => {
     const { container } = await connectChat({ answer: takesFiles((name) => file(2, name)) });
     const main = container.querySelector('main.chat') as HTMLElement;
     const files = [text('dropped.txt')];
+    fireEvent.dragEnter(main, { dataTransfer: { types: ['Files'], files } });
     fireEvent.dragOver(main, { dataTransfer: { types: ['Files'], files } });
     expect(screen.getByText('Drop files to attach them')).toBeTruthy();
     fireEvent.drop(main, { dataTransfer: { types: ['Files'], files } });
@@ -141,6 +142,8 @@ describe('files in messages', () => {
     expect(screen.getByRole('button', { name: 'Save fake.png' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open photo.png' }));
     expect(screen.getByRole('dialog', { name: 'photo.png' })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'photo.png' })).toBeNull();
   });
 
   it('saves a file through the main process, with a sanitized name shown as text', async () => {

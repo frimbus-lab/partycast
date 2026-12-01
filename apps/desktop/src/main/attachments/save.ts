@@ -28,7 +28,11 @@ export interface SavePorts {
 }
 
 /** Saves the attachment the renderer names, if it may; resolves how it went. */
-export async function saveAttachment(request: unknown, ports: SavePorts): Promise<Result<null>> {
+export async function saveAttachment(
+  request: unknown,
+  ports: SavePorts,
+  maxBytes = MAX_SAVE_BYTES,
+): Promise<Result<null>> {
   if (!isSaveAttachment(request) || !ports.joined(request.origin)) {
     return failure('invalid_request');
   }
@@ -47,16 +51,20 @@ export async function saveAttachment(request: unknown, ports: SavePorts): Promis
     await response.body?.cancel().catch(() => undefined);
     return failure(response.status === 404 ? 'not_found' : 'unexpected');
   }
-  return write(response.body, path);
+  return write(response.body, path, maxBytes);
 }
 
 /** Writes `body` to a temporary file beside `path`, then moves it there. */
-async function write(body: ReadableStream<Uint8Array>, path: string): Promise<Result<null>> {
+async function write(
+  body: ReadableStream<Uint8Array>,
+  path: string,
+  maxBytes: number,
+): Promise<Result<null>> {
   const temporary = join(dirname(path), `.${basename(path)}.partycast-download`);
   try {
     const handle = await open(temporary, 'w', 0o600);
     try {
-      await copy(body, handle);
+      await copy(body, handle, maxBytes);
     } finally {
       await handle.close();
     }
@@ -73,11 +81,12 @@ async function write(body: ReadableStream<Uint8Array>, path: string): Promise<Re
 async function copy(
   body: ReadableStream<Uint8Array>,
   handle: { write(bytes: Uint8Array): Promise<unknown> },
+  maxBytes: number,
 ): Promise<void> {
   let written = 0;
   for await (const chunk of body) {
     written += chunk.byteLength;
-    if (written > MAX_SAVE_BYTES) {
+    if (written > maxBytes) {
       throw new RangeError('The file is larger than any server allows');
     }
     await handle.write(chunk);

@@ -91,4 +91,18 @@ describe('saving an attachment (ADR 0025)', () => {
     });
     expect(await readdir(dir)).toEqual([]);
   });
+
+  it('stops a download larger than any server allows, leaving nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(saveAttachment(request, ports('0123456789'), 4)).resolves.toMatchObject({
+      reason: 'unexpected',
+    });
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('reports a server that answers without a body as unexpected', async () => {
+    await expect(saveAttachment(request, ports(null, 204))).resolves.toMatchObject({
+      reason: 'unexpected',
+    });
+  });
 });

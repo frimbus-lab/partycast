@@ -47,6 +47,42 @@ describe('image headers (ADR 0025)', () => {
     expect(readImageHeader(vp8l)).toEqual({ type: 'image/webp', width: 10, height: 8 });
   });
 
+  it('reads lossy WebP, and refuses a WebP chunk it does not know', () => {
+    const lossy = bytes(
+      'RIFF',
+      [0, 0, 0, 0],
+      'WEBPVP8 ',
+      [0, 0, 0, 0, 0, 0, 0],
+      [0x9d, 0x01, 0x2a],
+      [0x40, 0x01, 0xf0, 0x00],
+    );
+    expect(readImageHeader(lossy)).toEqual({ type: 'image/webp', width: 320, height: 240 });
+    expect(readImageHeader(bytes('RIFF', [0, 0, 0, 0], 'WEBPALPH', [0, 0, 0, 0]))).toBeUndefined();
+    const notLossless = bytes('RIFF', [0, 0, 0, 0], 'WEBPVP8L', [0, 0, 0, 0, 0x00], [0, 0, 0, 0]);
+    expect(readImageHeader(notLossless)).toBeUndefined();
+  });
+
+  it('walks JPEG segments and stops at a broken one', () => {
+    const lostMarker = bytes(
+      [0xff, 0xd8],
+      [0xff, 0xe1, 0, 4, 1, 2],
+      [0x00, 0xc0, 0, 17, 8, 0, 1, 0, 1],
+    );
+    expect(readImageHeader(lostMarker)).toBeUndefined();
+    const huffmanThenFrame = bytes(
+      [0xff, 0xd8],
+      [0xff, 0xc4, 0x00, 0x02],
+      [0xff, 0xc2, 0x00, 0x11, 8, 0, 10, 0, 20],
+    );
+    expect(readImageHeader(huffmanThenFrame)).toEqual({
+      type: 'image/jpeg',
+      width: 20,
+      height: 10,
+    });
+    const empty = bytes([0xff, 0xd8], [0xff, 0xe0, 0x00, 0x00, 0, 0, 0, 0, 0, 0]);
+    expect(readImageHeader(empty)).toBeUndefined();
+  });
+
   it('refuses markup, truncated headers and other files', () => {
     expect(readImageHeader(bytes('<svg onload="alert(1)"/>'))).toBeUndefined();
     expect(readImageHeader(bytes('\x89PNG\r\n\x1a\n'))).toBeUndefined();

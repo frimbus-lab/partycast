@@ -24,7 +24,7 @@ const INVISIBLE = /[\p{Cc}­؜᠎​-‏‪-‮⁠-⁤⁦-⁯﻿￹-￻]/gu;
 const ENDS = /^[.\s\u0085]+|[.\s\u0085]+$/gu;
 
 export function sanitizeFileName(name: string): string {
-  const last = name.split(/[/\\]/).at(-1) ?? '';
+  const last = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
   const cleaned = last.replace(INVISIBLE, '').replace(/[<>:"|?*]/g, '_');
   let kept = [...cleaned.replace(ENDS, '')].slice(0, MAX_NAME).join('').replace(ENDS, '');
   if (kept === '') {
@@ -37,6 +37,7 @@ export function sanitizeFileName(name: string): string {
 }
 
 function isDevice(name: string): boolean {
-  const stem = (name.split('.')[0] ?? '').trimEnd();
+  const dot = name.indexOf('.');
+  const stem = (dot === -1 ? name : name.slice(0, dot)).trimEnd();
   return DEVICES.has(stem.toUpperCase());
 }

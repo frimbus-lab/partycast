@@ -7,7 +7,7 @@ export const attachmentsEn = {
   pending: 'Files to send',
   remove: 'Remove {name}',
   retry: 'Retry {name}',
-  waiting: 'Waiting for the connection',
+  waiting: 'Waiting to upload',
   uploading: 'Uploading, {percent}%',
   ready: 'Ready to send',
   dropHere: 'Drop files to attach them',

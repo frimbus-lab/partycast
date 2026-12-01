@@ -149,4 +149,60 @@ describe('the files being attached', () => {
     expect(formatSize(1536, 'en')).toBe('1.5 kB');
     expect(formatSize(25 * 1024 * 1024, 'pt-BR')).toBe('25 MB');
   });
+
+  it('makes a thumbnail only of an image it checked, and lets it go with the file', async () => {
+    const { connection: server } = connection(LIMITS, () => new Promise(() => undefined));
+    const made = { create: vi.fn(() => 'blob:thumb'), revoke: vi.fn() };
+    const uploads = new ChannelUploads(server, made);
+    const header = new Uint8Array(33);
+    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
+    new DataView(header.buffer).setUint32(16, 4);
+    new DataView(header.buffer).setUint32(20, 3);
+    uploads.add(1, [new File([header], 'photo.png'), new File(['<svg/>'], 'evil.png')]);
+    await flush();
+    await flush();
+    expect(uploads.get(1).map((u) => u.preview)).toEqual(['blob:thumb', undefined]);
+    uploads.remove(1, (uploads.get(1)[0] as Upload).localId);
+    expect(made.revoke).toHaveBeenCalledWith('blob:thumb');
+    uploads.remove(1, 'upload-unknown');
+    expect(uploads.get(1)).toHaveLength(1);
+  });
+
+  it('only warns when deleting a removed upload fails', async () => {
+    const { connection: server, fake } = connection(LIMITS, () =>
+      Promise.resolve({ ok: true, value: stored(5) }),
+    );
+    fake.rest.request.mockImplementation(() => Promise.reject(new Error('offline')));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const uploads = new ChannelUploads(server, urls);
+    uploads.add(1, [file()]);
+    await flush();
+    uploads.remove(1, (uploads.get(1)[0] as Upload).localId);
+    await flush();
+    expect(warn).toHaveBeenCalled();
+    uploads.restore(1, []);
+    expect(uploads.get(1)).toEqual([]);
+  });
+
+  it('ignores the answer of an upload removed while it ran, and survives a rejected one', async () => {
+    let answer: (result: RestResult<unknown>) => void = () => undefined;
+    const { connection: server, fake } = connection(
+      LIMITS,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const uploads = new ChannelUploads(server, urls);
+    uploads.add(1, [file()]);
+    uploads.remove(1, (uploads.get(1)[0] as Upload).localId);
+    answer({ ok: true, value: stored(6) });
+    await flush();
+    expect(uploads.get(1)).toEqual([]);
+    expect(fake.rest.request).not.toHaveBeenCalled();
+    fake.rest.sendFile.mockImplementation(() => Promise.reject(new Error('socket hang up')));
+    uploads.add(1, [file()]);
+    await flush();
+    expect(uploads.get(1)[0]).toMatchObject({ state: 'failed', problem: 'network' });
+  });
 });

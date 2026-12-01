@@ -20,15 +20,22 @@ const isImageType = (type: string): type is ImageType => IMAGE_TYPES.includes(ty
 import { formatSize } from './limits';
 import { type SaveState, useSave } from './useSave';
 
-/** Images the server says are small enough to try; the client checks the bytes again. */
-function mayPreview(attachment: Attachment): boolean {
+/** A box's size in pixels. */
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The size of an image the server says is small enough to try, if it is one; the client
+ * checks the bytes again before showing it.
+ */
+function previewSize(attachment: Attachment): Size | undefined {
   const { mediaType, width, height, size } = attachment;
-  return (
-    isImageType(mediaType) &&
-    width !== undefined &&
-    height !== undefined &&
-    isPreviewable({ type: mediaType, width, height }, size)
-  );
+  if (!isImageType(mediaType) || width === undefined || height === undefined) {
+    return undefined;
+  }
+  return isPreviewable({ type: mediaType, width, height }, size) ? { width, height } : undefined;
 }
 
 /**
@@ -41,21 +48,24 @@ export function MessageAttachments({ attachments }: { attachments: readonly Atta
   }
   return (
     <div className="message-attachments">
-      {attachments.map((attachment) => (
-        <div key={attachment.id} className="message-attachments__item">
-          {mayPreview(attachment) ? (
-            <ImageAttachment attachment={attachment} />
-          ) : (
-            <FileChip attachment={attachment} />
-          )}
-        </div>
-      ))}
+      {attachments.map((attachment) => {
+        const size = previewSize(attachment);
+        return (
+          <div key={attachment.id} className="message-attachments__item">
+            {size ? (
+              <ImageAttachment attachment={attachment} size={size} />
+            ) : (
+              <FileChip attachment={attachment} />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /** The image, once loaded and checked; until then a box of its size; failing that, a chip. */
-function ImageAttachment({ attachment }: { attachment: Attachment }) {
+function ImageAttachment({ attachment, size }: { attachment: Attachment; size: Size }) {
   const { t } = useI18n();
   const { previews } = useServices();
   const { connection } = useChatModel();
@@ -68,13 +78,13 @@ function ImageAttachment({ attachment }: { attachment: Attachment }) {
   if (preview.state === 'failed') {
     return <FileChip attachment={attachment} />;
   }
-  const ratio = `${attachment.width ?? 4} / ${attachment.height ?? 3}`;
+  const ratio = `${size.width} / ${size.height}`;
   return (
     <>
       <button
         type="button"
         className="attachment-image"
-        style={{ aspectRatio: ratio, width: `min(100%, ${attachment.width ?? 0}px)` }}
+        style={{ aspectRatio: ratio, width: `min(100%, ${size.width}px)` }}
         aria-label={t('attachments.open', { name: attachment.name })}
         disabled={preview.state !== 'ready'}
         onClick={() => setOpen(true)}
