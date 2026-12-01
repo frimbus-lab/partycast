@@ -1,6 +1,7 @@
 // One stream watched: its picture once it plays, MUTED when its sound is, and a bar with
 // whose it is and its controls. Large or as a tile, the bar has them all; as a thumbnail
 // beside a focused stream, only mute, focus and stop. The whole tile goes full screen.
+// While its member is away, as when their connection starts over, it waits for the picture.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -38,6 +39,7 @@ export function StreamTile({ tile, stats }: { tile: Tile; stats: VideoStats | un
       data-video={tile.key}
       data-layout={fullscreen.active ? 'focused' : tile.layout}
       data-muted={muted}
+      data-away={!watch.available.has(tile.key)}
     >
       <div className="stream-tile__media">
         <TileVideo tile={tile} />
@@ -49,16 +51,25 @@ export function StreamTile({ tile, stats }: { tile: Tile; stats: VideoStats | un
   );
 }
 
-/** The video itself, silent: a stream's sound plays through the voice mix (livekit-room.ts). */
+/**
+ * The video itself, silent: a stream's sound plays through the voice mix (livekit-room.ts).
+ * Waiting until it plays, and again while its member is away and until it plays once back.
+ */
 function TileVideo({ tile }: { tile: Tile }) {
   const { t } = useI18n();
   const { voice } = useServices();
+  const away = !useVoiceView().watch.available.has(tile.key);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const element = video.current;
     return element ? voice.videos.show(tile.key, element) : undefined;
   }, [voice, tile.key]);
+  useEffect(() => {
+    if (away) {
+      setPlaying(false);
+    }
+  }, [away]);
   return (
     <>
       <video
@@ -72,7 +83,7 @@ function TileVideo({ tile }: { tile: Tile }) {
         onEmptied={() => setPlaying(false)}
         onWaiting={() => setPlaying(false)}
       />
-      {playing ? null : <p className="stream-tile__waiting">{t('voice.watch.waiting')}</p>}
+      {playing && !away ? null : <p className="stream-tile__waiting">{t('voice.watch.waiting')}</p>}
     </>
   );
 }

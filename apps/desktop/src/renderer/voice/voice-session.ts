@@ -75,6 +75,7 @@ export class VoiceSession {
       setWatch: (watch) => this.set({ watch }),
       reconnecting: () => this.view.phase === 'reconnecting',
       sharing: () => this.view.share.state === 'on',
+      clock: deps.clock,
     });
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
@@ -138,6 +139,7 @@ export class VoiceSession {
   private finish(problem: VoiceProblem | undefined): VoiceRoom | undefined {
     this.shares.abandon();
     this.camera.abandon();
+    this.videos.end();
     const { room, server, view } = this;
     this.room = undefined;
     this.server = undefined;
@@ -210,10 +212,7 @@ export class VoiceSession {
     return this.room ? this.room.stats() : Promise.resolve(undefined);
   }
 
-  /**
-   * Connects a room for this join, unless a leave or another join overtook it. One that
-   * overtakes it while the room connects disconnects the room: by then it is `this.room`.
-   */
+  /** Connects a room for this join; a leave or join overtaking it finds it as `this.room`. */
   private async connect(server: VoiceServer, token: string, generation: number): Promise<void> {
     const listed = (await this.listDevices()) ?? [];
     if (generation !== this.generation) {

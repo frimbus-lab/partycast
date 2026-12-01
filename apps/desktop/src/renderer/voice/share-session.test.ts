@@ -1,48 +1,9 @@
-import type { VoiceToken } from '@partycast/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PickResult } from '../../shared/capture';
-import { DEFAULT_SETTINGS } from '../../shared/settings';
-import { Listeners } from '../app/listeners';
-import { FakeMedia } from '../test-support/media';
-import { FakeRooms } from '../test-support/voice-room';
-import type { CapturePort } from './share-control';
+import { inVoice, tick } from '../test-support/voice-session';
 import { SHARE_PRESETS } from './shares';
-import { type VoiceServer, VoiceSession } from './voice-session';
-
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const ALL: VoiceToken['sources'] = ['microphone', 'screenShare', 'screenShareAudio'];
-
-function server(sources: VoiceToken['sources']): VoiceServer {
-  return {
-    server: { origin: 'https://amigos.example.com', fingerprint: 'pc1-x' },
-    mediaUrl: 'https://amigos.example.com',
-    voiceToken: () => Promise.resolve({ ok: true, value: { token: 'lk', sources } }),
-    setVoice: vi.fn(),
-    voiceWithdrawn: vi.fn(),
-  };
-}
-
-async function inVoice(sources: VoiceToken['sources'] = ALL) {
-  const rooms = new FakeRooms();
-  const listeners = new Listeners();
-  const settings = { get: () => DEFAULT_SETTINGS, subscribe: listeners.add };
-  const capture = {
-    pick: vi.fn<CapturePort['pick']>(() =>
-      Promise.resolve({ ok: true, audio: true, quality: 'standard' }),
-    ),
-    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
-  };
-  const session = new VoiceSession({
-    createRoom: rooms.create,
-    media: new FakeMedia(),
-    settings,
-    capture,
-  });
-  await session.join(server(sources), 7);
-  await tick();
-  return { session, capture, rooms, room: rooms.last };
-}
+import { WATCH_GRACE_MS } from './videos';
 
 describe('sharing a screen', () => {
   it('asks the picker, then shares the choice at the preset chosen there', async () => {
@@ -212,6 +173,7 @@ describe('watching videos', () => {
     expect(room.shown.get('camera:3')).toBe(video);
     stop();
     expect(room.shown.has('camera:3')).toBe(false);
+    room.events.ended('3', 'camera');
     room.events.cameras([]);
     expect(session.getView().watch).toMatchObject({ watching: ['screen:2'], focused: undefined });
     session.videos.watch('screen:2', false);
@@ -239,8 +201,8 @@ describe('watching videos', () => {
     });
   });
 
-  it('lets go of the videos gone after a reconnect', async () => {
-    const { session, room } = await inVoice();
+  it('lets go of the videos still gone after a reconnect, once their grace runs out', async () => {
+    const { session, room, clock } = await inVoice();
     room.events.shares(['2', '3']);
     session.videos.watch('screen:2', true);
     session.videos.watch('screen:3', true);
@@ -252,8 +214,10 @@ describe('watching videos', () => {
     expect(session.getView().watch.watching).toEqual(['screen:2', 'screen:3']);
     room.events.shares(['2']);
     await tick();
+    expect(session.getView().watch.watching).toEqual(['screen:2', 'screen:3']);
+    clock.advance(WATCH_GRACE_MS);
     expect(session.getView().watch).toMatchObject({ watching: ['screen:2'], focused: undefined });
-    room.events.shares([]);
+    room.events.ended('2', 'screen');
     expect(session.getView().watch.watching).toEqual([]);
   });
 });

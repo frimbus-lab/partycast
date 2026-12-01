@@ -136,8 +136,12 @@ export class AudienceControl {
   }
 }
 
-/** The identities of the members whose screen share is watched. */
-const sharersWatched = (watch: WatchView) => sharers(watch.watching);
+/**
+ * The identities of the members whose screen share is watched and published: one waiting
+ * for its sharer to come back is not watched until it does, and is told so then.
+ */
+const sharersWatched = (watch: WatchView) =>
+  sharers(watch.watching.filter((key) => watch.available.has(key)));
 
 /** The identities of the members sharing a screen. */
 const sharersAvailable = (watch: WatchView) => sharers(watch.available);

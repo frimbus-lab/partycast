@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { settle } from '../../test-support/chat';
 import { inLounge, joinLounge, panel, sidebar, voiceView } from '../../test-support/lounge';
+import { WATCH_GRACE_MS } from '../videos';
 import { centredStart } from './ParticipantGrid';
 
 describe('the voice view', () => {
@@ -159,7 +160,32 @@ describe('watching streams', () => {
     const { room } = await joinLounge();
     await act(async () => room.events.shares(['2']));
     fireEvent.click(sidebar().getByRole('button', { name: 'Watch Bruno’s screen' }));
+    await act(async () => {
+      room.events.ended('2', 'screen');
+      room.events.shares([]);
+    });
+    expect(room.shown.has('screen:2')).toBe(false);
+    expect(voiceView().getByRole('list', { name: 'People in Lounge' })).toBeTruthy();
+  });
+
+  it('keeps a share whose sharer left waiting for the picture, until its grace runs out', async () => {
+    const { room, services } = await joinLounge();
+    await act(async () => room.events.shares(['2']));
+    fireEvent.click(sidebar().getByRole('button', { name: 'Watch Bruno’s screen' }));
+    const tile = () => voiceView().getByRole('list', { name: 'Watching 1 video' }).firstChild;
+    const video = room.shown.get('screen:2');
+    act(() => void video?.dispatchEvent(new Event('playing')));
+    expect(voiceView().queryByText('Waiting for the picture…')).toBeNull();
     await act(async () => room.events.shares([]));
+    expect(voiceView().getByText('Waiting for the picture…')).toBeTruthy();
+    expect(tile()).toHaveProperty('dataset.away', 'true');
+    await act(async () => room.events.shares(['2']));
+    expect(room.shown.get('screen:2')).toBe(video);
+    expect(voiceView().getByText('Waiting for the picture…')).toBeTruthy();
+    act(() => void video?.dispatchEvent(new Event('playing')));
+    expect(voiceView().queryByText('Waiting for the picture…')).toBeNull();
+    await act(async () => room.events.shares([]));
+    act(() => services.clock.advance(WATCH_GRACE_MS));
     expect(room.shown.has('screen:2')).toBe(false);
     expect(voiceView().getByRole('list', { name: 'People in Lounge' })).toBeTruthy();
   });

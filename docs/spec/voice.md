@@ -253,6 +253,11 @@ with LiveKit data messages, sent reliably, on the topic
 - A sharer sends a `sync-request` to everyone when its share starts and after
   its connection to LiveKit starts over; it counts as watching it those whose
   latest `watch-state` lists it, and forgets a participant who leaves.
+- A screen share that is not published is not watched. A viewer still
+  waiting for a sharer who left (ADR 0018) tells them it watches again as
+  soon as it sees the share published again, so the sharer's count is
+  repaired after its reconnect whichever of the publication and the
+  `sync-request` the viewer sees first.
 - Clients never relay another's state, and read no payload over 1 KiB.
   Messages with another topic, version or shape are ignored. Receivers accept
   up to four identities in `watching`, and look only for their own.
