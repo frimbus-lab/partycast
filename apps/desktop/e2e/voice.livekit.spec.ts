@@ -8,12 +8,13 @@
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { freshAttempt } from './attempt';
 import { fakeVoice } from './fake-voice';
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile, withApp } from './support';
 
-const appInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const seedInvitation = process.env.PARTYCAST_E2E_UI_INVITATION ?? '';
+/** The attempt's owner invitation, for the app and the member who seeds the channel. */
+let invitation = '';
 const NAME = 'Desktop voice test';
 /** Joining voice waits on LiveKit and its webhook to the server. */
 const VOICE_TIMEOUT = 20_000;
@@ -22,10 +23,10 @@ let profile: string;
 let fakeMedia: string[];
 
 test.beforeAll(async () => {
-  expect(appInvitation, 'run `mise run test:desktop-voice`').not.toBe('');
+  ({ owner: invitation } = await freshAttempt(2));
   profile = await temporaryProfile();
   fakeMedia = await fakeVoice(profile);
-  const host = await joinAsMember(seedInvitation, 'Lounge host');
+  const host = await joinAsMember(invitation, 'Lounge host');
   await host.createChannel('Lounge', 'voice');
 });
 
@@ -79,7 +80,7 @@ test('joins a voice channel, speaks, mutes, is measured and leaves', async () =>
         await expect(inLounge(page)).toHaveCount(0, { timeout: VOICE_TIMEOUT });
       });
     },
-    [appInvitation.replace(/^http:/, 'partycast:'), ...fakeMedia],
+    [invitation.replace(/^http:/, 'partycast:'), ...fakeMedia],
   );
 });
 

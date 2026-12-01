@@ -7,16 +7,17 @@
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
+import { freshAttempt } from './attempt';
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile } from './support';
 import { inVoiceChannel, liveMark, MEDIA_TIMEOUT, member, streams, voicePanel } from './voice-app';
 
-const invitation = process.env.PARTYCAST_E2E_CAMERA_INVITATION ?? '';
+let invitation = '';
 
 let profiles: string[];
 
 test.beforeAll(async () => {
-  expect(invitation, 'run `mise run test:desktop-voice`').not.toBe('');
+  ({ owner: invitation } = await freshAttempt(3));
   profiles = await Promise.all([temporaryProfile(), temporaryProfile()]);
   const host = await joinAsMember(invitation, 'Camera host');
   await host.createChannel('Studio', 'voice');

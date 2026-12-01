@@ -6,8 +6,9 @@
 # camera. Linux only: the containers share the host's
 # network. Needs Docker and a display (e.g. xvfb-run). Extra arguments go to
 # `playwright test`. E2E_REPEAT=<n> runs the tests n times, each time
-# against a fresh LiveKit and server, since a repeat would find the invitations
-# used up (scripts/e2e-repeat.sh).
+# against a fresh LiveKit and server (scripts/e2e-repeat.sh). Each attempt at a test
+# makes its own invitations, and every attempt after the first starts the server afresh
+# with no data, so a retry finds nothing an earlier one used up (e2e/attempt.ts).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/release-server.sh
@@ -63,24 +64,16 @@ run_voice() {
   export PARTYCAST_LIVEKIT__API_KEY="${key}"
   export PARTYCAST_LIVEKIT__API_SECRET="${secret}"
   start_release_server "${server_port}"
-  trap 'stop_release_server; stop_livekit' EXIT
+  echo "${pid}" >"${work}/server.pid"
+  trap 'stop_current_server; stop_livekit' EXIT
 
-  # An owner invitation for the app, and one for the test's own member, who seeds the
-  # voice channel; one each used three times by the screen-share and camera tests, for
-  # their own seeding member and their two apps; and one used four times by the voice view
-  # test, for its seeding member and its three apps. Given to Playwright alone, never
-  # printed.
-  owner="$("${server}" invite create --role owner)"
-  seeder="$("${server}" invite create --role owner)"
-  share="$("${server}" invite create --role owner --uses 3)"
-  camera="$("${server}" invite create --role owner --uses 3)"
-  view="$("${server}" invite create --role owner --uses 4)"
-  PARTYCAST_E2E_INVITATION="${owner}" PARTYCAST_E2E_UI_INVITATION="${seeder}" \
-    PARTYCAST_E2E_SHARE_INVITATION="${share}" PARTYCAST_E2E_CAMERA_INVITATION="${camera}" \
-    PARTYCAST_E2E_VIEW_INVITATION="${view}" \
+  # What a test needs to make its invitations and start the server afresh
+  # (e2e/server-process.ts); invitations never leave Playwright.
+  PARTYCAST_E2E_SERVER_PIDFILE="${work}/server.pid" \
+    PARTYCAST_E2E_SERVER_BIN="${PWD}/${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
     pnpm --filter @partycast/desktop exec playwright test --project=voice "$@" ||
     { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; status=1; }
-  stop_release_server
+  stop_current_server
   stop_livekit
   pid=""
 }

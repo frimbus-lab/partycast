@@ -1,13 +1,13 @@
 // Administering a real partycast-server from the app, as its owner: creating a channel,
 // inviting a friend with a copied link that they join with, and promoting them, with the
 // friend's app following every change live. `mise run test:desktop-server` starts the
-// server and passes the invitations.
+// server; each attempt makes its own invitations (attempt.ts).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
+let ownerInvitation = '';
 const COMMUNITY = 'Desktop end-to-end test';
 const JOIN = 0;
 const CANCEL = 1;
@@ -15,9 +15,7 @@ const CANCEL = 1;
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  expect(ownerInvitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-    /^http:\/\/localhost:\d+\/i\//,
-  );
+  ({ owner: ownerInvitation } = await freshAttempt());
   profiles = [await temporaryProfile(), await temporaryProfile()];
 });
 

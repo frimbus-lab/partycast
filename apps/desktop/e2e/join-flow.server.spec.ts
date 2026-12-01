@@ -1,14 +1,13 @@
 // The Phase 2 promise against a real partycast-server: from an invitation link to the
-// server view, typing only a nickname. `mise run test:desktop-server` starts the server
-// and passes two invitations of its own (an owner's and a reusable member's), so this
-// file does not compete with server.spec.ts for the first one.
+// server view, typing only a nickname. `mise run test:desktop-server` starts the server;
+// each attempt makes its own invitations, an owner's and a reusable member's (attempt.ts).
 
 import { expect, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import { answerDialogs, askedDialogs, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_UI_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
 const COMMUNITY = 'Desktop end-to-end test';
 const JOIN = 0;
 
@@ -17,11 +16,7 @@ test.describe.configure({ mode: 'serial' });
 let owner: string;
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   owner = await temporaryProfile();
 });
 

@@ -7,6 +7,7 @@
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
 import { BACKOFF_CAP_MS } from '../src/renderer/connection/backoff';
+import { freshAttempt } from './attempt';
 import {
   banner,
   bannersSeen,
@@ -15,11 +16,11 @@ import {
   recordInterruptions,
 } from './connection-support';
 import { joinAsMember, type RestMember } from './rest-member';
-import { crash, restart, restartable, stopRestarted } from './server-process';
+import { crash, restart } from './server-process';
 import { openChannel, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
 const NAME = 'Desktop end-to-end test';
 /** The banner waits this long before showing anything (connection/notice.ts). */
 const GRACE_MS = 3_000;
@@ -33,14 +34,11 @@ const RECONNECT_MS = BACKOFF_CAP_MS + 10_000;
 let profile: string;
 
 test.beforeAll(async () => {
-  expect(restartable, 'run `mise run test:desktop-server`, which can restart the server').toBe(
-    true,
-  );
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profile = await temporaryProfile();
 });
 
 test.afterAll(async () => {
-  stopRestarted();
   await removeProfile(profile);
 });
 
