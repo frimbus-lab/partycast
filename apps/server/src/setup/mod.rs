@@ -72,6 +72,9 @@ pub struct SetupArgs {
     /// Show what each step would change, and change nothing.
     #[arg(long)]
     pub dry_run: bool,
+    /// Print the systemd unit for these answers, and change nothing.
+    #[arg(long)]
+    pub print_unit: bool,
     /// Steps to leave out, comma-separated.
     #[arg(long, value_enum, value_delimiter = ',')]
     pub skip: Vec<Step>,
@@ -112,6 +115,15 @@ impl SetupArgs {
             voice: self.voice,
             backups: self.backups,
         }
+    }
+
+    /// The answers file, if given, with the flags over it.
+    fn answers(&self) -> anyhow::Result<Answers> {
+        let file = match &self.answers {
+            Some(path) => Answers::read(path)?,
+            None => Answers::default(),
+        };
+        Ok(file.overridden_by(self.flags()))
     }
 
     fn runs(&self, step: Step) -> bool {
@@ -156,18 +168,20 @@ pub fn run_on(
     prompter: &mut dyn Prompter,
 ) -> anyhow::Result<bool> {
     ensure!(
-        args.dry_run || machine.host.is_root(),
+        args.dry_run || args.print_unit || machine.host.is_root(),
         "setup changes the system, so run it as root: sudo partycast-server setup \
          (or add --dry-run to see what it would do)"
     );
-    let answers = match &args.answers {
-        Some(path) => Answers::read(path)?,
-        None => Answers::default(),
+    let answers = args.answers()?;
+    if !args.print_unit {
+        prompter.say("PartyCast setup. Each step says what it will change, and asks first.\n");
     }
-    .overridden_by(args.flags());
-    prompter.say("PartyCast setup. Each step says what it will change, and asks first.\n");
     let livekit_found = machine.host.which("livekit-server").is_some();
     let plan = plan::resolve(&answers, prompter, machine.binary.clone(), livekit_found)?;
+    if args.print_unit {
+        print!("{}", files::unit(&plan));
+        return Ok(true);
+    }
     let mut steps = Steps {
         plan: &plan,
         host: machine.host,

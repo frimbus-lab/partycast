@@ -19,8 +19,8 @@ pub struct Observation {
 pub enum Reachability {
     /// The public address is on this machine itself.
     Public(IpAddr),
-    /// A one-to-one NAT, as cloud providers use: the machine has a private
-    /// address, and a public one maps to it with ports kept.
+    /// A NAT that kept the port: a cloud provider's one-to-one NAT, or a
+    /// home router that happens to keep ports. The inside cannot tell which.
     OneToOne { public: IpAddr, local: IpAddr },
     /// The address is shared or ports are rewritten: a home router or the
     /// provider's carrier-grade NAT. Inbound connections do not arrive
@@ -85,8 +85,10 @@ impl Reachability {
             Self::Public(ip) => format!("This machine has the public address {ip} itself."),
             Self::OneToOne { public, local } => format!(
                 "This machine has the private address {local}, and the internet sees it as \
-                 {public} with ports unchanged: a one-to-one NAT, as cloud providers use. \
-                 Members can reach it once your provider's firewall allows the ports below."
+                 {public} with ports unchanged. On a cloud VPS that is the provider's \
+                 one-to-one NAT, and members can reach it once the provider's firewall allows \
+                 the ports below. On a home connection, the router must forward those ports \
+                 to {local}."
             ),
             Self::Translated { public } => format!(
                 "The internet sees this machine as {public}, but that address is shared or its \

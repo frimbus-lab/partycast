@@ -270,3 +270,22 @@ fn without_systemd_says_how_to_start_the_server() {
     let (_, out) = run(&only, &host, &network, &FakeProbes::default());
     assert!(out.contains("runuser -u partycast -- /usr/local/bin/partycast-server --config /etc/partycast/partycast.toml serve"), "{out}");
 }
+
+#[test]
+fn printing_the_unit_changes_nothing_and_needs_no_root() {
+    let host = FakeHost {
+        root: false,
+        ..fresh_ubuntu()
+    };
+    let network = FakeNetwork {
+        public: None,
+        dns: &[],
+    };
+    let print = SetupArgs {
+        print_unit: true,
+        ..args()
+    };
+    let (ok, _) = run(&print, &host, &network, &FakeProbes::default());
+    assert!(ok);
+    assert_eq!(host.commands(), Vec::<String>::new());
+}
