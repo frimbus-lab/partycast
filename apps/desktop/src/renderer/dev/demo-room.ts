@@ -92,6 +92,7 @@ export class DemoRoom implements VoiceRoom {
   stats = () => Promise.resolve({});
   setScreenShare = () => Promise.resolve();
   setShareBitrate = () => Promise.resolve();
+  setShareSound = () => Promise.resolve();
   setCamera = () => Promise.resolve();
   previewCamera = (video: HTMLVideoElement) => show(video, 0);
   previewShare = (video: HTMLVideoElement) => show(video, 3);

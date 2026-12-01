@@ -1,6 +1,7 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
 import type { ClientStatus } from '@partycast/protocol';
+import type { AppAudioOpened, AppAudioStatus } from './app-audio';
 import type { PickOptions, PickResult } from './capture';
 import type { CustomFont, FontImport } from './fonts';
 import type { Locale } from './locale';
@@ -152,6 +153,19 @@ export interface DesktopApi {
     /** The share is no longer wanted: closes the picker and forgets a choice made in it. */
     cancel(): Promise<void>;
   };
+  /**
+   * One application's sound (ADR 0027): after `capture.pick` answered `app`, starts
+   * capturing that window's sound, once. Its samples arrive on a `MessagePort` the
+   * preload script posts to the page (`APP_AUDIO_PORT_MESSAGE`); nothing here names what
+   * to capture.
+   */
+  readonly appAudio: {
+    open(): Promise<AppAudioOpened>;
+    /** Stops the sound, if any. */
+    close(): Promise<void>;
+    /** Calls `listener` as the capture starts or fails. */
+    onStatus(listener: (status: AppAudioStatus) => void): () => void;
+  };
   /** The window this page is in. */
   readonly window: {
     /** The theme's colours for the native window buttons and the window background. */
@@ -292,6 +306,10 @@ export const IpcChannel = {
   serversCopyInvitation: 'servers:copy-invitation',
   capturePick: 'capture:pick',
   captureCancel: 'capture:cancel',
+  appAudioOpen: 'app-audio:open',
+  appAudioClose: 'app-audio:close',
+  /** Main to renderer: how the application's sound goes; carries an `AppAudioStatus`. */
+  appAudioStatus: 'app-audio:status',
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;

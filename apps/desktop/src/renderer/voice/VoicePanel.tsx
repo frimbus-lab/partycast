@@ -205,6 +205,9 @@ export function problemText(t: Translate, problem: VoiceProblem): string {
   if (typeof problem === 'string') {
     return t(`voice.problem.${problem}`);
   }
+  if ('appAudio' in problem) {
+    return t(`voice.problem.appAudio.${problem.appAudio}`);
+  }
   if (problem.refused.reason === 'feature_disabled') {
     return t('voice.problem.feature_disabled');
   }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { StreamCheck } from './StreamCheck';
 
-const chosen = () => Promise.resolve({ ok: true, audio: false, quality: 'standard' } as const);
+const chosen = () => Promise.resolve({ ok: true, audio: 'none', quality: 'standard' } as const);
 
 describe('StreamCheck', () => {
   it('offers the screen-share presets, defaulting to 12 Mbps', () => {

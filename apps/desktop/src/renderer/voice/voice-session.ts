@@ -61,6 +61,7 @@ export class VoiceSession {
         problem,
       },
       deps.capture,
+      deps.appSound,
     );
     this.camera = new CameraControl({
       room,

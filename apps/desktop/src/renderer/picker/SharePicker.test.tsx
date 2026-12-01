@@ -34,14 +34,20 @@ afterEach(() => {
 
 /** Renders the picker; `armed` waits out the delay before it takes a choice. */
 function renderPicker(
-  request: Partial<Pick<PickerRequest, 'sources' | 'audio' | 'quality'>> = {},
+  request: Partial<Pick<PickerRequest, 'sources' | 'audio' | 'appAudio' | 'quality'>> = {},
   armed = true,
 ) {
   const choose = vi.fn();
   render(
     <I18nContext value={createTranslator('en')}>
       <SharePicker
-        request={{ sources: SOURCES, audio: 'available', quality: 'standard', ...request }}
+        request={{
+          sources: SOURCES,
+          audio: 'available',
+          appAudio: 'unsupported',
+          quality: 'standard',
+          ...request,
+        }}
         choose={choose}
       />
     </I18nContext>,
@@ -94,7 +100,11 @@ describe('SharePicker', () => {
     expect(screen.getByRole('radio', { name: /^High/ })).toHaveProperty('checked', true);
     expect(screen.getByText('Hades II · 12 Mbps · 1080p60')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
-    expect(choose).toHaveBeenCalledWith({ sourceId: 'window:7:0', audio: true, quality: 'high' });
+    expect(choose).toHaveBeenCalledWith({
+      sourceId: 'window:7:0',
+      audio: 'system',
+      quality: 'high',
+    });
   });
 
   it('goes live with the source, sound and quality chosen, summed up first', () => {
@@ -106,7 +116,7 @@ describe('SharePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
     expect(choose).toHaveBeenCalledWith({
       sourceId: 'window:8:0',
-      audio: false,
+      audio: 'none',
       quality: 'highest',
     });
   });
@@ -122,7 +132,7 @@ describe('SharePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
     expect(choose).toHaveBeenCalledWith({
       sourceId: 'window:7:0',
-      audio: true,
+      audio: 'system',
       quality: 'standard',
     });
   });
@@ -143,7 +153,7 @@ describe('SharePicker', () => {
     fireEvent.doubleClick(screen.getByText('Editor'));
     expect(choose).toHaveBeenLastCalledWith({
       sourceId: 'window:8:0',
-      audio: true,
+      audio: 'system',
       quality: 'standard',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -184,8 +194,70 @@ describe('SharePicker', () => {
     fireEvent.click(live);
     expect(choose).toHaveBeenCalledWith({
       sourceId: 'window:8:0',
-      audio: true,
+      audio: 'system',
       quality: 'standard',
     });
+  });
+});
+
+describe("SharePicker, one application's sound", () => {
+  const only = (name: string) => screen.getByRole('radio', { name: new RegExp(`^Only ${name}`) });
+
+  it("offers the window's own sound first, by default, where it can be captured", () => {
+    const choose = renderPicker({ appAudio: 'available' });
+    expect(only('Hades II')).toHaveProperty('checked', true);
+    expect(only('Hades II').closest('label')?.textContent).toMatch(/Voice chat and other apps/);
+    fireEvent.click(screen.getByRole('radio', { name: 'Editor' }));
+    expect(only('Editor')).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    expect(choose).toHaveBeenCalledWith({
+      sourceId: 'window:8:0',
+      audio: 'app',
+      quality: 'standard',
+    });
+  });
+
+  it("turns to the system's sound for a screen, and back for a window", () => {
+    renderPicker({ appAudio: 'available' });
+    fireEvent.click(tab(/^Screens/));
+    fireEvent.click(screen.getByRole('radio', { name: 'Entire screen' }));
+    const app = only('this application');
+    expect(app).toHaveProperty('disabled', true);
+    expect(app.closest('label')?.textContent).toMatch(/Choose a window/);
+    expect(screen.getByRole('radio', { name: /^Full system sound/ })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(tab(/^Windows/));
+    expect(only('this application')).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Hades II' }));
+    expect(only('Hades II')).toHaveProperty('checked', true);
+  });
+
+  it('keeps a sound the person chose while the source allows it', () => {
+    const choose = renderPicker({ appAudio: 'available' });
+    fireEvent.click(screen.getByRole('radio', { name: /^Don’t share sound/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Editor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    expect(choose).toHaveBeenCalledWith({
+      sourceId: 'window:8:0',
+      audio: 'none',
+      quality: 'standard',
+    });
+  });
+
+  it.each([
+    ['unsupported', /Windows only/],
+    ['oldWindows', /Windows 10 version 2004/],
+    ['missing', /capture helper/],
+    ['notAllowed', /doesn’t let you share audio/],
+  ] as const)('stays disabled with the reason when %s', (appAudio, reason) => {
+    renderPicker({ appAudio });
+    expect(only('Hades II')).toHaveProperty('disabled', true);
+    expect(only('Hades II').closest('label')?.textContent).toMatch(reason);
+    expect(screen.getByRole('radio', { name: /^Full system sound/ })).toHaveProperty(
+      'checked',
+      true,
+    );
   });
 });

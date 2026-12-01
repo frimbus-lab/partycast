@@ -9,6 +9,12 @@ import {
   testHooksAllowed,
 } from '../shared/api';
 import {
+  APP_AUDIO_PORT_MESSAGE,
+  type AppAudioOpened,
+  type AppAudioStatus,
+  isAppAudioStatus,
+} from '../shared/app-audio';
+import {
   isNotificationTarget,
   type NotificationSettings,
   type NotificationTarget,
@@ -102,6 +108,30 @@ ipcRenderer.on(IpcChannel.updatesChanged, (_event, status: UpdateStatus) => {
   }
 });
 
+/** Each status of an application's sound, passed on only if it is one the main process sends. */
+const appAudioListeners = new Set<(status: AppAudioStatus) => void>();
+ipcRenderer.on(IpcChannel.appAudioStatus, (_event, status: unknown) => {
+  if (isAppAudioStatus(status)) {
+    for (const listener of appAudioListeners) {
+      listener(status);
+    }
+  }
+});
+
+// The port an application's sound arrives on goes to the page, which hands it to its
+// AudioWorklet; the context bridge cannot carry ports (ADR 0027).
+/** The page's window, which this script's Node.js typings leave out. */
+const page = globalThis as unknown as {
+  postMessage(message: unknown, targetOrigin: string, transfer: readonly unknown[]): void;
+  readonly location: { readonly origin: string };
+};
+ipcRenderer.on(APP_AUDIO_PORT_MESSAGE, (event) => {
+  const [port] = event.ports;
+  if (port) {
+    page.postMessage(APP_AUDIO_PORT_MESSAGE, page.location.origin, [port]);
+  }
+});
+
 /** Adds `listener` to `listeners`, returning how to remove it. */
 function listen<T>(listeners: Set<T>, listener: T): () => void {
   listeners.add(listener);
@@ -176,6 +206,11 @@ const api: DesktopApi = {
   capture: {
     pick: (options) => invoke(IpcChannel.capturePick, options),
     cancel: () => invoke<void>(IpcChannel.captureCancel),
+  },
+  appAudio: {
+    open: () => invoke<AppAudioOpened>(IpcChannel.appAudioOpen),
+    close: () => invoke<void>(IpcChannel.appAudioClose),
+    onStatus: (listener) => listen(appAudioListeners, listener),
   },
   window: {
     setChrome: (chrome) => invoke<void>(IpcChannel.windowSetChrome, chrome),

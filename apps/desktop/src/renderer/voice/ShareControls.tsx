@@ -4,8 +4,10 @@
 
 import { useId, useSyncExternalStore } from 'react';
 
+import type { ShareAudio } from '../../shared/app-audio';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import type { Translate } from '../i18n/types';
 import { inChannel } from '../store/voice-state';
 import { Select } from '../ui/controls';
 import { Tooltip } from '../ui/Tooltip';
@@ -57,7 +59,7 @@ export function SharingNote({ view }: { view: VoiceView }) {
   }
   return (
     <div className="voice-panel__sharing" role="status">
-      <p>{t(audio ? 'voice.share.sharingAudio' : 'voice.share.sharing')}</p>
+      <p>{sharingText(t, audio, view.share.app)}</p>
       <div className="voice-panel__sharing-row">
         <QualitySelect quality={quality} />
         <button
@@ -71,6 +73,14 @@ export function SharingNote({ view }: { view: VoiceView }) {
       <AudienceNote view={view} />
     </div>
   );
+}
+
+/** What the note says is shared: the screen, with the computer's or one application's sound. */
+function sharingText(t: Translate, audio: ShareAudio, app: string | undefined): string {
+  if (audio === 'app' && app) {
+    return t('voice.share.sharingApp', { app });
+  }
+  return t(audio === 'system' ? 'voice.share.sharingAudio' : 'voice.share.sharing');
 }
 
 /** The share's quality preset, changed live. */

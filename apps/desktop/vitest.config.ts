@@ -36,7 +36,9 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       // Modules that import Electron, and entry points, run only in the e2e suite.
       exclude: [
-        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,main-window,power,security}.ts',
+        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,main-window,power,security,sharing}.ts',
+        // Spawning the capture helper and its channel; the rest of app-audio/ is tested.
+        'src/main/app-audio/electron.ts',
         'src/main/notifications/electron.ts',
         'src/main/tray/{setup,tray}.ts',
         'src/main/updates/{setup,window}.ts',
@@ -47,8 +49,10 @@ export default defineConfig({
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{activity,room,shares,videos}.ts',
-        // Web Audio, which jsdom lacks; the logic of which cue plays is cues.ts's, tested.
+        // Web Audio, which jsdom lacks; the logic of which cue plays is cues.ts's, tested,
+        // and the application sound's player is pcm-player.ts's, tested.
         'src/renderer/voice/web-audio-cues.ts',
+        'src/renderer/voice/app-audio/{track,worklet}.ts',
         // The voice view check draws videos on canvases; the visual suite renders it.
         'src/renderer/dev/{VoiceViewCheck.tsx,demo-room.ts}',
         'src/renderer/test-setup.ts',

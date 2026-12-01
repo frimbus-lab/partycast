@@ -1,11 +1,13 @@
 // The member's own screen share over livekit-client (docs/architecture.md, media policy):
 // H.264 in one layer, motion content, frame rate kept over resolution, at the size, frame
 // rate and bitrate of the preset chosen in the picker, the bitrate changeable while live;
-// a silent preview of it for the member; and what the server lets the member publish.
+// one application's sound published as its audio (ADR 0027); a silent preview of it for
+// the member; and what the server lets the member publish.
 // Others' shares are livekit-videos.ts's. Covered by the voice end-to-end tests.
 
 import type { MediaSource } from '@partycast/protocol';
 import {
+  AudioPresets,
   type LocalTrackPublication,
   type Participant,
   type Room,
@@ -75,10 +77,11 @@ export class LiveKitShares {
   }
 
   /** The room's screen-share methods. */
-  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate' | 'previewShare'> {
+  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate' | 'setShareSound' | 'previewShare'> {
     return {
       setScreenShare: (share) => this.set(share),
       setShareBitrate: (bitrate) => this.setBitrate(bitrate),
+      setShareSound: (track) => this.setSound(track),
       previewShare: (video) => this.preview(video),
     };
   }
@@ -103,6 +106,27 @@ export class LiveKitShares {
       return;
     }
     await local.setScreenShareEnabled(true, captureOptions(share), publishOptions(share.preset));
+  }
+
+  /**
+   * Publishes an application's sound as the share's audio: stereo music quality, without
+   * the silence suppression and redundancy meant for speech; or takes it down.
+   */
+  async setSound(track: MediaStreamTrack | undefined): Promise<void> {
+    const local = this.room.localParticipant;
+    const published = local.getTrackPublication(Track.Source.ScreenShareAudio)?.track;
+    if (published) {
+      await local.unpublishTrack(published);
+    }
+    if (track) {
+      await local.publishTrack(track, {
+        source: Track.Source.ScreenShareAudio,
+        audioPreset: AudioPresets.musicHighQualityStereo,
+        forceStereo: true,
+        dtx: false,
+        red: false,
+      });
+    }
   }
 
   async setBitrate(bitrate: number): Promise<void> {

@@ -54,6 +54,31 @@ export const voiceEn = {
     cameraGone: 'Your camera was disconnected, so it turned off.',
     cameraPaused: 'Your camera turned off while voice reconnected.',
     refused: 'Couldn’t join voice. {reason}',
+    // One application's sound (ADR 0027): the share goes on with its picture alone.
+    appAudio: {
+      unsupported:
+        'This system can’t capture one application’s sound. Your share goes on without sound.',
+      missing:
+        'PartyCast’s capture helper is missing, so the application’s sound isn’t shared. Reinstalling PartyCast restores it. Your share goes on without sound.',
+      windowNotFound:
+        'The window closed before its sound could be captured. Your share goes on without sound.',
+      ownProcess:
+        'That window’s sound would include PartyCast’s own voice chat, so it isn’t shared. Your share goes on without sound.',
+      accessDenied:
+        'Windows didn’t let PartyCast capture that application’s sound. It may be running as administrator. Your share goes on without sound.',
+      activationFailed:
+        'Windows couldn’t start capturing that application’s sound. Your share goes on without sound.',
+      streamFailed:
+        'Capturing the application’s sound stopped working. Your share goes on without sound.',
+      targetExited:
+        'The application you shared quit, so its sound stopped. Your share goes on without sound.',
+      crashed: 'The capture helper stopped unexpectedly. Your share goes on without sound.',
+      stalled: 'The capture helper stopped responding. Your share goes on without sound.',
+      protocol:
+        'The capture helper sent something PartyCast didn’t expect, so it was stopped. Your share goes on without sound.',
+      notChosen:
+        'The application’s sound wasn’t ready in time. Share again to include it. Your share goes on without sound.',
+    },
   },
   share: {
     start: 'Share your screen',
@@ -62,6 +87,7 @@ export const voiceEn = {
     titleBar: 'Sharing your screen',
     sharing: 'You are sharing your screen',
     sharingAudio: 'You are sharing your screen and audio',
+    sharingApp: 'You are sharing your screen and the sound of {app}',
     full: 'Four people are already sharing in this channel',
     quality: 'Quality',
     qualities: {
@@ -89,6 +115,14 @@ export const voiceEn = {
     silentHint: 'Send video only',
     audioNotAllowed: 'This server doesn’t let you share audio.',
     audioUnsupported: 'Sharing your computer’s audio isn’t available on this system yet.',
+    app: 'Only {app}',
+    appGeneric: 'Only this application',
+    appHint: 'Just this application’s sound. Voice chat and other apps aren’t heard.',
+    appScreen: 'Choose a window to share one application’s sound.',
+    appUnsupported: 'Sharing one application’s sound is available on Windows only, for now.',
+    appOldWindows: 'Sharing one application’s sound needs Windows 10 version 2004 or later.',
+    appMissing:
+      'Sharing one application’s sound needs PartyCast’s capture helper, which is missing. Reinstalling PartyCast restores it.',
     quality: 'Stream quality',
     qualityHint: 'Full HD · 60 fps',
     presets: {

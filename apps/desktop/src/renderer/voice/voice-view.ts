@@ -2,13 +2,13 @@
 // the voice panel, the channel list and the screen shares read (voice-session.ts).
 
 import type { VoiceToken } from '@partycast/protocol';
-
 import type { ServerFailure } from '../../shared/servers';
 import type { InputMode, Settings } from '../../shared/settings';
 import type { Clock } from '../connection/ports';
 import type { RestResult } from '../connection/rest';
 import type { VoiceSwitches } from '../connection/standing';
 import type { MediaPort } from '../devices/media';
+import type { AppSoundFailure, AppSoundPort } from './app-audio/app-sound';
 import { type CameraProblem, type CameraView, NO_CAMERA } from './camera-control';
 import type { Quality, RoomEnd, RoomFactory } from './room';
 import type { CapturePort } from './share-control';
@@ -40,6 +40,8 @@ export interface VoiceDeps {
   readonly capture: CapturePort;
   /** Time, for how long a watched video waits for its member; the browser's if absent. */
   readonly clock?: Clock;
+  /** One application's sound, for a window shared with it (ADR 0027). */
+  readonly appSound: AppSoundPort;
 }
 
 export type VoicePhase = 'idle' | 'joining' | 'connected' | 'reconnecting';
@@ -55,6 +57,8 @@ export type VoiceProblem =
   | CameraProblem
   /** The microphone could not be opened: refused, or missing. */
   | 'microphone'
+  /** One application's sound could not be shared, or stopped; the share goes on without it. */
+  | { readonly appAudio: AppSoundFailure }
   /** The server refused the token, or could not be asked for one. */
   | { readonly refused: ServerFailure };
 

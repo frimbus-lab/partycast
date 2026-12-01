@@ -1,9 +1,13 @@
 // The screen-share part of the voice session: sharing what the person chooses in the main
-// process's picker (ADR 0008), and its quality while live.
+// process's picker (ADR 0008), with the sound chosen there (one application's comes from
+// share-sound.ts, ADR 0027), and its quality while live.
 
 import type { DesktopApi } from '../../shared/api';
+import type { AppSoundPort } from './app-audio/app-sound';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
+import { ShareSound } from './share-sound';
 import { SHARE_PRESETS, type ShareQuality, type ShareView, shareAllowed } from './shares';
+import type { VoiceProblem } from './voice-view';
 
 /** What the share control reads and changes of its voice session. */
 export interface ShareHost {
@@ -11,8 +15,8 @@ export interface ShareHost {
   room(): VoiceRoom | undefined;
   share(): ShareView;
   setShare(change: Partial<ShareView>): void;
-  /** Shows why the share did not start. */
-  problem(problem: 'share' | 'nothingToShare'): void;
+  /** Shows why the share, or its sound, did not start or stopped. */
+  problem(problem: VoiceProblem): void;
 }
 
 export type CapturePort = Pick<DesktopApi['capture'], 'pick' | 'cancel'>;
@@ -20,11 +24,15 @@ export type CapturePort = Pick<DesktopApi['capture'], 'pick' | 'cancel'>;
 export class ShareControl {
   /** Each start, stop and room change is a new attempt; a start's later steps check theirs. */
   private attempt = 0;
+  private readonly sound: ShareSound;
 
   constructor(
     private readonly host: ShareHost,
     private readonly capture: CapturePort,
-  ) {}
+    appSound: AppSoundPort,
+  ) {
+    this.sound = new ShareSound(host, appSound);
+  }
 
   /** Asks the main process's picker what to share, and how well, then shares it. */
   async start(): Promise<void> {
@@ -47,10 +55,11 @@ export class ShareControl {
       return;
     }
     this.host.setShare({ quality: picked.quality });
-    await this.publish(room, attempt, {
-      audio: picked.audio,
-      preset: SHARE_PRESETS[picked.quality],
-    });
+    const share = { audio: picked.audio === 'system', preset: SHARE_PRESETS[picked.quality] };
+    const published = await this.publish(room, attempt, share);
+    if (published && picked.audio === 'app') {
+      await this.sound.start(room, picked.app ?? '', () => attempt === this.attempt);
+    }
   }
 
   /** Stops the share, or the start in progress, closing its picker. */
@@ -91,7 +100,8 @@ export class ShareControl {
   };
 
   private off(): void {
-    this.host.setShare({ state: 'off', audio: false });
+    this.sound.stop();
+    this.host.setShare({ state: 'off', audio: 'none', app: undefined });
   }
 
   private async pick(audio: boolean) {
@@ -103,8 +113,11 @@ export class ShareControl {
     }
   }
 
-  /** Publishes the choice; one whose attempt was dropped meanwhile is taken down again. */
-  private async publish(room: VoiceRoom, attempt: number, share: ScreenShare) {
+  /**
+   * Publishes the choice, resolving whether it is live; one whose attempt was dropped
+   * meanwhile is taken down again.
+   */
+  private async publish(room: VoiceRoom, attempt: number, share: ScreenShare): Promise<boolean> {
     try {
       await room.setScreenShare(share);
     } catch (error) {
@@ -113,14 +126,15 @@ export class ShareControl {
         this.off();
         this.host.problem('share');
       }
-      return;
+      return false;
     }
     if (attempt !== this.attempt) {
       await room
         .setScreenShare(undefined)
         .catch((error: unknown) => console.error('Could not stop sharing', error));
-      return;
+      return false;
     }
-    this.host.setShare({ state: 'on', audio: share.audio });
+    this.host.setShare({ state: 'on', audio: share.audio ? 'system' : 'none' });
+    return true;
   }
 }

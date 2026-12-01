@@ -1,9 +1,9 @@
 import type { VoiceToken } from '@partycast/protocol';
 import { describe, expect, it, vi } from 'vitest';
-
 import { DEFAULT_SETTINGS, type Settings, volumeKey } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
 import type { RestResult } from '../connection/rest';
+import { FakeAppSound } from '../test-support/app-sound';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
 import type { CapturePort } from './share-control';
@@ -57,11 +57,17 @@ function setup() {
   const settings = new FakeSettings();
   const capture = {
     pick: vi.fn<CapturePort['pick']>(() =>
-      Promise.resolve({ ok: true, audio: true, quality: 'standard' }),
+      Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
     ),
     cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
   };
-  const session = new VoiceSession({ createRoom: rooms.create, media, settings, capture });
+  const session = new VoiceSession({
+    createRoom: rooms.create,
+    media,
+    settings,
+    capture,
+    appSound: new FakeAppSound(),
+  });
   return { rooms, media, settings, session, capture, server: fakeServer() };
 }
 

@@ -6,6 +6,7 @@ import { isPickOptions } from '../shared/capture';
 import { isLocale, type Locale } from '../shared/locale';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { MediaActivityStore } from './activity';
+import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import type { ScreenPicker } from './capture/picker';
 import type { DeviceIdentity } from './identity';
@@ -37,6 +38,14 @@ export interface IpcServices {
   readonly profile: ProfileHandlers;
   /** Shows the share picker, one at a time. */
   readonly capture: Pick<ScreenPicker, 'pick' | 'cancel'>;
+  /**
+   * Opens and closes the application sound chosen in the picker, for the window that
+   * asks, which must be the main window; it takes no arguments.
+   */
+  readonly appAudio: {
+    open(sender: WebContents): ReturnType<AppAudioService['open']>;
+    close(sender: WebContents): void;
+  };
   /** Checks, downloads and installs releases; opens release notes on GitHub. */
   readonly updates: Pick<UpdateController, 'status' | 'check' | 'update'> & {
     openReleaseNotes(): void;
@@ -137,6 +146,12 @@ function registerAppIpc(handle: Handle, services: IpcServices): void {
     return capture.pick(options);
   });
   handle(IpcChannel.captureCancel, () => capture.cancel());
+  handle(IpcChannel.appAudioOpen, (sender) => services.appAudio.open(sender as WebContents), true);
+  handle(
+    IpcChannel.appAudioClose,
+    (sender) => services.appAudio.close(sender as WebContents),
+    true,
+  );
 }
 
 /** The settings, which check each change, and the window's colours, checked here. */

@@ -3,6 +3,7 @@
 // main process shows its own picker window, and only a source chosen there may be
 // captured, once, shortly after.
 
+import { type AppAudioSupport, isShareAudio, type ShareAudio } from './app-audio';
 import type { Locale } from './locale';
 import type { AppearanceSettings } from './settings';
 import type { Theme } from './themes/theme';
@@ -69,14 +70,16 @@ export interface PickerRequest {
   readonly appearance: AppearanceSettings;
   readonly sources: readonly CaptureSource[];
   readonly audio: CaptureAudio;
+  /** Whether a window's own sound can be shared (ADR 0027). */
+  readonly appAudio: AppAudioSupport;
   /** The quality chosen last time, which the picker starts at. */
   readonly quality: ShareQuality;
 }
 
-/** The source the person chose in the picker, whether to share audio, and the quality. */
+/** The source the person chose in the picker, the sound to share with it, and the quality. */
 export interface PickerChoice {
   readonly sourceId: string;
-  readonly audio: boolean;
+  readonly audio: ShareAudio;
   readonly quality: ShareQuality;
 }
 
@@ -96,9 +99,17 @@ export interface PickerApi {
   choose(choice: PickerChoice | null): Promise<void>;
 }
 
-/** What asking to share came to: a choice, with or without audio, or none. */
+/**
+ * What asking to share came to: a choice, with its sound, or none. With `app`, `app`
+ * names the window whose sound the app can then open (`DesktopApi.appAudio`).
+ */
 export type PickResult =
-  | { readonly ok: true; readonly audio: boolean; readonly quality: ShareQuality }
+  | {
+      readonly ok: true;
+      readonly audio: ShareAudio;
+      readonly quality: ShareQuality;
+      readonly app?: string;
+    }
   /** `busy`: a picker is already open; `unavailable`: there is nothing to share. */
   | { readonly ok: false; readonly reason: 'cancelled' | 'busy' | 'unavailable' };
 
@@ -115,11 +126,26 @@ export function isPickerChoice(value: unknown): value is PickerChoice {
     isRecord(value) &&
     typeof value.sourceId === 'string' &&
     value.sourceId.length <= 256 &&
-    typeof value.audio === 'boolean' &&
+    isShareAudio(value.audio) &&
     isShareQuality(value.quality)
   );
 }
 
 export function isPickOptions(value: unknown): value is PickOptions {
   return isRecord(value) && typeof value.audio === 'boolean';
+}
+
+/**
+ * The sounds a source can be shared with, the picker's default first: a window's own
+ * sound where it can be captured, the system's where it can, and none, always.
+ */
+export function soundsFor(
+  kind: CaptureKind,
+  request: Pick<PickerRequest, 'audio' | 'appAudio'>,
+): ShareAudio[] {
+  return [
+    ...(kind === 'window' && request.appAudio === 'available' ? (['app'] as const) : []),
+    ...(request.audio === 'available' ? (['system'] as const) : []),
+    'none',
+  ];
 }

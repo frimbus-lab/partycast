@@ -1,3 +1,5 @@
+import { AppSound } from './voice/app-audio/app-sound';
+import { appAudioTrack, nextAppAudioPort } from './voice/app-audio/track';
 import '@fontsource-variable/figtree';
 import '@fontsource-variable/figtree/wght-italic.css';
 import './styles/tokens.css';
@@ -75,6 +77,11 @@ const services: Services = {
     media,
     settings,
     capture: window.partycast.capture,
+    appSound: new AppSound({
+      bridge: window.partycast.appAudio,
+      nextPort: nextAppAudioPort,
+      track: appAudioTrack,
+    }),
   }),
   cues: webAudioCues(),
   overlays: new Overlays(),
