@@ -149,16 +149,32 @@ async fn the_schedule_writes_backups_and_applies_retention() {
     let data = server_dir();
     let config = every(Duration::from_millis(100), 2);
     let dir = config.dir(data.path());
+    // Older backups for the first scheduled one to prune. Names have
+    // one-second resolution, so waiting for backups of its own to pile up
+    // would tie the test to the wall clock.
+    create_private_dir(&dir).unwrap();
+    let older: Vec<PathBuf> = [0, 60, 120]
+        .iter()
+        .map(|&time| dir.join(file_name(time)))
+        .collect();
+    for path in &older {
+        fs::write(path, "").unwrap();
+    }
     let task = start(data.path(), &config, Some(passphrase())).unwrap();
-    // Names have one-second resolution, so three backups take over two seconds.
-    let mut seen = std::collections::BTreeSet::new();
-    wait_for(|| {
-        seen.extend(list(&dir).unwrap_or_default());
-        seen.len() >= 3
-    })
-    .await;
+    let written = || {
+        list(&dir)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|path| !older.contains(path))
+    };
+    // Written, then pruned to the newest older backup and the new one.
+    wait_for(|| written().is_some() && list(&dir).is_ok_and(|found| found.len() == 2)).await;
+    let first = written().unwrap();
+    assert_eq!(list(&dir).unwrap(), [older[2].clone(), first.clone()]);
+    // The schedule goes on: a backup removed is written again.
+    fs::remove_file(&first).unwrap();
+    wait_for(|| written().is_some()).await;
     task.abort();
-    assert!(list(&dir).unwrap().len() <= 2);
 }
 
 #[tokio::test]
