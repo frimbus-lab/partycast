@@ -198,7 +198,11 @@ run = "scripts/api-contract.sh"
 description = "Mutation-test the core Rust modules in .cargo/mutants.toml (slow, Linux only; extra arguments go to cargo-mutants)"
 # Hanging tests fail under this profile (.config/nextest.toml).
 env = { NEXTEST_PROFILE = "mutants" }
-run = "cargo mutants"
+# A mutant that loops while allocating, such as `at *= length` in the markdown
+# tokenizer, would take all of a CI runner's memory within those 30 seconds and
+# the runner would stop answering. Each process may use 3 GiB of data, twice
+# what building needs; such a mutant aborts at the limit and counts as caught.
+run = "ulimit -d 3145728 && cargo mutants"
 
 [tasks."test:js"]
 description = "Run the TypeScript unit and property tests"
