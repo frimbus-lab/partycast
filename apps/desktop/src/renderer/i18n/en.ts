@@ -11,6 +11,7 @@ export const en = {
   app: {
     name: 'PartyCast',
     skipToContent: 'Skip to main content',
+    close: 'Close',
     starting: 'Starting PartyCast…',
     loadFailed:
       'PartyCast could not read the servers saved on this device. Restart the app; if this keeps happening, report it with the app version.',

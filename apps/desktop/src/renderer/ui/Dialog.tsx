@@ -3,11 +3,16 @@
 // where it was. Rendered as an open <dialog> (jsdom, which runs the component tests,
 // has no showModal), positioned above a backdrop by styles/overlays.css. It fades and
 // grows in; a sheet instead slides in from the window's end, the app still in view
-// beside it. Both appear at once when motion is reduced.
+// beside it. Both appear at once when motion is reduced. Every dialog closes from the
+// same × at its top end, with a tooltip, last in the tab order so it never takes the
+// first focus; pickers that close on a choice leave it out.
 
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
+import { useI18n } from '../i18n/context';
+import { CloseIcon } from './icons';
 import { onPointerOutside } from './outside';
+import { Tooltip } from './Tooltip';
 
 export interface DialogOptions {
   /** The dialog's accessible name. */
@@ -17,6 +22,8 @@ export interface DialogOptions {
   /** A panel along the window's end, for settings to try while the app shows. */
   readonly sheet?: boolean;
   readonly className?: string;
+  /** A picker or a search, which closes on a choice: no × of its own. */
+  readonly bare?: boolean;
   /** Called on Escape and on a click outside; the owner unmounts the dialog. */
   close(): void;
 }
@@ -43,8 +50,27 @@ export function Dialog({ options, children }: { options: DialogOptions; children
         className={className}
       >
         {children}
+        {options.bare ? null : <DialogClose close={options.close} />}
       </dialog>
     </div>
+  );
+}
+
+/** The ×, at the dialog's top end. */
+function DialogClose({ close }: { close(): void }) {
+  const { t } = useI18n();
+  const label = t('app.close');
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className="icon-button dialog__close"
+        aria-label={label}
+        onClick={close}
+      >
+        <CloseIcon />
+      </button>
+    </Tooltip>
   );
 }
 

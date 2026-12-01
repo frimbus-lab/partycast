@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -43,18 +43,38 @@ describe('the dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Question' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(document.activeElement?.textContent).toBe('Second');
-    screen.getByRole('button', { name: 'Last' }).focus();
+    // The × comes last, after the dialog's own content.
+    const x = screen.getByRole('button', { name: 'Close' });
+    x.focus();
     fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(document.activeElement?.textContent).toBe('First');
     fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement?.textContent).toBe('Last');
-    screen.getByRole('button', { name: 'Second' }).focus();
+    expect(document.activeElement).toBe(x);
+    // Leaving the × hides its tooltip, which would otherwise take the next Escape.
+    act(() => screen.getByRole('button', { name: 'Second' }).focus());
     fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(document.activeElement?.textContent).toBe('Second');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(close).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes from its ×, which a picker leaves out', () => {
+    const close = vi.fn();
+    const { rerender } = render(
+      <Dialog options={{ label: 'Question', close }}>
+        <p>Text</p>
+      </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalledOnce();
+    rerender(
+      <Dialog options={{ label: 'Question', close, bare: true }}>
+        <p>Text</p>
+      </Dialog>,
+    );
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
   it('closes on a click outside it, not inside', () => {

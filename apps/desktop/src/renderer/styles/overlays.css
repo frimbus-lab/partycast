@@ -29,10 +29,18 @@
   inset: auto;
 }
 
+/* The title keeps clear of the × at the top end. */
 .dialog__title {
+  margin-inline-end: var(--space-6);
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
+}
+
+.dialog__close {
+  position: absolute;
+  top: var(--space-3);
+  inset-inline-end: var(--space-3);
 }
 
 .dialog__tip {

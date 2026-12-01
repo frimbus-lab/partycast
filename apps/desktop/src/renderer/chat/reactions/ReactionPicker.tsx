@@ -24,7 +24,12 @@ export function ReactionPicker() {
     actions.closePicker();
     actions.toggleReaction(message, emoji);
   };
-  const options = { label: t('chat.pickerTitle'), close: actions.closePicker, className: 'picker' };
+  const options = {
+    label: t('chat.pickerTitle'),
+    close: actions.closePicker,
+    className: 'picker',
+    bare: true,
+  };
   return (
     <Dialog options={options}>
       <h2 className="dialog__title">{t('chat.pickerTitle')}</h2>

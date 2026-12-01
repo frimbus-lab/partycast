@@ -47,7 +47,7 @@ export function ServerSettings({ server, close }: SettingsProps) {
   const tab = tabs.includes(chosen) ? chosen : 'members';
   const admin = canManageServer(server.state.me);
   return (
-    <Dialog options={{ label: title, close: closeUnlessBusy, className: 'settings' }}>
+    <Dialog options={{ label: title, close: closeUnlessBusy, className: 'settings', bare: true }}>
       <SettingsHeader title={title} close={close} busy={busy} />
       <ServerName name={server.connection.server.name}>
         {admin ? <ServerIconField server={server} /> : null}

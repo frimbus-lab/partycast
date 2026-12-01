@@ -11,6 +11,7 @@ export const ptBR: Dictionary = {
   app: {
     name: 'PartyCast',
     skipToContent: 'Pular para o conteúdo principal',
+    close: 'Fechar',
     starting: 'Iniciando o PartyCast…',
     loadFailed:
       'O PartyCast não conseguiu ler os servidores salvos neste dispositivo. Reinicie o app; se continuar acontecendo, relate o problema com a versão do app.',
