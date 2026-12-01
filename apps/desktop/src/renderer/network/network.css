@@ -52,7 +52,7 @@
   padding-right: var(--space-3);
   border-left-color: var(--color-live);
   color: var(--color-live);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .connection-banner__text {
@@ -134,7 +134,7 @@
   margin: 0;
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .network-panel__note {

@@ -21,11 +21,11 @@
 
 .message__toolbar {
   position: absolute;
-  top: -0.875rem;
-  right: var(--space-6);
+  top: -1.125rem;
+  right: var(--chat-inset);
   display: flex;
-  gap: 2px;
-  padding: 2px;
+  gap: var(--space-half);
+  padding: var(--space-half);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-raised);
@@ -38,13 +38,17 @@
   visibility: visible;
 }
 
+/* Like an icon button: a 20px icon in a 32px target. */
 .tool {
+  --icon-size: var(--icon-lg);
+  --icon-size-stroke: var(--icon-stroke-lg);
+
   display: inline-grid;
-  width: 1.875rem;
-  height: 1.875rem;
+  width: 2rem;
+  height: 2rem;
   place-items: center;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--color-ink-muted);
   cursor: pointer;
@@ -118,6 +122,7 @@
 
 .reply-bar__name {
   color: var(--color-ink);
+  font-weight: var(--weight-semibold);
 }
 
 .reply-bar__ping {
@@ -130,7 +135,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-ink-muted);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
   text-decoration: line-through;
   cursor: pointer;
 }
@@ -141,6 +146,9 @@
 }
 
 .icon-button--small {
+  --icon-size: var(--icon-md);
+  --icon-size-stroke: var(--icon-stroke-md);
+
   width: 1.75rem;
   height: 1.75rem;
   border-radius: var(--radius-sm);
@@ -150,9 +158,9 @@
 
 .action-notice {
   position: absolute;
-  right: calc(var(--space-6) + 3.25rem);
+  right: calc(var(--chat-inset) + 3.25rem);
   bottom: var(--space-3);
-  left: var(--space-6);
+  left: var(--chat-inset);
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
@@ -204,7 +212,7 @@
 .picker__grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 2px;
+  gap: var(--space-half);
   margin: 0;
   padding: 0;
   border: 0;
@@ -286,7 +294,7 @@
 }
 
 .mentions__name {
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .mentions__hint {

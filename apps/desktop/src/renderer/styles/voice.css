@@ -9,23 +9,23 @@
   margin-top: var(--space-4);
 }
 
+/* Like a text channel's hash, the speaker takes the row's colour. */
 .voice-channel > .icon {
   flex: none;
-  color: var(--color-accent-ink);
 }
 
 .voice-channel--here {
   background: var(--color-raised);
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .voice-members {
   display: grid;
   /* One column no wider than the sidebar, so long names give way to LIVE and the marks. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  margin: 2px 0 var(--space-1);
+  gap: var(--space-half);
+  margin: var(--space-half) 0 var(--space-1);
   padding: 0 0 0 var(--space-5);
   list-style: none;
 }
@@ -98,14 +98,14 @@ button.voice-member__row:hover {
 
 .voice-panel__status {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   min-width: 0;
 }
 
 .voice-panel__state {
   margin: 0;
   color: var(--color-live);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 /* Joining and reconnecting are not yet well: the theme's warning colour, not green. */
@@ -126,7 +126,7 @@ button.voice-member__row:hover {
 
 .voice-panel__ptt--talking {
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .voice-panel__controls {
@@ -160,7 +160,7 @@ button.voice-member__row:hover {
   margin: 0;
   color: var(--color-live);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .voice-panel__sharing p {
@@ -191,7 +191,7 @@ button.voice-member__row:hover {
   min-width: 0;
   min-height: 2.25rem;
   color: var(--color-ink);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .volume-dialog__row {
@@ -237,7 +237,7 @@ button.voice-member__row:hover {
   align-items: center;
   margin: 0;
   color: var(--color-ink);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 .audience--nobody {
@@ -250,5 +250,5 @@ button.voice-member__row:hover {
   background: var(--color-indicator);
   color: var(--color-on-indicator);
   font-size: var(--text-xs);
-  font-weight: 800;
+  font-weight: var(--weight-semibold);
 }

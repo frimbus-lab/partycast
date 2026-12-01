@@ -31,7 +31,7 @@
 .title-bar__name {
   flex: 1;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -67,7 +67,7 @@
   background: var(--color-danger-surface);
   color: var(--color-ink);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .title-bar__stop {
@@ -88,6 +88,6 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
