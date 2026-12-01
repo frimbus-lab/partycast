@@ -130,13 +130,60 @@ button.voice-member__row:hover {
   font-weight: var(--weight-medium);
 }
 
+/*
+ * The voice controls. In the panel each is a filled 32px button, the row shared evenly,
+ * Leave last. Pressed, a switch that silences (mute, deafen) turns the danger colour on
+ * its tint; one that sends (share, camera) the accent's. The dock (voice-view.css) uses
+ * the same states on its own surface.
+ */
 .voice-panel__controls {
-  display: flex;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--space-1);
 }
 
+.voice-panel__controls .icon-button {
+  width: 100%;
+  border-color: var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+}
+
+.voice-panel__controls .icon-button:hover:not(:disabled, [aria-pressed="true"]) {
+  border-color: var(--color-field-border);
+  color: var(--color-ink);
+}
+
 .voice-panel__button[aria-pressed="true"] {
+  border-color: var(--color-indicator);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.voice-panel__button--silence[aria-pressed="true"],
+.voice-panel__controls .voice-panel__button--silence[aria-pressed="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-surface);
   color: var(--color-danger);
+}
+
+/*
+ * Leave: the danger colour filled, its glyph in the stage colour. The danger colour is AA
+ * on every background, so the glyph is AA on it.
+ */
+.voice-panel__leave,
+.voice-panel__controls .voice-panel__leave {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-stage);
+}
+
+.voice-panel__leave:hover,
+.voice-panel__controls .voice-panel__leave:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-stage);
+  filter: brightness(1.1);
 }
 
 .voice-panel__view {
@@ -147,21 +194,17 @@ button.voice-member__row:hover {
   border-color: var(--color-ink-muted);
 }
 
-.voice-panel__leave {
-  margin-inline-start: auto;
-}
-
 .voice-panel__problem {
   margin: 0;
 }
 
+/* What is being sent: quieter than the state line above it, which is green already. */
 .voice-panel__sharing {
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  color: var(--color-live);
+  color: var(--color-ink-muted);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
 }
 
 .voice-panel__sharing p {
@@ -186,7 +229,7 @@ button.voice-member__row:hover {
   transform: scaleX(-1);
 }
 
-/* In the sharing note's green, the choice still reads as a field. */
+/* In the sharing note's muted colour, the choice still reads as a field. */
 .voice-panel__quality {
   flex: 1 1 8rem;
   min-width: 0;

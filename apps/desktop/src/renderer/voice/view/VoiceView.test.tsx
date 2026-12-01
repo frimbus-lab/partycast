@@ -203,6 +203,18 @@ describe('the dock and the preview', () => {
     expect(services.overlays.get()).toEqual({ kind: 'settings', section: 'voice' });
   });
 
+  it('leaves voice from the dock, its last control', async () => {
+    const { room } = await joinLounge();
+    const group = voiceView().getByRole('group', { name: 'Voice controls' });
+    const buttons = within(group).getAllByRole('button');
+    const leave = within(group).getByRole('button', { name: 'Leave voice' });
+    expect(buttons.at(-1)).toBe(leave);
+    fireEvent.click(leave);
+    await settle();
+    expect(room.disconnect).toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Voice controls' })).toBeNull();
+  });
+
   it('switches the microphone from the dock, as the settings would', async () => {
     const { services, room } = await joinLounge();
     services.media.plug([
