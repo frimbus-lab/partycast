@@ -47,6 +47,9 @@ laptop.
     then `memberRecovered` with `link` as detail and `deviceRevoked` for each
     device signed out.
   - Admins may list and revoke unused links (`GET /recovery-links`).
+  - A member has at most one usable link: creating one revokes the member's
+    earlier unused links, so a link sent to the wrong person stops working
+    when the right one is made.
 - **No waiting period.** A delay that the member's old devices could cancel
   helps only when the old devices still work, which is exactly when a
   recovery link is not needed.

@@ -463,6 +463,7 @@ or an admin's removal cancels it.
 | `DELETE /recovery-links/{id}`       | admin | `204`                                                                                           |
 
 Admins may create links for members ranked below them, owners for anyone.
+Creating a link revokes the member's earlier unused recovery links.
 `partycast-server recovery-link create --member <id> [--expires 24h]
 [--keep-devices]` prints a link from the host's command line.
 
