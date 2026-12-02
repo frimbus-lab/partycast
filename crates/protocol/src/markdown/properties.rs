@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 
+use super::work::counted;
 use super::{Block, Inline, MAX_DEPTH, escape, parse};
 
 /// Text dense in the characters the syntax gives meaning to.
@@ -27,6 +28,75 @@ fn markup() -> impl Strategy<Value = String> {
         Just(")"),
     ];
     prop::collection::vec(piece, 0..40).prop_map(|pieces| pieces.concat())
+}
+
+/// Most steps a byte may take. A `<` looks at most `MAX_TAG` (18) bytes
+/// ahead for a tag's end, and every byte also takes a few steps of its own:
+/// the inputs below measure at most 23 steps per byte.
+const STEPS_PER_BYTE: usize = 32;
+
+/// Steps any parse may take besides those of its bytes.
+const STEPS_PER_PARSE: usize = 64;
+
+/// Pieces that, repeated, make a naive parser rescan the rest of the line or
+/// message: unclosed delimiters and atoms, nesting that never closes, links
+/// that lose their tail, code fences and quotes that never end.
+const REPEATED: [&str; 22] = [
+    "*",
+    "*a ",
+    "a*",
+    "**a ~~b ||c _d ",
+    "*_~~||",
+    "***",
+    "_a",
+    "~~",
+    "||",
+    "`",
+    "`a",
+    "``a`",
+    "<t:1",
+    "<@1",
+    "<",
+    "https://",
+    "https://a)",
+    "https://a()",
+    "\\",
+    "```a\n",
+    "> *a\n",
+    "\n",
+];
+
+/// Backtick runs of lengths 1, 2, 3… and back to 1 after `cycle`, with `gap`
+/// between them: no run but the first of each length closes a code span.
+fn backtick_runs(characters: usize, cycle: usize, gap: &str) -> String {
+    let mut text = String::new();
+    let mut run = 1;
+    while text.len() + run + gap.len() <= characters {
+        text.push_str(&"`".repeat(run));
+        text.push_str(gap);
+        run = run % cycle + 1;
+    }
+    text
+}
+
+/// Inputs built to defeat a naive parser, up to 60,000 bytes: far beyond a
+/// message, as a hostile server may send.
+fn adversarial() -> impl Strategy<Value = String> {
+    prop_oneof![
+        (
+            prop::sample::select(&REPEATED[..]),
+            "[a-z<`*]{0,3}",
+            0..15_000_usize
+        )
+            .prop_map(|(piece, prefix, times)| format!("{prefix}{}", piece.repeat(times))),
+        (
+            1..60_000_usize,
+            1..1_000_usize,
+            prop::sample::select(&["", " ", "a ", "\n"][..])
+        )
+            .prop_map(|(length, cycle, gap)| backtick_runs(length, cycle, gap)),
+        (markup(), 0..1_500_usize).prop_map(|(text, times)| text.repeat(times)),
+    ]
 }
 
 fn any_text() -> impl Strategy<Value = String> {
@@ -64,6 +134,21 @@ fn check_inlines(nodes: &[Inline], depth: usize) -> Result<usize, TestCaseError>
 }
 
 proptest! {
+    /// Linear by construction, so a quadratic term of any size fails it
+    /// once the input is long enough, and it cannot flake: the steps of a
+    /// parse are counted (`work.rs`), not timed.
+    #[test]
+    fn parsing_takes_linear_work(text in adversarial()) {
+        let (_, steps) = counted(|| parse(&text));
+        prop_assert!(steps >= text.len(), "every byte is looked at: {steps} steps");
+        prop_assert!(
+            steps <= STEPS_PER_BYTE * text.len() + STEPS_PER_PARSE,
+            "{steps} steps for {} bytes of {:?}…",
+            text.len(),
+            text.chars().take(24).collect::<String>(),
+        );
+    }
+
     #[test]
     fn any_text_parses_into_well_formed_blocks(text in any_text()) {
         for block in parse(&text) {

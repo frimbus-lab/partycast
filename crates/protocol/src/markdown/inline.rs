@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use super::{Inline, TimeStyle, emphasis};
+use super::{Inline, TimeStyle, emphasis, work};
 
 /// Characters stripped from the end of a link.
 const TRAILING: &str = ".,:;!?'\"*_~|";
@@ -38,6 +38,7 @@ fn tokenize(line: &str) -> Vec<Token<'_>> {
     let mut backticks = Backticks::of(line);
     let (mut plain, mut at) = (0, 0);
     while let Some(c) = line[at..].chars().next() {
+        work::count(1);
         let Some((token, length)) = special(line, at, &mut backticks) else {
             at += c.len_utf8();
             continue;
@@ -66,6 +67,7 @@ fn special<'a>(line: &'a str, at: usize, backticks: &mut Backticks) -> Option<(T
         b'<' => tag(rest),
         mark @ (b'*' | b'_' | b'~' | b'|') => {
             let length = rest.bytes().take_while(|&b| b == mark).count();
+            work::count(length);
             let end = at + length;
             Some((
                 Token::Run {
@@ -85,6 +87,7 @@ fn special<'a>(line: &'a str, at: usize, backticks: &mut Backticks) -> Option<(T
 /// length. Without one, the run is literal text.
 fn code<'a>(line: &'a str, at: usize, backticks: &mut Backticks) -> (Token<'a>, usize) {
     let fence = line[at..].bytes().take_while(|&b| b == b'`').count();
+    work::count(fence);
     let Some(close) = backticks.after(fence, at) else {
         return (Token::Text(&line[at..at + fence]), fence);
     };
@@ -93,6 +96,7 @@ fn code<'a>(line: &'a str, at: usize, backticks: &mut Backticks) -> (Token<'a>, 
     if code.starts_with(' ') && code.ends_with(' ') && !code.bytes().all(|b| b == b' ') {
         code = &code[1..code.len() - 1];
     }
+    work::count(code.len());
     let atom = Inline::Code {
         code: code.to_owned(),
     };
@@ -112,8 +116,10 @@ impl Backticks {
         let mut by_length: HashMap<usize, (Vec<usize>, usize)> = HashMap::new();
         let mut at = 0;
         while let Some(offset) = line[at..].find('`') {
+            work::count(offset);
             let start = at + offset;
             let length = line[start..].bytes().take_while(|&b| b == b'`').count();
+            work::count(length);
             by_length.entry(length).or_default().0.push(start);
             at = start + length;
         }
@@ -126,6 +132,7 @@ impl Backticks {
     fn after(&mut self, length: usize, at: usize) -> Option<usize> {
         let (starts, passed) = self.by_length.get_mut(&length)?;
         while starts.get(*passed).is_some_and(|&start| start <= at) {
+            work::count(1);
             *passed += 1;
         }
         starts.get(*passed).copied()
@@ -134,6 +141,7 @@ impl Backticks {
 
 /// `<@id>` or `<t:unix>`, `<t:unix:style>`.
 fn tag(rest: &str) -> Option<(Token<'_>, usize)> {
+    work::count(MAX_TAG);
     let end = rest.bytes().take(MAX_TAG).position(|b| b == b'>')?;
     let inner = &rest[1..end];
     let atom = if let Some(digits) = inner.strip_prefix('@') {
@@ -181,7 +189,9 @@ fn link(line: &str, at: usize) -> Option<(Token<'_>, usize)> {
     let extent = rest
         .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>') || is_bidi(c))
         .unwrap_or(rest.len());
+    work::count(extent);
     let url = trim_link(&rest[..extent]);
+    work::count(url.len());
     let atom = Inline::Link {
         url: url.to_owned(),
     };
@@ -191,11 +201,13 @@ fn link(line: &str, at: usize) -> Option<(Token<'_>, usize)> {
 /// `url` less trailing punctuation, and less each final `)` while it has
 /// more `)` than `(`. One backward pass, counting the brackets once.
 fn trim_link(mut url: &str) -> &str {
+    work::count(url.len());
     let mut unmatched = url
         .matches(')')
         .count()
         .saturating_sub(url.matches('(').count());
     loop {
+        work::count(1);
         match url.chars().next_back() {
             Some(')') if unmatched > 0 => unmatched -= 1,
             Some(last) if TRAILING.contains(last) => {}
@@ -216,6 +228,7 @@ const fn is_bidi(c: char) -> bool {
 
 /// Appends literal text, if any, joining it to a `text` node just before it.
 pub(super) fn push_text(nodes: &mut Vec<Inline>, text: &str) {
+    work::count(text.len());
     if text.is_empty() {
         return;
     }

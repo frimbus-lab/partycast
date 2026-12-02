@@ -10,6 +10,7 @@ use ts_rs::TS;
 
 mod emphasis;
 mod inline;
+mod work;
 
 /// Spans nest at most this deep; deeper delimiters are literal text.
 pub const MAX_DEPTH: usize = 5;
@@ -138,15 +139,18 @@ impl TimeStyle {
 /// The blocks of `content`, in order. Total: any string parses, in time
 /// linear in its length.
 pub fn parse(content: &str) -> Vec<Block> {
+    work::count(content.len());
     let lines: Vec<&str> = content.split('\n').collect();
     let next_close = next_closing_lines(&lines);
     let mut blocks = Vec::new();
     let mut run = Run::default();
     let mut index = 0;
     while index < lines.len() {
+        work::count(1);
         if let Some((language, end)) = fence(lines[index], next_close[index]) {
             run.flush(&mut blocks);
             let code = lines[index + 1..end].join("\n");
+            work::count(code.len());
             blocks.push(Block::CodeBlock { language, code });
             index = end + 1;
             continue;
@@ -193,6 +197,7 @@ impl Run<'_> {
         }
         let mut children = Vec::new();
         for (number, line) in self.lines.drain(..).enumerate() {
+            work::count(1);
             if number > 0 {
                 children.push(Inline::LineBreak);
             }
@@ -210,6 +215,7 @@ impl Run<'_> {
 fn next_closing_lines(lines: &[&str]) -> Vec<Option<usize>> {
     let mut next = vec![None; lines.len()];
     for index in (1..lines.len()).rev() {
+        work::count(1);
         next[index - 1] = if closes(lines[index]) {
             Some(index)
         } else {
@@ -224,6 +230,7 @@ fn next_closing_lines(lines: &[&str]) -> Vec<Option<usize>> {
 /// line of just three backticks. Spaces and tabs may surround the name and
 /// follow the closing backticks.
 fn fence(line: &str, close: Option<usize>) -> Option<(Option<String>, usize)> {
+    work::count(line.len());
     let language = line.strip_prefix("```")?.trim_matches(BLANK);
     let named = language.len() <= MAX_LANGUAGE
         && language
@@ -238,6 +245,7 @@ fn fence(line: &str, close: Option<usize>) -> Option<(Option<String>, usize)> {
 /// Whether `line` can close a code block: three backticks, then only spaces
 /// or tabs.
 fn closes(line: &str) -> bool {
+    work::count(line.len());
     line.trim_end_matches(BLANK) == "```"
 }
 

@@ -8,6 +8,7 @@ import type { MarkdownBlock, MarkdownInline } from '@partycast/protocol';
 import { isAsciiPunctuation } from '../../shared/characters';
 import { spans } from './emphasis';
 import { tokenize } from './tokens';
+import { countWork } from './work';
 
 /** Longest language name after an opening code fence. */
 const MAX_LANGUAGE = 32;
@@ -16,12 +17,14 @@ const FENCE = '```';
 
 /** The blocks of `content`, in order. */
 export function parseMessage(content: string): MarkdownBlock[] {
+  countWork(content.length);
   const lines = content.split('\n');
   const nextClose = nextClosingLines(lines);
   const blocks: MarkdownBlock[] = [];
   const run: Run = { quoted: false, lines: [] };
   let index = 0;
   while (index < lines.length) {
+    countWork(1);
     const line = lines[index] ?? '';
     const block = codeBlock(lines, index, nextClose[index]);
     if (block) {
@@ -68,6 +71,7 @@ function flush(run: Run, blocks: MarkdownBlock[]): void {
   }
   const children: MarkdownInline[] = [];
   run.lines.forEach((line, number) => {
+    countWork(1);
     if (number > 0) {
       children.push({ type: 'lineBreak' });
     }
@@ -84,6 +88,7 @@ function flush(run: Run, blocks: MarkdownBlock[]): void {
 function nextClosingLines(lines: readonly string[]): (number | undefined)[] {
   const next: (number | undefined)[] = new Array(lines.length).fill(undefined);
   for (let index = lines.length - 1; index >= 1; index -= 1) {
+    countWork(1);
     next[index - 1] = closes(lines[index] ?? '') ? index : next[index];
   }
   return next;
@@ -99,6 +104,7 @@ function codeBlock(
   close: number | undefined,
 ): { node: MarkdownBlock; end: number } | undefined {
   const line = lines[index] ?? '';
+  countWork(line.length);
   if (!line.startsWith(FENCE) || close === undefined) {
     return undefined;
   }
@@ -107,6 +113,7 @@ function codeBlock(
     return undefined;
   }
   const code = lines.slice(index + 1, close).join('\n');
+  countWork(code.length);
   const node: MarkdownBlock =
     language === '' ? { type: 'codeBlock', code } : { type: 'codeBlock', language, code };
   return { node, end: close };
@@ -114,6 +121,7 @@ function codeBlock(
 
 /** Whether `line` can close a code block: three backticks, then only spaces or tabs. */
 function closes(line: string): boolean {
+  countWork(line.length);
   return line.slice(0, blankEnd(line)) === FENCE;
 }
 

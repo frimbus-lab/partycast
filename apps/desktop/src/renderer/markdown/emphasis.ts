@@ -12,6 +12,7 @@ import {
   isWhitespace,
 } from '../../shared/characters';
 import type { DelimiterMark, Token } from './tokens';
+import { countWork } from './work';
 
 /** Spans nest at most this deep; deeper delimiters are literal text. */
 export const MAX_DEPTH = 5;
@@ -28,6 +29,7 @@ interface Frame {
 export function spans(line: string, tokens: readonly Token[]): MarkdownInline[] {
   const stack = new Stack();
   for (const token of tokens) {
+    countWork(1);
     if (token.kind === 'text') {
       pushText(stack.nodes(), token.text);
     } else if (token.kind === 'atom') {
@@ -41,6 +43,7 @@ export function spans(line: string, tokens: readonly Token[]): MarkdownInline[] 
 
 /** Appends literal text, if any, joining it to a `text` node just before it. */
 export function pushText(nodes: MarkdownInline[], text: string): void {
+  countWork(text.length);
   if (text === '') {
     return;
   }
@@ -135,6 +138,7 @@ class Stack {
   private close(mark: DelimiterMark, count: number, innermost: boolean): number {
     let left = count;
     while (left > 0) {
+      countWork(this.frames.length);
       const index = this.frames.findLastIndex((frame) => frame.mark === mark);
       if (index === -1 || (innermost && index + 1 < this.frames.length)) {
         break;
@@ -171,6 +175,7 @@ class Stack {
     const nodes = this.nodes();
     pushText(nodes, (frame.mark ?? '').repeat(frame.count));
     for (const node of frame.nodes) {
+      countWork(1);
       if (node.type === 'text') {
         pushText(nodes, node.text);
       } else {
@@ -181,6 +186,7 @@ class Stack {
 
   /** Levels of nesting the open runs make. */
   private depth(): number {
+    countWork(this.frames.length);
     let total = 0;
     for (const frame of this.frames.slice(1)) {
       total += levels(frame.mark, frame.count);

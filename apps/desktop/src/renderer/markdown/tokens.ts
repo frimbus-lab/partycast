@@ -8,6 +8,7 @@ import type { MarkdownInline, TimeStyle } from '@partycast/protocol';
 
 import { isAsciiPunctuation } from '../../shared/characters';
 import { linkAt } from '../../shared/link';
+import { countWork } from './work';
 
 /** The longest mention or time token, `<t:` and 12 digits, `:R` and `>`. */
 const MAX_TAG = 18;
@@ -40,6 +41,7 @@ export function tokenize(line: string): Token[] {
   let plain = 0;
   let at = 0;
   while (at < line.length) {
+    countWork(1);
     const found = special(line, at, backticks);
     if (!found) {
       at += 1;
@@ -93,6 +95,7 @@ function runEnd(line: string, at: number, unit: string): number {
   while (line[end] === unit) {
     end += 1;
   }
+  countWork(end - at);
   return end;
 }
 
@@ -104,6 +107,7 @@ function code(line: string, at: number, backticks: Backticks): Found {
     return { token: { kind: 'text', text: line.slice(at, at + fence) }, length: fence };
   }
   let text = line.slice(at + fence, close);
+  countWork(text.length);
   // One space on each side lets code begin or end with a backtick.
   if (text.startsWith(' ') && text.endsWith(' ') && !/^ +$/.test(text)) {
     text = text.slice(1, -1);
@@ -129,6 +133,7 @@ class Backticks {
       runs.starts.push(at);
       this.byLength.set(end - at, runs);
       at = line.indexOf('`', end);
+      countWork((at === -1 ? line.length : at) - end);
     }
   }
 
@@ -139,6 +144,7 @@ class Backticks {
       return undefined;
     }
     while ((runs.starts[runs.passed] ?? Number.POSITIVE_INFINITY) <= at) {
+      countWork(1);
       runs.passed += 1;
     }
     return runs.starts[runs.passed];
@@ -147,6 +153,7 @@ class Backticks {
 
 /** `<@id>`, `<t:unix>` or `<t:unix:style>`. */
 function tag(line: string, at: number): Found | undefined {
+  countWork(MAX_TAG);
   const end = line.slice(at, at + MAX_TAG).indexOf('>');
   if (end === -1) {
     return undefined;
@@ -183,7 +190,7 @@ function number(digits: string, max: number): number | undefined {
 }
 
 function link(line: string, at: number): Found | undefined {
-  const url = linkAt(line, at);
+  const url = linkAt(line, at, countWork);
   return url === undefined
     ? undefined
     : { token: { kind: 'atom', node: { type: 'link', url } }, length: url.length };

@@ -1,12 +1,13 @@
 // Properties of the parser that hold for any input, as in the reference parser's
-// `properties.rs`, plus a guard that it stays linear on adversarial input.
+// `properties.rs`, including that its work is linear in its input, counted in steps.
 
 import { fc, test } from '@fast-check/vitest';
 import type { MarkdownInline } from '@partycast/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
 
 import { MAX_DEPTH } from './emphasis';
 import { escapeMarkdown, parseMessage } from './parse';
+import { countedWork } from './work';
 
 /** Text dense in the characters the syntax gives meaning to. */
 const markup = fc
@@ -124,17 +125,6 @@ function adversarial(length: number): Record<string, string> {
   };
 }
 
-/** The fastest of a few runs, so a pause in the test runner does not fail the guard. */
-function fastestMs(run: () => void): number {
-  let best = Number.POSITIVE_INFINITY;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 describe('parseMessage on huge input', () => {
   // Far beyond what a server may send, as a hostile one might: no line has a node limit.
   test.prop(
@@ -149,15 +139,43 @@ describe('parseMessage on huge input', () => {
   });
 });
 
-describe('parseMessage time', () => {
-  // A message is at most 4000 characters; at ten times that, a quadratic parser takes
-  // seconds, while a linear one takes a few milliseconds even under coverage.
-  it.each(Object.entries(adversarial(4000)))('parses %s quickly', (_, input) => {
-    expect(input).toHaveLength(4000);
-    expect(fastestMs(() => parseMessage(input))).toBeLessThan(50);
-  });
+/**
+ * Most steps a UTF-16 unit may take, and steps any parse may take besides: a `<` looks at
+ * most 18 units ahead for a tag's end, and every unit takes a few steps of its own.
+ */
+const STEPS_PER_UNIT = 32;
+const STEPS_PER_PARSE = 64;
 
-  it.each(Object.entries(adversarial(40_000)))('stays linear on %s', (_, input) => {
-    expect(fastestMs(() => parseMessage(input))).toBeLessThan(250);
+/** Backtick runs of lengths 1, 2, 3… and back to 1 after `cycle`, with `gap` between them. */
+function backtickRuns(length: number, cycle: number, gap: string): string {
+  let text = '';
+  for (let run = 1; text.length + run + gap.length <= length; run = (run % cycle) + 1) {
+    text += '`'.repeat(run) + gap;
+  }
+  return text;
+}
+
+/** Inputs built to defeat a naive parser, up to 60,000 units, as a hostile server may send. */
+const hostile = fc.oneof(
+  fc
+    .tuple(fc.constantFrom(...Object.keys(adversarial(10))), fc.integer({ min: 10, max: 60_000 }))
+    .map(([name, length]) => adversarial(length)[name] ?? ''),
+  fc
+    .tuple(
+      fc.integer({ min: 1, max: 60_000 }),
+      fc.integer({ min: 1, max: 1_000 }),
+      fc.constantFrom('', ' ', 'a ', '\n'),
+    )
+    .map(([length, cycle, gap]) => backtickRuns(length, cycle, gap)),
+  fc.tuple(markup, fc.integer({ min: 0, max: 1_500 })).map(([text, times]) => text.repeat(times)),
+);
+
+describe('parseMessage work', () => {
+  // Linear by construction, so a quadratic term of any size fails once the input is long
+  // enough, and it cannot flake: the steps of a parse are counted (work.ts), not timed.
+  test.prop([hostile])('is linear in the input', (input) => {
+    const { steps } = countedWork(() => parseMessage(input));
+    expect(steps).toBeGreaterThanOrEqual(input.length);
+    expect(steps).toBeLessThanOrEqual(STEPS_PER_UNIT * input.length + STEPS_PER_PARSE);
   });
 });
