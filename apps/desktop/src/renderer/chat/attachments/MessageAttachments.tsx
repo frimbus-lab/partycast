@@ -106,12 +106,15 @@ interface LightboxProps {
   close(): void;
 }
 
-/** The image full size, within the window, with Save and Close. */
+/**
+ * The image full size, within the window, with Save and Close in the bar under it: the
+ * dialog's own × would sit on the picture.
+ */
 function Lightbox({ attachment, url, close }: LightboxProps) {
   const { t } = useI18n();
   const save = useSave(attachment);
   return (
-    <Dialog options={{ label: attachment.name, close, className: 'lightbox' }}>
+    <Dialog options={{ label: attachment.name, close, className: 'lightbox', bare: true }}>
       <img
         className="lightbox__image"
         src={url}

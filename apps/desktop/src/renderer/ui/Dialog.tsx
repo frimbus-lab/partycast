@@ -25,7 +25,7 @@ export interface DialogOptions {
   /** The whole window under the title bar, such as a server's settings. */
   readonly page?: boolean;
   readonly className?: string;
-  /** A picker or a search, which closes on a choice: no × of its own. */
+  /** A picker or a search, which closes on a choice, or a dialog with its own Close: no ×. */
   readonly bare?: boolean;
   /** Called on Escape and on a click outside; the owner unmounts the dialog. */
   close(): void;
