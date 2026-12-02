@@ -19,6 +19,9 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   keys/                      mode 0700
     server.key               32-byte Ed25519 seed: the server identity
     livekit.secret           32 random bytes: API secret of a managed LiveKit
+    acme-account.json        the ACME account's URL and key, with [tls]
+    tls-certificate.pem      the TLS certificate and its chain, with [tls]
+    tls-key.pem              the TLS certificate's private key, with [tls]
   partycast.db               SQLite database, WAL mode
   partycast.db-wal           SQLite write-ahead log (while open)
   partycast.db-shm           SQLite shared memory (while open)

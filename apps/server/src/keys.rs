@@ -105,6 +105,23 @@ pub(crate) fn private_file_options() -> OpenOptions {
     options
 }
 
+/// Writes `bytes` to `path` readable only by its owner, replacing any file
+/// there atomically: the bytes go to a temporary file renamed over it.
+///
+/// # Errors
+/// Fails if the directory cannot be created or written.
+pub fn replace_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        create_private_dir(parent)?;
+    }
+    let temporary = path.with_extension("tmp");
+    let _ = fs::remove_file(&temporary);
+    let mut file = private_file_options().create_new(true).open(&temporary)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    fs::rename(&temporary, path)
+}
+
 /// Writes a new file readable only by its owner, atomically and never overwriting:
 /// the bytes go to a temporary file that is then hard-linked into place.
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {

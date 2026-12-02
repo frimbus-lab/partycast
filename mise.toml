@@ -144,7 +144,7 @@ run = "scripts/check-file-size.sh"
 
 [tasks."lint:shell"]
 description = "Run shellcheck on the repository scripts"
-run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh"
+run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh deploy/install/*.sh deploy/install/tests/*.sh"
 
 # The build stage's Rust image must carry the toolchain pinned above.
 [tasks."lint:docker"]
@@ -281,6 +281,24 @@ description = "Run a release server, drive join, chat and reconnect against it, 
 run = "scripts/smoke.sh"
 
 # PARTYCAST_IMAGE=<tag> checks an image already built, such as a release's.
+# Builds the static server and runs install.sh and setup in disposable
+# Ubuntu, Debian and Fedora containers (scripts/test-install.sh).
+[tasks."test:install"]
+description = "Test install.sh and the setup wizard in disposable containers (Linux x86_64, needs Docker and the musl target)"
+run = [
+  "cargo build --locked --release --target x86_64-unknown-linux-musl -p partycast-server",
+  "scripts/test-install.sh target/x86_64-unknown-linux-musl/release/partycast-server",
+]
+
+# Gets a certificate from Pebble, Let's Encrypt's test CA, in containers on a
+# private network (scripts/test-acme.sh).
+[tasks."test:acme"]
+description = "Test the server's own HTTPS against Pebble, Let's Encrypt's test CA (Linux x86_64, needs Docker and the musl target)"
+run = [
+  "cargo build --locked --release --target x86_64-unknown-linux-musl -p partycast-server",
+  "scripts/test-acme.sh target/x86_64-unknown-linux-musl/release/partycast-server",
+]
+
 [tasks."test:image"]
 description = "Build the server's container image and drive a hardened container of it with the protocol client (Linux, needs Docker)"
 run = "scripts/test-image.sh"

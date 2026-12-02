@@ -1,0 +1,31 @@
+# Answers for `partycast-server setup --yes --answers <file>` (and
+# `install.sh --yes --answers <file>`). Every key is optional; flags such as
+# --hostname override them, and setup asks, or uses the default, for what is
+# missing. Unknown keys are errors. See docs/hosting.md.
+
+# The name members reach the server at. Its A record must point at this
+# machine before the server can get its certificate.
+hostname = "chat.example.com"
+
+# The community's name, shown to people joining.
+server_name = "Friends"
+
+# "acme": the server gets its own Let's Encrypt certificate on port 443.
+# "proxy": a reverse proxy on this machine (Caddy, nginx, Traefik) owns 443
+# and forwards to 127.0.0.1:8480.
+tls = "acme"
+
+# A contact address for Let's Encrypt, with tls = "acme". Optional.
+# acme_email = "host@example.com"
+
+# With tls = "proxy": "local", or "cloudflare" when Cloudflare's proxy sits in
+# front of yours.
+# proxy = "local"
+
+# Voice, cameras and screen sharing, with the livekit-server install.sh puts
+# in /usr/local/bin. Defaults to true when it is installed.
+voice = true
+
+# Generate a backup passphrase in /etc/partycast/backup-passphrase, which turns
+# on daily backups and the backup before every database migration.
+backups = true

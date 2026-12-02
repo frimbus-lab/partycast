@@ -32,17 +32,27 @@ pub fn probe_address(listen: SocketAddr) -> SocketAddr {
 /// Fails if the server cannot be reached, answers with another status, or
 /// does not answer in time.
 pub fn check(address: SocketAddr) -> anyhow::Result<()> {
+    get(address, "/healthz")
+}
+
+/// Sends `GET path` to `address` over plain HTTP and expects `200` within
+/// [`TIMEOUT`]. `doctor` asks LiveKit the same way.
+///
+/// # Errors
+/// As [`check`].
+pub fn get(address: SocketAddr, path: &str) -> anyhow::Result<()> {
     let deadline = Instant::now() + TIMEOUT;
     let mut stream = TcpStream::connect_timeout(&address, TIMEOUT)
         .with_context(|| format!("cannot connect to {address}"))?;
     stream.set_write_timeout(Some(remaining(deadline)?))?;
-    let request = format!("GET /healthz HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes())?;
-    let line = read_status_line(&mut stream, deadline).context("no response to /healthz")?;
+    let line = read_status_line(&mut stream, deadline)
+        .with_context(|| format!("no response to {path}"))?;
     match status(&line) {
         Some(200) => Ok(()),
-        Some(code) => bail!("/healthz answered {code}"),
-        None => bail!("/healthz answered something other than HTTP"),
+        Some(code) => bail!("{path} answered {code}"),
+        None => bail!("{path} answered something other than HTTP"),
     }
 }
 

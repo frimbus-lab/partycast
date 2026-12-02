@@ -160,6 +160,10 @@ jobs:
           mkdir ../dist
           sha256sum partycast-server-* > "../dist/partycast-server-$VERSION.sha256"
           cat "../dist/partycast-server-$VERSION.sha256"
+      # The installer, so that releases/latest/download/install.sh is the
+      # newest release's; SHA256SUMS.txt lists it (docs/adr/0026).
+      - name: Installer
+        run: install -m 0755 deploy/install/install.sh dist/install.sh
       # cargo-about reads the license files of the crates in Cargo.lock.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:

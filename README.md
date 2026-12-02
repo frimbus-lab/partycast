@@ -23,10 +23,21 @@ are not code-signed.
 
 ## Host a server
 
-Run `partycast-server` from the container image
-`ghcr.io/frimbus-lab/partycast-server` or a release's static Linux binary.
-[deploy/docker/README.md](deploy/docker/README.md) covers configuration,
-backups, updates and voice with LiveKit.
+On a fresh Linux VPS with a public address and a hostname pointing at it:
+
+```sh
+curl -fsSLO https://github.com/frimbus-lab/partycast/releases/latest/download/install.sh
+sudo sh install.sh
+```
+
+The installer checks every binary against its release's checksums, then
+`partycast-server setup` walks through DNS, the firewall, HTTPS with a Let's
+Encrypt certificate, backups and systemd, asking before each change, and
+prints the owner invitation with a QR code. `partycast-server doctor` checks
+a running server. [docs/hosting.md](docs/hosting.md) covers all of it, the
+manual path, cloud-init, sizing, updates and rollback;
+[deploy/docker/README.md](deploy/docker/README.md) covers the container
+image and [deploy/coolify](deploy/coolify) a Coolify template.
 
 ## What 1.0 will do
 

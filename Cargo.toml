@@ -37,6 +37,17 @@ hyper-rustls = { version = "0.27.10", default-features = false, features = ["htt
 icu_casemap = "2.4.0"
 icu_normalizer = "2.4.0"
 # Avatars only: decode PNG, JPEG and WebP, and re-encode PNG. No other formats.
+# The server's own TLS listener (ADR 0026): an ACME client for Let's Encrypt
+# with its TLS-ALPN-01 challenge, over the server's own HTTP client and ring.
+instant-acme = { version = "0.8.5", default-features = false, features = ["ring", "rcgen"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+rustls-native-certs = "0.8.5"
+# `setup` prints the owner's invitation as a QR code in the terminal.
+qrcodegen = "1.8.0"
+# `doctor`: free disk space (statvfs) and the effective user, without unsafe code.
+rustix = { version = "1.1.6", features = ["fs", "process"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 proptest = "1.12.0"
 proptest-derive = "0.9.0"

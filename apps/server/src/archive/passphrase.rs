@@ -87,20 +87,37 @@ impl Passphrase {
         }
     }
 
-    /// The passphrase from the process environment or, failing that, a prompt
-    /// on the terminal. `confirm` asks twice, for a new archive.
+    /// The passphrase from the environment through `lookup` or, when neither
+    /// variable is set, from `file`: the configuration's
+    /// `backup.passphrase_file`.
+    ///
+    /// # Errors
+    /// As [`Self::from_env`], or if `file` is unreadable or empty.
+    pub fn configured(
+        file: Option<&Path>,
+        lookup: impl Fn(&str) -> Option<String>,
+    ) -> anyhow::Result<Option<Self>> {
+        if let Some(passphrase) = Self::from_env(lookup)? {
+            return Ok(Some(passphrase));
+        }
+        file.map(read_file).transpose()
+    }
+
+    /// The passphrase from the process environment, from `file` (as
+    /// [`Self::configured`]) or, failing both, a prompt on the terminal.
+    /// `confirm` asks twice, for a new archive.
     ///
     /// # Errors
     /// Fails if the environment is invalid, there is no terminal to ask on, or
     /// the two entries differ.
-    pub fn for_command(confirm: bool) -> anyhow::Result<Self> {
-        if let Some(passphrase) = Self::from_env(|name| std::env::var(name).ok())? {
+    pub fn for_command(file: Option<&Path>, confirm: bool) -> anyhow::Result<Self> {
+        if let Some(passphrase) = Self::configured(file, |name| std::env::var(name).ok())? {
             return Ok(passphrase);
         }
         ensure!(
             std::io::stdin().is_terminal(),
-            "no backup passphrase: set {PASSPHRASE_ENV} or {PASSPHRASE_FILE_ENV}, \
-             or run the command in a terminal to type it"
+            "no backup passphrase: set {PASSPHRASE_ENV}, {PASSPHRASE_FILE_ENV} or \
+             backup.passphrase_file, or run the command in a terminal to type it"
         );
         prompt(confirm)
     }
@@ -189,6 +206,20 @@ mod tests {
         ] {
             assert!(Passphrase::from_env(lookup(&vars)).is_err(), "{vars:?}");
         }
+    }
+
+    #[test]
+    fn the_environment_wins_over_the_configured_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("passphrase");
+        std::fs::write(&file, "from-file\n").unwrap();
+        let found = Passphrase::configured(Some(&file), lookup(&[])).unwrap();
+        assert_eq!(found.unwrap().expose(), "from-file");
+        let found = Passphrase::configured(Some(&file), lookup(&[(PASSPHRASE_ENV, "env")]));
+        assert_eq!(found.unwrap().unwrap().expose(), "env");
+        assert!(Passphrase::configured(None, lookup(&[])).unwrap().is_none());
+        let missing = dir.path().join("missing");
+        assert!(Passphrase::configured(Some(&missing), lookup(&[])).is_err());
     }
 
     #[test]

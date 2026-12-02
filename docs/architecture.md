@@ -65,10 +65,16 @@ Rules:
   member's role may publish, learns who is in voice from webhooks and
   periodic listings, and enforces stream caps through grants and webhooks
   ([`spec/voice.md`](spec/voice.md)).
-- **Configuration:** one TOML file, overridable by `PARTYCAST_*` environment
-  variables. Unknown keys are errors.
+- **Configuration:** one TOML file, `/etc/partycast/partycast.toml` unless
+  another is named, overridable by `PARTYCAST_*` environment variables.
+  Unknown keys are errors.
 - **Exposure:** the server binds to loopback by default and is published either
-  with its own TLS listener or behind a reverse proxy.
+  with its own TLS listener, which gets a Let's Encrypt certificate through
+  the TLS-ALPN-01 challenge on port 443, or behind a reverse proxy.
+- **Hosting:** `install.sh` installs the server and LiveKit, verified, and
+  `setup` configures the host step by step with consent; `doctor` checks it
+  and `rollback` undoes an update ([ADR 0026](adr/0026-the-self-hosting-toolkit.md),
+  [hosting guide](hosting.md)).
 
 ## Networking
 

@@ -24,6 +24,12 @@ hyper-util.workspace = true
 icu_casemap.workspace = true
 icu_normalizer.workspace = true
 image.workspace = true
+instant-acme.workspace = true
+qrcodegen.workspace = true
+rcgen.workspace = true
+rustls-native-certs.workspace = true
+rustls-pki-types.workspace = true
+tokio-rustls.workspace = true
 partycast-identity.workspace = true
 partycast-protocol = { workspace = true, features = ["openapi"] }
 rpassword.workspace = true
@@ -44,6 +50,11 @@ tracing-subscriber.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
 zeroize.workspace = true
+
+# `doctor` and `setup` read the effective user and free space through it;
+# on other platforms they report those checks as not available.
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
 axum = { workspace = true, features = ["ws"] }

@@ -131,7 +131,7 @@ pub fn file_name(unix_seconds: i64, from: u32, to: u32) -> String {
 }
 
 /// The pre-migration backups in `dir`, oldest first.
-fn list(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+pub(crate) fn list(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(Result::ok)
         .filter(|entry| {

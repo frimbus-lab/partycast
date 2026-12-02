@@ -62,6 +62,29 @@ enum Command {
     /// after checking its SHA-256 checksum, then ask for a restart. Only for
     /// the static Linux binaries; refuses to run in a container.
     SelfUpdate,
+    /// Go back to the release kept as `<executable>.previous`, restoring the
+    /// backup taken before the newer one migrated the database, if it did.
+    /// Stop the server first.
+    Rollback {
+        /// Do not ask before rolling back.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Set this machine up as a server, step by step: DNS, firewall, TLS,
+    /// configuration, systemd, and the owner's invitation. Run as root.
+    Setup(partycast_server::setup::SetupArgs),
+    /// Check this server and say what to fix. Changes nothing; exits 1 if a
+    /// check fails.
+    Doctor(partycast_server::doctor::DoctorArgs),
+    /// Check a server from outside, as members reach it: DNS, HTTPS and its
+    /// certificate, and the media ports. Run it on another computer.
+    Probe {
+        /// The server's hostname, such as chat.example.com.
+        target: String,
+        /// Print JSON for scripts instead of text.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -104,7 +127,8 @@ async fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
-    let path = cli.config.as_deref();
+    let config = cli.config.or_else(default_config);
+    let path = config.as_deref();
     match cli.command {
         Command::Serve => partycast_server::serve(Config::load(path)?).await,
         Command::Fingerprint => {
@@ -123,7 +147,51 @@ async fn main() -> anyhow::Result<()> {
         Command::Backup => run_backup(&Storage::load(path)?),
         Command::UpdateCheck => cli_updates::check(&mut io::stdout()).await,
         Command::SelfUpdate => cli_updates::self_update(&mut io::stdout()).await,
+        tool => host_tool(tool, path).await,
     }
+}
+
+/// The commands of the self-hosting toolkit (ADR 0026).
+async fn host_tool(command: Command, path: Option<&Path>) -> anyhow::Result<()> {
+    match command {
+        Command::Rollback { yes } => cli_updates::rollback(path, yes),
+        Command::Setup(args) => {
+            exit_unless(partycast_server::setup::run(&args)?);
+            Ok(())
+        }
+        Command::Doctor(args) => {
+            exit_unless(partycast_server::doctor::run(path, &args).await?);
+            Ok(())
+        }
+        Command::Probe { target, json } => probe(&target, json),
+        other => unreachable!("{other:?} is handled by main"),
+    }
+}
+
+/// `/etc/partycast/partycast.toml`, the file `setup` writes, when neither
+/// `--config` nor `PARTYCAST_CONFIG` names one and it exists.
+fn default_config() -> Option<PathBuf> {
+    let path = PathBuf::from(partycast_server::hosting::CONFIG_FILE);
+    path.is_file().then_some(path)
+}
+
+/// Exits with status 1 when a check or step failed.
+fn exit_unless(ok: bool) {
+    if !ok {
+        std::process::exit(1);
+    }
+}
+
+fn probe(target: &str, json: bool) -> anyhow::Result<()> {
+    use partycast_server::doctor::outside;
+    let report = outside::probe(target, &partycast_server::hosting::network::RealNetwork);
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!("{}", report.text());
+    }
+    exit_unless(!report.failed());
+    Ok(())
 }
 
 /// `-` for standard input or output, as `docker exec` and `docker run` need.
@@ -132,7 +200,7 @@ fn is_stdio(file: &Path) -> bool {
 }
 
 fn export(storage: &Storage, file: &Path) -> anyhow::Result<()> {
-    let passphrase = Passphrase::for_command(true)?;
+    let passphrase = Passphrase::for_command(storage.backup.passphrase_file.as_deref(), true)?;
     if !is_stdio(file) {
         let manifest = archive::export(&storage.data_dir, file, &passphrase)?;
         println!(
@@ -153,7 +221,7 @@ fn export(storage: &Storage, file: &Path) -> anyhow::Result<()> {
 }
 
 fn import(storage: &Storage, file: &Path, replace: bool) -> anyhow::Result<()> {
-    let passphrase = Passphrase::for_command(false)?;
+    let passphrase = Passphrase::for_command(storage.backup.passphrase_file.as_deref(), false)?;
     let manifest = if is_stdio(file) {
         archive::import_from(&storage.data_dir, io::stdin().lock(), &passphrase, replace)?
     } else {
@@ -169,7 +237,7 @@ fn import(storage: &Storage, file: &Path, replace: bool) -> anyhow::Result<()> {
 }
 
 fn run_backup(storage: &Storage) -> anyhow::Result<()> {
-    let passphrase = Passphrase::for_command(true)?;
+    let passphrase = Passphrase::for_command(storage.backup.passphrase_file.as_deref(), true)?;
     let file = backup::run_once(&storage.data_dir, &storage.backup, &passphrase)?;
     println!("Wrote {}", file.display());
     Ok(())

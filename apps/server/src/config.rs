@@ -13,6 +13,7 @@ use serde::{Deserialize, Deserializer};
 pub use crate::backup::BackupConfig;
 use crate::client_ip::{AddressSet, ClientIpPolicy};
 use crate::media::{MediaConfig, MediaFeatures};
+use crate::tls::TlsConfig;
 
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
 /// environment variables (`PARTYCAST_SERVER_NAME` sets `server_name`; `__`
@@ -20,8 +21,8 @@ use crate::media::{MediaConfig, MediaFeatures};
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// Address to bind. Defaults to loopback: expose the server through the
-    /// built-in TLS listener (later phase) or a reverse proxy, never directly.
+    /// Address to bind for plain HTTP. Defaults to loopback: expose the
+    /// server through `[tls]` or a reverse proxy, never directly.
     #[serde(default = "default_listen")]
     pub listen: SocketAddr,
     /// The address members reach the server at, such as
@@ -35,6 +36,10 @@ pub struct Config {
     /// Scheduled backups.
     #[serde(default)]
     pub backup: BackupConfig,
+    /// The server's own HTTPS listener, with a certificate from an ACME CA.
+    /// Absent: plain HTTP on `listen` only, for a reverse proxy.
+    #[serde(default)]
+    pub tls: Option<TlsConfig>,
     /// Community name shown to people joining.
     pub server_name: String,
     /// Which media features the server offers. All off by default: chat only.
@@ -338,6 +343,9 @@ impl Config {
             );
         }
         config.livekit()?;
+        if let Some(tls) = &config.tls {
+            tls.validate(&config.origin)?;
+        }
         Ok(config)
     }
 
