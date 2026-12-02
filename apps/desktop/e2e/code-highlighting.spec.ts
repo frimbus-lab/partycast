@@ -82,10 +82,14 @@ test('keeps the app responsive and hostile code plain, while ordinary code is co
       await page.getByRole('button', { name: 'Join server' }).click();
       await page.getByRole('button', { name: /^off-topic/ }).click();
       await expect(page.getByText('Welcome to #off-topic')).toBeVisible();
-      const longestPause = await watchMainThread(page);
       for (const [index, content] of [...HOSTILE, SLOW_JAVA, ORDINARY].entries()) {
         post(100 + index, content);
       }
+      // Watched from once the messages show, plain: rendering 24,000 characters pauses the
+      // main thread by itself, for over a second on a busy machine. Colouring a hostile
+      // block on it would pause it for 1 to 5 seconds while the blocks settle.
+      await expect(page.locator('[data-key="message-105"] pre')).toBeAttached();
+      const longestPause = await watchMainThread(page);
       for (const id of [100, 101, 102, 103]) {
         const block = await settled(page, id, 'plain');
         await expect(block.locator('span')).toHaveCount(0);
@@ -93,8 +97,6 @@ test('keeps the app responsive and hostile code plain, while ordinary code is co
       await settled(page, 104, /^(plain|done)$/);
       const ordinary = await settled(page, 105, 'done');
       await expect(ordinary.locator('.hljs-keyword').first()).toHaveText('const');
-      // Rendering these long messages pauses the main thread for a few hundred milliseconds
-      // on a busy machine; colouring any one hostile block there would take 1 to 5 seconds.
       expect(await longestPause()).toBeLessThan(1000);
     },
     [link],

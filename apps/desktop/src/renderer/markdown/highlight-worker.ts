@@ -2,7 +2,7 @@
 // block that takes too long only stalls this worker, which the Highlighter then
 // terminates (highlighter.ts).
 
-import { answer } from './highlight';
+import { answer, prepare } from './highlight';
 import type { HighlightJob, WorkerMessage } from './highlight-messages';
 
 /** The worker's global scope; the renderer's TypeScript library describes a window. */
@@ -11,5 +11,9 @@ const scope = self as unknown as {
   postMessage(message: WorkerMessage): void;
 };
 
-scope.onmessage = (event) => scope.postMessage(answer(event.data));
+scope.onmessage = ({ data: job }) => {
+  prepare(job.language);
+  scope.postMessage({ type: 'started', id: job.id });
+  scope.postMessage(answer(job));
+};
 scope.postMessage({ type: 'ready' });
