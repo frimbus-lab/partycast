@@ -77,7 +77,7 @@ function ApproveButton({ name, approval }: ApproveButtonProps) {
       disabled={approval.pending}
       onClick={approval.approve}
     >
-      <Icon icon={UserCheck} size="sm" />
+      <Icon icon={UserCheck} />
       {t('admin.members.approve')}
     </button>
   );

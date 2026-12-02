@@ -24,7 +24,7 @@
 .picker__title {
   margin: 0;
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .picker__subtitle {
@@ -68,7 +68,7 @@
 .picker__heading {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 .picker__hint {
@@ -99,7 +99,7 @@
   background: transparent;
   color: var(--color-ink-muted);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
@@ -246,14 +246,14 @@
 
 .picker__choice-icon {
   display: inline-flex;
-  padding-top: 2px;
+  padding-top: var(--space-half);
   color: var(--color-ink-muted);
 }
 
 .picker__choice-text {
   display: grid;
   flex: 1;
-  gap: 2px;
+  gap: var(--space-half);
   min-width: 0;
 }
 
@@ -261,7 +261,7 @@
   display: flex;
   gap: var(--space-2);
   justify-content: space-between;
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .picker__choice-aside {

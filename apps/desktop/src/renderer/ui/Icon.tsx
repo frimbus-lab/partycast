@@ -1,53 +1,28 @@
-// Every icon in the app goes through this one wrapper: a Lucide icon (lucide.dev, ISC), or
-// a line drawing of its own on a 16-unit grid for the few Lucide lacks. Its size is a
-// token (--icon-*, tokens.css) in rem, so icons follow the text size and density, and it
-// is drawn in the text colour around it. Icons are decorative: whatever shows one has
-// its own accessible name, so the icon is hidden from assistive technology.
+// Every icon in the app goes through this one wrapper, and every icon is a Lucide icon
+// (lucide.dev, ISC), or one composed from Lucide's shapes with createLucideIcon, so all
+// of them share one grid and one line weight. Its size is a token (--icon-*, tokens.css)
+// in rem, so icons follow the text size and density, and it is drawn in the text colour
+// around it. Without a size, the surroundings choose: 16px beside text, 20px where the
+// icon is the whole control, such as an icon button (base.css). Icons are decorative:
+// whatever shows one has its own accessible name, so the icon is hidden from assistive
+// technology.
 
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 export type { LucideIcon };
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-interface IconBase {
-  /** A size token; `md` (1rem) by default. */
+export interface IconProps {
+  readonly icon: LucideIcon;
+  /** A size token; left out, the surroundings choose (base.css). */
   readonly size?: IconSize;
   readonly className?: string;
 }
 
-/** A Lucide icon, or a drawing's paths on a 16-unit grid. */
-export type IconProps = IconBase &
-  (
-    | { readonly icon: LucideIcon; readonly children?: never }
-    | { readonly icon?: never; readonly children: ReactNode }
-  );
-
-function classes(kind: string, { size = 'md', className }: IconBase): string {
-  return ['icon', kind, `icon--${size}`, className].filter(Boolean).join(' ');
-}
-
-export function Icon(props: IconProps) {
-  const { icon: Glyph } = props;
-  if (Glyph) {
-    return (
-      <Glyph className={classes('icon--lucide', props)} aria-hidden="true" focusable="false" />
-    );
-  }
+export function Icon({ icon: Glyph, size, className }: IconProps) {
+  const classes = ['icon', size ? `icon--${size}` : undefined, className];
   return (
-    <svg
-      className={classes('icon--drawn', props)}
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {props.children}
-    </svg>
+    <Glyph className={classes.filter(Boolean).join(' ')} aria-hidden="true" focusable="false" />
   );
 }

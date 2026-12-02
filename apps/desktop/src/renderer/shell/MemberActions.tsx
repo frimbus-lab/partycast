@@ -49,7 +49,7 @@ function MemberMenu({ label, entries }: { label: string; entries: () => MenuEntr
   return (
     <span className="member__menu">
       <DropdownMenu
-        trigger={{ label, content: <Icon icon={Ellipsis} size="sm" /> }}
+        trigger={{ label, content: <Icon icon={Ellipsis} /> }}
         label={label}
         entries={entries}
       />

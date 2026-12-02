@@ -138,7 +138,7 @@ function ItemText({ item }: { item: SwitcherItem }) {
   return (
     <>
       <span className="switcher__name">
-        {item.kind === 'channel' ? <HashIcon size="sm" /> : null}
+        {item.kind === 'channel' ? <HashIcon /> : null}
         {item.name}
       </span>
       <span className="switcher__where">

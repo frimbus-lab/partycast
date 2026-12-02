@@ -64,7 +64,7 @@
     }
   },
   "fonts": {
-    "ui": ["system-ui", "Segoe UI", "sans-serif"],
+    "ui": ["Figtree Variable", "system-ui", "sans-serif"],
     "code": [
       "ui-monospace",
       "Cascadia Mono",

@@ -79,7 +79,7 @@ function BanRow({ server, ban, settled }: BanRowProps) {
             disabled={request.pending}
             onClick={lift}
           >
-            <Icon icon={Undo2} size="sm" />
+            <Icon icon={Undo2} />
             {t(request.pending ? 'admin.bans.unbanning' : 'admin.bans.unban')}
           </button>
         ) : null}

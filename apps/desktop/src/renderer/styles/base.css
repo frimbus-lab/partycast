@@ -32,6 +32,13 @@ ul {
   margin: 0;
 }
 
+/* Headings are semibold unless their class says otherwise; bold is for the largest titles. */
+h1,
+h2,
+h3 {
+  font-weight: var(--weight-semibold);
+}
+
 ul {
   padding: 0;
   list-style: none;
@@ -98,7 +105,7 @@ textarea {
 .eyebrow {
   color: var(--color-accent-ink);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -109,7 +116,7 @@ textarea {
 
 .display-title {
   font-size: var(--text-display);
-  font-weight: 800;
+  font-weight: var(--weight-bold);
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -128,7 +135,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   border-radius: var(--radius-md);
   background: var(--color-raised);
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   transform: translateY(-200%);
 }
 
@@ -147,41 +154,55 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   overflow-wrap: anywhere;
 }
 
-/* Icons (ui/Icon.tsx): a size token each, drawn in the text colour around them. */
+/*
+ * Icons (ui/Icon.tsx): a size token each, drawn in the text colour around them. An icon
+ * without a size class takes --icon-size and --icon-size-stroke from its surroundings:
+ * 16px by default (tokens.css), 20px where the icon is the whole control. Each size
+ * draws the same rendered line weight (--icon-stroke-*, tokens.css).
+ */
 .icon {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: var(--icon-size-stroke);
 }
 
 .icon--xs {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+  --icon-size: var(--icon-xs);
+  --icon-size-stroke: var(--icon-stroke-xs);
 }
 
 .icon--sm {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  --icon-size: var(--icon-sm);
+  --icon-size-stroke: var(--icon-stroke-sm);
+}
+
+.icon--md {
+  --icon-size: var(--icon-md);
+  --icon-size-stroke: var(--icon-stroke-md);
 }
 
 .icon--lg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  --icon-size: var(--icon-lg);
+  --icon-size-stroke: var(--icon-stroke-lg);
 }
 
 .icon--xl {
-  width: var(--icon-xl);
-  height: var(--icon-xl);
+  --icon-size: var(--icon-xl);
+  --icon-size-stroke: var(--icon-stroke-xl);
 }
 
-.icon--lucide {
-  stroke-width: var(--icon-stroke);
-}
-
+/*
+ * A 20px icon in a 32px target, as in toolbars, headers, the composer and voice; the
+ * small one (actions.css) holds a 16px icon.
+ */
 .icon-button {
+  --icon-size: var(--icon-lg);
+  --icon-size-stroke: var(--icon-stroke-lg);
+
   display: inline-grid;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   place-items: center;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -214,13 +235,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
 .section-title {
   color: var(--color-ink-muted);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .section-title__count {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -231,12 +252,12 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
-  padding: 0 var(--space-5);
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-raised);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition:
     background-color var(--duration) var(--ease-out),
@@ -301,7 +322,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   border: 0;
   background: none;
   color: var(--color-accent-ink);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -310,7 +331,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
 
 .field-label {
   display: block;
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .field-hint,
@@ -322,13 +343,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
 .field-error {
   color: var(--color-danger);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: var(--weight-medium);
 }
 
 .text-input,
 .select {
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.25rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
@@ -384,7 +405,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   border-radius: var(--radius-sm);
   background: var(--color-raised);
   font-size: var(--text-md);
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 }
 
 /* A member's picture in place of their initials: the same box, filled. */

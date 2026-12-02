@@ -33,7 +33,7 @@ body {
 .updater__name {
   margin: 0;
   font-size: var(--text-lg);
-  font-weight: 800;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.02em;
 }
 
