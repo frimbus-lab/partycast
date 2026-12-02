@@ -52,6 +52,7 @@ impl Server {
             reply_to: None,
             mention_replied: None,
             silent: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -93,16 +94,18 @@ impl NewMember<'_> {
     }
 
     /// Joins through a single-use host invitation and signs in. A generated
-    /// nickname that another member's matches (ADR 0021) is generated again.
+    /// nickname that another member's matches (ADR 0021) is generated again,
+    /// and joins through the same invitation, which the refusal did not use:
+    /// a test that lists invitations never finds one this left behind.
     pub async fn create(self) -> Client {
         let server = self.server;
         let device = self
             .device
             .unwrap_or_else(|| Device::from_seed(server, server.generate(any::<[u8; 32]>())));
+        let code = server.invite(self.role, Some(1), None).await;
         loop {
             let nickname =
                 (self.nickname.clone()).unwrap_or_else(|| server.generate(arbitrary::nickname()));
-            let code = server.invite(self.role, Some(1), None).await;
             let (status, session) = device.sign_in(server, join(&code, &nickname)).await;
             if status == StatusCode::CONFLICT && self.nickname.is_none() {
                 continue;
@@ -156,9 +159,16 @@ pub struct NewMessage<'a> {
     reply_to: Option<u64>,
     mention_replied: Option<bool>,
     silent: Option<bool>,
+    attachments: Vec<u64>,
 }
 
 impl NewMessage<'_> {
+    /// Sends the pending uploads `ids` with the message.
+    pub fn attachments(mut self, ids: &[u64]) -> Self {
+        self.attachments = ids.to_vec();
+        self
+    }
+
     pub fn channel(mut self, channel_id: u64) -> Self {
         self.channel_id = channel_id;
         self
@@ -206,6 +216,9 @@ impl NewMessage<'_> {
             if let Some(value) = value {
                 body[field] = value;
             }
+        }
+        if !self.attachments.is_empty() {
+            body["attachments"] = json!(self.attachments);
         }
         let path = format!("/channels/{}/messages", self.channel_id);
         let request = (Method::POST, path.as_str());

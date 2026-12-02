@@ -23,6 +23,10 @@ pub struct ServerProfile {
     #[ts(optional, type = "number")]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub welcome_channel_id: Option<u64>,
+    /// What the server accepts as attachments. Absent: it takes none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub attachments: Option<crate::AttachmentLimits>,
 }
 
 /// `PATCH /api/v1/server`: changes only what is present. Needs admin.

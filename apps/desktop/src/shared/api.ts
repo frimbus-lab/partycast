@@ -2,6 +2,7 @@
 
 import type { ClientStatus } from '@partycast/protocol';
 import type { AppAudioOpened, AppAudioStatus } from './app-audio';
+import type { SaveAttachment } from './attachments';
 import type { PickOptions, PickResult } from './capture';
 import type { CustomFont, FontImport } from './fonts';
 import type { Locale } from './locale';
@@ -180,6 +181,14 @@ export interface DesktopApi {
     /** Calls `listener` as the capture starts or fails. */
     onStatus(listener: (status: AppAudioStatus) => void): () => void;
   };
+  /**
+   * Files sent with messages (ADR 0025). The main process checks the server is joined,
+   * sanitizes the name, asks where to save in a native dialog and downloads the file
+   * there; it never opens or runs it. Resolves `cancelled` when the person cancels.
+   */
+  readonly attachments: {
+    save(request: SaveAttachment): Promise<Result<null>>;
+  };
   /** The window this page is in. */
   readonly window: {
     /** The theme's colours for the native window buttons and the window background. */
@@ -318,6 +327,7 @@ export const IpcChannel = {
   serversLeave: 'servers:leave',
   invitationTake: 'invitation:take',
   serversCopyInvitation: 'servers:copy-invitation',
+  attachmentsSave: 'attachments:save',
   capturePick: 'capture:pick',
   captureCancel: 'capture:cancel',
   captureSettled: 'capture:settled',

@@ -6,6 +6,7 @@
  */
 export type EditMessage = { 
 /**
- * The same rules as `SendMessage.content`.
+ * The same rules as `SendMessage.content`: empty only for a message
+ * with attachments.
  */
 content: string, };

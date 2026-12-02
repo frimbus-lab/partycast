@@ -1,6 +1,7 @@
 # 13. Profile pictures are small blobs
 
-- **Status:** Accepted
+- **Status:** Accepted; collection amended by
+  [ADR 0025](0025-file-attachments.md)
 - **Date:** 2026-11-27
 - **Supersedes:** for profile pictures only, the serving and collection clauses
   of [ADR 0010](0010-data-storage-and-portability.md)

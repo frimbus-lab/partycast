@@ -4,6 +4,8 @@
 // Hand-written for the same reason as the rest of the community: baselines need values
 // that never change.
 
+import { CLIPS_MESSAGES } from './community-attachments';
+
 /** 2026-01-14 and 2026-01-15, 00:00 UTC; the visual suite runs the app in UTC. */
 const DAY_ONE = 1_768_348_800;
 const DAY_TWO = DAY_ONE + 86_400;
@@ -20,6 +22,7 @@ interface FixtureMessage {
   readonly replyTo?: number;
   readonly editedAt?: number;
   readonly silent?: boolean;
+  readonly attachments?: readonly object[];
 }
 
 const general: FixtureMessage[] = [
@@ -129,7 +132,11 @@ const gameNight: FixtureMessage[] = Array.from({ length: 33 }, (_, index) => {
 });
 
 /** Messages as the API returns them, with every list present. */
-export const COMMUNITY_MESSAGES = [...general, ...gameNight].map((message) => ({
+export const COMMUNITY_MESSAGES = [
+  ...general,
+  ...gameNight,
+  ...(CLIPS_MESSAGES as FixtureMessage[]),
+].map((message) => ({
   ...message,
   mentions: message.mentions ?? [],
   reactions: message.reactions ?? [],

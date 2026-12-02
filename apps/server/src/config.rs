@@ -10,6 +10,7 @@ use partycast_identity::Origin;
 use partycast_protocol::AccessMode;
 use serde::{Deserialize, Deserializer};
 
+pub use crate::attachments::AttachmentsConfig;
 pub use crate::backup::BackupConfig;
 use crate::client_ip::{AddressSet, ClientIpPolicy};
 use crate::media::{MediaConfig, MediaFeatures};
@@ -76,6 +77,9 @@ pub struct Config {
     /// daily. The request carries only a `User-Agent` naming this version.
     #[serde(default = "default_update_check")]
     pub update_check: bool,
+    /// Limits for files sent with messages (ADR 0025).
+    #[serde(default)]
+    pub attachments: AttachmentsConfig,
 }
 
 /// Where the LiveKit media server comes from. Clients always reach its signaling
@@ -346,6 +350,7 @@ impl Config {
         if let Some(tls) = &config.tls {
             tls.validate(&config.origin)?;
         }
+        config.attachments.validate()?;
         Ok(config)
     }
 

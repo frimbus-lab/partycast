@@ -275,29 +275,58 @@ fn record_mentions(
     Ok(())
 }
 
-/// Fills in mentions and reactions for `messages`, which are sorted by id.
+/// Fills in mentions, reactions and attachments for `messages`, which are
+/// sorted by id.
 fn attach_details(connection: &Connection, messages: &mut [Message]) -> rusqlite::Result<()> {
     if messages.is_empty() {
         return Ok(());
     }
     let ids: Vec<u64> = messages.iter().map(|message| message.id).collect();
-    let placeholders = vec!["?"; ids.len()].join(", ");
+    attach_mentions(connection, messages, &ids)?;
+    attach_reactions(connection, messages, &ids)?;
+    for (message_id, attachment) in crate::attachments::records::of_messages(connection, &ids)? {
+        if let Some(message) = find(messages, message_id) {
+            message.attachments.push(attachment);
+        }
+    }
+    Ok(())
+}
+
+fn placeholders(ids: &[u64]) -> String {
+    vec!["?"; ids.len()].join(", ")
+}
+
+fn attach_mentions(
+    connection: &Connection,
+    messages: &mut [Message],
+    ids: &[u64],
+) -> rusqlite::Result<()> {
     let mut mentions = connection.prepare(&format!(
-        "SELECT message_id, member_id FROM mentions WHERE message_id IN ({placeholders}) \
-         ORDER BY member_id"
+        "SELECT message_id, member_id FROM mentions WHERE message_id IN ({}) \
+         ORDER BY member_id",
+        placeholders(ids)
     ))?;
-    let rows = mentions.query_map(params_from_iter(&ids), |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let rows = mentions.query_map(params_from_iter(ids), |row| Ok((row.get(0)?, row.get(1)?)))?;
     for row in rows {
         let (message_id, member_id): (u64, u64) = row?;
         if let Some(message) = find(messages, message_id) {
             message.mentions.push(member_id);
         }
     }
+    Ok(())
+}
+
+fn attach_reactions(
+    connection: &Connection,
+    messages: &mut [Message],
+    ids: &[u64],
+) -> rusqlite::Result<()> {
     let mut reactions = connection.prepare(&format!(
-        "SELECT message_id, emoji, member_id FROM reactions WHERE message_id IN ({placeholders}) \
-         ORDER BY created_at, member_id"
+        "SELECT message_id, emoji, member_id FROM reactions WHERE message_id IN ({}) \
+         ORDER BY created_at, member_id",
+        placeholders(ids)
     ))?;
-    let rows = reactions.query_map(params_from_iter(&ids), |row| {
+    let rows = reactions.query_map(params_from_iter(ids), |row| {
         Ok((row.get(0)?, row.get(1)?, row.get(2)?))
     })?;
     for row in rows {
@@ -338,6 +367,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         reply_to: row.get(4)?,
         mentions: Vec::new(),
         reactions: Vec::new(),
+        attachments: Vec::new(),
         created_at: row.get(5)?,
         edited_at: row.get(6)?,
         silent: row.get(7)?,

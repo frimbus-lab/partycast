@@ -12,7 +12,7 @@ mod common;
 use common::avatars::{blob_path, uploaded};
 use common::images::picture;
 use common::realtime::{connect, listen, next_event};
-use common::{Client, Server, error, expected};
+use common::{Client, Server, error, expected, profile as with_limits};
 
 async fn patch(server: &Server, client: &Client, body: Value) -> (StatusCode, Value) {
     server.act(client, Method::PATCH, "/server", body).await
@@ -28,14 +28,14 @@ async fn an_admin_sets_the_icon_and_everyone_hears_it() {
     let (_, empty) = server
         .act(&member, Method::GET, "/server", Value::Null)
         .await;
-    assert_eq!(empty, json!({ "welcomeChannelId": 2 }));
+    assert_eq!(empty, with_limits(json!({ "welcomeChannelId": 2 })));
     let icon = uploaded(&server, &admin, picture(80, 60, ImageFormat::Png)).await;
     let (status, profile) = patch(&server, &admin, json!({ "icon": icon })).await;
     assert_eq!(
         (status, &profile),
         (
             StatusCode::OK,
-            &json!({ "icon": icon, "welcomeChannelId": 2 })
+            &with_limits(json!({ "icon": icon, "welcomeChannelId": 2 }))
         )
     );
     let frame = next_event(&mut watcher).await;
@@ -65,12 +65,18 @@ async fn removing_the_icon_deletes_it_and_tells_everyone() {
         .await;
     assert_eq!(
         (status, &removed),
-        (StatusCode::OK, &json!({ "welcomeChannelId": 2 }))
+        (
+            StatusCode::OK,
+            &with_limits(json!({ "welcomeChannelId": 2 }))
+        )
     );
     let frame = next_event(&mut watcher).await;
     assert_eq!(
         (&frame["type"], &frame["server"]),
-        (&json!("serverUpdated"), &json!({ "welcomeChannelId": 2 }))
+        (
+            &json!("serverUpdated"),
+            &with_limits(json!({ "welcomeChannelId": 2 }))
+        )
     );
     assert!(
         !blob_path(&server, &icon).exists(),

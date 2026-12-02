@@ -95,6 +95,10 @@ pub struct Message {
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub mentions: Vec<u64>,
     pub reactions: Vec<Reaction>,
+    /// Files sent with the message, in order. Absent means none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<crate::Attachment>>")]
+    pub attachments: Vec<crate::Attachment>,
     /// Sent without notifications. Absent means false.
     #[serde(default, skip_serializing_if = "is_false")]
     #[ts(optional, type = "boolean")]
@@ -128,13 +132,13 @@ pub struct Reaction {
 #[ts(export)]
 pub struct SendMessage {
     /// 1 to 4000 characters, not blank, with no control characters except
-    /// tab and line feed.
+    /// tab and line feed; or empty, when `attachments` lists at least one.
     #[cfg_attr(
         feature = "openapi",
         schema(
-            min_length = 1,
+            min_length = 0,
             max_length = 4000,
-            pattern = "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+            pattern = "^([^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*)?$"
         )
     )]
     pub content: String,
@@ -151,6 +155,12 @@ pub struct SendMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub silent: Option<bool>,
+    /// Pending attachments this member uploaded to this channel, which the
+    /// message takes, in order (`docs/spec/chat.md` §10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number[]")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1))]
+    pub attachments: Option<Vec<u64>>,
 }
 
 /// `PATCH /api/v1/messages/{id}`: changes the content only. Whether the
@@ -161,13 +171,14 @@ pub struct SendMessage {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct EditMessage {
-    /// The same rules as `SendMessage.content`.
+    /// The same rules as `SendMessage.content`: empty only for a message
+    /// with attachments.
     #[cfg_attr(
         feature = "openapi",
         schema(
-            min_length = 1,
+            min_length = 0,
             max_length = 4000,
-            pattern = "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+            pattern = "^([^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*)?$"
         )
     )]
     pub content: String,

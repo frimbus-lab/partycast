@@ -5,6 +5,8 @@
 
 export type { AccessMode } from './generated/AccessMode';
 export type { ApiError } from './generated/ApiError';
+export type { Attachment } from './generated/Attachment';
+export type { AttachmentLimits } from './generated/AttachmentLimits';
 export type { AuditAction } from './generated/AuditAction';
 export type { AuditEntry } from './generated/AuditEntry';
 export type { Ban } from './generated/Ban';

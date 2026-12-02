@@ -17,6 +17,7 @@ use utoipa_axum::routes;
 
 use crate::Config;
 use crate::api::{self, ApiError, ServerIdentity};
+use crate::attachments::AttachmentsConfig;
 use crate::blobs::{BlobStore, FsBlobStore};
 use crate::challenges::Challenges;
 use crate::client_ip::ClientIpPolicy;
@@ -30,6 +31,9 @@ use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
 use crate::updates::Updates;
 use crate::voice::{self, Voice};
+
+/// Attachments streaming to disk at once, at most.
+const UPLOADS: usize = 8;
 
 /// The blob store, without the temporary files of writes a crash interrupted.
 fn open_blobs(data_dir: &std::path::Path) -> FsBlobStore {
@@ -61,6 +65,11 @@ pub struct AppState {
     pub(crate) blobs: Arc<dyn BlobStore>,
     /// Slots for decoding uploaded pictures.
     pub decodes: Decodes,
+    /// The host's limits for attachments.
+    pub(crate) attachments: AttachmentsConfig,
+    /// Slots for attachments streaming to disk; beyond them the server is
+    /// busy, so uploads cannot pile up open files and buffers.
+    pub(crate) uploads: Decodes,
     /// The newest release the update checks found.
     pub(crate) updates: Updates,
 }
@@ -98,8 +107,19 @@ impl AppState {
             ),
             blobs: Arc::new(open_blobs(&config.data_dir)),
             decodes: Decodes::default(),
+            attachments: config.attachments,
+            uploads: Decodes::new(UPLOADS),
             updates: Updates::new(config.update_check),
         }
+    }
+
+    /// What `GET /server` reports of the host's attachment limits.
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "ServerProfile.attachments is optional on the wire"
+    )]
+    pub(crate) fn attachment_limits(&self) -> Option<partycast_protocol::AttachmentLimits> {
+        Some(self.attachments.limits())
     }
 
     /// Takes one request from `client`'s allowance under `limit`.

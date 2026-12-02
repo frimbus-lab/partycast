@@ -78,7 +78,13 @@ export class ServerConnection {
       this.livekitUrl = signedIn.livekitUrl;
       this.update(withMedia(this.state, signedIn.media));
     });
-    this.rest = new RestClient({ origin: server.origin, fetch: ports.fetch, session, clock });
+    this.rest = new RestClient({
+      origin: server.origin,
+      fetch: ports.fetch,
+      session,
+      clock,
+      ...(ports.upload ? { upload: ports.upload } : {}),
+    });
     this.profile = new ProfileLoader(this.rest, clock);
     this.realtime = new RealtimeClient({
       origin: server.origin,

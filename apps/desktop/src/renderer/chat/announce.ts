@@ -36,10 +36,12 @@ export function arrivalOf(t: Translate, state: ServerState, message: Message): A
     t('chat.announceSpoiler'),
   );
   const me = state.me?.id;
+  const files = message.attachments?.length ?? 0;
+  const spoken = files > 0 ? [text, t('attachments.inMessage', { count: files })] : [text];
   return {
     id: message.id,
     author: authorName(t, state, message.authorId),
-    text: cut(text, MAX_SPOKEN_LENGTH),
+    text: cut(spoken.filter(Boolean).join(' '), MAX_SPOKEN_LENGTH),
     mentionsMe: me !== undefined && message.mentions.includes(me),
   };
 }

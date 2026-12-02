@@ -7,6 +7,8 @@ import { useId } from 'react';
 import { useI18n } from '../../i18n/context';
 import { SendIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
+import { AttachButton } from '../attachments/AttachButton';
+import { AttachmentStrip } from '../attachments/AttachmentStrip';
 import { MentionList, mentionField } from '../mentions/MentionList';
 import { useChatModel } from '../useChat';
 import { MAX_MESSAGE_LENGTH } from './message-rules';
@@ -22,10 +24,14 @@ export function Composer() {
     .join(' ')
     .trim();
   const label = t('chat.composer', { name: channel.name });
+  const { uploads } = composer;
+  const files = uploads.limits !== undefined;
   return (
-    <form className="composer" onSubmit={composer.submit}>
+    <form className={files ? 'composer composer--files' : 'composer'} onSubmit={composer.submit}>
       <MentionList model={composer.mentions} />
       <ReplyBar />
+      <AttachmentStrip uploads={uploads} />
+      {files ? <AttachButton add={uploads.add} /> : null}
       <label htmlFor={ids.input} className="visually-hidden">
         {label}
       </label>
@@ -40,6 +46,7 @@ export function Composer() {
         aria-describedby={described || undefined}
         {...mentionField(composer.mentions)}
         onKeyDown={composer.keyDown}
+        onPaste={composer.paste}
       />
       <SendButton label={t('chat.send')} disabled={composer.blank} />
       <ComposerNotes ids={ids} composer={composer} />

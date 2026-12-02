@@ -122,6 +122,13 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   public keys and signatures, never secrets.
 - Server-provided text is rendered by a parser that emits React elements; no
   server HTML reaches the page.
+- Files sent with messages are fetched with the session from the server's own
+  origin; the renderer shows an image only after reading its header itself
+  (PNG, JPEG, GIF or WebP, bounded in bytes and pixels), and names are text.
+  Saving goes through the main process, which checks the server is joined,
+  sanitizes the name, asks where in a native dialog and downloads through the
+  app's session; nothing is opened or run
+  ([ADR 0025](adr/0025-file-attachments.md)).
 - Closing the main window keeps the app running in the system tray, where the
   tray icon shows a live microphone, screen share or camera while the window
   is hidden ([ADR 0014](adr/0014-updates-and-the-tray.md)).

@@ -10,6 +10,7 @@ use std::fmt::Debug;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use sha2::{Digest, Sha256};
 
@@ -37,7 +38,38 @@ pub trait BlobStore: Debug + Send + Sync {
     /// # Errors
     /// Fails when the blob exists but cannot be removed.
     fn remove(&self, digest: &str) -> io::Result<()>;
+
+    /// A new, empty, owner-only file to write an upload into before its
+    /// digest is known, and its path for [`BlobStore::adopt`].
+    ///
+    /// # Errors
+    /// Fails when the file cannot be created.
+    fn stage(&self) -> io::Result<(fs::File, PathBuf)>;
+
+    /// Moves a staged file whose bytes have `digest` into the store, or
+    /// discards it if the store has that blob already.
+    ///
+    /// # Errors
+    /// Fails when the file cannot be moved, or `digest` is malformed.
+    fn adopt(&self, staged: &Path, digest: &str) -> io::Result<()>;
+
+    /// The blob named `digest`, opened for reading, or `None` if there is
+    /// none: files are streamed, never read whole.
+    ///
+    /// # Errors
+    /// Fails when the blob exists but cannot be opened.
+    fn open(&self, digest: &str) -> io::Result<Option<fs::File>>;
+
+    /// Every blob stored, with when its file last changed.
+    ///
+    /// # Errors
+    /// Fails when the store cannot be read.
+    fn list(&self) -> io::Result<Vec<(String, SystemTime)>>;
 }
+
+/// Where uploads are written before their digest is known: hidden, so
+/// archives and the layout ignore it.
+const STAGING: &str = ".staging";
 
 /// Blobs in a directory, as `sha256/ab/cd/<digest>`.
 #[derive(Debug, Clone)]
@@ -71,6 +103,10 @@ impl FsBlobStore {
     /// Fails when the store cannot be read.
     pub fn sweep_temporary(&self) -> io::Result<usize> {
         let mut removed = 0;
+        for file in entries(&self.root.join(STAGING))? {
+            fs::remove_file(&file)?;
+            removed += 1;
+        }
         for first in entries(&self.root.join("sha256"))? {
             for second in entries(&first)? {
                 for file in entries(&second)? {
@@ -105,6 +141,13 @@ fn is_temporary(path: &Path) -> bool {
     hidden && path.extension().is_some_and(|extension| extension == "tmp")
 }
 
+/// A random name for a temporary file.
+fn nonce() -> io::Result<String> {
+    let mut nonce = [0; 8];
+    getrandom::fill(&mut nonce).map_err(io::Error::other)?;
+    Ok(data_encoding::HEXLOWER.encode(&nonce))
+}
+
 /// Lower-case hex of the SHA-256 of `bytes`.
 pub fn digest_of(bytes: &[u8]) -> String {
     data_encoding::HEXLOWER.encode(&Sha256::digest(bytes))
@@ -122,9 +165,7 @@ impl BlobStore for FsBlobStore {
         // Written whole to a temporary file, then renamed: a blob on disk is
         // always complete, and its name always matches its bytes.
         // A random suffix keeps two uploads of the same bytes from sharing it.
-        let mut nonce = [0; 8];
-        getrandom::fill(&mut nonce).map_err(io::Error::other)?;
-        let suffix = data_encoding::HEXLOWER.encode(&nonce);
+        let suffix = nonce()?;
         let temporary = directory.join(format!(".{digest}.{suffix}.tmp"));
         let written = write_new(&temporary, bytes).and_then(|()| fs::rename(&temporary, &path));
         if let Err(error) = written {
@@ -154,6 +195,55 @@ impl BlobStore for FsBlobStore {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         }
+    }
+
+    fn stage(&self) -> io::Result<(fs::File, PathBuf)> {
+        let directory = self.root.join(STAGING);
+        create_private_dir(&directory)?;
+        let path = directory.join(format!("{}.tmp", nonce()?));
+        let file = private_file_options().create_new(true).open(&path)?;
+        Ok((file, path))
+    }
+
+    fn adopt(&self, staged: &Path, digest: &str) -> io::Result<()> {
+        let path = self
+            .path(digest)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a digest"))?;
+        if path.exists() {
+            return fs::remove_file(staged);
+        }
+        let directory = path.parent().expect("a blob path has a directory");
+        create_private_dir(directory)?;
+        fs::rename(staged, &path)?;
+        sync_directory(directory)
+    }
+
+    fn open(&self, digest: &str) -> io::Result<Option<fs::File>> {
+        let Some(path) = self.path(digest) else {
+            return Ok(None);
+        };
+        match fs::File::open(path) {
+            Ok(file) => Ok(Some(file)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn list(&self) -> io::Result<Vec<(String, SystemTime)>> {
+        let mut found = Vec::new();
+        for first in entries(&self.root.join("sha256"))? {
+            for second in entries(&first)? {
+                for file in entries(&second)? {
+                    let name = file.file_name().and_then(|name| name.to_str());
+                    let Some(digest) = name.filter(|name| is_sha256_hex(name)) else {
+                        continue;
+                    };
+                    let changed = fs::metadata(&file)?.modified()?;
+                    found.push((digest.to_owned(), changed));
+                }
+            }
+        }
+        Ok(found)
     }
 }
 
@@ -220,6 +310,40 @@ mod tests {
         assert_eq!(store.sweep_temporary().unwrap(), 1);
         assert_eq!(fs::read_dir(directory).unwrap().count(), 1);
         assert_eq!(store.get(&digest).unwrap().as_deref(), Some(&b"kept"[..]));
+    }
+
+    #[test]
+    fn adopts_a_staged_upload_once_and_lists_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FsBlobStore::in_data_dir(dir.path());
+        let (mut file, staged) = store.stage().unwrap();
+        file.write_all(b"hello").unwrap();
+        drop(file);
+        let digest = digest_of(b"hello");
+        store.adopt(&staged, &digest).unwrap();
+        assert!(!staged.exists());
+        let (mut again, second) = store.stage().unwrap();
+        again.write_all(b"hello").unwrap();
+        drop(again);
+        store.adopt(&second, &digest).unwrap();
+        assert!(!second.exists(), "a duplicate is discarded");
+        let mut read = String::new();
+        io::Read::read_to_string(&mut store.open(&digest).unwrap().unwrap(), &mut read).unwrap();
+        assert_eq!(read, "hello");
+        let listed: Vec<_> = store.list().unwrap().into_iter().map(|(d, _)| d).collect();
+        assert_eq!(listed, std::slice::from_ref(&digest));
+        assert!(store.adopt(&second, "../x").is_err());
+        assert!(store.open("../../keys/server.key").unwrap().is_none());
+        assert!(store.open(&"0".repeat(64)).unwrap().is_none());
+    }
+
+    #[test]
+    fn sweeps_uploads_a_crash_left_staged() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FsBlobStore::in_data_dir(dir.path());
+        let (_file, staged) = store.stage().unwrap();
+        assert_eq!(store.sweep_temporary().unwrap(), 1);
+        assert!(!staged.exists());
     }
 
     #[test]

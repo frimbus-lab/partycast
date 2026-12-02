@@ -40,6 +40,8 @@ export default defineConfig({
         // Spawning the capture helper and its channel; the rest of app-audio/ is tested.
         'src/main/app-audio/electron.ts',
         'src/main/notifications/electron.ts',
+        // The save dialog and net.fetch; attachments.server.spec.ts saves a file through it.
+        'src/main/attachments/electron.ts',
         'src/main/tray/{setup,tray}.ts',
         'src/main/updates/{setup,window}.ts',
         'src/main/test-support/**',

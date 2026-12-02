@@ -1,6 +1,6 @@
 import { fc, test } from '@fast-check/vitest';
-import type { Message } from '@partycast/protocol';
-import { build } from '@partycast/testing';
+import type { Attachment, Message } from '@partycast/protocol';
+import { build, buildList } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -51,6 +51,7 @@ function run(list: readonly Send[], order: readonly number[]) {
       1_000_000,
     );
     return build('Message', {
+      attachments: undefined,
       id: 100 + index,
       authorId: ME,
       content: send.content,
@@ -148,7 +149,13 @@ describe('outbox reconciliation', () => {
         reason: 'unreachable',
       },
     );
-    const echo = build('Message', { id: 7, authorId: ME, content: 'hi', createdAt: 1010 });
+    const echo = build('Message', {
+      attachments: undefined,
+      id: 7,
+      authorId: ME,
+      content: 'hi',
+      createdAt: 1010,
+    });
     expect(echoed(failed, echo, ME).pending).toEqual([]);
     // Long after the copy was written, the same words are another message.
     const later = { ...echo, createdAt: 1000 + ECHO_WINDOW_SECONDS + 1 };
@@ -158,7 +165,13 @@ describe('outbox reconciliation', () => {
   it('leaves identical messages still sending to their HTTP answers', () => {
     const queuedTwice = queued(queued(emptyOutbox, 'hi', 'a', 0), 'hi', 'b', 0);
     const twice = sending(sending(queuedTwice, 'a', 0), 'b', 0);
-    const echo = build('Message', { id: 7, authorId: ME, content: 'hi', createdAt: 0 });
+    const echo = build('Message', {
+      attachments: undefined,
+      id: 7,
+      authorId: ME,
+      content: 'hi',
+      createdAt: 0,
+    });
     expect(echoed(twice, echo, ME).pending).toBe(twice.pending);
   });
 
@@ -169,13 +182,20 @@ describe('outbox reconciliation', () => {
       ok: false,
       reason: 'unreachable',
     });
-    const echo = build('Message', { id: 7, authorId: ME, content: 'hi', createdAt: 3_601 });
+    const echo = build('Message', {
+      attachments: undefined,
+      id: 7,
+      authorId: ME,
+      content: 'hi',
+      createdAt: 3_601,
+    });
     expect(echoed(failed, echo, ME).pending).toEqual([]);
   });
 
   it('never lets an echo take a copy that was never sent', () => {
     const waiting = queued(emptyOutbox, 'hi', 'a', 0);
     const fromAnotherDevice = build('Message', {
+      attachments: undefined,
       id: 7,
       authorId: ME,
       content: 'hi',
@@ -197,9 +217,25 @@ describe('outbox reconciliation', () => {
 
   it('ignores echoes of other members’ messages, and when no one is signed in', () => {
     const outbox = sending(queued(emptyOutbox, 'hi', 'a', 0), 'a', 0);
-    const theirs = build('Message', { authorId: 2, content: 'hi' });
+    const theirs = build('Message', {
+      attachments: undefined,
+      authorId: 2,
+      content: 'hi',
+    });
     expect(echoed(outbox, theirs, ME)).toBe(outbox);
     expect(echoed(outbox, { ...theirs, authorId: ME }, undefined)).toBe(outbox);
     expect(echoed(outbox, { ...theirs, authorId: ME, content: 'other' }, ME)).toBe(outbox);
+  });
+});
+
+describe('outbox reconciliation with files (ADR 0025)', () => {
+  it('matches an echo only when it carries the same files', () => {
+    const [one, two] = buildList('Attachment', 2) as [Attachment, Attachment];
+    const copy = sending(queued(emptyOutbox, '', 'a', 1_000_000, [one]), 'a', 1_000_000);
+    expect(copy.pending[0]?.attachments).toEqual([one]);
+    const echo = (attachments: Attachment[]) =>
+      build('Message', { id: 7, authorId: ME, content: '', createdAt: 1000, attachments });
+    expect(echoed(copy, echo([two]), ME).pending).toHaveLength(1);
+    expect(echoed(copy, echo([one]), ME).pending).toEqual([]);
   });
 });

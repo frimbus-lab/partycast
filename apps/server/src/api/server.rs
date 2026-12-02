@@ -4,7 +4,7 @@
 use axum::Json;
 use axum::extract::State;
 use partycast_protocol::{
-    AuditAction, ChannelKind, ServerFrame, ServerProfile, UpdateServerProfile,
+    AttachmentLimits, AuditAction, ChannelKind, ServerFrame, ServerProfile, UpdateServerProfile,
 };
 use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
@@ -43,9 +43,10 @@ async fn get_server(
 }
 
 async fn current(state: &AppState) -> Result<ServerProfile, ApiError> {
+    let limits = state.attachment_limits();
     state
         .db
-        .call(|connection| Ok::<_, ApiError>(server_profile::get(connection)?))
+        .call(move |connection| Ok::<_, ApiError>(server_profile::get(connection, limits)?))
         .await
 }
 
@@ -143,9 +144,11 @@ async fn apply(
     actor_id: u64,
     change: Change,
 ) -> Result<Json<ServerProfile>, ApiError> {
-    let now = unix_time();
+    let (now, limits) = (unix_time(), state.attachment_limits());
     let (profile, unused) = state
-        .write(move |connection, hub| change_profile(connection, hub, (actor_id, &change), now))
+        .write(move |connection, hub| {
+            change_profile(connection, hub, (actor_id, &change, limits), now)
+        })
         .await?;
     discard(state, unused.into_iter().collect()).await;
     Ok(Json(profile))
@@ -156,7 +159,7 @@ async fn apply(
 fn change_profile(
     connection: &mut Connection,
     hub: &Hub,
-    (actor_id, change): (u64, &Change),
+    (actor_id, change, limits): (u64, &Change, Option<AttachmentLimits>),
     now: i64,
 ) -> Result<(ServerProfile, Option<String>), ApiError> {
     let transaction = connection.transaction()?;
@@ -164,10 +167,10 @@ fn change_profile(
     if !permissions::allows(role, Permission::ManageServer) {
         return Err(ApiError::forbidden());
     }
-    let before = server_profile::get(&transaction)?;
+    let before = server_profile::get(&transaction, limits)?;
     let unused = change_icon(&transaction, before.icon.as_deref(), &change.icon)?;
     change_welcome(&transaction, before.welcome_channel_id, change.welcome)?;
-    let after = server_profile::get(&transaction)?;
+    let after = server_profile::get(&transaction, limits)?;
     record(&transaction, actor_id, (&before, &after), now)?;
     transaction.commit()?;
     let server = after.clone();

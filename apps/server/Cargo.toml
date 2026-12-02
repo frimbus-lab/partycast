@@ -15,6 +15,7 @@ axum = { workspace = true, features = ["ws"] }
 clap.workspace = true
 data-encoding.workspace = true
 figment.workspace = true
+futures-util.workspace = true
 getrandom.workspace = true
 hmac.workspace = true
 http-body-util.workspace = true

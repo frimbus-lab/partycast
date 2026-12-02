@@ -25,7 +25,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   partycast.db               SQLite database, WAL mode
   partycast.db-wal           SQLite write-ahead log (while open)
   partycast.db-shm           SQLite shared memory (while open)
-  blobs/sha256/ab/cd/<hex>   files, content-addressed: member pictures
+  blobs/sha256/ab/cd/<hex>   files, content-addressed: pictures, attachments
+  blobs/.staging/            uploads being received; not data
   backups/                   scheduled backups, by default (§4)
   .partycast.lock            empty; locked by a running server and by import
 ```
@@ -68,7 +69,7 @@ Secrets (session tokens, invitation codes) are stored only as SHA-256
 hashes, so a copy of the database cannot be used to sign in or join.
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 8.
+applied. This document describes schema version 9.
 
 ### `members`
 
@@ -195,14 +196,14 @@ Administrative changes (chat.md §4), written in the same transaction as the
 change.
 Rows are never updated.
 
-| Column      | Type    | Meaning                                                                                                                                                                                                                                              |
-| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                           |
-| `at`        | INTEGER | When.                                                                                                                                                                                                                                                |
-| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                              |
-| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned` or `serverUpdated`. |
-| `target_id` | INTEGER | The member, invitation, channel, message or ban acted on; none for `serverUpdated`.                                                                                                                                                                  |
-| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                         |
+| Column      | Type    | Meaning                                                                                                                                                                                                                                                                   |
+| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                                                |
+| `at`        | INTEGER | When.                                                                                                                                                                                                                                                                     |
+| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                                                   |
+| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned`, `serverUpdated` or `attachmentDeleted`. |
+| `target_id` | INTEGER | The member, invitation, channel, message, attachment or ban acted on; none for `serverUpdated`.                                                                                                                                                                           |
+| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                                              |
 
 ### `bans`
 
@@ -240,22 +241,52 @@ The community's own profile (chat.md §8): exactly one row, with `id` 1.
 What each file in `blobs/` is (ADR 0010). The bytes are at
 `blobs/sha256/ab/cd/<digest>` in the data directory, and match the digest.
 
-| Column        | Type    | Meaning                                                       |
-| ------------- | ------- | ------------------------------------------------------------- |
-| `digest`      | TEXT    | Lowercase hex SHA-256 of the bytes, key.                      |
-| `kind`        | TEXT    | What the blob is for: `avatar`, a member's picture.           |
-| `media_type`  | TEXT    | What the bytes are, such as `image/png`.                      |
-| `size`        | INTEGER | Bytes.                                                        |
-| `width`       | INTEGER | Pixels, for images; NULL otherwise.                           |
-| `height`      | INTEGER | Pixels, for images; NULL otherwise.                           |
-| `uploaded_by` | INTEGER | The member who uploaded it; NULL once that member is deleted. |
-| `created_at`  | INTEGER | When it was first stored.                                     |
+| Column        | Type    | Meaning                                                                                                |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `digest`      | TEXT    | Lowercase hex SHA-256 of the bytes, key.                                                               |
+| `kind`        | TEXT    | What the blob is for: `avatar`, a picture; from migration 9, `attachment`, a file sent with a message. |
+| `media_type`  | TEXT    | What the bytes are, such as `image/png`.                                                               |
+| `size`        | INTEGER | Bytes.                                                                                                 |
+| `width`       | INTEGER | Pixels, for images; NULL otherwise.                                                                    |
+| `height`      | INTEGER | Pixels, for images; NULL otherwise.                                                                    |
+| `uploaded_by` | INTEGER | The member who uploaded it; NULL once that member is deleted.                                          |
+| `created_at`  | INTEGER | When it was first stored.                                                                              |
 
 Member pictures and the server's icon are PNG files the server encoded
 itself, square, at most 512 pixels a side, without metadata (profiles.md,
-ADR 0023). A picture that no member shows and that is not the icon is deleted
-when it is replaced or removed; a member's uploads that were never shown
-stay, at most five (ADR 0013), until the member is deleted.
+ADR 0023). A picture that no member shows, that is not the icon and that no
+attachment shares bytes with is deleted when it is replaced or removed; a
+member's uploads that were never shown stay, at most five (ADR 0013), until
+the member is deleted.
+
+Attachments are stored as they were uploaded; `media_type`, `width` and
+`height` are what the server read from the bytes (chat.md §10). Two
+attachments with the same bytes share one blob.
+
+### `attachments`
+
+From migration 9: files sent with messages, or waiting for one (chat.md §10,
+ADR 0025). Deleting the message or the channel deletes them.
+
+| Column        | Type    | Meaning                                                             |
+| ------------- | ------- | ------------------------------------------------------------------- |
+| `id`          | INTEGER | Attachment id, used by the protocol. `AUTOINCREMENT`: never reused. |
+| `digest`      | TEXT    | Its bytes, in `blobs`.                                              |
+| `name`        | TEXT    | The file name, sanitized by the server: 1 to 128 characters.        |
+| `channel_id`  | INTEGER | The channel it was uploaded to.                                     |
+| `message_id`  | INTEGER | The message that took it; NULL while pending.                       |
+| `position`    | INTEGER | Its place among the message's attachments, from 0.                  |
+| `uploaded_by` | INTEGER | The member who uploaded it; NULL once that member is deleted.       |
+| `created_at`  | INTEGER | When it was uploaded.                                               |
+
+### The sweep
+
+`serve` sweeps at start and every hour, holding the database: it deletes
+pending attachments older than 24 hours; blob records nothing references
+(an `attachment` blob no attachment uses, an `avatar` nothing shows whose
+uploader is gone); and files under `blobs/sha256` without a record that
+have not changed for an hour. Uploads are written to `blobs/.staging`,
+which a start empties, and moved into place under their digest.
 
 ## 3. Archives
 

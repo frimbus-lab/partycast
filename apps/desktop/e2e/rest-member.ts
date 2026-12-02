@@ -4,7 +4,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { publicKeyString, signingKeyFromSeed, signMemberAuth } from '@partycast/identity';
-import type { Channel, Member, Message, SendMessage } from '@partycast/protocol';
+import type { Attachment, Channel, Member, Message, SendMessage } from '@partycast/protocol';
 
 export interface RestMember {
   readonly member: Member;
@@ -16,6 +16,10 @@ export interface RestMember {
   remove(messageId: number): Promise<void>;
   /** Creates a channel, as an admin may. */
   createChannel(name: string, kind: 'text' | 'voice'): Promise<Channel>;
+  /** Uploads a file to a channel, declaring `type`, which the server ignores. */
+  upload(channelId: number, name: string, bytes: Uint8Array, type: string): Promise<Attachment>;
+  /** Fetches an attachment: the status, headers and bytes. */
+  download(id: number): Promise<{ status: number; headers: Headers; bytes: Uint8Array }>;
 }
 
 async function call<T>(
@@ -61,6 +65,26 @@ export async function joinAsMember(
       call<Message[]>(`${origin}/api/v1/channels/${channelId}/messages`, { method: 'GET', token }),
     createChannel: (name, kind) =>
       call<Channel>(`${origin}/api/v1/channels`, { method: 'POST', token, body: { name, kind } }),
+    upload: async (channelId, name, bytes, type) => {
+      const url = `${origin}/api/v1/channels/${channelId}/attachments?name=${encodeURIComponent(name)}`;
+      const headers = { authorization: `Bearer ${token}`, 'content-type': type };
+      const response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+      });
+      if (response.status !== 201) {
+        throw new Error(`uploading ${name} answered ${response.status}`);
+      }
+      return (await response.json()) as Attachment;
+    },
+    download: async (id) => {
+      const response = await fetch(`${origin}/api/v1/attachments/${id}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return { status: response.status, headers: response.headers, bytes };
+    },
     remove: (messageId) =>
       call<null>(`${origin}/api/v1/messages/${messageId}`, { method: 'DELETE', token }).then(
         () => undefined,

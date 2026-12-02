@@ -1,8 +1,9 @@
 import { fc, test } from '@fast-check/vitest';
-import { arbitrary, build, wire } from '@partycast/testing';
+import type { Message } from '@partycast/protocol';
+import { arbitrary, build, buildList, wire } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
-import { isMessage, normalizeMessage, pagePath } from './api';
+import { isAttachment, isMessage, MAX_SHOWN_ATTACHMENTS, normalizeMessage, pagePath } from './api';
 
 describe('isMessage', () => {
   /** Times that fit in a date. */
@@ -61,5 +62,28 @@ describe('pagePath', () => {
     expect(pagePath(4, { kind: 'latest' })).toBe('/channels/4/messages?limit=50');
     expect(pagePath(4, { kind: 'before', id: 9 })).toBe('/channels/4/messages?limit=50&before=9');
     expect(pagePath(4, { kind: 'around', id: 9 })).toBe('/channels/4/messages?limit=50&around=9');
+  });
+});
+
+describe('attachments in messages (ADR 0025)', () => {
+  it('keeps well-formed files with sanitized names, and drops the rest', () => {
+    const file = build('Attachment', { name: '../../secret‮txt.exe' });
+    const message = {
+      ...build('Message', { createdAt: 1000, editedAt: undefined }),
+      attachments: [file, { id: 'x' }, { ...file, width: null }],
+    } as unknown as Message;
+    expect(isMessage(message)).toBe(true);
+    const { attachments } = normalizeMessage(message);
+    expect(attachments?.map((a) => a.name)).toEqual(['secrettxt.exe', 'secrettxt.exe']);
+    expect(attachments?.[1]).not.toHaveProperty('width');
+    const none = normalizeMessage({ ...build('Message'), attachments: [] });
+    expect(none).not.toHaveProperty('attachments');
+  });
+
+  it('shows at most twenty files of one message', () => {
+    const many = buildList('Attachment', 25);
+    const message = { ...build('Message'), attachments: many };
+    expect(normalizeMessage(message).attachments).toHaveLength(MAX_SHOWN_ATTACHMENTS);
+    expect(isAttachment({ ...many[0], size: -1 })).toBe(false);
   });
 });

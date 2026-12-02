@@ -7,7 +7,7 @@
 // in order once the connection is back. A request that cannot reach the server puts its
 // message back in the queue rather than failing it; only the server's refusals fail.
 
-import type { Message, SendMessage } from '@partycast/protocol';
+import type { Attachment, Message, SendMessage } from '@partycast/protocol';
 import type { ServerFailure } from '../../shared/servers';
 import { Listeners } from '../app/listeners';
 import { PONG_TIMEOUT_MS } from '../connection/heartbeat';
@@ -127,11 +127,13 @@ export class ChannelOutboxes {
     channelId: number,
     message: SendMessage,
     restore?: (failure: ServerFailure) => boolean,
+    attachments: readonly Attachment[] = [],
   ): void {
     this.counter += 1;
     const localId = `pending-${this.counter}`;
     this.bodies.set(localId, { channelId, message, restore });
-    this.change(channelId, (outbox) => queued(outbox, message.content, localId, this.clock.now()));
+    const now = this.clock.now();
+    this.change(channelId, (outbox) => queued(outbox, message.content, localId, now, attachments));
     this.pump(channelId);
   }
 

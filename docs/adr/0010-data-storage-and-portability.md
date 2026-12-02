@@ -1,7 +1,8 @@
 # 10. Data storage and portability
 
 - **Status:** Accepted; superseded for profile pictures by
-  [ADR 0013](0013-profile-pictures-are-small-blobs.md)
+  [ADR 0013](0013-profile-pictures-are-small-blobs.md), and for re-encoding
+  and thumbnails of attachments by [ADR 0025](0025-file-attachments.md)
 - **Date:** 2026-11-26
 
 ## Context

@@ -115,6 +115,11 @@ fn collect(dir: &Path, prefix: &str, found: &mut Vec<String>) -> io::Result<()> 
     for entry in entries {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
+        // Hidden entries are temporary: uploads being staged, writes in
+        // progress. They are never data.
+        if name.starts_with('.') {
+            continue;
+        }
         let path = format!("{prefix}/{name}");
         let kind = entry.file_type()?;
         if kind.is_dir() {

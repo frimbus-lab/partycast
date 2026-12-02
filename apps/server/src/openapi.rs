@@ -55,6 +55,8 @@ use crate::http::{self, AppState};
         Busy,
         TooManyUploads,
         NicknameTaken,
+        FileTooLarge,
+        StorageFull,
     )),
 )]
 struct Document;
@@ -118,6 +120,20 @@ pub struct TooManyUploads(pub ErrorBody);
 /// accents and compatibility forms (`nickname_taken`).
 #[derive(Debug, ToResponse)]
 pub struct NicknameTaken(pub ErrorBody);
+
+/// The file is larger than the host allows (`file_too_large`).
+#[derive(Debug, ToResponse)]
+pub struct FileTooLarge(pub ErrorBody);
+
+/// Attachments filled the storage the host set aside (`storage_full`); ask
+/// the host.
+#[derive(Debug, ToResponse)]
+pub struct StorageFull(pub ErrorBody);
+
+/// A file's bytes, as a request or response body.
+#[derive(Debug, utoipa::ToSchema)]
+#[schema(value_type = String, format = Binary)]
+pub struct AttachmentBytes(pub Vec<u8>);
 
 /// An image's bytes, as a request or response body.
 #[derive(Debug, utoipa::ToSchema)]

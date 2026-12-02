@@ -20,6 +20,7 @@ import { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
+import { attachmentHandlers } from './attachments/electron';
 import { readBounded } from './bounded-file';
 import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
@@ -186,7 +187,8 @@ async function startServices(
   const capture = startSharing(options);
   appAudio = capture.appAudio;
   secureRenderer(appearance.fontFile, capture.gate);
-  const { identity, servers } = await startServers(profile, locale);
+  const started = await startServers(profile, locale);
+  const { servers } = started;
   const idle = startIdleMonitor();
   const notifications = await startNotifications(profile, {
     locale,
@@ -196,7 +198,7 @@ async function startServices(
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
   followPage = capture.followMainWindow;
-  return { identity, servers, links, presence, notifications, ...window, ...capture.ipc };
+  return { ...started, links, presence, notifications, ...window, ...capture.ipc };
 }
 
 /** The updater, with its launch window in the app's look and language. */
@@ -284,7 +286,8 @@ async function startServers(profile: string, locale: () => Locale) {
     confirm: nativeConfirmations(locale),
     openedByUser: (link) => inbox.wasOpened(link),
   });
-  return { identity, servers: serverHandlers(servers, inbox, clipboard) };
+  const handlers = serverHandlers(servers, inbox, clipboard);
+  return { identity, servers: handlers, attachments: attachmentHandlers(() => handlers.list()) };
 }
 
 /** This device's settings; every window hears each change. */

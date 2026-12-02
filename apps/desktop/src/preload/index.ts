@@ -229,6 +229,9 @@ const api: DesktopApi = {
   window: {
     setChrome: (chrome) => invoke<void>(IpcChannel.windowSetChrome, chrome),
   },
+  attachments: {
+    save: (request) => invoke(IpcChannel.attachmentsSave, request),
+  },
   presence: {
     status: () =>
       invoke<unknown>(IpcChannel.presenceStatus).then((status) =>

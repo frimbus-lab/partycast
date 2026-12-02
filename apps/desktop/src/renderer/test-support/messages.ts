@@ -30,7 +30,8 @@ export function messageSequence(options: { maxLength?: number; firstId?: number 
     return entries.map(({ message, author: authorId, gap: seconds, idStep, reply }, index) => {
       id += index === 0 ? 0 : idStep;
       createdAt += seconds;
-      const { authorId: _, replyTo: __, ...rest } = message;
+      // Files change a row's height; the scrolling tests are about text rows.
+      const { authorId: _, replyTo: __, attachments: ___, ...rest } = message;
       const result: Message = { ...rest, id, channelId: 1, createdAt };
       if (authorId !== undefined) {
         result.authorId = authorId;

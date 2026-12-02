@@ -22,6 +22,7 @@ fn request(content: &str) -> SendMessage {
         reply_to: None,
         mention_replied: None,
         silent: None,
+        attachments: None,
     }
 }
 

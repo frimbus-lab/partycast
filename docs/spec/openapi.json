@@ -31,6 +31,163 @@
         }
       }
     },
+    "/api/v1/attachments/{id}": {
+      "get": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "A file sent with a message.",
+        "description": "Members who see the message's channel may fetch it, and its uploader\nwhile it is pending. `Range` requests for one range are answered with\n`206`. Files never change, so the digest is the `ETag`.",
+        "operationId": "getAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, with the type the server found",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`inline` for PNG, JPEG, GIF and WebP images, `attachment` with the file name otherwise"
+              },
+              "Content-Security-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "A sandbox without sources"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The digest, quoted"
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`nosniff`"
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "A file's bytes, as a request or response body."
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The requested range of the file",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "A file's bytes, as a request or response body."
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client has it already"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "416": {
+            "description": "The range is outside the file (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "Removes one file: one's own pending upload, a file from one's own\nmessage, or, for moderators, a file from anyone's message.",
+        "description": "A moderator removing someone else's file is recorded in the audit log as\n`attachmentDeleted`. Removing the last file of a message without text\ndeletes the message; otherwise members hear `messageUpdated`.",
+        "operationId": "deleteAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The file was removed"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/audit-log": {
       "get": {
         "tags": [
@@ -750,6 +907,120 @@
           },
           "500": {
             "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/channels/{id}/attachments": {
+      "post": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "Uploads a file for a message in this channel.",
+        "description": "The body is the file itself. Its `Content-Type` and name are not\ntrusted: the server finds the type from the bytes. The file stays\npending until a message lists it in `attachments`, for at most 24 hours.",
+        "operationId": "uploadAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The file's name. The server keeps a sanitized form (chat.md §10).",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The file",
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "A file's bytes, as a request or response body."
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "A file's bytes, as a request or response body."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is empty, the upload broke off, or the channel is not a text channel (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The host turned uploads off (`feature_disabled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/TooManyUploads"
+          },
+          "413": {
+            "$ref": "#/components/responses/FileTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Busy"
+          },
+          "507": {
+            "$ref": "#/components/responses/StorageFull"
           }
         },
         "security": [
@@ -2063,6 +2334,76 @@
           }
         }
       },
+      "Attachment": {
+        "type": "object",
+        "description": "A file the server stores for a message, or for one being written.\n`GET /api/v1/attachments/{id}` serves its bytes.",
+        "required": [
+          "id",
+          "name",
+          "mediaType",
+          "size"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 1
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "mediaType": {
+            "type": "string",
+            "description": "What the server found the bytes to be, such as `image/png`; never what\nthe uploader claimed. `application/octet-stream` when unknown."
+          },
+          "name": {
+            "type": "string",
+            "description": "The file's name, as the server sanitized it: 1 to 128 characters,\nwithout path separators or control characters. Untrusted text."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes.",
+            "minimum": 1
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Pixels, for PNG, JPEG, GIF and WebP images whose header the server\nread. Only these are served inline.",
+            "minimum": 1
+          }
+        }
+      },
+      "AttachmentLimits": {
+        "type": "object",
+        "description": "What a server accepts as attachments, in `ServerProfile`. Absent from\nservers without attachments.",
+        "required": [
+          "maxFileSize",
+          "maxFilesPerMessage"
+        ],
+        "properties": {
+          "maxFileSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Largest file, in bytes; 0 when the host turned uploads off.",
+            "minimum": 0
+          },
+          "maxFilesPerMessage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most files one message may carry.",
+            "minimum": 1
+          }
+        }
+      },
       "AuditAction": {
         "anyOf": [
           {
@@ -2081,7 +2422,8 @@
               "memberBanned",
               "memberLeft",
               "memberUnbanned",
-              "serverUpdated"
+              "serverUpdated",
+              "attachmentDeleted"
             ]
           },
           {
@@ -2424,10 +2766,10 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "The same rules as `SendMessage.content`.",
+            "description": "The same rules as `SendMessage.content`: empty only for a message\nwith attachments.",
             "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+            "minLength": 0,
+            "pattern": "^([^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*)?$"
           }
         }
       },
@@ -2454,6 +2796,9 @@
               "nickname_taken",
               "banned",
               "last_owner",
+              "file_too_large",
+              "storage_full",
+              "invalid_attachment",
               "not_found",
               "internal"
             ]
@@ -2661,6 +3006,13 @@
           "createdAt"
         ],
         "properties": {
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "Files sent with the message, in order. Absent means none."
+          },
           "authorId": {
             "type": [
               "integer",
@@ -2826,12 +3178,24 @@
           "content"
         ],
         "properties": {
+          "attachments": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Pending attachments this member uploaded to this channel, which the\nmessage takes, in order (`docs/spec/chat.md` §10)."
+          },
           "content": {
             "type": "string",
-            "description": "1 to 4000 characters, not blank, with no control characters except\ntab and line feed.",
+            "description": "1 to 4000 characters, not blank, with no control characters except\ntab and line feed; or empty, when `attachments` lists at least one.",
             "maxLength": 4000,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+            "minLength": 0,
+            "pattern": "^([^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*[^\\x00-\\x20\\x7f-\\xa0  -     　][^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*)?$"
           },
           "mentionReplied": {
             "type": [
@@ -2888,6 +3252,17 @@
         "type": "object",
         "description": "`GET /api/v1/server`, and the `serverUpdated` realtime event.",
         "properties": {
+          "attachments": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentLimits",
+                "description": "What the server accepts as attachments. Absent: it takes none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "icon": {
             "type": [
               "string",
@@ -3182,6 +3557,16 @@
           }
         }
       },
+      "FileTooLarge": {
+        "description": "The file is larger than the host allows (`file_too_large`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
       "Forbidden": {
         "description": "The member's role does not allow this (`forbidden`).",
         "content": {
@@ -3264,6 +3649,16 @@
             "description": "Seconds to wait before retrying"
           }
         },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "StorageFull": {
+        "description": "Attachments filled the storage the host set aside (`storage_full`); ask\nthe host.",
         "content": {
           "application/json": {
             "schema": {

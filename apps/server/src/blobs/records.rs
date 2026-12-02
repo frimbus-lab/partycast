@@ -8,17 +8,24 @@ use rusqlite::{Connection, OptionalExtension, params};
 pub enum BlobKind {
     /// A member's picture: a square PNG.
     Avatar,
+    /// A file sent with a message (ADR 0025), stored as uploaded.
+    Attachment,
 }
 
 impl BlobKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Avatar => "avatar",
+            Self::Attachment => "attachment",
         }
     }
 
     fn from_name(name: &str) -> Option<Self> {
-        (name == "avatar").then_some(Self::Avatar)
+        match name {
+            "avatar" => Some(Self::Avatar),
+            "attachment" => Some(Self::Attachment),
+            _ => None,
+        }
     }
 }
 
@@ -91,10 +98,81 @@ pub fn get(connection: &Connection, digest: &str) -> rusqlite::Result<Option<Blo
 }
 
 /// An avatar blob nothing shows: no member's picture and not the server's
-/// icon (ADR 0023). `blobs.digest` is the blob in question.
+/// icon (ADR 0023), and no attachment that happens to have the same bytes
+/// (ADR 0025). `blobs.digest` is the blob in question.
 const UNSHOWN: &str = "blobs.kind = 'avatar' \
      AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = blobs.digest) \
-     AND NOT EXISTS (SELECT 1 FROM server_profile WHERE server_profile.icon = blobs.digest)";
+     AND NOT EXISTS (SELECT 1 FROM server_profile WHERE server_profile.icon = blobs.digest) \
+     AND NOT EXISTS (SELECT 1 FROM attachments WHERE attachments.digest = blobs.digest)";
+
+/// A blob nothing references: an attachment blob no attachment uses, or an
+/// avatar nothing shows whose uploader is gone, which only a crash between a
+/// change and its cleanup leaves (ADR 0025).
+fn unreferenced() -> String {
+    format!(
+        "((blobs.kind = 'attachment' \
+         AND NOT EXISTS (SELECT 1 FROM attachments WHERE attachments.digest = blobs.digest) \
+         AND NOT EXISTS (SELECT 1 FROM members WHERE members.avatar = blobs.digest) \
+         AND NOT EXISTS (SELECT 1 FROM server_profile WHERE server_profile.icon = blobs.digest)) \
+         OR (blobs.uploaded_by IS NULL AND {UNSHOWN}))"
+    )
+}
+
+/// Forgets every blob nothing references, and returns their digests, whose
+/// bytes can then be removed from the store.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn forget_unreferenced(connection: &Connection) -> rusqlite::Result<Vec<String>> {
+    let mut statement = connection.prepare(&format!(
+        "DELETE FROM blobs WHERE {} RETURNING digest",
+        unreferenced()
+    ))?;
+    statement.query_map([], |row| row.get(0))?.collect()
+}
+
+/// Forgets `digests` that nothing references any more, as after deleting a
+/// message, and returns those it forgot.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn forget_if_unreferenced(
+    connection: &Connection,
+    digests: &[String],
+) -> rusqlite::Result<Vec<String>> {
+    let mut statement = connection.prepare_cached(&format!(
+        "DELETE FROM blobs WHERE digest = ?1 AND {} RETURNING digest",
+        unreferenced()
+    ))?;
+    let mut forgotten = Vec::new();
+    for digest in digests {
+        if let Some(digest) = statement.query_row([digest], |row| row.get(0)).optional()? {
+            forgotten.push(digest);
+        }
+    }
+    Ok(forgotten)
+}
+
+/// Every digest with a record, for finding files nothing recorded.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn recorded(connection: &Connection) -> rusqlite::Result<std::collections::HashSet<String>> {
+    let mut statement = connection.prepare("SELECT digest FROM blobs")?;
+    statement.query_map([], |row| row.get(0))?.collect()
+}
+
+/// Bytes stored for attachments, each blob counted once.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn attachment_usage(connection: &Connection) -> rusqlite::Result<u64> {
+    connection.query_row(
+        "SELECT coalesce(sum(size), 0) FROM blobs WHERE kind = 'attachment'",
+        [],
+        |row| row.get(0),
+    )
+}
 
 /// How many avatars `member` uploaded that nothing shows.
 ///

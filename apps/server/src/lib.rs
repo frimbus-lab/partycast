@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod archive;
+pub mod attachments;
 pub mod audit;
 pub mod avatars;
 pub mod backup;
@@ -131,13 +132,14 @@ fn log_ready(config: &Config, state: &http::AppState) {
     );
 }
 
-/// Serves HTTP, and HTTPS when configured, until a shutdown signal, then
-/// closes realtime connections.
+/// Serves HTTP, and HTTPS when configured, and sweeps unreferenced files,
+/// until a shutdown signal, then closes realtime connections.
 async fn run_http(
     listener: TcpListener,
     tls: Option<tls::TlsListener>,
     state: http::AppState,
 ) -> anyhow::Result<()> {
+    let sweep = attachments::sweep::start(&state);
     let router = http::router(state.clone());
     let (stop, stopped) = tokio::sync::watch::channel(false);
     let closer = state.clone();
@@ -160,6 +162,7 @@ async fn run_http(
     // axum does not wait for upgraded connections; give realtime clients a
     // moment to receive their close frame.
     state.wait_for_disconnects(Duration::from_secs(3)).await;
+    sweep.abort();
     served
 }
 

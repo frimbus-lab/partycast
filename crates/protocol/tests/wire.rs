@@ -5,10 +5,10 @@
 use std::fmt::Debug;
 
 use partycast_protocol::{
-    AccessMode, ApiError, AuditAction, AuditEntry, Ban, Challenge, ChallengeRequest, Channel,
-    ChannelKind, ClientFrame, ClientStatus, CreateBan, CreateChannel, CreateInvitation,
-    CreatedInvitation, Cursor, Discovery, EditMessage, ErrorCode, Invitation, JoinRequest,
-    MarkRead, MediaFeature, MediaInfo, MediaSource, Member, MemberPresence, Message,
+    AccessMode, ApiError, Attachment, AttachmentLimits, AuditAction, AuditEntry, Ban, Challenge,
+    ChallengeRequest, Channel, ChannelKind, ClientFrame, ClientStatus, CreateBan, CreateChannel,
+    CreateInvitation, CreatedInvitation, Cursor, Discovery, EditMessage, ErrorCode, Invitation,
+    JoinRequest, MarkRead, MediaFeature, MediaInfo, MediaSource, Member, MemberPresence, Message,
     PresenceStatus, ProtocolRange, Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo,
     ServerProfile, Session, SessionRequest, UpdateChannel, UpdateMember, UpdateServerProfile,
     VoiceState, VoiceToken,
@@ -69,6 +69,8 @@ macro_rules! wire_types {
 wire_types! {
     access_mode: AccessMode,
     api_error: ApiError,
+    attachment: Attachment,
+    attachment_limits: AttachmentLimits,
     audit_action: AuditAction,
     audit_entry: AuditEntry,
     ban: Ban,

@@ -1,11 +1,17 @@
 //! The community's own profile, one row in `server_profile` (chat.md §8).
 
-use partycast_protocol::ServerProfile;
+use partycast_protocol::{AttachmentLimits, ServerProfile};
 use rusqlite::{Connection, params};
 
+/// The profile, with the host's `attachments` limits, which live in the
+/// configuration rather than the database.
+///
 /// # Errors
 /// Fails on a database error.
-pub fn get(connection: &Connection) -> rusqlite::Result<ServerProfile> {
+pub fn get(
+    connection: &Connection,
+    attachments: Option<AttachmentLimits>,
+) -> rusqlite::Result<ServerProfile> {
     connection.query_row(
         "SELECT icon, welcome_channel_id FROM server_profile WHERE id = 1",
         [],
@@ -13,6 +19,7 @@ pub fn get(connection: &Connection) -> rusqlite::Result<ServerProfile> {
             Ok(ServerProfile {
                 icon: row.get(0)?,
                 welcome_channel_id: row.get(1)?,
+                attachments,
             })
         },
     )

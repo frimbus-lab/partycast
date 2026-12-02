@@ -6,7 +6,7 @@
 export type SendMessage = { 
 /**
  * 1 to 4000 characters, not blank, with no control characters except
- * tab and line feed.
+ * tab and line feed; or empty, when `attachments` lists at least one.
  */
 content: string, replyTo?: number, 
 /**
@@ -17,4 +17,9 @@ mentionReplied?: boolean,
 /**
  * Send without notifications. Absent means false.
  */
-silent?: boolean, };
+silent?: boolean, 
+/**
+ * Pending attachments this member uploaded to this channel, which the
+ * message takes, in order (`docs/spec/chat.md` §10).
+ */
+attachments?: number[], };

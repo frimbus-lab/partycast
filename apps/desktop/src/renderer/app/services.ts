@@ -5,6 +5,8 @@ import { createContext, useContext } from 'react';
 
 import type { DesktopApi } from '../../shared/api';
 import type { AppearanceClient } from '../appearance/appearance-client';
+import type { PreviewCache } from '../chat/attachments/previews';
+import type { UploadRegistry } from '../chat/attachments/uploads';
 import type { DeletedMessages } from '../chat/deleted';
 import type { DraftStore } from '../chat/drafts';
 import type { OutboxRegistry } from '../chat/outboxes';
@@ -51,6 +53,10 @@ export interface Services {
   readonly outboxes: OutboxRegistry;
   /** What the member was writing in each channel, for the session. */
   readonly drafts: DraftStore;
+  /** Files being attached in each channel, for the session; never written to disk. */
+  readonly uploads: UploadRegistry;
+  /** Image previews of attachments, checked before they are shown. */
+  readonly previews: PreviewCache;
   /** Messages deleted while shown, which leave a placeholder for the session. */
   readonly deletedMessages: DeletedMessages;
   /** The reaction the member added last, which the toolbar offers in one click. */

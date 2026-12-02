@@ -127,33 +127,31 @@ async fn read_upload(body: Body) -> Result<Bytes, ApiError> {
         })
 }
 
-/// Stores the picture as a blob, records it, and returns its digest.
+/// Stores the picture as a blob and records it in one database call, so the
+/// sweep never sees its bytes without a record (ADR 0025), and returns its
+/// digest.
 async fn store_avatar(
     state: &AppState,
     avatar: avatars::Avatar,
     uploader: u64,
 ) -> Result<String, ApiError> {
     let store = state.blobs.clone();
-    let length = avatar.png.len() as u64;
-    let digest = tokio::task::spawn_blocking(move || store.put(&avatar.png))
-        .await
-        .map_err(anyhow::Error::from)?
-        .map_err(anyhow::Error::from)?;
-    let record = BlobRecord {
-        digest: digest.clone(),
-        kind: BlobKind::Avatar,
-        media_type: avatars::MEDIA_TYPE.to_owned(),
-        size: length,
-        dimensions: Some((avatar.size, avatar.size)),
-    };
     let now = unix_time();
     state
         .db
         .call(move |connection| {
-            Ok::<_, ApiError>(records::record(connection, &record, Some(uploader), now)?)
+            let digest = store.put(&avatar.png).map_err(anyhow::Error::from)?;
+            let record = BlobRecord {
+                digest: digest.clone(),
+                kind: BlobKind::Avatar,
+                media_type: avatars::MEDIA_TYPE.to_owned(),
+                size: avatar.png.len() as u64,
+                dimensions: Some((avatar.size, avatar.size)),
+            };
+            records::record(connection, &record, Some(uploader), now)?;
+            Ok::<_, ApiError>(digest)
         })
-        .await?;
-    Ok(digest)
+        .await
 }
 
 /// Whether `digest`, a well-formed digest, names a stored avatar. Blobs of

@@ -38,6 +38,15 @@ export interface HttpResponse {
   readonly body?: ReadableStream<Uint8Array> | null;
 }
 
+/**
+ * Sends a request body and reports how many bytes went out, which `fetch` cannot:
+ * XMLHttpRequest in the app (`upload.ts`).
+ */
+export type UploadPort = (
+  url: string,
+  init: HttpRequest & { readonly onProgress: (sent: number) => void },
+) => Promise<HttpResponse>;
+
 /** What a socket reports; called at most once each for `open` and `close`. */
 export interface SocketEvents {
   open(): void;
@@ -70,6 +79,8 @@ export interface NetworkSignals {
 /** Everything a server connection needs from outside the renderer's own code. */
 export interface ConnectionPorts {
   readonly fetch: HttpFetch;
+  /** Uploads with progress; without it, uploads go through `fetch`. */
+  readonly upload?: UploadPort;
   readonly openSocket: OpenSocket;
   readonly clock: Clock;
   /** Uniform in [0, 1), for reconnect jitter. */

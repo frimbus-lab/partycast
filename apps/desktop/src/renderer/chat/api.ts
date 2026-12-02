@@ -2,7 +2,9 @@
 // marking read. Server data is untrusted, so every message is shape-checked for the
 // fields the views read before it reaches them; `null` optionals become absent.
 
-import type { Message, SendMessage } from '@partycast/protocol';
+import type { Attachment, Message, SendMessage } from '@partycast/protocol';
+
+import { sanitizeFileName } from '../../shared/file-name';
 
 import type { RestClient, RestResult } from '../connection/rest';
 import { isId, isOptionalId, isRecord, listOf } from '../store/snapshot';
@@ -31,6 +33,31 @@ export const isTime = (value: unknown): value is number =>
 export const isOptionalTime = (value: unknown) =>
   value === undefined || value === null || isTime(value);
 
+/** Most files a message carries that a client shows; servers allow at most 20. */
+export const MAX_SHOWN_ATTACHMENTS = 20;
+
+const isSize = (value: unknown) => value === undefined || value === null || isId(value);
+
+export const isAttachment = (value: unknown): value is Attachment =>
+  isRecord(value) &&
+  isId(value.id) &&
+  typeof value.name === 'string' &&
+  typeof value.mediaType === 'string' &&
+  Number.isSafeInteger(value.size) &&
+  (value.size as number) >= 0 &&
+  isSize(value.width) &&
+  isSize(value.height);
+
+/** A message's files as the views read them: well formed, named safely, a bounded few. */
+function cleanAttachments(value: unknown): Attachment[] {
+  const list = Array.isArray(value) ? value.filter(isAttachment) : [];
+  return list.slice(0, MAX_SHOWN_ATTACHMENTS).map((attachment) => {
+    const fields = Object.entries(attachment).filter(([, field]) => field !== null);
+    const clean = Object.fromEntries(fields) as Attachment;
+    return { ...clean, name: sanitizeFileName(clean.name) };
+  });
+}
+
 export const isMessage = (value: unknown): value is Message =>
   isRecord(value) &&
   isId(value.id) &&
@@ -47,9 +74,10 @@ export const isMessage = (value: unknown): value is Message =>
   (value.silent === undefined || value.silent === null || typeof value.silent === 'boolean');
 
 /**
- * `message` without the `null` a newer server may send for an absent field, and with
+ * `message` without the `null` a newer server may send for an absent field, with
  * content no longer than a message may be (chat.md §3), so a server breaking the rule
- * cannot make the view parse and lay out arbitrarily much text.
+ * cannot make the view parse and lay out arbitrarily much text, and with only
+ * well-formed attachments, their names sanitized (chat.md §10).
  */
 export function normalizeMessage(message: Message): Message {
   const fields = Object.entries(message).filter(([, value]) => value !== null);
@@ -57,6 +85,12 @@ export function normalizeMessage(message: Message): Message {
   // Characters are at most two UTF-16 units, so a short string needs no counting.
   if (normalized.content.length > MAX_MESSAGE_LENGTH) {
     normalized.content = [...normalized.content].slice(0, MAX_MESSAGE_LENGTH).join('');
+  }
+  const attachments = cleanAttachments(message.attachments);
+  if (attachments.length > 0) {
+    normalized.attachments = attachments;
+  } else {
+    delete normalized.attachments;
   }
   return normalized;
 }
