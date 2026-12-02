@@ -1,7 +1,9 @@
 // Others' videos over livekit-client (media policy): screen shares, with their audio, and
 // cameras, each subscribed only while a video element shows it, and who publishes which.
 // Cameras are simulcast, and adaptive streaming picks their layer by the element's size.
-// Covered by the voice end-to-end tests.
+// A video unpublished by a participant still in the room ended on purpose; one that goes
+// with its participant, as a reconnect does, may come back. Covered by the voice
+// end-to-end tests.
 
 import {
   type RemoteParticipant,
@@ -34,16 +36,21 @@ export class LiveKitVideos {
   /** The elements showing each video, by `videoKey` with the identity. */
   private readonly viewers = new Map<string, Set<HTMLVideoElement>>();
   private reportDue = false;
+  /** The participant session that published each video, by track sid. */
+  private readonly sessions = new Map<string, string>();
 
   constructor(
     private readonly room: Room,
-    private readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'audible'>,
+    private readonly events: Pick<RoomEvents, 'shares' | 'cameras' | 'ended' | 'audible'>,
   ) {
     room
       .on(RoomEvent.TrackPublished, (publication, participant) =>
         this.arrived(publication, participant),
       )
-      .on(RoomEvent.TrackUnpublished, () => this.reportSoon())
+      .on(RoomEvent.TrackUnpublished, (publication, participant) => {
+        this.unpublished(publication, participant);
+        this.reportSoon();
+      })
       .on(RoomEvent.ParticipantDisconnected, () => this.reportSoon())
       .on(RoomEvent.Reconnected, () => this.reportSoon())
       .on(RoomEvent.TrackSubscribed, (track, _publication, participant) =>
@@ -61,6 +68,14 @@ export class LiveKitVideos {
   /** Tells who publishes which video, and which shares have sound; on every change. */
   report(): void {
     const participants = [...this.room.remoteParticipants.values()];
+    for (const participant of participants) {
+      for (const source of Object.values(VIDEO)) {
+        const publication = participant.getTrackPublication(source);
+        if (publication) {
+          this.sessions.set(publication.trackSid, participant.sid);
+        }
+      }
+    }
     const publishing = (source: Track.Source) =>
       participants
         .filter((participant) => participant.getTrackPublication(source))
@@ -150,6 +165,21 @@ export class LiveKitVideos {
     return [...(participant?.trackPublications.values() ?? [])].filter((publication) =>
       SOURCES[kind].includes(publication.source),
     );
+  }
+
+  /**
+   * Whether a video went because its participant stopped it: they are still in the room,
+   * in the session that published it. Leaving, or joining again in a new session as a full
+   * reconnect does (LiveKit may report the new session before the old one leaves), is not.
+   */
+  private unpublished(publication: RemoteTrackPublication, participant: RemoteParticipant): void {
+    const kind = (Object.keys(VIDEO) as VideoKind[]).find((k) => VIDEO[k] === publication.source);
+    const session = this.sessions.get(publication.trackSid);
+    this.sessions.delete(publication.trackSid);
+    const present = this.room.remoteParticipants.get(participant.identity) === participant;
+    if (kind && present && session === participant.sid) {
+      this.events.ended(participant.identity, kind);
+    }
   }
 
   /** A video published again while watched is subscribed again. */

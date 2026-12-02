@@ -99,6 +99,15 @@ wait_until_healthy() {
   return 1
 }
 
+# Stops the server a test may have started again in its place: the one the file
+# `${work}/server.pid` names, if the calling script keeps it there.
+stop_current_server() {
+  if [ -n "${work:-}" ] && [ -f "${work}/server.pid" ]; then
+    pid="$(cat "${work}/server.pid")"
+  fi
+  stop_release_server
+}
+
 stop_release_server() {
   if [ -n "${pid}" ]; then
     kill "${pid}" 2>/dev/null || true

@@ -121,6 +121,21 @@ describe('who watches the member’s share', () => {
     expect(setWatch).toHaveBeenCalledTimes(shown);
   });
 
+  it('knows its audience again after its own reconnect, from those who still watch', () => {
+    const { videos, share, watch } = setup();
+    share(true);
+    videos.events.data('3', state('1'));
+    videos.events.data('5', state('1'));
+    expect(watch().audience).toEqual([3, 5]);
+    videos.events.departed('3');
+    videos.events.departed('5');
+    share(false);
+    share(true);
+    expect(watch().audience).toEqual([]);
+    videos.events.data('3', state('1'));
+    expect(watch().audience).toEqual([3]);
+  });
+
   it('keeps nobody once the share ends, asks again after a reconnect, and starts afresh', () => {
     const { videos, sent, share, watch, replaceRoom } = setup();
     share(true);

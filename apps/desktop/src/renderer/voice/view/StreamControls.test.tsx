@@ -65,7 +65,7 @@ describe('full screen', () => {
     fireEvent.click(stage.getByRole('button', { name: 'Leave full screen' }));
     expect(fullscreen.exit).toHaveBeenCalledOnce();
     fireEvent.click(stage.getByRole('button', { name: 'Watch Bruno’s screen full screen' }));
-    await act(async () => room.events.shares(['3']));
+    await act(async () => room.events.ended('2', 'screen'));
     expect(fullscreen.exit).toHaveBeenCalledTimes(2);
   });
 });

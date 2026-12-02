@@ -3,27 +3,24 @@
 // and the placeholders they leave, reactions (the quick one too), screen-reader
 // announcements, replies with and without a mention, drafts, the quick switcher, and system
 // notifications, with Electron's Notification stubbed in Ana's main process. `mise run
-// test:desktop-server` starts the server and passes the invitations.
+// test:desktop-server` starts the server; each attempt makes
+// its own invitations (attempt.ts).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import type { Notification } from 'electron';
-
+import { freshAttempt } from './attempt';
 import { channelButton, messages } from './chat-scrolling';
 import { joinAsMember } from './rest-member';
 import { answerDialogs, openChannel, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
-const origin = ownerInvitation.split('/i/')[0] ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
+const origin = process.env.PARTYCAST_ORIGIN ?? '';
 
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profiles = await Promise.all([temporaryProfile(), temporaryProfile(), temporaryProfile()]);
 });
 

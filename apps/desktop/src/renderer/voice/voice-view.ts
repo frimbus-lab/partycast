@@ -5,6 +5,7 @@ import type { VoiceToken } from '@partycast/protocol';
 
 import type { ServerFailure } from '../../shared/servers';
 import type { InputMode, Settings } from '../../shared/settings';
+import type { Clock } from '../connection/ports';
 import type { RestResult } from '../connection/rest';
 import type { VoiceSwitches } from '../connection/standing';
 import type { MediaPort } from '../devices/media';
@@ -37,6 +38,8 @@ export interface VoiceDeps {
   readonly settings: VoiceSettingsSource;
   /** The main process's share picker. */
   readonly capture: CapturePort;
+  /** Time, for how long a watched video waits for its member; the browser's if absent. */
+  readonly clock?: Clock;
 }
 
 export type VoicePhase = 'idle' | 'joining' | 'connected' | 'reconnecting';

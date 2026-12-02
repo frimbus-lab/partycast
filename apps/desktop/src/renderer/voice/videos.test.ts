@@ -10,11 +10,13 @@ import {
   streamAudio,
   videoKey,
   type WatchView,
+  waitingFor,
   withAudible,
   withAudio,
   withAvailable,
   withFocus,
   withFullscreen,
+  withGone,
   withWatching,
 } from './videos';
 
@@ -80,12 +82,18 @@ describe('videos watched', () => {
     });
   });
 
-  it('stops watching a video that ended', () => {
+  it('keeps a video that went away waiting, focused, until it is gone', () => {
     const watch = withFocus(withWatching(publishing(2, 3), 'screen:2', true), 'screen:3');
-    expect(withAvailable(watch, 'screen', new Set([2]))).toMatchObject({
+    const away = withAvailable(watch, 'screen', new Set([2]));
+    expect(away).toMatchObject({ watching: ['screen:2', 'screen:3'], focused: 'screen:3' });
+    expect(waitingFor(away)).toEqual(['screen:3']);
+    expect(withGone(away, 'screen:3')).toMatchObject({
       watching: ['screen:2'],
       focused: undefined,
     });
+    const back = withAvailable(away, 'screen', new Set([2, 3]));
+    expect(waitingFor(back)).toEqual([]);
+    expect(withGone(back, 'screen:3')).toBe(back);
   });
 });
 
@@ -124,6 +132,23 @@ describe('the cap on videos watched', () => {
     );
     expect(withWatching(four, 'camera:6', true).refused).toBe(true);
   });
+
+  it('counts a video waiting for its member, which holds its place until it goes', () => {
+    const four = watching('screen:2', 'screen:3', 'screen:4', 'screen:5');
+    const away = withAvailable(four, 'screen', new Set([3, 4, 5, 6]));
+    expect(withWatching(away, 'screen:6', true)).toMatchObject({
+      watching: four.watching,
+      refused: true,
+    });
+    const back = withAvailable(away, 'screen', new Set([2, 3, 4, 5, 6]));
+    expect(back.watching).toEqual(four.watching);
+    expect(withWatching(withGone(away, 'screen:2'), 'screen:6', true).watching).toEqual([
+      'screen:3',
+      'screen:4',
+      'screen:5',
+      'screen:6',
+    ]);
+  });
 });
 
 describe('a refusal', () => {
@@ -135,7 +160,9 @@ describe('a refusal', () => {
     );
     expect(refused.refused).toBe(true);
     expect(withWatching(refused, 'screen:2', false).refused).toBe(false);
-    expect(withAvailable(refused, 'screen', new Set([3, 4, 5, 6])).refused).toBe(false);
+    const away = withAvailable(refused, 'screen', new Set([3, 4, 5, 6]));
+    expect(away.refused).toBe(true);
+    expect(withGone(away, 'screen:2').refused).toBe(false);
     expect(withFocus(refused, 'screen:2').refused).toBe(true);
   });
 });
@@ -144,7 +171,7 @@ describe('a video that ends', () => {
   it('goes with its focus and full screen, leaving the others; its sound is kept', () => {
     let watch = withFullscreen(watching('screen:2', 'screen:3'), 'screen:3');
     watch = withAudio(watch, 'screen:3', { muted: true });
-    const ended = withAvailable(watch, 'screen', new Set([2]));
+    const ended = withGone(withAvailable(watch, 'screen', new Set([2])), 'screen:3');
     expect(ended).toMatchObject({
       watching: ['screen:2'],
       focused: undefined,

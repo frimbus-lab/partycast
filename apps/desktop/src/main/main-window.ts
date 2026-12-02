@@ -49,6 +49,10 @@ export class MainWindow {
     window.setMenuBarVisibility(false);
     window.once('ready-to-show', () => window.show());
     window.on('close', (event) => this.closing(window, event));
+    // In the log, which is all that is left to tell a crashed page from a closed window.
+    window.webContents.on('render-process-gone', (_event, details) => {
+      console.error('The window’s page is gone', details);
+    });
     this.load(window);
     return window;
   }
@@ -56,6 +60,7 @@ export class MainWindow {
   /** Hides the window, or quits through `app.quit()` so voice is left before it goes. */
   private closing(window: BrowserWindow, event: Electron.Event): void {
     const action = closeAction(this.options.closeContext());
+    console.info(`The window is closing: ${action}`);
     if (action !== 'close') {
       event.preventDefault();
     }

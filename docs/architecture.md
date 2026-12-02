@@ -122,7 +122,9 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   ([ADR 0019](adr/0019-the-share-picker.md)).
 - **Watching:** in the voice view, viewers subscribe explicitly, up to four
   videos (screen shares and cameras together); stopping, an ended track or
-  going back to chat unsubscribes. Cameras shown in participant cards are
+  going back to chat unsubscribes. A video that disappears with its member,
+  as when their connection starts over, keeps its place for a 15-second
+  grace period and is subscribed again if they publish it again. Cameras shown in participant cards are
   subscribed while shown, at the layer their size picks. Each share's sound
   has its own volume and local mute, kept for the session; muting keeps it
   subscribed. The app warns, never acts, when the videos watched look like

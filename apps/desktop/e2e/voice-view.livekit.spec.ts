@@ -9,17 +9,18 @@
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import { nextPicker, shareFirstScreen } from './picker';
+import { freshAttempt } from './attempt';
 import { joinAsMember } from './rest-member';
 import { removeProfile, temporaryProfile } from './support';
+import { pictureWidth, recordConnections, share, videosReceived } from './video-flow';
 import { inVoiceChannel, liveMark, MEDIA_TIMEOUT, stage, streams, voicePanel } from './voice-app';
 
-const invitation = process.env.PARTYCAST_E2E_VIEW_INVITATION ?? '';
+let invitation = '';
 
 let profiles: string[];
 
 test.beforeAll(async () => {
-  expect(invitation, 'run `mise run test:desktop-voice`').not.toBe('');
+  ({ owner: invitation } = await freshAttempt(4));
   profiles = await Promise.all([temporaryProfile(), temporaryProfile(), temporaryProfile()]);
   const host = await joinAsMember(invitation, 'Arcade host');
   await host.createChannel('Arcade', 'voice');
@@ -28,51 +29,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await Promise.all(profiles.map(removeProfile));
 });
-
-declare global {
-  interface Window {
-    /** Every peer connection the app made, recorded by `recordConnections`. */
-    peerConnections?: RTCPeerConnection[];
-  }
-}
-
-/** Records the app's peer connections, to read what it receives from LiveKit. */
-async function recordConnections(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const Native = window.RTCPeerConnection;
-    window.peerConnections = [];
-    window.RTCPeerConnection = class extends Native {
-      constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) {
-        super(...args);
-        window.peerConnections?.push(this);
-      }
-    };
-  });
-}
-
-/**
- * How many videos LiveKit sends the app now, from `getStats()`: inbound video streams
- * whose bytes grew over a second. A subscription that ended stops growing, even where
- * its transceiver stays for reuse.
- */
-const videosReceived = (page: Page) =>
-  page.evaluate(async () => {
-    const bytes = async () => {
-      const counts = new Map<string, number>();
-      for (const connection of window.peerConnections ?? []) {
-        for (const entry of (await connection.getStats()).values()) {
-          if (entry.type === 'inbound-rtp' && entry.kind === 'video') {
-            counts.set(entry.id, entry.bytesReceived ?? 0);
-          }
-        }
-      }
-      return counts;
-    };
-    const before = await bytes();
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    const after = await bytes();
-    return [...after].filter(([id, count]) => count > (before.get(id) ?? 0)).length;
-  });
 
 type Run = (page: Page, app: ElectronApplication) => Promise<void>;
 
@@ -93,16 +49,6 @@ const inArcade = (
     },
     run,
   );
-
-/** Shares the virtual display from `page`, and waits until the server marks it LIVE. */
-async function share(page: Page, app: ElectronApplication): Promise<void> {
-  const picker = nextPicker(app);
-  await voicePanel(page).getByRole('button', { name: 'Share your screen' }).click();
-  await shareFirstScreen(await picker);
-  await expect(voicePanel(page)).toContainText('You are sharing your screen', {
-    timeout: MEDIA_TIMEOUT,
-  });
-}
 
 test('watches two shares, focuses, goes full screen, and removes one', async () => {
   await inArcade(0, 'Nina', async (nina, ninaApp) => {
@@ -186,9 +132,3 @@ async function memberKey(page: Page, name: string): Promise<string> {
   const video = streams(page).getByLabel(`${name}’s screen`, { exact: true });
   return (await video.locator('xpath=ancestor::li[1]').getAttribute('data-video')) ?? '';
 }
-
-/** The width of the picture of `name`'s screen; above zero once frames arrive. */
-const pictureWidth = (page: Page, name: string) =>
-  streams(page)
-    .getByLabel(`${name}’s screen`, { exact: true })
-    .evaluate((element: HTMLVideoElement) => element.videoWidth);

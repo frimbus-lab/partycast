@@ -1,10 +1,10 @@
 // Profiles against a real partycast-server (ADR 0011): the default nickname and picture
 // set in the User Settings go to a server on joining, the other members see the picture,
 // and a server can have a nickname of its own. `mise run test:desktop-server` starts the
-// server and passes the invitations.
+// server; each attempt makes its own invitations (attempt.ts).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import {
   answerDialogs,
   pickFile,
@@ -14,19 +14,15 @@ import {
   withApp,
 } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
 const COMMUNITY = 'Desktop end-to-end test';
 const JOIN = 0;
 
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profiles = [await temporaryProfile(), await temporaryProfile()];
 });
 

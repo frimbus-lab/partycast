@@ -1,13 +1,14 @@
 // New members against a real partycast-server (ADR 0024): the owner invites a friend
 // with a link that needs approval; the friend sees only the welcome channel until the
 // owner approves them from the notice in the sidebar, and then every channel, live.
-// `mise run test:desktop-server` starts the server and passes the invitations.
+// `mise run test:desktop-server` starts the server; each attempt makes
+// its own invitations (attempt.ts).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
+let ownerInvitation = '';
 const COMMUNITY = 'Desktop end-to-end test';
 const JOIN = 0;
 const CANCEL = 1;
@@ -15,9 +16,7 @@ const CANCEL = 1;
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  expect(ownerInvitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-    /^http:\/\/localhost:\d+\/i\//,
-  );
+  ({ owner: ownerInvitation } = await freshAttempt());
   profiles = [await temporaryProfile(), await temporaryProfile()];
 });
 

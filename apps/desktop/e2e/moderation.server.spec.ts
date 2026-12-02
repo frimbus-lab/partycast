@@ -1,18 +1,18 @@
 // Membership and moderation against a real partycast-server (chat.md §1 and §9): a
 // nickname someone already has keeps the join form open; the owner kicks a member, whose
 // app says so at once; and bans one, whose key cannot join again until the ban is lifted
-// in the Bans section. `mise run test:desktop-server` starts the server and passes the
-// invitations.
+// in the Bans section. `mise run test:desktop-server` starts the server; each attempt
+// makes its own invitations (attempt.ts).
 
 import { randomBytes } from 'node:crypto';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import { joinAsMember } from './rest-member';
 import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
 const COMMUNITY = 'Desktop end-to-end test';
 const JOIN = 0;
 const CANCEL = 1;
@@ -20,11 +20,7 @@ const CANCEL = 1;
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profiles = [await temporaryProfile(), await temporaryProfile()];
 });
 

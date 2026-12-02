@@ -40,13 +40,30 @@ viewer its full bitrate: four at 20 Mbps is 80 Mbps down.
   while an element shows it, so stopping, ending, or going back to chat
   calls `setSubscribed(false)`. The list of videos watched survives going
   back to chat, and they are subscribed again on return; LIVE pressed
-  meanwhile shows them again. A video whose track ends leaves the list, with
-  its focus and full screen; its sound is kept for the session. A full
-  reconnect, which LiveKit reports as everyone leaving and coming back,
-  keeps the list, and only what is no longer published once connected
-  again goes. LiveKit unwinds the others before it says it reconnects, and
-  says it is connected before it sends the publications it held back, so
-  departures are counted and the list settled a microtask later.
+  meanwhile shows them again. A video its member stops, or whose source
+  ends, while they stay in the room leaves the list at once, with its focus
+  and full screen; its sound is kept for the session.
+- **A video that goes with its member waits for them.** A member whose
+  connection LiveKit starts over leaves the room and joins again, so a
+  video watched that disappears with its member stays in the list for a
+  grace period (`WATCH_GRACE_MS`, 15 seconds: LiveKit's first five
+  reconnect attempts come within 9, and joining again and publishing take a
+  few more), its tile in place, with its focus, full screen and sound,
+  saying "Waiting for the picture…". Published again by the same member,
+  under any session, it is subscribed again by itself, since its element
+  still shows it; another kind of video from them does not take its place.
+  When the grace runs out it goes as an ended one does. A waiting video
+  still counts against the four, and holds its place: to watch another
+  instead, the viewer stops it, which ends it at once for good. The client
+  cannot tell a member who left from one reconnecting (a full reconnect
+  may even send LiveKit's client-initiated leave), so a member who leaves
+  voice while sharing is waited for too. The viewer's own full reconnect,
+  which LiveKit reports as everyone leaving and coming back, keeps the list
+  without counting down; once connected again, what is still not published
+  starts its grace afresh. LiveKit unwinds the others before it says it
+  reconnects, and says it is connected before it sends the publications it
+  held back, so departures are counted and the list settled a microtask
+  later.
 - **Layouts are CSS over one list of tiles**: one fills the stage, two sit
   side by side, three make a pyramid, four fill two rows; focused, one is
   large and the others are equal thumbnails beneath it. Narrow stages stack,

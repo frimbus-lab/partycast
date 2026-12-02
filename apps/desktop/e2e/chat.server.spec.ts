@@ -2,10 +2,11 @@
 // unread badges, history paging, a jump to a replied-to message, and mark-read. Seed
 // members join through the API from the test process (rest-member.ts), so there is
 // enough history without waiting out the per-member send limit. `mise run
-// test:desktop-server` starts the server and passes the invitations.
+// test:desktop-server` starts the server; each attempt makes
+// its own invitations (attempt.ts).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
-
+import { freshAttempt } from './attempt';
 import {
   channelButton,
   followsAndBrowses,
@@ -16,9 +17,9 @@ import {
 import { joinAsMember, type RestMember } from './rest-member';
 import { answerDialogs, openChannel, removeProfile, temporaryProfile, withApp } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
-const origin = ownerInvitation.split('/i/')[0] ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
+const origin = process.env.PARTYCAST_ORIGIN ?? '';
 /** More than one page of history (50), from seed members with ten messages each. */
 const SEED_MEMBERS = 6;
 const SEEDED_PER_MEMBER = 10;
@@ -26,11 +27,7 @@ const SEEDED_PER_MEMBER = 10;
 let profiles: string[] = [];
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profiles = [await temporaryProfile(), await temporaryProfile()];
 });
 

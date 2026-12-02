@@ -65,24 +65,39 @@ export const NO_WATCH: WatchView = {
 };
 
 /**
- * Who publishes a video of `kind` now; a watched video that ended goes, leaving no tile.
- * While voice reconnects (`hold`), LiveKit reports everyone gone and back again, so what
- * is watched stays until `withPublished` settles it.
+ * How long a watched video that went away with its member stays watched, its tile waiting
+ * for the picture, before it is let go. A member whose connection LiveKit starts over leaves
+ * the room and joins again; LiveKit's reconnect attempts come 0, 0.3, 1.5, 4.2 and 9 seconds
+ * after the loss, and joining again and publishing the share take a few seconds more, so 15
+ * seconds outlasts the first five attempts without leaving a share that really ended on the
+ * screen for long. A video stopped on purpose goes at once (`RoomEvents.ended`).
+ */
+export const WATCH_GRACE_MS = 15_000;
+
+/**
+ * Who publishes a video of `kind` now. A watched video no longer published stays watched,
+ * waiting (`waitingFor`), until it is published again, stopped, or its grace runs out.
  */
 export function withAvailable(
   watch: WatchView,
   kind: VideoKind,
   memberIds: ReadonlySet<number>,
-  hold = false,
 ): WatchView {
   const others = [...watch.available].filter((key) => parseVideoKey(key).kind !== kind);
   const available = new Set([...others, ...[...memberIds].map((id) => videoKey(kind, id))]);
-  return hold ? { ...watch, available } : withPublished({ ...watch, available });
+  return { ...watch, available };
 }
 
-/** Keeps watching only the videos published now. */
-export function withPublished(watch: WatchView): WatchView {
-  return keepWatching(watch, (key) => watch.available.has(key));
+/**
+ * The videos watched but not published now: their member left, as a reconnect does, and
+ * each tile waits for the picture. They still count against `MAX_WATCHED`.
+ */
+export const waitingFor = (watch: WatchView): string[] =>
+  watch.watching.filter((key) => !watch.available.has(key));
+
+/** Stops watching a video whose grace ran out, unless it was published again meanwhile. */
+export function withGone(watch: WatchView, key: string): WatchView {
+  return watch.available.has(key) ? watch : keepWatching(watch, (watched) => watched !== key);
 }
 
 /** Which members' screen shares carry their sound. */

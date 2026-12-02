@@ -39,6 +39,11 @@ export interface RoomEvents {
   sharing(sharing: boolean): void;
   /** Identities of the other participants sharing a screen. */
   shares(identities: readonly string[]): void;
+  /**
+   * Another participant, still in the room, stopped publishing a video on purpose, or its
+   * source ended; unlike a participant who leaves, as a reconnect does, it is not coming back.
+   */
+  ended(identity: string, kind: VideoKind): void;
   /** Of those sharing a screen, the identities whose share carries its sound. */
   audible(identities: readonly string[]): void;
   /** Another participant sent an audience message (voice.md §7). */

@@ -99,6 +99,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
       media,
       settings,
       capture: bridge.capture,
+      clock,
     }),
     cues: { play: vi.fn<CuePort['play']>() },
     overlays: new Overlays(),

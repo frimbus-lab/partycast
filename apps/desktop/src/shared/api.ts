@@ -59,6 +59,11 @@ export interface DesktopApi {
      * listener's promise settles, or after a few seconds.
      */
     onBeforeQuit(listener: () => Promise<void>): () => void;
+    /**
+     * Whether the renderer may expose hooks for the end-to-end tests: only a build that is
+     * not packaged (`app.isPackaged`), so an installed app never has them.
+     */
+    testHooks(): Promise<boolean>;
   };
   /**
    * This version and newer ones (ADR 0014). Releases come only from GitHub; the main
@@ -235,6 +240,7 @@ export const IpcChannel = {
   /** Main to renderer: the app is quitting; leave voice, then answer `appVoiceLeft`. */
   appBeforeQuit: 'app:before-quit',
   appVoiceLeft: 'app:voice-left',
+  appTestHooks: 'app:test-hooks',
   updatesStatus: 'updates:status',
   updatesCheck: 'updates:check',
   updatesUpdate: 'updates:update',
@@ -289,6 +295,9 @@ export const IpcChannel = {
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;
+
+/** Test hooks are allowed only when the main process answers exactly `true`. */
+export const testHooksAllowed = (answer: unknown): boolean => answer === true;
 
 /** The statuses a client reports (realtime.md §4); anything else from IPC is dropped. */
 export function isClientStatus(value: unknown): value is ClientStatus {

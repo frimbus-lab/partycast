@@ -1,10 +1,11 @@
 // Joins a real partycast-server through `window.partycast`, then uses the session from the
 // renderer the way the app will. `mise run test:desktop-server` starts the release server
-// on a free loopback port and passes an owner invitation in PARTYCAST_E2E_INVITATION.
+// on a free loopback port; each attempt makes its own owner invitation (attempt.ts).
 // Session tokens stay inside the renderer: no test returns or prints one.
 
 import { expect, type Page, test } from '@playwright/test';
 
+import { freshAttempt } from './attempt';
 import { type RedirectingServer, startRedirectingServer } from './redirecting-server';
 import {
   answerDialogs,
@@ -16,11 +17,11 @@ import {
   withApp,
 } from './support';
 
-const invitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const origin = invitation.split('/i/')[0] ?? '';
+let invitation = '';
+let appLink = '';
+const origin = process.env.PARTYCAST_ORIGIN ?? '';
 /** The same server on another origin: reachable, but never joined. */
 const otherOrigin = origin.replace('//localhost:', '//127.0.0.1:');
-const appLink = invitation.replace(/^http:/, 'partycast:');
 const JOIN = 0;
 const CANCEL = 1;
 
@@ -30,9 +31,8 @@ let device: string;
 let redirecting: RedirectingServer;
 
 test.beforeAll(async () => {
-  expect(invitation, 'run `mise run test:desktop-server`, which starts a server').toMatch(
-    /^http:\/\/localhost:\d+\/i\//,
-  );
+  ({ owner: invitation } = await freshAttempt());
+  appLink = invitation.replace(/^http:/, 'partycast:');
   device = await temporaryProfile();
   redirecting = await startRedirectingServer();
 });

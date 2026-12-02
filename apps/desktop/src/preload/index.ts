@@ -1,7 +1,13 @@
 import type { ClientStatus } from '@partycast/protocol';
 import { contextBridge, ipcRenderer } from 'electron';
 
-import { type DesktopApi, type IdentityStatus, IpcChannel, isClientStatus } from '../shared/api';
+import {
+  type DesktopApi,
+  type IdentityStatus,
+  IpcChannel,
+  isClientStatus,
+  testHooksAllowed,
+} from '../shared/api';
 import {
   isNotificationTarget,
   type NotificationSettings,
@@ -128,6 +134,7 @@ const api: DesktopApi = {
     reportMedia: (activity) => invoke<void>(IpcChannel.appReportMedia, activity),
     onTrayCommand: (listener) => listen(trayListeners, listener),
     onBeforeQuit: (listener) => listen(quitListeners, listener),
+    testHooks: () => invoke<unknown>(IpcChannel.appTestHooks).then(testHooksAllowed),
   },
   updates: {
     status: () => invoke<UpdateStatus>(IpcChannel.updatesStatus),
