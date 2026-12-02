@@ -12,6 +12,7 @@ import type { AppSoundFailure, AppSoundPort } from './app-audio/app-sound';
 import { type CameraProblem, type CameraView, NO_CAMERA } from './camera-control';
 import type { Quality, RoomEnd, RoomFactory } from './room';
 import type { CapturePort } from './share-control';
+import type { ShareProblem } from './share-failure';
 import { NO_SHARE, type ShareView } from './shares';
 import { NO_WATCH, type WatchView } from './videos';
 
@@ -51,9 +52,10 @@ export type VoiceProblem =
   | RoomEnd
   /** The media server could not be reached. */
   | 'media_unreachable'
-  /** The screen share did not start, or there was nothing to share. */
-  | 'share'
+  /** There was nothing to share. */
   | 'nothingToShare'
+  /** The screen share did not start, and the picker could not say why (ADR 0036). */
+  | { readonly share: ShareProblem }
   | CameraProblem
   /** The microphone could not be opened: refused, or missing. */
   | 'microphone'

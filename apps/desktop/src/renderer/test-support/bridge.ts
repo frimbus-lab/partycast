@@ -15,6 +15,7 @@ import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
 import type { TrayCommand, UpdateStatus } from '../../shared/updates';
+import { FakeCapture } from './capture';
 import { HEALTHY_PROBE } from './network';
 import { fakeBackground, fakeUpdates } from './updates';
 
@@ -49,10 +50,7 @@ export interface FakeBridge extends DesktopApi {
   readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
-  readonly capture: {
-    pick: ReturnType<typeof vi.fn<DesktopApi['capture']['pick']>>;
-    cancel: ReturnType<typeof vi.fn<DesktopApi['capture']['cancel']>>;
-  };
+  readonly capture: FakeCapture;
   readonly appAudio: {
     [K in keyof DesktopApi['appAudio']]: ReturnType<typeof vi.fn<DesktopApi['appAudio'][K]>>;
   };
@@ -106,12 +104,7 @@ export function fakeBridge(): FakeBridge {
     settings: settings.port,
     window: { setChrome: vi.fn<WindowPort['setChrome']>(() => Promise.resolve()) },
     profile: fakeProfile(settings),
-    capture: {
-      pick: vi.fn<DesktopApi['capture']['pick']>(() =>
-        Promise.resolve({ ok: true, audio: 'none', quality: 'standard' }),
-      ),
-      cancel: vi.fn<DesktopApi['capture']['cancel']>(() => Promise.resolve()),
-    },
+    capture: fakeCapture(),
     appAudio: {
       open: vi.fn<DesktopApi['appAudio']['open']>(() =>
         Promise.resolve({ ok: false, reason: 'notChosen' }),
@@ -292,4 +285,11 @@ function fakePresence() {
       }
     },
   };
+}
+
+/** The picker, answering each pick with the screen and no sound. */
+function fakeCapture(): FakeCapture {
+  const capture = new FakeCapture();
+  capture.pick.mockResolvedValue({ ok: true, audio: 'none', quality: 'standard' });
+  return capture;
 }

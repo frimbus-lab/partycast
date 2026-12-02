@@ -6,7 +6,7 @@
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import { answerPicker, nextPicker } from './picker';
+import { answerPicker, nextPicker, pickIn, settle } from './picker';
 import { removeProfile, temporaryProfile, withApp } from './support';
 import {
   applyScenario,
@@ -162,11 +162,14 @@ async function fixedSources(app: ElectronApplication): Promise<void> {
   });
 }
 
-/** The picker as it opens, then with a game, Maximum and the summary chosen; cancelled. */
+/**
+ * The picker as it opens, then with a game, Maximum and the summary chosen; after Go live,
+ * the share starting, and then why it failed (ADR 0036); cancelled.
+ */
 async function sharePicker(page: Page, app: ElectronApplication, scenario: VisualScenario) {
   await fixedSources(app);
   const opened = nextPicker(app);
-  const picked = page.evaluate(() => window.partycast.capture.pick({ audio: true }));
+  const picked = pickIn(page, { audio: true });
   const picker = await opened;
   const shot = screenshotter(picker, scenario);
   await expect(picker.getByRole('radiogroup').first()).toBeVisible();
@@ -177,6 +180,13 @@ async function sharePicker(page: Page, app: ElectronApplication, scenario: Visua
   await picker.getByRole('radio').last().check();
   await expect(picker.locator('.picker__summary')).toContainText('Hades II · 20 Mbps · 1080p60');
   await shot('share-picker-chosen');
+  await picker.locator('.picker__share').click();
+  expect(await picked).toMatchObject({ ok: true, quality: 'highest' });
+  await expect(picker.locator('.picker__status')).toBeVisible();
+  await shot('share-picker-starting');
+  const next = settle(page, { ok: false, reason: 'sourceGone' });
+  await expect(picker.getByRole('alert')).toBeVisible();
+  await shot('share-picker-failed');
   await answerPicker(picker, 'Cancel');
-  expect(await picked).toEqual({ ok: false, reason: 'cancelled' });
+  expect(await next).toEqual({ ok: false, reason: 'cancelled' });
 }

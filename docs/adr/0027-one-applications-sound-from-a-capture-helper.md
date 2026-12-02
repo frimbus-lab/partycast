@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-12-01
 - **Amends:** [ADR 0019](0019-the-share-picker.md) ("Sound: the whole system's, or none")
+- **Amended by:** [ADR 0036](0036-the-picker-stays-open-until-the-share-is-live.md) (a
+  share that fails or is called off before it is live forgets the sound's choice too; the
+  sound failing is not a share failure)
 
 ## Context
 

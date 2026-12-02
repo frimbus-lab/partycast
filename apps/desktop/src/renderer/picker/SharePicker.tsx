@@ -23,8 +23,11 @@ import { firstKind, firstSource, summary } from './choices';
 import { QualityChooser } from './QualityChooser';
 import { SourceChooser } from './SourceChooser';
 
+/** What the picker's chooser shows of the main process's request. */
+export type PickerShown = Pick<PickerRequest, 'sources' | 'audio' | 'appAudio' | 'quality'>;
+
 export interface SharePickerProps {
-  readonly request: Pick<PickerRequest, 'sources' | 'audio' | 'appAudio' | 'quality'>;
+  readonly request: PickerShown;
   readonly choose: (choice: PickerChoice | null) => void;
 }
 
@@ -95,7 +98,8 @@ function useArmed(): boolean {
   return armed;
 }
 
-function PickerHeader({ close }: { close: () => void }) {
+/** The picker's title, and Close, which shares nothing or stops the share starting. */
+export function PickerHeader({ close }: { close: () => void }) {
   const { t } = useI18n();
   return (
     <header className="picker__header">

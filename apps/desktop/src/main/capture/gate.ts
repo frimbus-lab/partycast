@@ -29,12 +29,15 @@ interface Pending {
 
 export class CaptureGate {
   private pending: Pending | undefined;
+  /** The choice the last display-media answer carried, until the next choice or clear. */
+  private taken: CaptureChoice | undefined;
 
   constructor(private readonly now: () => number) {}
 
   /** The person chose a source in the picker; it replaces any earlier choice. */
   allow(choice: CaptureChoice): void {
     this.pending = { choice, at: this.now(), granted: false };
+    this.taken = undefined;
   }
 
   /** Whether a choice is waiting to be captured, for permission checks. */
@@ -59,13 +62,20 @@ export class CaptureGate {
   /** Forgets a waiting choice, as when the share it was for is cancelled. */
   clear(): void {
     this.pending = undefined;
+    this.taken = undefined;
   }
 
   /** Takes the choice, for the display-media request that follows the permission. */
   take(): CaptureChoice | undefined {
     const pending = this.fresh();
     this.pending = undefined;
-    return pending?.granted ? pending.choice : undefined;
+    this.taken = pending?.granted ? pending.choice : undefined;
+    return this.taken;
+  }
+
+  /** Whether `choice` was captured: its display-media request was answered (ADR 0036). */
+  took(choice: CaptureChoice): boolean {
+    return this.taken === choice;
   }
 
   private fresh(): Pending | undefined {

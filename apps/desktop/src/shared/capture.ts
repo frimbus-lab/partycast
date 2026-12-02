@@ -6,6 +6,7 @@
 import { type AppAudioSupport, isShareAudio, type ShareAudio } from './app-audio';
 import type { Locale } from './locale';
 import type { AppearanceSettings } from './settings';
+import type { PickerProgress } from './share-progress';
 import type { Theme } from './themes/theme';
 
 export type CaptureKind = 'screen' | 'window';
@@ -90,13 +91,24 @@ export interface PickerChoice {
 export const PickerChannel = {
   request: 'picker:request',
   choose: 'picker:choose',
+  /** After a failure, choosing again: the sources listed anew. */
+  again: 'picker:again',
+  /** Main to picker: how the share started from the choice goes (`PickerProgress`). */
+  progress: 'picker:progress',
 } as const;
 
 /** The picker window's bridge, exposed as `window.picker`. */
 export interface PickerApi {
   request(): Promise<PickerRequest>;
-  /** The person's choice, or `null` to share nothing; the window closes. */
+  /**
+   * The person's choice, after which the picker shows the share starting; or `null` to
+   * share nothing, or to stop the share starting, which closes the window.
+   */
   choose(choice: PickerChoice | null): Promise<void>;
+  /** After a failure, what to choose from now; `null` when there is nothing to choose. */
+  again(): Promise<PickerRequest | null>;
+  /** Calls `listener` as the share started from the choice goes. */
+  onProgress(listener: (progress: PickerProgress) => void): () => void;
 }
 
 /**

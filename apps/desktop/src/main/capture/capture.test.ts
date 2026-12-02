@@ -1,61 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AppAudioSupport } from '../../shared/app-audio';
-import type { CaptureSource, PickerRequest } from '../../shared/capture';
-import { DEFAULT_SETTINGS } from '../../shared/settings';
-import { BASE_THEMES } from '../themes/builtins';
-import { CaptureGate, CHOICE_TTL_MS } from './gate';
-import { type PickerPorts, ScreenPicker } from './picker';
-
-const SCREEN: CaptureSource = {
-  id: 'screen:0:0',
-  name: 'Entire screen',
-  kind: 'screen',
-  thumbnail: '',
-  icon: '',
-};
-const WINDOW: CaptureSource = {
-  id: 'window:42:0',
-  name: 'Editor',
-  kind: 'window',
-  thumbnail: '',
-  icon: '',
-};
+import type { PickerRequest, PickResult } from '../../shared/capture';
+import {
+  capture,
+  opened,
+  type PickerSetup,
+  pickerSetup,
+  SCREEN,
+  WINDOW,
+} from '../test-support/picker';
+import { CHOICE_TTL_MS } from './gate';
 
 const CHOICE = { sourceId: SCREEN.id, audio: 'system', quality: 'standard' } as const;
 
-function setup(
-  options: { systemAudio?: boolean; appAudio?: AppAudioSupport; answer?: unknown } = {},
-) {
-  let now = 1_000;
-  const clock = { advance: (ms: number) => (now += ms) };
-  const gate = new CaptureGate(() => now);
-  const ports = {
-    sources: vi.fn<PickerPorts['sources']>(() => Promise.resolve([SCREEN, WINDOW])),
-    look: () => ({
-      locale: 'en' as const,
-      theme: BASE_THEMES.dark,
-      appearance: DEFAULT_SETTINGS.appearance,
-    }),
-    systemAudio: options.systemAudio ?? true,
-    appAudio: vi.fn<PickerPorts['appAudio']>((allowed) =>
-      allowed ? (options.appAudio ?? 'available') : 'notAllowed',
-    ),
-    appChoice: { arm: vi.fn<PickerPorts['appChoice']['arm']>(), disarm: vi.fn() },
-    quality: {
-      last: vi.fn<PickerPorts['quality']['last']>(() => 'standard'),
-      remember: vi.fn<PickerPorts['quality']['remember']>(),
-    },
-    close: vi.fn<PickerPorts['close']>(),
-    show: vi.fn<PickerPorts['show']>(() =>
-      Promise.resolve('answer' in options ? options.answer : { ...CHOICE, sourceId: WINDOW.id }),
-    ),
-  };
-  return { gate, ports, clock, picker: new ScreenPicker(ports, gate) };
+/**
+ * A picker whose window answers `answer` (by default the window, with the computer's
+ * sound) as soon as it opens.
+ */
+function setup(options: PickerSetup & { answer?: unknown } = {}) {
+  const parts = pickerSetup(options);
+  const answer = 'answer' in options ? options.answer : { ...CHOICE, sourceId: WINDOW.id };
+  parts.window.opened.mockImplementation((_request, events) => events.choose(answer));
+  return parts;
 }
 
-const shown = (ports: ReturnType<typeof setup>['ports']): PickerRequest | undefined =>
-  ports.show.mock.calls[0]?.[0] as PickerRequest | undefined;
+const shown = (parts: ReturnType<typeof setup>): PickerRequest | undefined => parts.window.request;
 
 describe('CaptureGate', () => {
   it('denies capture until the person chooses', () => {
@@ -100,6 +69,18 @@ describe('CaptureGate', () => {
     expect(gate.waiting()).toBe(false);
   });
 
+  it('knows whether the display-media answer carried a given choice', () => {
+    const { gate } = setup();
+    const choice = { source: { id: SCREEN.id, name: SCREEN.name }, audio: false };
+    gate.allow(choice);
+    expect(gate.took(choice)).toBe(false);
+    capture(gate);
+    expect(gate.took(choice)).toBe(true);
+    expect(gate.took({ ...choice })).toBe(false);
+    gate.clear();
+    expect(gate.took(choice)).toBe(false);
+  });
+
   it('forgets a choice not used in time', () => {
     const { gate, clock } = setup();
     gate.allow({ source: { id: SCREEN.id, name: SCREEN.name }, audio: false });
@@ -111,13 +92,14 @@ describe('CaptureGate', () => {
 
 describe('ScreenPicker', () => {
   it('shows the sources, then opens the gate for the one chosen, with audio', async () => {
-    const { picker, ports, gate } = setup();
+    const parts = setup();
+    const { picker, ports, gate } = parts;
     expect(await picker.pick({ audio: true })).toEqual({
       ok: true,
       audio: 'system',
       quality: 'standard',
     });
-    expect(shown(ports)).toMatchObject({
+    expect(shown(parts)).toMatchObject({
       locale: 'en',
       sources: [SCREEN, WINDOW],
       audio: 'available',
@@ -136,16 +118,15 @@ describe('ScreenPicker', () => {
       ok: true,
       audio: 'none',
     });
-    expect(shown(notAllowed.ports)?.audio).toBe('notAllowed');
-    expect(shown(notAllowed.ports)?.appAudio).toBe('notAllowed');
+    expect(shown(notAllowed)?.audio).toBe('notAllowed');
+    expect(shown(notAllowed)?.appAudio).toBe('notAllowed');
     const unsupported = setup({ systemAudio: false });
     expect(await unsupported.picker.pick({ audio: true })).toMatchObject({
       ok: true,
       audio: 'none',
     });
-    expect(shown(unsupported.ports)?.audio).toBe('unsupported');
-    unsupported.gate.grant(['video']);
-    expect(unsupported.gate.take()?.audio).toBe(false);
+    expect(shown(unsupported)?.audio).toBe('unsupported');
+    expect(capture(unsupported.gate)?.audio).toBe(false);
   });
 
   it('opens nothing when the picker closes, or answers with a source it did not list', async () => {
@@ -154,30 +135,45 @@ describe('ScreenPicker', () => {
     const badQuality = { ...CHOICE, quality: 'ultra' };
     const oldAudio = { ...CHOICE, audio: true };
     for (const answer of [null, unknown, { sourceId: 7 }, noQuality, badQuality, oldAudio]) {
-      const { picker, gate } = setup({ answer });
+      const { picker, gate, window } = setup({ answer });
       expect(await picker.pick({ audio: true })).toEqual({ ok: false, reason: 'cancelled' });
       expect(gate.waiting()).toBe(false);
+      expect(window.open).toBe(false);
+      expect(picker.phase).toBe('idle');
     }
   });
 
   it('starts at the quality chosen last, and remembers a new one', async () => {
-    const { picker, ports } = setup({ answer: { ...CHOICE, quality: 'highest' } });
-    ports.quality.last.mockReturnValue('high');
-    expect(await picker.pick({ audio: false })).toMatchObject({ ok: true, quality: 'highest' });
-    expect(shown(ports)?.quality).toBe('high');
-    expect(ports.quality.remember).toHaveBeenCalledWith('highest');
+    const parts = setup({ answer: { ...CHOICE, quality: 'highest' } });
+    parts.ports.quality.last.mockReturnValue('high');
+    expect(await parts.picker.pick({ audio: false })).toMatchObject({
+      ok: true,
+      quality: 'highest',
+    });
+    expect(shown(parts)?.quality).toBe('high');
+    expect(parts.ports.quality.remember).toHaveBeenCalledWith('highest');
   });
 
-  it('closes the picker and opens nothing when the share is cancelled', async () => {
-    const { picker, ports, gate } = setup();
-    let close: (answer: unknown) => void = () => undefined;
-    ports.show.mockReturnValueOnce(new Promise((resolve) => (close = resolve)));
-    ports.close.mockImplementation(() => close({ ...CHOICE, audio: 'none' }));
+  it('closes the picker and opens nothing when the share is cancelled while choosing', async () => {
+    const { picker, window, gate } = pickerSetup();
     const picking = picker.pick({ audio: false });
-    await vi.waitFor(() => expect(ports.show).toHaveBeenCalled());
+    await opened(window);
     picker.cancel();
+    expect(window.open).toBe(false);
+    window.choose(CHOICE);
     expect(await picking).toEqual({ ok: false, reason: 'cancelled' });
     expect(gate.waiting()).toBe(false);
+  });
+
+  it('closes nothing it has not opened when cancelled while listing', async () => {
+    const { picker, ports, window } = pickerSetup();
+    let list: (sources: never[]) => void = () => undefined;
+    ports.sources.mockReturnValueOnce(new Promise((resolve) => (list = resolve)));
+    const picking = picker.pick({ audio: false });
+    picker.cancel();
+    list([]);
+    expect(await picking).toEqual({ ok: false, reason: 'cancelled' });
+    expect(window.opened).not.toHaveBeenCalled();
   });
 
   it('forgets a choice already made when the share is cancelled', async () => {
@@ -189,16 +185,19 @@ describe('ScreenPicker', () => {
   });
 
   it('shows one picker at a time, and none when there is nothing to share', async () => {
-    const { picker, ports } = setup();
-    let close: (answer: unknown) => void = () => undefined;
-    ports.show.mockReturnValueOnce(new Promise((resolve) => (close = resolve)));
+    const { picker, ports, window } = pickerSetup();
     const first = picker.pick({ audio: false });
-    await vi.waitFor(() => expect(ports.show).toHaveBeenCalled());
+    await opened(window);
     expect(await picker.pick({ audio: false })).toEqual({ ok: false, reason: 'busy' });
-    close(null);
-    await first;
+    window.closeByPerson();
+    expect(await first).toEqual({ ok: false, reason: 'cancelled' });
     ports.sources.mockResolvedValueOnce([]);
     expect(await picker.pick({ audio: false })).toEqual({ ok: false, reason: 'unavailable' });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    ports.sources.mockRejectedValueOnce(new Error('no capturer'));
+    const failed: PickResult = await picker.pick({ audio: false });
+    expect(failed).toEqual({ ok: false, reason: 'unavailable' });
+    expect(picker.phase).toBe('idle');
   });
 });
 
@@ -229,15 +228,14 @@ describe("ScreenPicker, one application's sound", () => {
       expect(await picker.pick({ audio: true })).toMatchObject({ ok: true, audio: 'none' });
       expect(ports.appChoice.arm).not.toHaveBeenCalled();
       expect(ports.appChoice.disarm).toHaveBeenCalled();
-      gate.grant(['video']);
-      expect(gate.take()?.audio).toBe(false);
+      expect(capture(gate)?.audio).toBe(false);
     }
     const notAllowed = setup({ answer: APP });
     expect(await notAllowed.picker.pick({ audio: false })).toMatchObject({ audio: 'none' });
   });
 
   it('arms nothing for a window whose id names no handle', async () => {
-    const odd: CaptureSource = { ...WINDOW, id: 'window:0042:0' };
+    const odd = { ...WINDOW, id: 'window:0042:0' };
     const { picker, ports } = setup({ answer: { ...APP, sourceId: odd.id } });
     ports.sources.mockResolvedValueOnce([odd]);
     expect(await picker.pick({ audio: true })).toMatchObject({ ok: true, audio: 'none' });

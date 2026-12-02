@@ -4,9 +4,9 @@ import { DEFAULT_SETTINGS, type Settings, volumeKey } from '../../shared/setting
 import { Listeners } from '../app/listeners';
 import type { RestResult } from '../connection/rest';
 import { FakeAppSound } from '../test-support/app-sound';
+import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
-import type { CapturePort } from './share-control';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
 const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
@@ -55,12 +55,7 @@ function setup() {
   const rooms = new FakeRooms();
   const media = new FakeMedia();
   const settings = new FakeSettings();
-  const capture = {
-    pick: vi.fn<CapturePort['pick']>(() =>
-      Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
-    ),
-    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
-  };
+  const capture = new FakeCapture();
   const session = new VoiceSession({
     createRoom: rooms.create,
     media,

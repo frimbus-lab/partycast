@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { PickResult } from '../../shared/capture';
+import type { DesktopApi } from '../../shared/api';
 import { type StreamCheck as Check, type StreamStats, startStreamCheck } from './stream-check';
 
 /** Screen-share quality presets, in megabits per second. */
 const PRESETS = [8, 12, 20] as const;
 
-/** `pick` asks the main process's share picker for the screen to capture (ADR 0008). */
-export function StreamCheck({ pick }: { pick: () => Promise<PickResult> }) {
+/**
+ * The main process's share picker: `pick` asks it for the screen to capture (ADR 0008);
+ * once the check runs, `settled` closes it, and a failure the page shows itself closes
+ * it with `cancel` (ADR 0036).
+ */
+export type StreamCheckCapture = Pick<DesktopApi['capture'], 'pick' | 'settled' | 'cancel'>;
+
+export function StreamCheck({ capture }: { capture: StreamCheckCapture }) {
   const [mbps, setMbps] = useState<number>(PRESETS[1]);
   const [stats, setStats] = useState<StreamStats>();
   const [error, setError] = useState<string>();
@@ -34,7 +40,7 @@ export function StreamCheck({ pick }: { pick: () => Promise<PickResult> }) {
     setStats(undefined);
     setPhase('starting');
     try {
-      if (!(await pick()).ok) {
+      if (!(await capture.pick({ audio: false })).ok) {
         setPhase('idle');
         return;
       }
@@ -45,9 +51,11 @@ export function StreamCheck({ pick }: { pick: () => Promise<PickResult> }) {
       }
       check.current = started;
       setPhase('running');
+      void capture.settled({ ok: true }).catch(() => undefined);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setPhase('idle');
+      await capture.cancel().catch(() => undefined);
     }
   };
 

@@ -7,11 +7,13 @@ import {
   HeadphoneOff,
   Headphones,
   LayoutGrid,
+  LoaderCircle,
   Maximize,
   Mic,
   MicOff,
   Minimize,
   Monitor,
+  MonitorX,
   PanelTop,
   PhoneOff,
   ScreenShare,
@@ -55,6 +57,16 @@ export function LeaveIcon() {
 /** A screen with an arrow out of it: share it. */
 export function ScreenShareIcon() {
   return <Icon icon={ScreenShare} />;
+}
+
+/** A circle drawn three quarters round, which turns: something is under way. */
+export function WorkingIcon() {
+  return <Icon icon={LoaderCircle} className="icon--working" />;
+}
+
+/** A screen with a cross on it: the share did not start. */
+export function ShareFailedIcon() {
+  return <Icon icon={MonitorX} />;
 }
 
 /** A screen, crossed out: stop sharing it. */

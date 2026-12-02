@@ -2,7 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Amended by:** [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md) (the sound column)
+- **Amended by:** [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md) (the sound column),
+  [ADR 0036](0036-the-picker-stays-open-until-the-share-is-live.md) (the picker stays open
+  after Go live until the share is live, or shows why it failed)
 
 ## Context
 

@@ -6,6 +6,8 @@ import {
   type IdentityStatus,
   IpcChannel,
   isClientStatus,
+  isShareAbandoned,
+  type ShareAbandoned,
   testHooksAllowed,
 } from '../shared/api';
 import {
@@ -108,6 +110,16 @@ ipcRenderer.on(IpcChannel.updatesChanged, (_event, status: UpdateStatus) => {
   }
 });
 
+/** Each share the main process called off, passed on only with a reason it sends. */
+const abandonedListeners = new Set<(reason: ShareAbandoned) => void>();
+ipcRenderer.on(IpcChannel.captureAbandoned, (_event, reason: unknown) => {
+  if (isShareAbandoned(reason)) {
+    for (const listener of abandonedListeners) {
+      listener(reason);
+    }
+  }
+});
+
 /** Each status of an application's sound, passed on only if it is one the main process sends. */
 const appAudioListeners = new Set<(status: AppAudioStatus) => void>();
 ipcRenderer.on(IpcChannel.appAudioStatus, (_event, status: unknown) => {
@@ -205,7 +217,9 @@ const api: DesktopApi = {
   },
   capture: {
     pick: (options) => invoke(IpcChannel.capturePick, options),
+    settled: (result) => invoke(IpcChannel.captureSettled, result),
     cancel: () => invoke<void>(IpcChannel.captureCancel),
+    onAbandoned: (listener) => listen(abandonedListeners, listener),
   },
   appAudio: {
     open: () => invoke<AppAudioOpened>(IpcChannel.appAudioOpen),

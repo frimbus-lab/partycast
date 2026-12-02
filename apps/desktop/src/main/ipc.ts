@@ -2,8 +2,9 @@ import type { ClientStatus } from '@partycast/protocol';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 
 import { type IdentityStatus, IpcChannel } from '../shared/api';
-import { isPickOptions } from '../shared/capture';
+import { isPickOptions, type PickResult } from '../shared/capture';
 import { isLocale, type Locale } from '../shared/locale';
+import { isShareSettled, type ShareSettled } from '../shared/share-progress';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
@@ -38,6 +39,8 @@ export interface IpcServices {
   readonly profile: ProfileHandlers;
   /** Shows the share picker, one at a time. */
   readonly capture: Pick<ScreenPicker, 'pick' | 'cancel'>;
+  /** How the share started from a choice went, from the window that asks (ADR 0036). */
+  readonly settled: (sender: WebContents, result: ShareSettled) => Promise<PickResult | null>;
   /**
    * Opens and closes the application sound chosen in the picker, for the window that
    * asks, which must be the main window; it takes no arguments.
@@ -133,12 +136,21 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   );
 }
 
-/** Links from messages, the logs folder, this device's presence, and the share picker. */
+/** Links from messages, the logs folder, this device's presence, and screen sharing. */
 function registerAppIpc(handle: Handle, services: IpcServices): void {
-  const { links, presence, openLogs, capture } = services;
+  const { links, presence, openLogs } = services;
   handle(IpcChannel.appOpenExternal, (url) => openExternalLink(url, links));
   handle(IpcChannel.appOpenLogs, () => openLogs());
   handle(IpcChannel.presenceStatus, () => presence());
+  registerCaptureIpc(handle, services);
+}
+
+/**
+ * The share picker, how a share went, and the application sound chosen in the picker;
+ * the last two answer the main window alone, which `services` checks with the sender.
+ */
+function registerCaptureIpc(handle: Handle, services: IpcServices): void {
+  const { capture } = services;
   handle(IpcChannel.capturePick, (options) => {
     if (!isPickOptions(options)) {
       throw new TypeError('Share options must say whether audio is allowed');
@@ -146,12 +158,16 @@ function registerAppIpc(handle: Handle, services: IpcServices): void {
     return capture.pick(options);
   });
   handle(IpcChannel.captureCancel, () => capture.cancel());
-  handle(IpcChannel.appAudioOpen, (sender) => services.appAudio.open(sender as WebContents), true);
-  handle(
-    IpcChannel.appAudioClose,
-    (sender) => services.appAudio.close(sender as WebContents),
-    true,
-  );
+  const settled = (sender: unknown, result: unknown) => {
+    if (!isShareSettled(result)) {
+      throw new TypeError('A share settles live, or failed with a known reason');
+    }
+    return services.settled(sender as WebContents, result);
+  };
+  handle(IpcChannel.captureSettled, settled, true);
+  const { appAudio } = services;
+  handle(IpcChannel.appAudioOpen, (sender) => appAudio.open(sender as WebContents), true);
+  handle(IpcChannel.appAudioClose, (sender) => appAudio.close(sender as WebContents), true);
 }
 
 /** The settings, which check each change, and the window's colours, checked here. */

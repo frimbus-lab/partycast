@@ -13,6 +13,10 @@ export const MAX_WATCHED = 4;
 /** A video's key: its kind and its member. */
 export const videoKey = (kind: VideoKind, memberId: number): string => `${kind}:${memberId}`;
 
+/** How many of the videos `available` are screen shares. */
+export const screenShares = (available: ReadonlySet<string>): number =>
+  [...available].filter((key) => parseVideoKey(key).kind === 'screen').length;
+
 /** The kind and member of a key from `videoKey`. */
 export function parseVideoKey(key: string): { kind: VideoKind; memberId: number } {
   const [kind, id] = key.split(':');

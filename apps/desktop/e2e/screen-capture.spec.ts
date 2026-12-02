@@ -1,11 +1,22 @@
 // Screen capture needs the person's choice in the main process's own picker (ADR 0008):
 // without one, neither `getDisplayMedia()` nor the legacy desktop capture of
 // `getUserMedia({ chromeMediaSource: 'desktop' })` gets a stream, even with a user gesture
-// (Playwright evaluates with one); a choice allows exactly one capture.
+// (Playwright evaluates with one); a choice allows exactly one capture. The page plays the
+// app's part here: it captures, then reports how the share went, and the picker, open
+// until then, closes or shows why (ADR 0036; share-progress.spec.ts goes further).
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
-import { answerPicker, displayMedia, nextPicker, shareFirstScreen, steadySources } from './picker';
+import {
+  answerPicker,
+  displayMedia,
+  nextPicker,
+  pickIn,
+  settle,
+  shareFirstScreen,
+  startingIn,
+  steadySources,
+} from './picker';
 import { removeProfile, temporaryProfile, withApp } from './support';
 
 // macOS requires a Screen Recording grant that CI machines cannot give.
@@ -61,7 +72,7 @@ test('captures nothing until the person chooses in the picker, then once, at the
     expect(await legacyCapture(page)).toBe('NotAllowedError');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     const opened = nextPicker(app);
-    const picked = page.evaluate(() => window.partycast.capture.pick({ audio: true }));
+    const picked = pickIn(page, { audio: true });
     const picker = await opened;
     await expect(picker.locator('html')).toHaveAttribute('lang', 'en');
     expect(await picker.evaluate(() => 'partycast' in window)).toBe(false);
@@ -73,9 +84,14 @@ test('captures nothing until the person chooses in the picker, then once, at the
     expect(await displayMedia(page)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     expect(await legacyCapture(page)).toBe('NotAllowedError');
+    // Still open, starting, until the page reports the share live; then it closes.
+    await expect(startingIn(picker)).toBeVisible();
+    const closed = picker.waitForEvent('close');
+    expect(await settle(page, { ok: true })).toBeNull();
+    await closed;
     // The preset is remembered: the next picker starts at it.
     const again = nextPicker(app);
-    const cancelled = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
+    const cancelled = pickIn(page);
     const next = await again;
     await expect(next.getByRole('radio', { name: /^Maximum/ })).toBeChecked();
     await answerPicker(next, 'Cancel');
@@ -87,11 +103,11 @@ test('captures nothing when the picker is cancelled or closed', async () => {
   await withApp(profile, async (page, app) => {
     await steadySources(app);
     let opened = nextPicker(app);
-    let picked = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
+    let picked = pickIn(page);
     await answerPicker(await opened, 'Cancel');
     expect(await picked).toEqual({ ok: false, reason: 'cancelled' });
     opened = nextPicker(app);
-    picked = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
+    picked = pickIn(page);
     await (await opened).close();
     expect(await picked).toEqual({ ok: false, reason: 'cancelled' });
     expect(await displayMedia(page)).toBe('NotAllowedError');
@@ -106,13 +122,18 @@ test('lets a waiting choice be spent once, by the legacy call, without audio', a
     await steadySources(app);
     const screen = await firstScreen(app);
     const opened = nextPicker(app);
-    const picked = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
-    await shareFirstScreen(await opened);
+    const picked = pickIn(page);
+    const picker = await opened;
+    await shareFirstScreen(picker);
     expect(await picked).toEqual({ ok: true, audio: 'none', quality: 'standard' });
     expect(await legacyCapture(page, screen, true)).toBe('NotAllowedError');
     expect(await legacyCapture(page, screen)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     expect(await legacyCapture(page, screen)).toBe('NotAllowedError');
+    // Nor can it claim the share it spent that capture on went live: the picker waits on.
+    expect(await settle(page, { ok: true })).toBeNull();
+    await expect(startingIn(picker)).toBeVisible();
+    await answerPicker(picker, 'Cancel');
   });
 });
 
@@ -127,7 +148,7 @@ test('opens no application sound the picker did not choose, and says why it cann
       reason: 'notChosen',
     });
     const opened = nextPicker(app);
-    const picked = page.evaluate(() => window.partycast.capture.pick({ audio: true }));
+    const picked = pickIn(page, { audio: true });
     const picker = await opened;
     const only = picker.getByRole('radio', { name: /^Only this application/ });
     await expect(only).toBeDisabled();

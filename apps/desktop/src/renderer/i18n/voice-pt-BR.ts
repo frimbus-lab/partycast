@@ -49,7 +49,16 @@ export const voicePtBR: Dictionary['voice'] = {
     microphone:
       'Não foi possível abrir seu microfone, então ele ficou desligado. Confira em Configurações > Voz e vídeo.',
     feature_disabled: 'Este servidor não oferece mais voz.',
-    share: 'Não foi possível compartilhar a tela.',
+    share: {
+      denied:
+        'Seu sistema não deixou o PartyCast capturar a tela, então o compartilhamento não começou.',
+      sourceGone: 'A janela que você escolheu fechou antes de poder ser compartilhada.',
+      disconnected: 'A voz desconectou antes de o compartilhamento começar.',
+      full: 'Quatro pessoas já estavam compartilhando neste canal, então o compartilhamento não começou.',
+      publish: 'Não foi possível enviar o compartilhamento ao servidor de voz.',
+      timeout:
+        'O compartilhamento demorou demais para começar e foi interrompido. Tente compartilhar de novo.',
+    },
     nothingToShare: 'Não há tela nem janela para compartilhar.',
     camera: 'Não foi possível ligar a câmera. Confira em Configurações > Voz e vídeo.',
     cameraGone: 'A câmera foi desconectada e desligou.',
@@ -146,6 +155,21 @@ export const voicePtBR: Dictionary['voice'] = {
     nothingChosen: 'Escolha uma fonte para entrar ao vivo',
     cancel: 'Cancelar',
     share: 'Entrar ao vivo',
+    starting: 'Iniciando o compartilhamento…',
+    startingHint: 'Capturando e conectando ao servidor de voz. Isso pode levar alguns segundos.',
+    failed: 'O compartilhamento não começou',
+    reasons: {
+      denied:
+        'Seu sistema não deixou o PartyCast capturar a tela. Confira se o PartyCast pode gravar a tela e escolha de novo.',
+      sourceGone:
+        'A janela que você escolheu fechou antes de poder ser compartilhada. Escolha outra, ou abra-a de novo antes.',
+      disconnected:
+        'A conexão de voz caiu antes de o compartilhamento começar. Entre na voz de novo para compartilhar.',
+      full: 'Quatro pessoas começaram a compartilhar neste canal antes. Escolha de novo quando alguém parar.',
+      publish:
+        'O servidor de voz não conseguiu receber o compartilhamento. Confira sua conexão e escolha de novo.',
+    },
+    again: 'Escolher de novo',
   },
   camera: {
     on: 'Ligar a câmera',

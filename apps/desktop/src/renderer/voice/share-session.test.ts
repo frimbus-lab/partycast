@@ -46,12 +46,15 @@ describe('sharing a screen', () => {
     expect(session.getView().share.state).toBe('off');
   });
 
-  it('says when the share could not start', async () => {
+  it('says why the share could not start, when the picker had closed', async () => {
     const { session, room } = await inVoice();
     room.shareResult = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await session.share();
-    expect(session.getView()).toMatchObject({ share: { state: 'off' }, problem: 'share' });
+    expect(session.getView()).toMatchObject({
+      share: { state: 'off' },
+      problem: { share: 'sourceGone' },
+    });
   });
 
   it('stops when asked, or when its source goes away', async () => {

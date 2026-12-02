@@ -93,7 +93,11 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   only on a click; [ADR 0018](adr/0018-the-voice-view-and-watching-several-streams.md)),
   and one screen capture just after the person chooses a source in the main
   process's own picker window, which the app's pages can open but never answer
-  ([ADR 0019](adr/0019-the-share-picker.md)). (Electron's permission request does not
+  ([ADR 0019](adr/0019-the-share-picker.md)). After Go live the picker stays open
+  until the main window reports the share live or failed, once, with a code from a
+  closed set the picker words itself; a failure forgets the choice, and choosing again
+  is a new one ([ADR 0036](adr/0036-the-picker-stays-open-until-the-share-is-live.md)).
+  (Electron's permission request does not
   name its source, so a compromised page could spend that one capture on
   another source, with audio only if audio was chosen; the person's own share
   then fails.) It denies every navigation, pop-up and webview,
