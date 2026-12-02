@@ -1,11 +1,12 @@
 # Identity Additions: Devices and Recovery
 
-**Status:** Proposal for review. **Not normative.** Nothing here changes
-[`identity.md`](../identity.md), its test vectors or the reference
-implementations until the owner accepts ADRs 0029 to 0035. When accepted,
-§1 to §8 become new sections of `identity.md`, §9 to §12 go into
-`joining.md`, `chat.md`, `realtime.md`, `discovery.md` and `data.md`, and
-the vectors of §15 go into a new file, `test-vectors/identity-devices-v1.json`.
+**Status:** Accepted design, **not yet normative.** ADRs 0029 to 0035 were
+accepted on 2026-12-02. Each pull request of the plan moves its part of this
+draft into the normative files as it implements it: §1 to §8 become new
+sections of `identity.md`, §9 to §12 go into `joining.md`, `chat.md`,
+`realtime.md`, `discovery.md` and `data.md`, and the vectors of §15 go into a
+new file, `test-vectors/identity-devices-v1.json`. This draft is kept on a
+branch, outside `main`.
 
 **Decisions:** [ADR 0029](../../adr/0029-linked-devices-are-separate-keys-on-each-server.md)
 (model), [0030](../../adr/0030-pairing-through-a-joined-server.md) (pairing),
@@ -44,9 +45,8 @@ This proposal is **additive**:
   with no label and `enrolledVia: unknown`. They have no phrase until they
   make one.
 
-Whether these additions are published as identity specification version 1
-with a second vector file, or numbered version 2 although no derivation
-changes, is an owner decision (the plan, decision 7).
+These additions are published as identity specification version 1, with a
+second vector file: no derivation and no existing vector changes.
 
 ## 1. Primitives added
 
@@ -103,6 +103,7 @@ step-up message = msg("partycast-step-up-v1", origin, fingerprint,
 | `revokeDevice`     | the device id on this server (§9), decimal             |
 | `renameDevice`     | the device id, decimal, `LF`, the new label            |
 | `recovery`         | the new commitment (§7.3), or `-` to remove the phrase |
+| `approveRecovery`  | the pending commitment being approved (§9)             |
 
 The request sends `PartyCast-Proof: <server_nonce> <signature>`. The server
 takes the challenge (single use, identity §7 step 5), rebuilds the message
@@ -304,7 +305,15 @@ this server, and signs the ordinary member message (identity §6) with that
 member key. Both go in `POST /auth/recover` (§9). A commitment replaced in the
 same request needs no further proof: the recover message proves the phrase.
 
-### 7.5 Snapshot
+### 7.5 Checking a phrase
+
+A device checks a typed phrase by decoding it (§7.1), deriving the recovery
+key (§7.2) and comparing its public key, byte for byte, with the one the
+device keeps. It MUST NOT contact a server to do so, and MUST erase `E` and
+the private key afterwards. A device that keeps no recovery public key
+cannot check a phrase and MUST say so rather than report a mismatch.
+
+### 7.6 Snapshot
 
 ```text
 plaintext = UTF-8 JSON { "v": 1, "writtenAt": seconds,
@@ -351,6 +360,10 @@ required. Rank rules are those of kicking (chat.md §1).
   the member in the same transaction.
 - `join: { "password", "nickname" }` without `invitation`, when the server
   has a password (§8, ADR 0035).
+- `join: { "nickname" }` alone, when `access` lists `request`: the person
+  joins as a `newMember` (ADR 0024) under the limits of a password join.
+  A join with neither an invitation nor a correct password, on a server
+  without `request`, is `403 invitation_invalid`.
 
 `label` (optional, 1 to 32 characters, the nickname rules) names the device
 in either form.
@@ -406,17 +419,40 @@ minute per member.
 
 ### Recovery
 
-| Endpoint                        | Who           | Body / result                                                                             |
-| ------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
-| `GET /me/recovery`              | member        | `{ set, createdAt?, pending?: { action: "replace" \| "remove", effectiveAt } }`           |
-| `PUT /me/recovery`              | member, proof | `{ commitment }`: `200` when none was set; else `202` with `pending`, effective in 7 days |
-| `DELETE /me/recovery`           | member, proof | `202` with `pending`                                                                      |
-| `DELETE /me/recovery/pending`   | member        | `204`: cancels a pending change                                                           |
-| `PUT /me/recovery/snapshot`     | member        | `{ sealed }` → `204`                                                                      |
-| `DELETE /members/{id}/recovery` | admin         | `204`: removes the phrase at once                                                         |
+| Endpoint                             | Who           | Body / result                                                              |
+| ------------------------------------ | ------------- | -------------------------------------------------------------------------- |
+| `GET /me/recovery`                   | member        | `Recovery`                                                                 |
+| `PUT /me/recovery`                   | member, proof | `{ commitment }` → `200 Recovery` at once, or `202 Recovery` when it waits |
+| `DELETE /me/recovery`                | member, proof | `202 Recovery` with `pending`                                              |
+| `POST /me/recovery/pending/approval` | member, proof | `200 Recovery`: a second device approves a pending first phrase            |
+| `DELETE /me/recovery/pending`        | member        | `204`: cancels a pending change                                            |
+| `PUT /me/recovery/snapshot`          | member        | `{ sealed }` → `204`                                                       |
+| `DELETE /members/{id}/recovery`      | admin         | `204`: removes the phrase and any pending change at once                   |
 
-A pending change is applied when it is due, at the next request that reads
-it. Revoking the key that asked for it, or a recovery, cancels it.
+`Recovery` is `{ set, createdAt?, pending?: { action, effectiveAt, requestedBy, approvable } }`:
+`action` is `set`, `replace` or `remove`; `requestedBy` is the `Device.id`
+of the key that asked; `approvable` says whether the session's key may
+approve it now.
+
+A change waits seven days (`202`, `pending`) unless one of these holds:
+
+- **A first phrase from a member's only device.** No phrase is set, and the
+  session's key has been the member's only key, counting `revoked_keys`, for
+  the last seven days or since the member's first key was added.
+- **A second device approves a first phrase.** The pending action is `set`,
+  the approving key differs from the key that asked, and both keys were added
+  at least seven days before the approval. The proof's subject is the pending
+  commitment. Anything else is `403 approval_not_allowed`. A device SHOULD
+  approve only a commitment that matches the recovery key a sibling sent it
+  (§6), and approves on every server the two devices share.
+- **The old phrase replaces itself** in `POST /auth/recover` (§7.4).
+
+Replacing or removing an existing phrase cannot be approved by devices: the
+phrase outranks them (ADR 0033). A pending commitment proves nothing until it
+takes effect: `POST /auth/recover` ignores it. A new request replaces the
+member's pending change. A pending change is applied when it is due, at the
+next request that reads it. Revoking the key that asked for it, a recovery,
+or an admin's removal cancels it.
 
 ### Recovery links
 
@@ -449,18 +485,19 @@ Upgrades are rate-limited per client address (10 a minute).
 
 ### New errors
 
-| Status | `error`              | Meaning                                                        |
-| ------ | -------------------- | -------------------------------------------------------------- |
-| 403    | `device_revoked`     | This key was revoked from its member; link the device again    |
-| 403    | `password_incorrect` | The server password is wrong                                   |
-| 409    | `key_in_use`         | The key belongs to another member; leave that membership first |
-| 409    | `last_device`        | The member's only key cannot be revoked; leave instead         |
+| Status | `error`                | Meaning                                                                          |
+| ------ | ---------------------- | -------------------------------------------------------------------------------- |
+| 403    | `device_revoked`       | This key was revoked from its member; link the device again                      |
+| 403    | `password_incorrect`   | The server password is wrong                                                     |
+| 403    | `approval_not_allowed` | This key asked for the change, or one of the two keys is younger than seven days |
+| 409    | `key_in_use`           | The key belongs to another member; leave that membership first                   |
+| 409    | `last_device`          | The member's only key cannot be revoked; leave instead                           |
 
 ### Audit log
 
 New actions: `deviceAdded` (detail: `enrolledVia`), `deviceRevoked` (target:
 the member; detail: the device id), `recoverySet`, `recoveryChangeRequested`,
-`recoveryReplaced`, `recoveryRemoved`, `memberRecovered` (detail: `phrase` or
+`recoveryApproved`, `recoveryReplaced`, `recoveryRemoved`, `memberRecovered` (detail: `phrase` or
 `link`), `recoveryLinkCreated`, `recoveryLinkRevoked`, `passwordSet` and
 `passwordRemoved`. No entry contains a code, a key or a password.
 
@@ -499,7 +536,8 @@ password is set.
   expires_at NOT NULL, sign_out_devices INTEGER NOT NULL DEFAULT 0,
   used_at, used_by_key, revoked_at)`.
 - `recovery (member_id PRIMARY KEY REFERENCES members ON DELETE CASCADE,
-  commitment BLOB UNIQUE, created_at, created_by_key, pending_action TEXT,
+  commitment BLOB UNIQUE, created_at, created_by_key, pending_action TEXT
+  CHECK (pending_action IN ('set', 'replace', 'remove')),
   pending_commitment BLOB, pending_at, pending_by_key, snapshot BLOB,
   snapshot_at)`.
 - `inbox (id AUTOINCREMENT, member_id REFERENCES members ON DELETE CASCADE,
@@ -517,22 +555,22 @@ changes.
 
 ## 13. Security considerations
 
-| Attacker                                       | Can                                                                                                                                                                                            | Cannot                                                                                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A hostile server the person joined             | See its own member's keys, labels, device count and activity; refuse or delay sibling messages and snapshots; replay an old snapshot; occupy a pairing slot it relays and so abort the pairing | Read sibling messages, snapshots or pairing traffic; forge any of them; learn the person's other servers; use a revealed recovery key elsewhere; enroll a device |
-| A hostile network                              | What TLS allows (identity §8); deny service                                                                                                                                                    | Pair in the middle except with probability 10⁻⁶ per visible attempt                                                                                              |
-| A stolen, unlocked device                      | Everything the device could do: use every membership, link a new device, revoke the owner's other devices, ask for a phrase change (pending 7 days)                                            | Learn the phrase; replace it at once; outlast a recovery with the phrase, which revokes it and cancels its pending changes                                       |
-| A stolen backup of the device's data directory | With the OS keystore: nothing. Without one (Linux without a keyring, ADR 0008): the seed, hence every membership, until the device is revoked                                                  | Learn the phrase, which is never stored                                                                                                                          |
-| A compromised renderer (ADR 0008)              | Use the session tokens it holds, as today: read, write, kick if a moderator                                                                                                                    | Create a device invitation, revoke a device or change the phrase without the person confirming a native dialog; see the phrase; see sibling or pairing keys      |
-| A persuasive stranger                          | Talk an admin into a recovery link                                                                                                                                                             | Do so unseen: the dialog warns on recent activity, the audit log and the member's devices show it                                                                |
-| A server-password guesser                      | Five guesses per address per 15 minutes                                                                                                                                                        | Lock everyone out; make the server compute more than two hashes at once                                                                                          |
+| Attacker                                       | Can                                                                                                                                                                                            | Cannot                                                                                                                                                                                                |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hostile server the person joined             | See its own member's keys, labels, device count and activity; refuse or delay sibling messages and snapshots; replay an old snapshot; occupy a pairing slot it relays and so abort the pairing | Read sibling messages, snapshots or pairing traffic; forge any of them; learn the person's other servers; use a revealed recovery key elsewhere; enroll a device                                      |
+| A hostile network                              | What TLS allows (identity §8); deny service                                                                                                                                                    | Pair in the middle except with probability 10⁻⁶ per visible attempt                                                                                                                                   |
+| A stolen, unlocked device                      | Everything the device could do: use every membership, link a new device, revoke the owner's other devices, ask for a first phrase or a phrase change (pending 7 days)                          | Learn the phrase; set or replace one at once, even by linking a device of its own or revoking the owner's first; outlast a recovery with the phrase, which revokes it and cancels its pending changes |
+| A stolen backup of the device's data directory | With the OS keystore: nothing. Without one (Linux without a keyring, ADR 0008): the seed, hence every membership, until the device is revoked                                                  | Learn the phrase, which is never stored                                                                                                                                                               |
+| A compromised renderer (ADR 0008)              | Use the session tokens it holds, as today: read, write, kick if a moderator                                                                                                                    | Create a device invitation, revoke a device or change the phrase without the person confirming a native dialog; see the phrase; see sibling or pairing keys                                           |
+| A persuasive stranger                          | Talk an admin into a recovery link                                                                                                                                                             | Do so unseen: the dialog warns on recent activity, the audit log and the member's devices show it                                                                                                     |
+| A server-password guesser                      | Five guesses per address per 15 minutes                                                                                                                                                        | Lock everyone out; make the server compute more than two hashes at once                                                                                                                               |
 
 **Out of scope:** end-to-end encryption of chat, merging two members of one
 person, linking without any reachable server, hardware-backed keys, and
 moderation timeouts (listed under Moderation in the roadmap, not in Phase 5).
 
 **Needs external review (Phase 8):** the pairing commitment and comparison
-(§5.3), the unsigned snapshot (§7.5), the reuse of one recovery key across
+(§5.3), the unsigned snapshot (§7.6), the reuse of one recovery key across
 servers behind per-server commitments (§7.3), and the step-up binding (§3).
 
 ## 14. Failure cases, in plain language
@@ -548,6 +586,8 @@ servers behind per-server commitments (§7.3), and the step-up binding (§3).
 | Phrase wrong                                  | "One of the words is wrong" (checksum), or "This phrase does not belong to a member of Os Amigos."             |
 | Revocation pending                            | "Revoked on 4 of 5 servers. Os Amigos is unreachable; the laptop can still use it until it comes back."        |
 | Password wrong, rate-limited                  | "That password is not right." Then: "Too many tries. Try again in 12 minutes."                                 |
+| A first phrase that waits                     | "This phrase starts working on 9 December. To use it now, approve it on Laptop."                               |
+| Checking a phrase                             | "These words match your recovery phrase." or "These words are not your recovery phrase. Nothing was changed."  |
 
 ## 15. Test vectors needed
 
@@ -556,7 +596,8 @@ implementation from fixed seeds and checked by `mise run vectors:check`:
 
 1. Sibling signing and box public keys and the device id from the v1 master
    seed vector.
-2. Step-up messages and signatures for each action.
+2. Step-up messages and signatures for each action, `approveRecovery`
+   included.
 3. Device invitation code from fixed bytes; links accepted and rejected.
 4. Pairing: slot encodings, Crockford decoding cases (lowercase, `I`, `L`,
    `O`, hyphens) and rejections; commitment, transcript `T`, both keys and
@@ -569,6 +610,7 @@ implementation from fixed seeds and checked by `mise run vectors:check`:
    all-zero and all-one entropies; prefix decoding; wrong checksum, wrong
    count and unknown word rejections.
 7. Recovery and recovery box public keys, the commitment, the recover message
-   and its signature, and a sealed snapshot with a fixed ephemeral key.
+   and its signature, a sealed snapshot with a fixed ephemeral key, and a
+   phrase checked against the right and a wrong recovery public key (§7.5).
 8. Argon2id PHC strings for fixed passwords and salts, including a non-NFC
    password and its NFC form hashing alike.

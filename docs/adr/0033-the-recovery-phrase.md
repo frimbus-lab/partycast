@@ -1,7 +1,7 @@
 # 33. The recovery phrase
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Extends:** [ADR 0008](0008-desktop-security-baseline.md): the phrase is
   shown and typed in a separate window that never loads server content.
   Identity §4 already allows "a recovery phrase (a later specification)".
@@ -44,11 +44,23 @@ servers joined after the phrase was written down.
   member by the commitment, enrolls the new key and returns the snapshot. The
   client then recovers on every server in it. "Sign out my other devices" is
   on by default and revokes every other device key on each server.
-- **The phrase outranks devices.** A device key may set a phrase where none
-  exists. Replacing or removing one needs the old phrase, or else waits seven
-  days, during which every device of the member sees a notice and a recovery
-  with the old phrase cancels it; revoking the device that asked cancels it
-  too. Admins may remove a member's phrase at once.
+- **The phrase outranks devices.** Replacing or removing one needs the old
+  phrase, or else waits seven days, during which every device of the member
+  sees a notice and a recovery with the old phrase cancels it; revoking the
+  device that asked cancels it too. Admins may remove a member's phrase at
+  once.
+- **A first phrase waits too, unless the member has had one device only.**
+  A device key may set a phrase where none exists. It takes effect at once
+  when that device has been the member's only one for seven days, or since
+  the member joined, counting devices revoked in that time. Otherwise it
+  waits seven days like a replacement, or takes effect at once when a second
+  device approves it; both devices must have been linked for at least seven
+  days. A thief with an unlocked device therefore cannot become the highest
+  authority by setting the first phrase, by linking a device of their own to
+  approve it, or by revoking the owner's other devices first. Each of those
+  leaves a week in which one of the owner's devices, a moderator or an admin
+  recovery link ([ADR 0034](0034-admin-recovery-links.md)) revokes the
+  stolen device, which cancels the change.
 - **After a recovery,** the recovery key is known to the servers it was used
   on; colluding servers could now link the person. The client therefore
   offers a new phrase right away, which replaces the old one immediately
@@ -61,6 +73,16 @@ in User Settings → Advanced → Identity, after the person joins a second
 server, links a device, or is made a moderator or above, and when the
 client has run for seven days without one. An owner's client asks once more,
 because an owner who loses every device needs the host's command line.
+
+### Checking it later
+
+User Settings → Advanced → Identity → "Check my phrase" opens the secure
+window, where the person types the words. The main process derives the
+recovery key from them and compares it with the public key the device keeps.
+Nothing is sent to a server and nothing changes, so a copying mistake is
+found while the person still has a device, not during a recovery. A device
+that does not hold the public key yet, because the phrase was made on
+another device and the message has not arrived, says so.
 
 ### Where it is never kept
 
@@ -90,5 +112,8 @@ again; the person makes a new one instead.
 - Snapshots cost a write per server whenever the list changes.
 - Using the phrase reveals the recovery key to those servers; the immediate
   offer of a new phrase limits the window.
+- A person with two devices waits a week for a first phrase to count, or
+  confirms it on the second device. A person who has just recovered with an
+  admin link waits the week.
 - The construction (a hash commitment to a public key, then HPKE) uses
   standard parts; its use here needs the Phase 8 review.

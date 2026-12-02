@@ -1,7 +1,7 @@
 # 32. Linked devices keep each other up to date
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 
 ## Context
 

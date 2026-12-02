@@ -1,7 +1,7 @@
 # 31. The device list and revocation
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Amends:** [ADR 0022](0022-kicking-banning-and-leaving.md), whose bans
   name "every key they signed in with": a ban also names the member's
   revoked keys.

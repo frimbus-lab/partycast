@@ -1,7 +1,7 @@
 # 29. Linked devices are separate keys on each server
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Extends:** [ADR 0003](0003-key-pair-identity.md), which left linked
   devices and recovery to Phase 5 and fixed the member key derivation. This
   ADR keeps that derivation unchanged.
@@ -69,8 +69,8 @@ Model 3.
   sealed end to end.
 - **Sensitive actions need the key, not just a session.** Creating a device
   invitation, revoking a device and changing the recovery phrase carry a
-  fresh signature by the session's member key (a _step-up proof_, spec
-  draft §3). The Electron main process signs it only after the person
+  fresh signature by the session's member key (a _step-up proof_, identity
+  specification). The Electron main process signs it only after the person
   confirms in a native dialog, so a compromised renderer that holds a
   session token (ADR 0008) cannot enroll a device of its own.
 - **A key belongs to one member.** A device whose key is already a separate
@@ -82,8 +82,8 @@ Model 3.
   The client says that the server needs an update before this device can
   use it, and never falls back to copying a seed.
 
-The wire formats are in the draft
-[`spec/drafts/identity-devices.md`](../spec/drafts/identity-devices.md).
+The wire formats join [`spec/identity.md`](../spec/identity.md) and the other
+specifications as each part is built.
 
 ## Consequences
 

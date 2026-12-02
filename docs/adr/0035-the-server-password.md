@@ -1,7 +1,7 @@
 # 35. The server password
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 
 ## Context
 
@@ -50,6 +50,11 @@ the welcome channel ([ADR 0024](0024-new-members-wait-in-the-welcome-channel.md)
 - **Configuration:** `access` in the configuration keeps choosing `invite`.
   Listing `password` there without a password set logs a warning at start
   and is not announced.
+- **`request` and `open`.** `request` is the password path without a
+  password: anyone with the address may join as a `newMember` and waits in
+  the welcome channel for approval, under the same per-address limits.
+  `open`, joining as a full member with no approval, is not built: a server
+  configured with it refuses to start and says why.
 
 ## Alternatives considered
 
@@ -66,5 +71,4 @@ the welcome channel ([ADR 0024](0024-new-members-wait-in-the-welcome-channel.md)
 
 - A password-mode community gets the same approval gate as invitations.
 - Peak memory rises by up to 38 MiB while two people join at once.
-- `request` and `open` stay announced-but-unenforced until decided; the
-  implementation should at least refuse to start with them configured.
+- Every access mode a server announces is now one it enforces.

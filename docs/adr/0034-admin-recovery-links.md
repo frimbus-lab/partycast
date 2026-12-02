@@ -1,7 +1,7 @@
 # 34. Admin recovery links
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Date:** 2026-12-02
 
 ## Context
 
