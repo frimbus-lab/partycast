@@ -1,7 +1,7 @@
 // The window's own title bar and the settings stored by the main process (ADR 0011):
 // the header is the drag region with its controls left out, the native window buttons
-// are drawn over it in the theme's colours, the menu bar is hidden, and settings outlive
-// a restart in an owner-only file.
+// are drawn over it in the theme's colours, the menu bar is hidden (macOS keeps the menu
+// in the system's menu bar), and settings outlive a restart in an owner-only file.
 
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,14 +31,15 @@ const frame = (app: ElectronApplication) =>
     return { menuBar: window?.isMenuBarVisible(), zoom: window?.webContents.getZoomLevel() };
   });
 
+const mac = process.platform === 'darwin';
+
 test('drags the window by its header, whose controls stay clickable', async () => {
-  await withApp(profile, async (page, app) => {
+  await withApp(profile, async (page) => {
     const bar = page.getByRole('banner');
     await expect(bar).toContainText('PartyCast');
     expect(await appRegion(page, '.title-bar')).toBe('drag');
     expect(await appRegion(page, '.title-bar button')).toBe('no-drag');
     expect((await bar.boundingBox())?.y).toBe(0);
-    expect((await frame(app)).menuBar).toBe(false);
     await bar.getByRole('button', { name: 'Keyboard shortcuts' }).click();
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
     // A dialog's backdrop covers the header too, and a click on it never drags.
@@ -47,8 +48,12 @@ test('drags the window by its header, whose controls stay clickable', async () =
 });
 
 test('keeps the menu’s shortcuts with the menu bar hidden', async () => {
+  // A window of its own has a menu bar to hide on Windows and Linux only; macOS keeps
+  // the menu in the system's menu bar, which the next test checks.
+  test.skip(mac, 'macOS has no menu bar in the window');
   await withApp(profile, async (page, app) => {
     await expect(page.getByRole('banner')).toBeVisible();
+    expect((await frame(app)).menuBar).toBe(false);
     // Accelerators reach a focused window; each poll presses again until one lands.
     const press = (keyCode: string) =>
       app.evaluate(({ BrowserWindow }, keyCode) => {
@@ -68,8 +73,36 @@ test('keeps the menu’s shortcuts with the menu bar hidden', async () => {
   });
 });
 
+test('keeps the app menu and its Cmd shortcuts in the macOS menu bar', async () => {
+  // macOS sends a menu's shortcuts to it natively; a key event made up in the page never
+  // reaches it there, so this checks the menu the system shows, and its shortcuts.
+  test.skip(!mac, 'only macOS has a system menu bar');
+  await withApp(profile, async (page, app) => {
+    await expect(page.getByRole('banner')).toBeVisible();
+    const menu = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.items.map((item) => ({
+        role: item.role?.toLowerCase(),
+        shortcuts: Object.fromEntries(
+          (item.submenu?.items ?? []).map((entry) => [
+            entry.role?.toLowerCase(),
+            entry.accelerator,
+          ]),
+        ),
+      })),
+    );
+    expect(menu?.[0]?.role).toBe('appmenu');
+    const view = menu?.find((item) => 'zoomout' in item.shortcuts)?.shortcuts;
+    expect(view).toMatchObject({
+      resetzoom: 'CommandOrControl+0',
+      zoomin: 'CommandOrControl+Plus',
+      zoomout: 'CommandOrControl+-',
+      togglefullscreen: expect.stringContaining('Command'),
+    });
+  });
+});
+
 test.describe('the native window buttons', () => {
-  test.skip(process.platform === 'darwin', 'macOS draws its own traffic lights');
+  test.skip(mac, 'macOS draws its own traffic lights');
 
   test('sit over the end of the header, clear of its controls', async () => {
     await withApp(profile, async (page) => {
@@ -125,7 +158,7 @@ test.describe('the native window buttons', () => {
 test('keeps the settings across restarts, in an owner-only file', async () => {
   await withApp(profile, async (page) => {
     await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
-    await page.keyboard.press('Control+Comma');
+    await page.keyboard.press('ControlOrMeta+Comma');
     await page.getByLabel('Default nickname').fill('Ana');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved.')).toBeVisible();

@@ -147,7 +147,7 @@ async function composing(page: Page, ui: Labels, shot: Shot): Promise<void> {
 
 /** The quick switcher, a channel's notification settings and the shortcut sheet. */
 async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
-  await page.keyboard.press('Control+K');
+  await page.keyboard.press('ControlOrMeta+K');
   await page.getByRole('combobox', { name: ui.switcher }).fill('g');
   await shot('quick-switcher');
   await page.keyboard.press('Escape');
@@ -155,7 +155,7 @@ async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await expect(page.getByRole('menu')).toBeVisible();
   await shot('notification-settings');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+/');
+  await page.keyboard.press('ControlOrMeta+/');
   await expect(page.getByRole('dialog')).toBeVisible();
   await shot('shortcut-sheet');
   await page.keyboard.press('Escape');

@@ -39,7 +39,7 @@ function shownPicture(page: Page) {
 test('crops odd picture files into the 512-pixel square the profile keeps', async () => {
   await withApp(profile, async (page, app) => {
     await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
-    await page.keyboard.press('Control+Comma');
+    await page.keyboard.press('ControlOrMeta+Comma');
     const choose = page.getByRole('button', { name: 'Choose a picture…' });
     let previous: string | null = null;
     for (const name of ['one-pixel.png', 'alpha.png', 'animated.webp', 'exif-rotated.jpg']) {

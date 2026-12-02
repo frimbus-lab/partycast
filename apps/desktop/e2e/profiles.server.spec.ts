@@ -45,7 +45,7 @@ const memberPictures = (page: Page) =>
 /** Sets the default nickname and picture in My Profile, then closes the User Settings. */
 async function setDefaults(page: Page, app: ElectronApplication, picture: string) {
   await expect(page.getByRole('heading', { name: 'Got an invitation?' })).toBeVisible();
-  await page.keyboard.press('Control+Comma');
+  await page.keyboard.press('ControlOrMeta+Comma');
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Default nickname').fill('Ana');
   await settings.getByRole('button', { name: 'Save' }).click();
