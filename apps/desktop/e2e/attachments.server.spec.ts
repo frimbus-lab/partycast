@@ -3,7 +3,7 @@
 // downloads it, served as a download that cannot run; that member's own photo shows
 // inline in the app, a disguised SVG only as a file, and saving goes through the main
 // process to the path the save dialog gives. `mise run test:desktop-server` starts the
-// server and passes the invitations.
+// server; each attempt makes its own invitations (attempt.ts).
 
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import { join } from 'node:path';
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
+import { freshAttempt } from './attempt';
 import { joinAsMember, type RestMember } from './rest-member';
 import {
   answerDialogs,
@@ -21,19 +22,15 @@ import {
   withApp,
 } from './support';
 
-const ownerInvitation = process.env.PARTYCAST_E2E_INVITATION ?? '';
-const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
+let ownerInvitation = '';
+let memberInvitation = '';
 const PLAN = 'the plan: snacks at eight';
 
 let profile: string;
 let downloads: string;
 
 test.beforeAll(async () => {
-  for (const invitation of [ownerInvitation, memberInvitation]) {
-    expect(invitation, 'run `mise run test:desktop-server`, which creates invitations').toMatch(
-      /^http:\/\/localhost:\d+\/i\//,
-    );
-  }
+  ({ owner: ownerInvitation, member: memberInvitation } = await freshAttempt());
   profile = await temporaryProfile();
   downloads = await mkdtemp(join(tmpdir(), 'partycast-downloads-'));
 });
