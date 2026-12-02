@@ -274,7 +274,24 @@ jobs:
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run setup
+      # Process loopback needs the Windows Audio service, which the runner may leave
+      # stopped; the capture helper's Windows test activates a real capture (ADR 0027).
+      - name: Start Windows Audio
+        shell: pwsh
+        run: |
+          Set-Service -Name Audiosrv -StartupType Manual
+          Start-Service -Name Audiosrv
+          Get-Service -Name Audiosrv
       - run: mise run test
+        env:
+          NEXTEST_PROFILE: windows-ci
+      # The capture helper's Windows tests again, now requiring a real process loopback.
+      # Its variable is not PARTYCAST_*: the server reads those as configuration.
+      - name: Capture helper with process loopback required
+        if: ${{ !cancelled() }}
+        run: mise exec -- cargo nextest run --locked --profile windows-ci -p partycast-capture
+        env:
+          CAPTURE_REQUIRE_LOOPBACK: "1"
 
   # Waits for the Linux desktop suite, for the same reason.
   windows-desktop:

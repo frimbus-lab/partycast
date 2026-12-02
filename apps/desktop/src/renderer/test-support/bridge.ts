@@ -53,6 +53,9 @@ export interface FakeBridge extends DesktopApi {
     pick: ReturnType<typeof vi.fn<DesktopApi['capture']['pick']>>;
     cancel: ReturnType<typeof vi.fn<DesktopApi['capture']['cancel']>>;
   };
+  readonly appAudio: {
+    [K in keyof DesktopApi['appAudio']]: ReturnType<typeof vi.fn<DesktopApi['appAudio'][K]>>;
+  };
   readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
   readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
   readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
@@ -105,9 +108,16 @@ export function fakeBridge(): FakeBridge {
     profile: fakeProfile(settings),
     capture: {
       pick: vi.fn<DesktopApi['capture']['pick']>(() =>
-        Promise.resolve({ ok: true, audio: false, quality: 'standard' }),
+        Promise.resolve({ ok: true, audio: 'none', quality: 'standard' }),
       ),
       cancel: vi.fn<DesktopApi['capture']['cancel']>(() => Promise.resolve()),
+    },
+    appAudio: {
+      open: vi.fn<DesktopApi['appAudio']['open']>(() =>
+        Promise.resolve({ ok: false, reason: 'notChosen' }),
+      ),
+      close: vi.fn<DesktopApi['appAudio']['close']>(() => Promise.resolve()),
+      onStatus: vi.fn<DesktopApi['appAudio']['onStatus']>(() => () => undefined),
     },
     themes: {
       list: vi.fn<ThemesPort['list']>(() => Promise.resolve(BUILT_IN_SUMMARIES)),

@@ -6,7 +6,14 @@
 
 import { type KeyboardEvent, useEffect, useState } from 'react';
 
-import type { CaptureKind, PickerChoice, PickerRequest, ShareQuality } from '../../shared/capture';
+import type { ShareAudio } from '../../shared/app-audio';
+import {
+  type CaptureKind,
+  type PickerChoice,
+  type PickerRequest,
+  type ShareQuality,
+  soundsFor,
+} from '../../shared/capture';
 import { useI18n } from '../i18n/context';
 import { CloseIcon } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
@@ -17,7 +24,7 @@ import { QualityChooser } from './QualityChooser';
 import { SourceChooser } from './SourceChooser';
 
 export interface SharePickerProps {
-  readonly request: Pick<PickerRequest, 'sources' | 'audio' | 'quality'>;
+  readonly request: Pick<PickerRequest, 'sources' | 'audio' | 'appAudio' | 'quality'>;
   readonly choose: (choice: PickerChoice | null) => void;
 }
 
@@ -40,7 +47,13 @@ export function SharePicker({ request, choose }: SharePickerProps) {
       <div className="picker__columns">
         <SourceChooser sources={request.sources} choice={{ ...state, share }} />
         <AudioChooser
-          choice={{ audio: request.audio, checked: state.audio, change: state.setAudio }}
+          choice={{
+            offered: request,
+            source,
+            sounds: state.sounds,
+            checked: state.audio,
+            change: state.setAudio,
+          }}
         />
         <QualityChooser choice={{ quality: state.quality, change: state.setQuality }} />
       </div>
@@ -54,8 +67,9 @@ export function SharePicker({ request, choose }: SharePickerProps) {
 
 /**
  * The source, its kind's tab, the sound and the quality chosen so far: at first the first
- * window, or screen, the computer's sound where it can be shared, and the last quality.
- * The source counts only while its tab shows.
+ * window, or screen, its best sound (the window's own, else the computer's, else none),
+ * and the last quality. The source counts only while its tab shows; a sound chosen that
+ * the source cannot have gives way to its best.
  */
 function usePickerState(request: SharePickerProps['request']) {
   const [kind, showKind] = useState<CaptureKind>(() => firstKind(request.sources));
@@ -64,9 +78,11 @@ function usePickerState(request: SharePickerProps['request']) {
   const chosen = request.sources.some((source) => source.id === picked && source.kind === kind)
     ? picked
     : undefined;
-  const [audio, setAudio] = useState(request.audio === 'available');
+  const [asked, setAudio] = useState<ShareAudio>();
+  const sounds = soundsFor(kind, request);
+  const audio = asked && sounds.includes(asked) ? asked : (sounds[0] ?? 'none');
   const [quality, setQuality] = useState<ShareQuality>(request.quality);
-  return { kind, showKind, chosen, choose, audio, setAudio, quality, setQuality };
+  return { kind, showKind, chosen, choose, sounds, audio, setAudio, quality, setQuality };
 }
 
 /** Whether `ARM_DELAY_MS` has passed since the picker showed. */

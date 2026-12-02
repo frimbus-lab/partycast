@@ -4,6 +4,7 @@
 
 import type { VoiceToken } from '@partycast/protocol';
 
+import type { ShareAudio } from '../../shared/app-audio';
 import type { ShareQuality } from '../../shared/capture';
 import { mayPublish } from './sources';
 
@@ -25,8 +26,10 @@ export interface ShareView {
   readonly audioAllowed: boolean;
   /** `starting` from the picker until the share is published. */
   readonly state: 'off' | 'starting' | 'on';
-  /** The share includes the computer's audio. */
-  readonly audio: boolean;
+  /** The sound the share carries: one application's, the computer's, or none. */
+  readonly audio: ShareAudio;
+  /** With `app` sound, the window whose sound it is. */
+  readonly app: string | undefined;
   readonly quality: ShareQuality;
 }
 
@@ -34,7 +37,8 @@ export const NO_SHARE: ShareView = {
   allowed: false,
   audioAllowed: false,
   state: 'off',
-  audio: false,
+  audio: 'none',
+  app: undefined,
   quality: 'standard',
 };
 

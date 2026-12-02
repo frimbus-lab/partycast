@@ -66,8 +66,9 @@ test('captures nothing until the person chooses in the picker, then once, at the
     await expect(picker.locator('html')).toHaveAttribute('lang', 'en');
     expect(await picker.evaluate(() => 'partycast' in window)).toBe(false);
     await shareFirstScreen(picker, 'Maximum');
-    // The computer's sound is chosen by default where it can be shared: on Windows.
-    const audio = process.platform === 'win32';
+    // For a screen, the computer's sound is chosen by default where it can be shared: on
+    // Windows. One application's sound is for windows only.
+    const audio = process.platform === 'win32' ? 'system' : 'none';
     expect(await picked).toEqual({ ok: true, audio, quality: 'highest' });
     expect(await displayMedia(page)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
@@ -107,10 +108,36 @@ test('lets a waiting choice be spent once, by the legacy call, without audio', a
     const opened = nextPicker(app);
     const picked = page.evaluate(() => window.partycast.capture.pick({ audio: false }));
     await shareFirstScreen(await opened);
-    expect(await picked).toEqual({ ok: true, audio: false, quality: 'standard' });
+    expect(await picked).toEqual({ ok: true, audio: 'none', quality: 'standard' });
     expect(await legacyCapture(page, screen, true)).toBe('NotAllowedError');
     expect(await legacyCapture(page, screen)).toBe('granted');
     expect(await displayMedia(page)).toBe('NotAllowedError');
     expect(await legacyCapture(page, screen)).toBe('NotAllowedError');
+  });
+});
+
+// One application's sound (ADR 0027): the page can open only what the picker chose, and
+// these runs have no capture helper (Linux has no process loopback; the Windows job
+// builds none), so the picker shows the option disabled with the reason.
+test('opens no application sound the picker did not choose, and says why it cannot', async () => {
+  await withApp(profile, async (page, app) => {
+    await steadySources(app);
+    expect(await page.evaluate(() => window.partycast.appAudio.open())).toEqual({
+      ok: false,
+      reason: 'notChosen',
+    });
+    const opened = nextPicker(app);
+    const picked = page.evaluate(() => window.partycast.capture.pick({ audio: true }));
+    const picker = await opened;
+    const only = picker.getByRole('radio', { name: /^Only this application/ });
+    await expect(only).toBeDisabled();
+    const reason = process.platform === 'win32' ? /capture helper/ : /Windows only/;
+    await expect(picker.locator('label', { has: only })).toContainText(reason);
+    await answerPicker(picker, 'Cancel');
+    expect(await picked).toEqual({ ok: false, reason: 'cancelled' });
+    expect(await page.evaluate(() => window.partycast.appAudio.open())).toEqual({
+      ok: false,
+      reason: 'notChosen',
+    });
   });
 });

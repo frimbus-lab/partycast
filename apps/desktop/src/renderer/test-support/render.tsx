@@ -3,7 +3,6 @@
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { type Mock, vi } from 'vitest';
-
 import type { InvitationPreview } from '../../shared/servers';
 import { Overlays } from '../app/overlays';
 import { PendingWork } from '../app/pending-work';
@@ -25,6 +24,7 @@ import { ServerConnections } from '../store/server-connections';
 import { UpdatesClient } from '../updates/updates-client';
 import type { CuePort } from '../voice/cues';
 import { VoiceSession } from '../voice/voice-session';
+import { FakeAppSound } from './app-sound';
 import { BUILT_IN_SUMMARIES, type FakeBridge, fakeBridge } from './bridge';
 import { FakeClock } from './clock';
 import { inProcessHighlighting } from './highlighting';
@@ -100,6 +100,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
       settings,
       capture: bridge.capture,
       clock,
+      appSound: new FakeAppSound(),
     }),
     cues: { play: vi.fn<CuePort['play']>() },
     overlays: new Overlays(),

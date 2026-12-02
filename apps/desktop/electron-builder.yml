@@ -29,6 +29,14 @@ win:
   target:
     - target: nsis
       arch: [x64]
+  # The capture helper that shares one application's sound (ADR 0027), built for the
+  # installer's architecture by scripts/build-capture-helper.sh before packaging, and the
+  # license texts of the crates it links. Added to the extraResources below.
+  extraResources:
+    - from: sidecar/win-${arch}/partycast-capture.exe
+      to: partycast-capture.exe
+    - from: sidecar/win-${arch}/THIRD_PARTY_NOTICES-capture.txt
+      to: licenses/capture-THIRD_PARTY_NOTICES.txt
 mac:
   # The zip is what latest-mac.yml lists; macOS installs by hand from the dmg.
   target:

@@ -103,6 +103,11 @@ export interface VoiceRoom {
   /** Changes the bitrate of the live screen share. */
   setShareBitrate(bitrate: number): Promise<void>;
   /**
+   * Publishes `track`, one application's sound (ADR 0027), as the live share's audio, or
+   * takes it down with `undefined`; rejects when it cannot be published.
+   */
+  setShareSound(track: MediaStreamTrack | undefined): Promise<void>;
+  /**
    * Turns the camera on with `deviceId` (`default` for the system's), replacing one
    * already on, or off with `undefined`: off stops the device, never just mutes it.
    * Rejects when the camera cannot be opened or published.

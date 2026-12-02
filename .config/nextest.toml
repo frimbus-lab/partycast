@@ -14,3 +14,14 @@ fail-fast = false
 
 [profile.flake-hunt.junit]
 path = "junit.xml"
+
+# The Windows test job (ci.yml) runs every test whatever fails, so one costly
+# run reports each Windows failure, not just the first.
+[profile.windows-ci]
+fail-fast = false
+
+# The capture helper's Windows tests print what each captured packet holds; keep that
+# in the log when they pass too.
+[[profile.windows-ci.overrides]]
+filter = "binary(windows_loopback)"
+success-output = "immediate"

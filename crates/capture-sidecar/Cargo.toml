@@ -1,0 +1,39 @@
+[package]
+name = "partycast-capture"
+version = "0.1.0"
+description = "PartyCast's capture helper: one application's sound, streamed to the desktop app (ADR 0027)"
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "partycast-capture"
+path = "src/main.rs"
+
+[dependencies]
+thiserror.workspace = true
+
+# Process loopback (Windows 10 2004 and later). Everything else in this crate is
+# portable, and builds on Linux and macOS as a helper that reports `unsupported`.
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+# The workspace's lints, except that unsafe code is denied rather than forbidden:
+# the Windows API calls of `platform/win32` need it, and that module alone
+# allows it.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+too_many_lines = "deny"

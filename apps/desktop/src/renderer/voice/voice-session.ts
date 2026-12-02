@@ -60,7 +60,7 @@ export class VoiceSession {
         setShare: (change) => this.set({ share: { ...this.view.share, ...change } }),
         problem,
       },
-      deps.capture,
+      deps,
     );
     this.camera = new CameraControl({
       room,

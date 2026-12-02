@@ -1,8 +1,8 @@
 import type { VoiceToken } from '@partycast/protocol';
 import { describe, expect, it, vi } from 'vitest';
-
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
+import { FakeAppSound } from '../test-support/app-sound';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
 import type { CapturePort } from './share-control';
@@ -44,7 +44,13 @@ async function inVoice(sources: VoiceToken['sources'] = ['microphone', 'camera']
     pick: vi.fn<CapturePort['pick']>(),
     cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
   };
-  const session = new VoiceSession({ createRoom: rooms.create, media, settings, capture });
+  const session = new VoiceSession({
+    createRoom: rooms.create,
+    media,
+    settings,
+    capture,
+    appSound: new FakeAppSound(),
+  });
   await session.join(server(sources), 7);
   await tick();
   return { session, rooms, room: rooms.last, media, settings };

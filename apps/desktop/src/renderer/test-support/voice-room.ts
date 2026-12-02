@@ -40,6 +40,11 @@ export class FakeRoom implements VoiceRoom {
     share ? this.shareResult() : Promise.resolve(),
   );
   readonly setShareBitrate = vi.fn<VoiceRoom['setShareBitrate']>(() => Promise.resolve());
+  /** What publishing an application's sound does: resolve, or reject. */
+  soundResult: () => Promise<void> = () => Promise.resolve();
+  readonly setShareSound = vi.fn<VoiceRoom['setShareSound']>((track) =>
+    track ? this.soundResult() : Promise.resolve(),
+  );
   readonly setCamera = vi.fn<VoiceRoom['setCamera']>((deviceId) =>
     deviceId === undefined ? Promise.resolve() : this.cameraResult(),
   );

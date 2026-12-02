@@ -17,10 +17,10 @@ import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
 import type { WindowChrome } from '../shared/window-chrome';
 import { MediaActivityStore } from './activity';
+import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
-import { shareQualityIn, startScreenCapture } from './capture';
 import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink, nativeConfirmations } from './dialogs';
@@ -45,6 +45,7 @@ import { InvitationInbox } from './servers/invitation-inbox';
 import { openServers } from './servers/setup';
 import { openSettings } from './settings/setup';
 import type { SettingsStore } from './settings/store';
+import { startSharing } from './sharing';
 import { testHooksFor } from './test-hooks';
 import { startTray } from './tray/setup';
 import type { AppTray } from './tray/tray';
@@ -76,6 +77,7 @@ const quit = new QuitCoordinator({ leaveVoice, timers: { setTimeout, clearTimeou
 let main: MainWindow | undefined;
 let tray: AppTray | undefined;
 let updates: Updates | undefined;
+let appAudio: AppAudioService | undefined;
 
 // `--user-data-dir=<path>` runs an isolated profile, e.g. two members on one machine.
 const userDataDir = app.commandLine.getSwitchValue('user-data-dir');
@@ -178,7 +180,9 @@ async function startServices(
   settings: SettingsStore,
   appearance: Appearance,
 ) {
-  const capture = startCapture(locale, settings, appearance);
+  const options = { locale, settings, appearance, rendererOrigin, rendererUrl, mainWindow };
+  const capture = startSharing(options);
+  appAudio = capture.appAudio;
   secureRenderer(appearance.fontFile, capture.gate);
   const { identity, servers } = await startServers(profile, locale);
   const idle = startIdleMonitor();
@@ -189,7 +193,8 @@ async function startServices(
   const links = externalLinks(locale);
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
-  return { identity, servers, links, presence, notifications, ...window, capture: capture.picker };
+  const sharing = { capture: capture.picker, appAudio: capture.appAudioIpc };
+  return { identity, servers, links, presence, notifications, ...window, ...sharing };
 }
 
 /** The updater, with its launch window in the app's look and language. */
@@ -238,7 +243,10 @@ function openMainWindow(chrome: WindowChrome, settings: SettingsStore, launched:
     // Another app may call the logoff off; then this one runs on as before.
     setTimeout(() => quit.resume(), SESSION_END_GRACE_MS);
   });
-  window.webContents.on('render-process-gone', () => activity.reset());
+  window.webContents.on('render-process-gone', () => {
+    activity.reset();
+    appAudio?.close();
+  });
   launched.opened();
 }
 
@@ -254,21 +262,6 @@ function leaveVoice(): Promise<void> {
       resolve();
     };
     window.webContents.send(IpcChannel.appBeforeQuit);
-  });
-}
-
-/** Screen sharing through the main process's picker, in the app's language and look. */
-function startCapture(locale: () => Locale, settings: SettingsStore, appearance: Appearance) {
-  return startScreenCapture({
-    session: session.defaultSession,
-    trustedOrigin: rendererOrigin,
-    pickerUrl: new URL('picker.html', rendererUrl).href,
-    parent: mainWindow,
-    look: () => {
-      const chosen = settings.get().appearance;
-      return { locale: locale(), theme: appearance.theme(chosen), appearance: chosen };
-    },
-    quality: shareQualityIn(settings),
   });
 }
 

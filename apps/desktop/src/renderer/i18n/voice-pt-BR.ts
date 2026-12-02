@@ -55,6 +55,31 @@ export const voicePtBR: Dictionary['voice'] = {
     cameraGone: 'A câmera foi desconectada e desligou.',
     cameraPaused: 'A câmera desligou enquanto a voz reconectava.',
     refused: 'Não foi possível entrar na voz. {reason}',
+    appAudio: {
+      unsupported:
+        'Este sistema não consegue capturar o som de um único aplicativo. Seu compartilhamento continua sem som.',
+      missing:
+        'O auxiliar de captura do PartyCast está faltando, então o som do aplicativo não é compartilhado. Reinstalar o PartyCast resolve. Seu compartilhamento continua sem som.',
+      windowNotFound:
+        'A janela fechou antes que o som dela pudesse ser capturado. Seu compartilhamento continua sem som.',
+      ownProcess:
+        'O som dessa janela incluiria o próprio chat de voz do PartyCast, então não é compartilhado. Seu compartilhamento continua sem som.',
+      accessDenied:
+        'O Windows não deixou o PartyCast capturar o som desse aplicativo. Ele pode estar rodando como administrador. Seu compartilhamento continua sem som.',
+      activationFailed:
+        'O Windows não conseguiu começar a capturar o som desse aplicativo. Seu compartilhamento continua sem som.',
+      streamFailed:
+        'A captura do som do aplicativo parou de funcionar. Seu compartilhamento continua sem som.',
+      targetExited:
+        'O aplicativo que você compartilhou foi fechado, então o som dele parou. Seu compartilhamento continua sem som.',
+      crashed:
+        'O auxiliar de captura parou inesperadamente. Seu compartilhamento continua sem som.',
+      stalled: 'O auxiliar de captura parou de responder. Seu compartilhamento continua sem som.',
+      protocol:
+        'O auxiliar de captura enviou algo que o PartyCast não esperava, então foi interrompido. Seu compartilhamento continua sem som.',
+      notChosen:
+        'O som do aplicativo não ficou pronto a tempo. Compartilhe de novo para incluí-lo. Seu compartilhamento continua sem som.',
+    },
   },
   share: {
     start: 'Compartilhar a tela',
@@ -63,6 +88,7 @@ export const voicePtBR: Dictionary['voice'] = {
     titleBar: 'Compartilhando a tela',
     sharing: 'Você está compartilhando a tela',
     sharingAudio: 'Você está compartilhando a tela e o áudio',
+    sharingApp: 'Você está compartilhando a tela e o som de {app}',
     full: 'Quatro pessoas já estão compartilhando neste canal',
     quality: 'Qualidade',
     qualities: {
@@ -90,6 +116,16 @@ export const voicePtBR: Dictionary['voice'] = {
     silentHint: 'Enviar só o vídeo',
     audioNotAllowed: 'Este servidor não permite compartilhar áudio.',
     audioUnsupported: 'Compartilhar o áudio do computador ainda não está disponível neste sistema.',
+    app: 'Só {app}',
+    appGeneric: 'Só este aplicativo',
+    appHint: 'Só o som deste aplicativo. O chat de voz e outros aplicativos não são ouvidos.',
+    appScreen: 'Escolha uma janela para compartilhar o som de um único aplicativo.',
+    appUnsupported:
+      'Compartilhar o som de um único aplicativo está disponível só no Windows, por enquanto.',
+    appOldWindows:
+      'Compartilhar o som de um único aplicativo precisa do Windows 10 versão 2004 ou mais recente.',
+    appMissing:
+      'Compartilhar o som de um único aplicativo precisa do auxiliar de captura do PartyCast, que está faltando. Reinstalar o PartyCast resolve.',
     quality: 'Qualidade da transmissão',
     qualityHint: 'Full HD · 60 qps',
     presets: {

@@ -1,0 +1,21 @@
+Third-party software in partycast-capture
+=========================================
+
+partycast-capture, PartyCast's Windows capture helper, is licensed under the
+Apache License, Version 2.0 (LICENSE).
+Its executable includes the Rust crates below, each under the license texts that
+follow, generated from Cargo.lock by scripts/capture-notices.sh.
+
+{{#each overview}}
+- {{{name}}} ({{id}}): {{count}} crate{{#unless (eq count 1)}}s{{/unless}}
+{{/each}}
+{{#each licenses}}
+
+--------------------------------------------------------------------------------
+{{{name}}} ({{id}}), used by:
+{{#each used_by}}
+- {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

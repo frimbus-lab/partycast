@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-
 import type { PickResult } from '../../shared/capture';
 import { inVoice, tick } from '../test-support/voice-session';
 import { SHARE_PRESETS } from './shares';
@@ -15,7 +14,7 @@ describe('sharing a screen', () => {
       audio: true,
       preset: { bitrate: 8_000_000, width: 1920, height: 1080, frameRate: 60 },
     });
-    expect(session.getView().share).toMatchObject({ state: 'on', audio: true });
+    expect(session.getView().share).toMatchObject({ state: 'on', audio: 'system' });
     room.events.sharing(true);
     expect(session.getView().share.state).toBe('on');
   });
@@ -59,7 +58,7 @@ describe('sharing a screen', () => {
     const { session, room } = await inVoice();
     await session.share();
     room.events.sharing(false);
-    expect(session.getView().share).toMatchObject({ state: 'off', audio: false });
+    expect(session.getView().share).toMatchObject({ state: 'off', audio: 'none' });
     await session.share();
     await session.stopSharing();
     expect(room.setScreenShare).toHaveBeenLastCalledWith(undefined);
@@ -68,7 +67,7 @@ describe('sharing a screen', () => {
 
   it('shares at the quality chosen in the picker, changes it live, and keeps it', async () => {
     const { session, room, capture } = await inVoice();
-    capture.pick.mockResolvedValueOnce({ ok: true, audio: false, quality: 'high' });
+    capture.pick.mockResolvedValueOnce({ ok: true, audio: 'none', quality: 'high' });
     session.setShareQuality('standard');
     expect(room.setShareBitrate).not.toHaveBeenCalled();
     await session.share();
@@ -90,7 +89,7 @@ describe('sharing a screen', () => {
     capture.pick.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const sharing = session.share();
     await session.leave();
-    answer({ ok: true, audio: false, quality: 'standard' });
+    answer({ ok: true, audio: 'none', quality: 'standard' });
     await sharing;
     expect(room.setScreenShare).not.toHaveBeenCalled();
   });
@@ -112,7 +111,7 @@ describe('a share and its picker, as things change', () => {
     expect(session.getView().share.state).toBe('starting');
     await session.stopSharing();
     expect(capture.cancel).toHaveBeenCalled();
-    answer({ ok: true, audio: false, quality: 'standard' });
+    answer({ ok: true, audio: 'none', quality: 'standard' });
     await sharing;
     expect(room.setScreenShare.mock.calls).toEqual([[undefined]]);
     expect(session.getView().share.state).toBe('off');

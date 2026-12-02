@@ -1,6 +1,7 @@
 // Screen sharing through Electron (ADR 0008): the picker is a window of the
 // main process's own, modal over the app; only what the person chooses there is captured,
-// and system audio only on Windows, where Electron can capture it. Covered by the e2e suite.
+// and system audio only on Windows, where Electron can capture it; a window's own sound
+// comes from the capture helper instead (app-audio/, ADR 0027). Covered by the e2e suite.
 
 import { join } from 'node:path';
 
@@ -33,6 +34,8 @@ export interface ScreenCaptureOptions {
   readonly parent: () => BrowserWindow | undefined;
   readonly look: PickerPorts['look'];
   readonly quality: PickerPorts['quality'];
+  /** A window's own sound: whether it can be offered, and the service a choice arms. */
+  readonly appAudio: Pick<PickerPorts, 'appAudio' | 'appChoice'>;
 }
 
 /** Starts answering screen capture requests; returns the gate and the picker. */
@@ -44,6 +47,7 @@ export function startScreenCapture(options: ScreenCaptureOptions) {
       sources: listSources,
       look: options.look,
       systemAudio: process.platform === 'win32',
+      ...options.appAudio,
       quality: options.quality,
       show: (request) => window.show(request),
       close: () => window.close(),

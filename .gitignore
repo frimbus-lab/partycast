@@ -3,6 +3,8 @@
 node_modules/
 dist/
 out/
+# The Windows capture helper, built for packaging (scripts/build-capture-helper.sh)
+/apps/desktop/sidecar/
 
 # Local runtime data (server keys, databases, attachments)
 /.data/

@@ -1,0 +1,155 @@
+{
+  "description": "Frames of the capture helper's output, docs/spec/capture.md. `hex` is a whole frame; invalid ones name the error a reader reports once their header (and payload) are in.",
+  "invalid": [
+    {
+      "error": "badMagic",
+      "hex": "5843010300000000",
+      "name": "bad magic"
+    },
+    {
+      "error": "badVersion",
+      "hex": "5043020300000000",
+      "name": "version 2"
+    },
+    {
+      "error": "badKind",
+      "hex": "5043010900000000",
+      "name": "unknown kind"
+    },
+    {
+      "error": "tooLong",
+      "hex": "5043010201000100",
+      "name": "oversized header"
+    },
+    {
+      "error": "badPayload",
+      "hex": "504301010200000080bb",
+      "name": "short hello"
+    },
+    {
+      "error": "badPayload",
+      "hex": "504301030100000000",
+      "name": "heartbeat with payload"
+    },
+    {
+      "error": "badPayload",
+      "hex": "50430104020000006300",
+      "name": "unknown failure"
+    },
+    {
+      "error": "badPayload",
+      "hex": "504301020e0000000000000000000000000000000102",
+      "name": "audio with half a sample frame"
+    },
+    {
+      "error": "badPayload",
+      "hex": "504301020400000000000000",
+      "name": "audio without its prefix"
+    }
+  ],
+  "valid": [
+    {
+      "frame": {
+        "channels": 2,
+        "format": 1,
+        "kind": "hello",
+        "pid": 4242,
+        "sampleRate": 48000
+      },
+      "hex": "504301010c00000080bb00000200010092100000",
+      "name": "hello"
+    },
+    {
+      "frame": {
+        "flags": 1,
+        "kind": "audio",
+        "pcmHex": "000102030405060708090a0b0c0d0e0f",
+        "position": 96000
+      },
+      "hex": "504301021c000000007701000000000001000000000102030405060708090a0b0c0d0e0f",
+      "name": "audio"
+    },
+    {
+      "frame": {
+        "flags": 2,
+        "kind": "audio",
+        "pcmHex": "0000000000000000",
+        "position": 0
+      },
+      "hex": "50430102140000000000000000000000020000000000000000000000",
+      "name": "silent audio"
+    },
+    {
+      "frame": {
+        "kind": "heartbeat"
+      },
+      "hex": "5043010300000000",
+      "name": "heartbeat"
+    },
+    {
+      "frame": {
+        "failure": "unsupported",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000100",
+      "name": "failure unsupported"
+    },
+    {
+      "frame": {
+        "failure": "badArguments",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000200",
+      "name": "failure badArguments"
+    },
+    {
+      "frame": {
+        "failure": "windowNotFound",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000300",
+      "name": "failure windowNotFound"
+    },
+    {
+      "frame": {
+        "failure": "ownProcess",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000400",
+      "name": "failure ownProcess"
+    },
+    {
+      "frame": {
+        "failure": "accessDenied",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000500",
+      "name": "failure accessDenied"
+    },
+    {
+      "frame": {
+        "failure": "activationFailed",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000600",
+      "name": "failure activationFailed"
+    },
+    {
+      "frame": {
+        "failure": "streamFailed",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000700",
+      "name": "failure streamFailed"
+    },
+    {
+      "frame": {
+        "failure": "targetExited",
+        "kind": "failure"
+      },
+      "hex": "50430104020000000800",
+      "name": "failure targetExited"
+    }
+  ],
+  "version": 1
+}

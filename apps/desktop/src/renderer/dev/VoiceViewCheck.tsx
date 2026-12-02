@@ -158,8 +158,13 @@ function useDemoSession(services: Services, scenario: VoiceViewScenario) {
       media: services.media,
       settings: services.settings,
       capture: {
-        pick: () => Promise.resolve({ ok: true, audio: true, quality: 'standard' }),
+        pick: () => Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
         cancel: () => Promise.resolve(),
+      },
+      appSound: {
+        start: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
+        stop: () => undefined,
+        onStatus: () => () => undefined,
       },
     });
     voice

@@ -48,7 +48,7 @@ fi
 '''
 
 [tasks."vectors:generate"]
-description = "Rewrite the identity and message formatting test vectors from the reference implementations"
+description = "Rewrite the identity, message formatting and capture framing test vectors from the reference implementations"
 run = '''
 out="$(mktemp)"
 cargo run --locked -q -p partycast-identity --example identity_vectors > "$out"
@@ -56,6 +56,9 @@ mv "$out" docs/spec/test-vectors/identity-v1.json
 out="$(mktemp)"
 cargo run --locked -q -p partycast-protocol --example markdown_vectors > "$out"
 mv "$out" docs/spec/test-vectors/markdown-v1.json
+out="$(mktemp)"
+cargo run --locked -q -p partycast-capture --example capture_vectors > "$out"
+mv "$out" docs/spec/test-vectors/capture-v1.json
 '''
 
 [tasks."vectors:check"]
@@ -63,6 +66,7 @@ description = "Fail if the committed test vectors differ from the reference impl
 run = [
   "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -",
   "cargo run --locked -q -p partycast-protocol --example markdown_vectors | diff -u docs/spec/test-vectors/markdown-v1.json -",
+  "cargo run --locked -q -p partycast-capture --example capture_vectors | diff -u docs/spec/test-vectors/capture-v1.json -",
 ]
 
 [tasks."openapi:generate"]
@@ -110,11 +114,17 @@ run = "scripts/scan-secrets.sh"
 description = "Lint and security-audit the GitHub Actions workflows"
 run = ["actionlint", "zizmor --persona=pedantic ."]
 
+[tasks."notices:capture"]
+description = "Write the license texts of the crates the Windows capture helper links to <output>"
+usage = 'arg "<output>" help="The file to write"'
+run = 'scripts/capture-notices.sh > "$usage_output"'
+
 # Every linked crate must have a license text cargo-about recognizes and
-# apps/server/about.toml accepts; desktop builds check the npm packages.
+# apps/server/about.toml (or crates/capture-sidecar/about.toml) accepts; desktop
+# builds check the npm packages.
 [tasks."lint:notices"]
-description = "Fail if the server's third-party notices cannot be generated"
-run = "scripts/server-notices.sh > /dev/null"
+description = "Fail if the server's or the capture helper's third-party notices cannot be generated"
+run = ["scripts/server-notices.sh > /dev/null", "scripts/capture-notices.sh > /dev/null"]
 
 [tasks."lint:age"]
 description = "Fail if Cargo.lock adds a crate release younger than the three-day window"

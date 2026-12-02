@@ -35,11 +35,19 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: node pnpm
+          install_args: rust node pnpm github:EmbarkStudios/cargo-about
           # No cache in a release: a poisoned cache must not reach a published build.
           cache: false
       - run: pnpm install --frozen-lockfile
+      # The capture helper the installer carries (ADR 0027), for its architecture.
+      - name: Capture helper
+        shell: bash
+        run: scripts/build-capture-helper.sh x64
       - run: pnpm --filter @partycast/desktop package
+      # electron-builder skips a missing extra resource silently; the helper must be there.
+      - name: Check the capture helper is packaged
+        shell: bash
+        run: test -f apps/desktop/dist/win-unpacked/resources/partycast-capture.exe
       # Fails naming any expected file that is missing. Bash, as on the other
       # runners: PowerShell reads "$VERSION" as its own, empty, variable.
       - id: files

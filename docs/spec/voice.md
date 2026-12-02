@@ -64,6 +64,10 @@ or a moderation timeout narrows it without a client change.
 | `camera`                          | `camera`      | Video        | member      |
 | `screenShare`, `screenShareAudio` | `screenShare` | Share screen | member      |
 
+`screenShareAudio` is the sound of a member's screen share, whatever it carries:
+the computer's whole sound, or one application's alone (ADR 0027). Clients treat
+both alike; a share has at most one.
+
 **One channel at a time.** A member is in at most one voice channel. When
 they join another one, from any device, the server disconnects their
 earlier session. Joining the same channel from a second device replaces the
