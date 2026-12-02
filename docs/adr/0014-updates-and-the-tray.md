@@ -1,6 +1,7 @@
 # 14. Updates and the tray
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 0028](0028-linux-packages-and-windows-on-arm.md)
+  (Linux packages, Windows on Arm)
 - **Date:** 2026-11-27
 
 ## Context

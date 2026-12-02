@@ -6,6 +6,7 @@
   "description": "PartyCast desktop client",
   "private": true,
   "license": "Apache-2.0",
+  "homepage": "https://github.com/frimbus-lab/partycast",
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {

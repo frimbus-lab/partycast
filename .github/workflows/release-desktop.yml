@@ -7,8 +7,9 @@ name: Release desktop
 # latest-mac.yml) and the blockmaps that let electron-updater download only
 # what changed, and the Linux job the app's third-party notices.
 # scripts/release-files.mjs names the files each job must have.
-# Nothing is code-signed (ADR 0014). The packaging tests ran on
-# the pull request; this builds the tagged commit as it is.
+# Nothing is code-signed (ADR 0014). Each package is also installed and
+# started before it is kept: the Windows installers on x64 and on Windows on
+# Arm, the Linux packages in a container of each distribution.
 on:
   workflow_call:
     inputs:
@@ -26,7 +27,7 @@ env:
 
 jobs:
   windows:
-    name: Windows (NSIS x64)
+    name: Windows (NSIS x64 and arm64)
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -39,15 +40,20 @@ jobs:
           # No cache in a release: a poisoned cache must not reach a published build.
           cache: false
       - run: pnpm install --frozen-lockfile
-      # The capture helper the installer carries (ADR 0027), for its architecture.
-      - name: Capture helper
+      # The capture helper each installer carries (ADR 0027), for its architecture.
+      - name: Capture helpers
         shell: bash
-        run: scripts/build-capture-helper.sh x64
+        run: |
+          scripts/build-capture-helper.sh x64
+          scripts/build-capture-helper.sh arm64
       - run: pnpm --filter @partycast/desktop package
-      # electron-builder skips a missing extra resource silently; the helper must be there.
-      - name: Check the capture helper is packaged
+      # electron-builder skips a missing extra resource silently; each helper must be there.
+      - name: Check the capture helpers are packaged
         shell: bash
-        run: test -f apps/desktop/dist/win-unpacked/resources/partycast-capture.exe
+        run: |
+          test -f apps/desktop/dist/win-unpacked/resources/partycast-capture.exe
+          test -f apps/desktop/dist/win-arm64-unpacked/resources/partycast-capture.exe
+      - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item apps/desktop/dist/*-win-x64.exe).FullName -Arch x64
       # Fails naming any expected file that is missing. Bash, as on the other
       # runners: PowerShell reads "$VERSION" as its own, empty, variable.
       - id: files
@@ -62,10 +68,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The arm64 installer, installed and started on Windows on Arm; the release waits for it.
+  windows-arm64:
+    name: Windows (arm64 install test)
+    needs: windows
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/windows-package-test.ps1
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-desktop-windows
+          path: installer
+      - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item installer/*-win-arm64.exe).FullName -Arch arm64
+
   linux:
-    name: Linux (AppImage x64)
+    name: Linux (AppImage, deb, rpm, pacman x64)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,8 +98,11 @@ jobs:
         with:
           install_args: node pnpm
           cache: false
+      # rpmbuild for the rpm, bsdtar for the pacman package.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm libarchive-tools
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @partycast/desktop package
+      - run: scripts/linux-package-test.sh
       # The licenses of the bundled npm packages, which every package also holds in
       # resources/licenses; the bundles are the same on every platform.
       - name: Third-party notices

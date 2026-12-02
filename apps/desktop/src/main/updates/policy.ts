@@ -34,15 +34,29 @@ export function isUpdateRequestAllowed(url: string): boolean {
 export interface InstallContext {
   readonly platform: NodeJS.Platform;
   readonly packaged: boolean;
-  /** Linux: the AppImage this copy runs from (`$APPIMAGE`), if any. */
+  /**
+   * Linux: the package format this copy was installed from, as electron-builder writes it
+   * into `resources/package-type` for a deb, rpm or pacman package (the file
+   * electron-updater reads too); `undefined` without one, as in the AppImage.
+   */
+  readonly packageType: string | undefined;
+  /** Linux: `$APPIMAGE` and `$APPDIR`, which the AppImage runtime sets. */
   readonly appImage: string | undefined;
+  readonly appDir: string | undefined;
+  /** This executable (`process.execPath`). */
+  readonly execPath: string;
   /** A fake update feed for the end-to-end tests, honoured only in unpackaged builds. */
   readonly testFeed: boolean;
 }
 
+/** The package formats whose installs the package manager owns (ADR 0028). */
+const PACKAGE_TYPES: ReadonlySet<string> = new Set(['deb', 'rpm', 'pacman']);
+
 /**
  * How this copy of the app gets new versions. macOS is always manual: Squirrel.Mac only
- * installs Developer ID–signed updates, and PartyCast's builds are ad-hoc signed.
+ * installs Developer ID–signed updates, and PartyCast's builds are ad-hoc signed. On
+ * Linux, a deb, rpm or pacman install belongs to the package manager, so the app never
+ * replaces its own files there; only a copy running from an AppImage installs updates.
  */
 export function installMode(context: InstallContext): InstallMode {
   if (!context.packaged) {
@@ -51,11 +65,29 @@ export function installMode(context: InstallContext): InstallMode {
   if (context.platform === 'darwin') {
     return 'manual';
   }
-  // electron-updater serves Linux only as an AppImage.
-  if (context.platform === 'linux' && !context.appImage) {
-    return 'unavailable';
+  if (context.platform !== 'linux') {
+    return 'automatic';
   }
-  return 'automatic';
+  // The package comes first: `$APPIMAGE` is inherited, so a package started from a
+  // terminal that an AppImage opened sees that other AppImage's path.
+  if (isPackageType(context.packageType)) {
+    return 'package';
+  }
+  return runsFromAppImage(context) ? 'automatic' : 'unavailable';
+}
+
+/** The contents of `resources/package-type`, if it names a package format. */
+export function isPackageType(contents: string | undefined): boolean {
+  return contents !== undefined && PACKAGE_TYPES.has(contents.trim());
+}
+
+/** Whether this executable is inside the mounted AppImage that `$APPIMAGE` names. */
+function runsFromAppImage({ appImage, appDir, execPath }: InstallContext): boolean {
+  if (!appImage || !appDir) {
+    return false;
+  }
+  const root = appDir.endsWith('/') ? appDir : `${appDir}/`;
+  return execPath.startsWith(root);
 }
 
 /**

@@ -15,11 +15,13 @@ project operates no central service.
 
 ## Install the app
 
-Download PartyCast for Windows, macOS or Linux from the
-[releases page](https://github.com/frimbus-lab/partycast/releases).
-[docs/install.md](docs/install.md) walks through installing it, including the
-one-time Windows SmartScreen and macOS Gatekeeper warnings, since the builds
-are not code-signed.
+Download PartyCast from the
+[releases page](https://github.com/frimbus-lab/partycast/releases): for
+Windows on x64 or Arm, for macOS on Apple silicon or Intel, and for x64 Linux
+as a deb, rpm or pacman package or an AppImage.
+[docs/install.md](docs/install.md) walks through installing it, with the
+commands for each Linux distribution and the one-time Windows SmartScreen and
+macOS Gatekeeper warnings, since the builds are not code-signed.
 
 ## Host a server
 

@@ -110,12 +110,18 @@ function restingLine(t: Translate, status: UpdateStatus): string {
   return status.phase === 'upToDate' ? t('updates.upToDate') : '';
 }
 
-/** Automatic updates where the app installs them; on macOS, how updating goes instead. */
+/**
+ * Automatic updates where the app installs them; on macOS and from a Linux package, how
+ * updating goes instead.
+ */
 function AutomaticSwitch({ status }: { status: UpdateStatus }) {
   const { t } = useI18n();
   const { settings, failed, change } = useSettingChange();
   if (status.mode === 'manual') {
     return <p className="field-hint">{t('updates.manualMac')}</p>;
+  }
+  if (status.mode === 'package') {
+    return <p className="field-hint">{t('updates.manualPackage')}</p>;
   }
   if (status.mode === 'unavailable') {
     return null;

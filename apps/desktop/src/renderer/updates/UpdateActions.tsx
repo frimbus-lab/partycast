@@ -2,7 +2,7 @@
 // one: "Update", "Restart to update", or "Download" where the app cannot install itself;
 // where it cannot even check, the releases page.
 
-import type { UpdateStatus } from '../../shared/updates';
+import { installsByHand, type UpdateStatus } from '../../shared/updates';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 
@@ -16,7 +16,7 @@ export function nextStep(status: UpdateStatus): Step | undefined {
   if (status.phase !== 'available') {
     return undefined;
   }
-  return status.mode === 'manual' ? 'updates.download' : 'updates.update';
+  return installsByHand(status.mode) ? 'updates.download' : 'updates.update';
 }
 
 export function UpdateActions({ status }: { status: UpdateStatus }) {

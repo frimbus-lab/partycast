@@ -11,12 +11,14 @@
 # Usage: scripts/ci-local.sh [--all] [--from <job>]
 #   --all         run every Linux job, whatever changed
 #   --from <job>  resume at <job>, skipping the jobs before it
-# Jobs: check smoke image livekit api desktop desktop-server desktop-voice.
-# The Windows jobs cannot run here: a draft pull request runs them on GitHub.
+# Jobs: check smoke image livekit api desktop desktop-server desktop-voice package.
+# The Windows jobs cannot run here: a draft pull request runs them on GitHub. The
+# package job builds the rpm only where rpmbuild is installed, and the pacman package
+# only where bsdtar is; CI's runner installs both.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-jobs=(check smoke image livekit api desktop desktop-server desktop-voice)
+jobs=(check smoke image livekit api desktop desktop-server desktop-voice package)
 display=(xvfb-run -a -s "-screen 0 1920x1080x24")
 
 # Each job's steps, as in ci.yml. PARTYCAST_EXPECT_SEED_PROTECTION stays unset: CI's
@@ -34,7 +36,22 @@ run_job() {
       ;;
     desktop-server) pnpm install --frozen-lockfile && "${display[@]}" mise run test:desktop-server ;;
     desktop-voice) pnpm install --frozen-lockfile && "${display[@]}" mise run test:desktop-voice ;;
+    package) package_linux ;;
   esac
+}
+
+# The Linux packages this machine can build, installed in containers (Docker).
+package_linux() {
+  local formats=(deb)
+  if command -v bsdtar >/dev/null; then formats+=(pacman); else echo "ci:local: no bsdtar; skipping pacman"; fi
+  if command -v rpmbuild >/dev/null; then formats+=(rpm); else echo "ci:local: no rpmbuild; skipping rpm"; fi
+  rm -rf apps/desktop/dist
+  # File modes as on CI's runner, not a workstation's group-writable default.
+  umask 022
+  pnpm install --frozen-lockfile &&
+    pnpm --filter @partycast/desktop exec electron-vite build &&
+    pnpm --filter @partycast/desktop exec electron-builder --publish never --linux AppImage "${formats[@]}" &&
+    scripts/linux-package-test.sh "${formats[@]}"
 }
 
 all=false
@@ -84,7 +101,7 @@ done
 echo
 echo "ci:local summary (${SECONDS}s; logs in ${logs}):"
 printf '  %s\n' "${summary[@]}"
-for job in test desktop; do
+for job in test desktop package; do
   if [ "${selected[${job}]:-false}" = true ]; then
     echo "  CI also runs ${job^} (Windows), which cannot run here; a draft pull request runs it."
   fi

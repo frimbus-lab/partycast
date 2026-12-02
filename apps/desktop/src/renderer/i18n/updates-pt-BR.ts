@@ -31,6 +31,8 @@ export const updatesPtBR: Dictionary['updates'] = {
     'Baixa as versões novas em segundo plano e as instala quando o PartyCast abre ou reinicia, nunca durante uma chamada.',
   manualMac:
     'No macOS, o PartyCast avisa quando sai uma versão nova, e você mesmo a instala: baixe-a na página da versão e substitua o app em Aplicativos.',
+  manualPackage:
+    'O PartyCast foi instalado pelo gerenciador de pacotes, então ele avisa quando sai uma versão nova, e você a instala do mesmo jeito: baixe o pacote do seu sistema na página da versão e instale-o por cima deste.',
   unavailable:
     'Esta cópia do PartyCast não consegue procurar atualizações. Baixe as versões novas na página de versões.',
   openReleases: 'Abrir a página de versões',

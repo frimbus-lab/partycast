@@ -29,6 +29,8 @@ export const updatesEn = {
     'Downloads new versions in the background and installs them when PartyCast starts or restarts, never during a call.',
   manualMac:
     'On macOS, PartyCast tells you when a new version is out, and you install it yourself: download it from its release page and replace the app in Applications.',
+  manualPackage:
+    'PartyCast was installed with your package manager, so it tells you when a new version is out, and you install it the same way: download the package for your system from its release page and install it over this one.',
   unavailable:
     'This copy of PartyCast cannot check for updates. Download new versions from the releases page.',
   openReleases: 'Open the releases page',

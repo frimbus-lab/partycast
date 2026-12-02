@@ -19,15 +19,22 @@ export type UpdateChannelName = 'stable';
  * - `automatic`: downloaded and installed by the app (Windows installer, Linux AppImage);
  * - `manual`: the app says a version is out and opens its release page (macOS, whose
  *   automatic install needs a Developer ID signature the project does not use);
- * - `unavailable`: the app cannot even check (Linux outside an AppImage, which
- *   electron-updater does not serve); the person gets the releases page;
+ * - `package`: the same, for a Linux deb, rpm or pacman package, which belongs to the
+ *   package manager and is updated through it (ADR 0028);
+ * - `unavailable`: the app cannot even check (Linux from neither an AppImage nor a
+ *   package, such as an unpacked copy); the person gets the releases page;
  * - `none`: development and test builds, where the updater does nothing.
  */
-export type InstallMode = 'automatic' | 'manual' | 'unavailable' | 'none';
+export type InstallMode = 'automatic' | 'manual' | 'package' | 'unavailable' | 'none';
 
 /** Whether this copy looks for new versions at all. */
 export function checksForUpdates(mode: InstallMode): boolean {
-  return mode === 'automatic' || mode === 'manual';
+  return mode === 'automatic' || installsByHand(mode);
+}
+
+/** Whether the person installs new versions themselves, from the release page. */
+export function installsByHand(mode: InstallMode): boolean {
+  return mode === 'manual' || mode === 'package';
 }
 
 export type UpdatePhase =

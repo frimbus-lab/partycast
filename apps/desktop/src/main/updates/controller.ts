@@ -6,6 +6,7 @@
 import {
   checksForUpdates,
   type InstallMode,
+  installsByHand,
   type UpdatePhase,
   type UpdateStatus,
 } from '../../shared/updates';
@@ -114,7 +115,8 @@ export class UpdateController {
   }
 
   /**
-   * The person's "Update": a manual install opens the release page; otherwise downloads
+   * The person's "Update": where they install by hand (macOS, a Linux package) it opens
+   * the release page; otherwise it downloads
    * and restarts into the new version, unless they are in a call by the time it is ready,
    * when it waits for "Restart to update" or the next quit.
    */
@@ -127,7 +129,7 @@ export class UpdateController {
     if (latest === null) {
       return;
     }
-    if (this.ports.mode === 'manual') {
+    if (installsByHand(this.ports.mode)) {
       this.ports.openRelease(latest);
       return;
     }

@@ -192,12 +192,17 @@ describe('the person’s Update', () => {
     expect(updater.installs).toBe(1);
   });
 
-  it('opens the release page where install is manual', async () => {
-    const { controller, updater, ports } = controllerWith({ mode: 'manual' });
-    await controller.update();
-    expect(ports.openRelease).toHaveBeenCalledWith('2.0.0');
-    expect(updater.downloads).toBe(0);
-  });
+  it.each(['manual', 'package'] as const)(
+    'opens the release page where install is %s, downloading nothing',
+    async (mode) => {
+      const { controller, updater, ports } = controllerWith({ mode });
+      await controller.update();
+      expect(ports.openRelease).toHaveBeenCalledWith('2.0.0');
+      await expect(controller.download()).resolves.toBe(false);
+      expect(updater.downloads).toBe(0);
+      expect(updater.installs).toBe(0);
+    },
+  );
 
   it('does nothing when there is nothing newer', async () => {
     const { controller, updater, ports } = controllerWith({ mode: 'manual' });
