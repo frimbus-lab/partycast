@@ -48,7 +48,15 @@ export const voiceEn = {
     microphone:
       'Your microphone could not be opened, so you are muted. Check it in Settings > Voice & Video.',
     feature_disabled: 'This server doesn’t offer voice anymore.',
-    share: 'Your screen could not be shared.',
+    // Why a share did not start, when the share picker could not say (ADR 0036).
+    share: {
+      denied: 'Your system didn’t let PartyCast capture your screen, so your share didn’t start.',
+      sourceGone: 'The window you chose closed before it could be shared.',
+      disconnected: 'Voice disconnected before your share started.',
+      full: 'Four people were already sharing in this channel, so your share didn’t start.',
+      publish: 'Your share couldn’t be sent to the voice server.',
+      timeout: 'Your share took too long to start, so it was stopped. Try sharing again.',
+    },
     nothingToShare: 'There is no screen or window to share.',
     camera: 'Your camera could not be turned on. Check it in Settings > Voice & Video.',
     cameraGone: 'Your camera was disconnected, so it turned off.',
@@ -140,6 +148,22 @@ export const voiceEn = {
     nothingChosen: 'Choose a source to go live',
     cancel: 'Cancel',
     share: 'Go live',
+    // After Go live, until the share is live (ADR 0036).
+    starting: 'Starting your share…',
+    startingHint: 'Capturing and connecting to the voice server. This can take a few seconds.',
+    failed: 'Your share didn’t start',
+    reasons: {
+      denied:
+        'Your system didn’t let PartyCast capture the screen. Check that PartyCast may record the screen, then choose again.',
+      sourceGone:
+        'The window you chose closed before it could be shared. Choose another, or open it again first.',
+      disconnected:
+        'The voice connection dropped before your share started. Join voice again to share.',
+      full: 'Four people started sharing in this channel first. Choose again once someone stops.',
+      publish:
+        'The voice server couldn’t receive your share. Check your connection, then choose again.',
+    },
+    again: 'Choose again',
   },
   camera: {
     on: 'Turn on camera',

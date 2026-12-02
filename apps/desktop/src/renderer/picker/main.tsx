@@ -1,5 +1,6 @@
 // The share picker window's page (main/capture.ts): asks the main process what to show,
-// in the app's language and look, and answers with the person's choice.
+// in the app's language and look, answers with the person's choice, and follows the share
+// it started until it is live (ADR 0036).
 
 import '@fontsource-variable/figtree';
 import '../styles/tokens.css';
@@ -15,7 +16,7 @@ import type { PickerApi } from '../../shared/capture';
 import { applyAppearance } from '../appearance/useAppearance';
 import { I18nContext } from '../i18n/context';
 import { createTranslator } from '../i18n/translate';
-import { SharePicker } from './SharePicker';
+import { PickerPage } from './PickerPage';
 
 declare global {
   interface Window {
@@ -37,13 +38,10 @@ picker
     const translator = createTranslator(request.locale);
     document.documentElement.lang = request.locale;
     document.title = translator.t('voice.picker.title');
-    const choose = (choice: Parameters<PickerApi['choose']>[0]) => {
-      picker.choose(choice).catch((error: unknown) => console.error('Could not answer', error));
-    };
     createRoot(root).render(
       <StrictMode>
         <I18nContext value={translator}>
-          <SharePicker request={request} choose={choose} />
+          <PickerPage request={request} bridge={picker} />
         </I18nContext>
       </StrictMode>,
     );

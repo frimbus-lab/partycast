@@ -14,8 +14,9 @@ import {
 } from 'electron';
 
 import { type CaptureSource, PickerChannel, type PickerRequest } from '../shared/capture';
+import type { PickerProgress } from '../shared/share-progress';
 import { CaptureGate } from './capture/gate';
-import { type PickerPorts, ScreenPicker } from './capture/picker';
+import { type PickerEvents, type PickerPorts, ScreenPicker } from './capture/picker';
 import { originOf } from './policy';
 
 const THUMBNAIL = { width: 320, height: 180 };
@@ -35,6 +36,10 @@ export interface ScreenCaptureOptions {
   readonly quality: PickerPorts['quality'];
   /** A window's own sound: whether it can be offered, and the service a choice arms. */
   readonly appAudio: Pick<PickerPorts, 'appAudio' | 'appChoice'>;
+  /** Tells the main window that the share it is starting was called off (ADR 0036). */
+  readonly abandoned: PickerPorts['abandoned'];
+  /** Shortens `START_TIMEOUT_MS`, for the end-to-end tests of unpackaged builds. */
+  readonly startTimeoutMs?: number;
 }
 
 /** Starts answering screen capture requests; returns the gate and the picker. */
@@ -48,8 +53,10 @@ export function startScreenCapture(options: ScreenCaptureOptions) {
       systemAudio: process.platform === 'win32',
       ...options.appAudio,
       quality: options.quality,
-      show: (request) => window.show(request),
-      close: () => window.close(),
+      window,
+      abandoned: options.abandoned,
+      timers: { setTimeout, clearTimeout: (timer) => clearTimeout(timer as NodeJS.Timeout) },
+      ...(options.startTimeoutMs ? { startTimeoutMs: options.startTimeoutMs } : {}),
     },
     gate,
   );
@@ -91,46 +98,59 @@ async function listSources(): Promise<CaptureSource[]> {
     }));
 }
 
-/** The picker window; its IPC answers that window alone, never the app's. */
+/**
+ * The picker window; its IPC answers that window alone, never the app's. One is open at a
+ * time, for one pick; its page's answers go to that pick's events, and closing it from
+ * here sends no `closed` event, since the picker already knows.
+ */
 class PickerWindow {
   private current:
-    | { window: BrowserWindow; request: PickerRequest; answer: (choice: unknown) => void }
+    | { window: BrowserWindow; request: PickerRequest; events: PickerEvents }
     | undefined;
 
   constructor(private readonly options: ScreenCaptureOptions) {
     ipcMain.handle(PickerChannel.request, (event) => this.own(event).request);
     ipcMain.handle(PickerChannel.choose, (event, choice: unknown) => {
+      this.own(event).events.choose(choice);
+    });
+    ipcMain.handle(PickerChannel.again, async (event) => {
       const current = this.own(event);
-      current.answer(choice);
-      current.window.close();
+      const request = await current.events.again();
+      if (request) {
+        current.request = request;
+      }
+      return request;
     });
   }
 
-  /** Closes the open picker, which answers `null`. */
+  open(request: PickerRequest, events: PickerEvents): void {
+    const window = this.create(request);
+    const current = { window, request, events };
+    this.current = current;
+    window.once('closed', () => {
+      if (this.current === current) {
+        this.current = undefined;
+        events.closed();
+      }
+    });
+  }
+
+  progress(progress: PickerProgress): void {
+    const window = this.current?.window;
+    if (window && !window.isDestroyed()) {
+      window.webContents.send(PickerChannel.progress, progress);
+    }
+  }
+
   close(): void {
     const window = this.current?.window;
+    this.current = undefined;
     if (window && !window.isDestroyed()) {
       window.close();
     }
   }
 
-  show(request: PickerRequest): Promise<unknown> {
-    return new Promise((resolve) => {
-      const window = this.open(request);
-      let answered = false;
-      const answer = (choice: unknown) => {
-        if (!answered) {
-          answered = true;
-          this.current = undefined;
-          resolve(choice);
-        }
-      };
-      this.current = { window, request, answer };
-      window.once('closed', () => answer(null));
-    });
-  }
-
-  private open(request: PickerRequest): BrowserWindow {
+  private create(request: PickerRequest): BrowserWindow {
     const parent = this.options.parent();
     const window = new BrowserWindow({
       ...(parent ? { parent, modal: true } : {}),

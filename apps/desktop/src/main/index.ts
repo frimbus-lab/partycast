@@ -78,6 +78,8 @@ let main: MainWindow | undefined;
 let tray: AppTray | undefined;
 let updates: Updates | undefined;
 let appAudio: AppAudioService | undefined;
+/** Closes a share's picker when the main window's page goes (ADR 0036). */
+let followPage: ((window: BrowserWindow) => void) | undefined;
 
 // `--user-data-dir=<path>` runs an isolated profile, e.g. two members on one machine.
 const userDataDir = app.commandLine.getSwitchValue('user-data-dir');
@@ -193,7 +195,12 @@ async function startServices(
   const links = externalLinks(locale);
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
-  const sharing = { capture: capture.picker, appAudio: capture.appAudioIpc };
+  followPage = capture.followMainWindow;
+  const sharing = {
+    capture: capture.picker,
+    settled: capture.settled,
+    appAudio: capture.appAudioIpc,
+  };
   return { identity, servers, links, presence, notifications, ...window, ...sharing };
 }
 
@@ -247,6 +254,7 @@ function openMainWindow(chrome: WindowChrome, settings: SettingsStore, launched:
     activity.reset();
     appAudio?.close();
   });
+  followPage?.(window);
   launched.opened();
 }
 

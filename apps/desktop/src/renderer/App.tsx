@@ -91,7 +91,7 @@ function StreamCheckPage() {
   return (
     <main className="dev-page">
       <h1>Developer tools</h1>
-      <StreamCheck pick={() => bridge.capture.pick({ audio: false })} />
+      <StreamCheck capture={bridge.capture} />
     </main>
   );
 }

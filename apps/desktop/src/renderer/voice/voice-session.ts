@@ -14,7 +14,7 @@ import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats
 import { ShareControl } from './share-control';
 import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
 import { mayPublish } from './sources';
-import type { VideoKind } from './videos';
+import { screenShares, type VideoKind } from './videos';
 import {
   IDLE,
   microphoneOpen,
@@ -58,6 +58,7 @@ export class VoiceSession {
         room,
         share: () => this.view.share,
         setShare: (change) => this.set({ share: { ...this.view.share, ...change } }),
+        othersSharing: () => screenShares(this.view.watch.available),
         problem,
       },
       deps,
@@ -137,7 +138,7 @@ export class VoiceSession {
    * switches, with `problem` to show if there is one. Returns the room, to disconnect.
    */
   private finish(problem: VoiceProblem | undefined): VoiceRoom | undefined {
-    this.shares.abandon();
+    this.shares.abandon(problem !== undefined);
     this.camera.abandon();
     this.videos.end();
     const { room, server, view } = this;
@@ -196,9 +197,7 @@ export class VoiceSession {
     }
   }
 
-  cameraOff(): Promise<void> {
-    return this.camera.stop();
-  }
+  readonly cameraOff = (): Promise<void> => this.camera.stop();
 
   /** Shows the member's own camera or screen share in `video`; returns how to stop. */
   preview(kind: VideoKind, video: HTMLVideoElement): () => void {

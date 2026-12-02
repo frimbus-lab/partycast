@@ -9,10 +9,10 @@ import type { PickResult } from '../../shared/capture';
 import { DEFAULT_SETTINGS } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
 import { FakeAppSound } from '../test-support/app-sound';
+import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
 import type { AppSoundStart } from './app-audio/app-sound';
-import type { CapturePort } from './share-control';
 import { VoiceSession } from './voice-session';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -22,10 +22,8 @@ const APP: PickResult = { ok: true, audio: 'app', quality: 'standard', app: 'Had
 async function sharingApp(result?: () => Promise<AppSoundStart>) {
   const rooms = new FakeRooms();
   const listeners = new Listeners();
-  const capture = {
-    pick: vi.fn<CapturePort['pick']>(() => Promise.resolve(APP)),
-    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
-  };
+  const capture = new FakeCapture();
+  capture.pick.mockResolvedValue(APP);
   const appSound = new FakeAppSound();
   if (result) {
     appSound.result = result;

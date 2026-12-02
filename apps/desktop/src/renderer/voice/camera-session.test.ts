@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
 import { FakeAppSound } from '../test-support/app-sound';
+import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
-import type { CapturePort } from './share-control';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -40,10 +40,7 @@ async function inVoice(sources: VoiceToken['sources'] = ['microphone', 'camera']
   const rooms = new FakeRooms();
   const media = new FakeMedia();
   const settings = new FakeSettings();
-  const capture = {
-    pick: vi.fn<CapturePort['pick']>(),
-    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
-  };
+  const capture = new FakeCapture();
   const session = new VoiceSession({
     createRoom: rooms.create,
     media,

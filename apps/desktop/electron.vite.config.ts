@@ -29,6 +29,9 @@ export default defineConfig({
     build: {
       externalizeDeps: false,
       // The app's bridge, the share picker's (main/capture.ts) and the updater window's.
+      // A sandboxed preload can require only `electron`, so each must be one file: no
+      // module may be loaded by two of them at run time, or it becomes a shared chunk
+      // that neither can load, and its bridge is missing.
       rollupOptions: {
         input: entries('src/preload', ['index', 'picker', 'updater'], '.ts'),
         output: { format: 'cjs', entryFileNames: '[name].cjs' },

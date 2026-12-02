@@ -1,12 +1,25 @@
 // The screen-share part of the voice session: sharing what the person chooses in the main
 // process's picker (ADR 0008), with the sound chosen there (one application's comes from
 // share-sound.ts, ADR 0027), and its quality while live.
+//
+// The picker stays open after Go live until this reports the share live or failed
+// (ADR 0036). A failure the picker shows is not shown again in the voice panel; the panel
+// says why only when the picker could not: it had closed, or gave up waiting.
 
-import type { DesktopApi } from '../../shared/api';
+import type { DesktopApi, ShareAbandoned } from '../../shared/api';
+import type { PickResult } from '../../shared/capture';
+import type { ShareFailure, ShareSettled } from '../../shared/share-progress';
 import type { AppSoundPort } from './app-audio/app-sound';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
+import { shareFailure } from './share-failure';
 import { ShareSound } from './share-sound';
-import { SHARE_PRESETS, type ShareQuality, type ShareView, shareAllowed } from './shares';
+import {
+  MAX_SCREEN_SHARES,
+  SHARE_PRESETS,
+  type ShareQuality,
+  type ShareView,
+  shareAllowed,
+} from './shares';
 import type { VoiceProblem } from './voice-view';
 
 /** What the share control reads and changes of its voice session. */
@@ -15,15 +28,27 @@ export interface ShareHost {
   room(): VoiceRoom | undefined;
   share(): ShareView;
   setShare(change: Partial<ShareView>): void;
+  /** How many others in the channel share a screen now. */
+  othersSharing(): number;
   /** Shows why the share, or its sound, did not start or stopped. */
   problem(problem: VoiceProblem): void;
 }
 
-export type CapturePort = Pick<DesktopApi['capture'], 'pick' | 'cancel'>;
+export type CapturePort = Pick<
+  DesktopApi['capture'],
+  'pick' | 'settled' | 'cancel' | 'onAbandoned'
+>;
+
+/** What starting a chosen share came to: live, a failure, or dropped (stopped, or voice ended). */
+type ShareOutcome = 'live' | 'dropped' | ShareFailure;
+
+const CANCELLED: PickResult = { ok: false, reason: 'cancelled' };
 
 export class ShareControl {
   /** Each start, stop and room change is a new attempt; a start's later steps check theirs. */
   private attempt = 0;
+  /** The attempt past Go live, until it is reported: the picker waits on it. */
+  private publishing: number | undefined;
   private readonly sound: ShareSound;
 
   private readonly capture: CapturePort;
@@ -35,9 +60,13 @@ export class ShareControl {
   ) {
     this.capture = ports.capture;
     this.sound = new ShareSound(host, ports.appSound);
+    this.capture.onAbandoned((reason) => this.abandoned(reason));
   }
 
-  /** Asks the main process's picker what to share, and how well, then shares it. */
+  /**
+   * Asks the main process's picker what to share, and how well, then shares it; after a
+   * failure the picker shows, shares what the person chooses next, if anything.
+   */
   async start(): Promise<void> {
     const room = this.host.room();
     const { allowed, audioAllowed, state } = this.host.share();
@@ -46,22 +75,17 @@ export class ShareControl {
     }
     const attempt = ++this.attempt;
     this.host.setShare({ state: 'starting' });
-    const picked = await this.pick(audioAllowed);
-    if (attempt !== this.attempt) {
-      return;
-    }
-    if (!picked.ok) {
-      this.off();
-      if (picked.reason === 'unavailable') {
-        this.host.problem('nothingToShare');
+    let picked = await this.pick(audioAllowed);
+    while (attempt === this.attempt) {
+      if (!picked.ok) {
+        this.notPicked(picked.reason);
+        return;
       }
-      return;
-    }
-    this.host.setShare({ quality: picked.quality });
-    const share = { audio: picked.audio === 'system', preset: SHARE_PRESETS[picked.quality] };
-    const published = await this.publish(room, attempt, share);
-    if (published && picked.audio === 'app') {
-      await this.sound.start(room, picked.app ?? '', () => attempt === this.attempt);
+      const outcome = await this.startShare(room, attempt, picked);
+      if (outcome === 'live' || outcome === 'dropped') {
+        return;
+      }
+      picked = await this.failed(outcome);
     }
   }
 
@@ -75,14 +99,24 @@ export class ShareControl {
       .catch((error: unknown) => console.error('Could not stop sharing', error));
   }
 
-  /** Drops a start in progress, closing its picker: the share stopped, or voice ended. */
-  abandon(): void {
+  /**
+   * Drops a start in progress: the share stopped, or voice ended. Its picker closes, or,
+   * when `voiceLost` took a share past Go live with it, says so.
+   */
+  abandon(voiceLost = false): void {
+    const publishing = this.publishing !== undefined;
     this.attempt += 1;
-    if (this.host.share().state === 'starting') {
-      this.capture.cancel().catch((error: unknown) => {
-        console.error('Could not close the share picker', error);
-      });
+    this.publishing = undefined;
+    if (this.host.share().state !== 'starting') {
+      return;
     }
+    if (voiceLost && publishing) {
+      void this.report({ ok: false, reason: 'disconnected' });
+      return;
+    }
+    this.capture.cancel().catch((error: unknown) => {
+      console.error('Could not close the share picker', error);
+    });
   }
 
   /** Changes the quality, and the live share's bitrate. */
@@ -107,37 +141,106 @@ export class ShareControl {
     this.host.setShare({ state: 'off', audio: 'none', app: undefined });
   }
 
-  private async pick(audio: boolean) {
+  private notPicked(reason: Extract<PickResult, { ok: false }>['reason']): void {
+    this.off();
+    if (reason === 'unavailable') {
+      this.host.problem('nothingToShare');
+    }
+  }
+
+  private async pick(audio: boolean): Promise<PickResult> {
     try {
       return await this.capture.pick({ audio });
     } catch (error) {
       console.error('Could not open the share picker', error);
-      return { ok: false, reason: 'cancelled' } as const;
+      return CANCELLED;
     }
   }
 
+  /** Shares the choice, reports it live, then starts one application's sound if chosen. */
+  private async startShare(
+    room: VoiceRoom,
+    attempt: number,
+    picked: Extract<PickResult, { ok: true }>,
+  ): Promise<ShareOutcome> {
+    this.host.setShare({ quality: picked.quality });
+    this.publishing = attempt;
+    const share = { audio: picked.audio === 'system', preset: SHARE_PRESETS[picked.quality] };
+    const outcome = await this.publish(room, attempt, share);
+    if (outcome === 'live') {
+      this.publishing = undefined;
+      void this.report({ ok: true });
+      if (picked.audio === 'app') {
+        await this.sound.start(room, picked.app ?? '', () => attempt === this.attempt);
+      }
+    }
+    return outcome;
+  }
+
   /**
-   * Publishes the choice, resolving whether it is live; one whose attempt was dropped
-   * meanwhile is taken down again.
+   * Publishes the choice, unless four others share already; one whose attempt was
+   * dropped meanwhile is taken down again.
    */
-  private async publish(room: VoiceRoom, attempt: number, share: ScreenShare): Promise<boolean> {
+  private async publish(room: VoiceRoom, attempt: number, share: ScreenShare) {
+    if (this.host.othersSharing() >= MAX_SCREEN_SHARES) {
+      return 'full';
+    }
     try {
       await room.setScreenShare(share);
     } catch (error) {
       console.error('Could not share the screen', error);
-      if (attempt === this.attempt) {
-        this.off();
-        this.host.problem('share');
-      }
-      return false;
+      return attempt === this.attempt ? shareFailure(error, this.host.share().allowed) : 'dropped';
     }
     if (attempt !== this.attempt) {
       await room
         .setScreenShare(undefined)
         .catch((error: unknown) => console.error('Could not stop sharing', error));
-      return false;
+      return 'dropped';
     }
     this.host.setShare({ state: 'on', audio: share.audio ? 'system' : 'none' });
-    return true;
+    return 'live';
+  }
+
+  /**
+   * Tells the picker the share failed; resolves with what the person chose next there.
+   * When the picker was no longer waiting, the voice panel says why instead.
+   */
+  private async failed(reason: ShareFailure): Promise<PickResult> {
+    this.publishing = undefined;
+    const next = await this.report({ ok: false, reason });
+    if (next === null) {
+      this.host.problem({ share: reason });
+      return CANCELLED;
+    }
+    return next;
+  }
+
+  private async report(result: ShareSettled): Promise<PickResult | null> {
+    try {
+      return await this.capture.settled(result);
+    } catch (error) {
+      console.error('Could not tell the share picker how the share went', error);
+      return null;
+    }
+  }
+
+  /**
+   * The main process called off the share starting: the person cancelled it in the
+   * picker, or it took too long. It stops here too, leaving no capture behind.
+   */
+  private abandoned(reason: ShareAbandoned): void {
+    if (this.publishing === undefined) {
+      return;
+    }
+    this.attempt += 1;
+    this.publishing = undefined;
+    const room = this.host.room();
+    this.off();
+    if (reason === 'timeout') {
+      this.host.problem({ share: 'timeout' });
+    }
+    room?.setScreenShare(undefined).catch((error: unknown) => {
+      console.error('Could not stop sharing', error);
+    });
   }
 }

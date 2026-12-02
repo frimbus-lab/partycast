@@ -20,6 +20,7 @@ import type {
   ServerSummary,
 } from './servers';
 import type { ProfileField, Settings, SettingsUpdate } from './settings';
+import type { ShareSettled } from './share-progress';
 import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
@@ -148,10 +149,23 @@ export interface DesktopApi {
    * chooses there can be captured, by the `getDisplayMedia()` call that follows.
    */
   readonly capture: {
-    /** Asks the person what to share; `audio` says whether the server lets them share audio. */
+    /**
+     * Asks the person what to share; `audio` says whether the server lets them share
+     * audio. Answers as they press Go live; the picker then shows the share starting
+     * until `settled` (ADR 0036).
+     */
     pick(options: PickOptions): Promise<PickResult>;
+    /**
+     * How the share started from the last choice went, once: live closes the picker; a
+     * failure shows why there, and resolves with what the person does next, a new choice
+     * or none. Resolves `null` when the picker was no longer waiting, so the failure is
+     * the app's to show.
+     */
+    settled(result: ShareSettled): Promise<PickResult | null>;
     /** The share is no longer wanted: closes the picker and forgets a choice made in it. */
     cancel(): Promise<void>;
+    /** Calls `listener` when the main process calls off the share starting. */
+    onAbandoned(listener: (reason: ShareAbandoned) => void): () => void;
   };
   /**
    * One application's sound (ADR 0027): after `capture.pick` answered `app`, starts
@@ -306,6 +320,9 @@ export const IpcChannel = {
   serversCopyInvitation: 'servers:copy-invitation',
   capturePick: 'capture:pick',
   captureCancel: 'capture:cancel',
+  captureSettled: 'capture:settled',
+  /** Main to renderer: the share starting was called off; carries a `ShareAbandoned`. */
+  captureAbandoned: 'capture:abandoned',
   appAudioOpen: 'app-audio:open',
   appAudioClose: 'app-audio:close',
   /** Main to renderer: how the application's sound goes; carries an `AppAudioStatus`. */
@@ -316,6 +333,16 @@ export const IpcChannel = {
 
 /** Test hooks are allowed only when the main process answers exactly `true`. */
 export const testHooksAllowed = (answer: unknown): boolean => answer === true;
+
+/**
+ * Why the main process called off a share that was starting (ADR 0036): the person
+ * cancelled it in the picker, or the app did not report in time. Sent to the main window,
+ * which stops it.
+ */
+export type ShareAbandoned = 'cancelled' | 'timeout';
+
+export const isShareAbandoned = (value: unknown): value is ShareAbandoned =>
+  value === 'cancelled' || value === 'timeout';
 
 /** The statuses a client reports (realtime.md §4); anything else from IPC is dropped. */
 export function isClientStatus(value: unknown): value is ClientStatus {

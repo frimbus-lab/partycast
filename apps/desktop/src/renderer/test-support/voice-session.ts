@@ -1,14 +1,14 @@
-// A voice session joined to a channel over a fake room, its picker and its clock the
-// test's to drive.
+// A voice session joined to a channel over a fake room, its picker, its clock and one
+// application's sound the test's to drive.
 
 import type { VoiceToken } from '@partycast/protocol';
 import { vi } from 'vitest';
 
 import { DEFAULT_SETTINGS } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
-import type { CapturePort } from '../voice/share-control';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
 import { FakeAppSound } from './app-sound';
+import { FakeCapture } from './capture';
 import { FakeClock } from './clock';
 import { FakeMedia } from './media';
 import { FakeRooms } from './voice-room';
@@ -32,12 +32,7 @@ export async function inVoice(sources: VoiceToken['sources'] = ALL) {
   const rooms = new FakeRooms();
   const listeners = new Listeners();
   const settings = { get: () => DEFAULT_SETTINGS, subscribe: listeners.add };
-  const capture = {
-    pick: vi.fn<CapturePort['pick']>(() =>
-      Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
-    ),
-    cancel: vi.fn<CapturePort['cancel']>(() => Promise.resolve()),
-  };
+  const capture = new FakeCapture();
   const clock = new FakeClock();
   const appSound = new FakeAppSound();
   const session = new VoiceSession({
