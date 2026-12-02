@@ -86,7 +86,7 @@ describe('the User Settings', () => {
   it('show one’s profile first and label the app’s own settings, for sight only', async () => {
     await openSettings();
     const tabs = screen.getByRole('tablist');
-    const label = tabs.querySelector('.user-settings__group-label');
+    const label = tabs.querySelector('.settings-page__group-label');
     expect(label?.textContent).toBe('App Settings');
     expect(label?.getAttribute('aria-hidden')).toBe('true');
     expect(label?.nextElementSibling).toBe(tab('Appearance'));

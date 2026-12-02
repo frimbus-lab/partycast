@@ -8,12 +8,6 @@
   padding: 0;
 }
 
-.chat > .main__title,
-.chat > .main__header {
-  margin: 0 var(--chat-inset);
-  padding: var(--space-4) 0 var(--space-3);
-}
-
 .chat__body {
   position: relative;
   display: flex;

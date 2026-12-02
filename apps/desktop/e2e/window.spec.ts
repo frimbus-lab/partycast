@@ -181,6 +181,7 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     updates: DEFAULT_SETTINGS.updates,
     window: DEFAULT_SETTINGS.window,
     layout: DEFAULT_SETTINGS.layout,
+    notices: DEFAULT_SETTINGS.notices,
   });
   if (process.platform !== 'win32') {
     expect((await stat(file)).mode & 0o777).toBe(0o600);

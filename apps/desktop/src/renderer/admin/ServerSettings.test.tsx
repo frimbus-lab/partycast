@@ -4,41 +4,43 @@ import { describe, expect, it } from 'vitest';
 
 import { connectChat, ME, type Request, settle } from '../test-support/chat';
 import { connectSettings, MEMBERS, openSettings, settingsApi } from '../test-support/settings';
-import { SETTINGS_TABS, settingsTabs, tabAfter } from './ServerSettings';
+import { SERVER_SECTIONS, serverSections } from './ServerSettings';
 
 describe('server settings', () => {
-  it('shows the host’s server name read-only, and starts on the members', async () => {
+  it('opens as a page on the overview, the host’s server name read-only', async () => {
     await connectSettings();
     const dialog = openSettings();
-    const name = within(dialog).getByRole('textbox', { name: 'Server name' }) as HTMLInputElement;
-    expect([name.value, name.readOnly]).toEqual(['Os Amigos', true]);
-    const tab = within(dialog).getByRole('tab', { name: 'Members' });
+    const tab = within(dialog).getByRole('tab', { name: 'Overview' });
     expect(tab.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(tab);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    const panel = within(dialog).getByRole('tabpanel', { name: 'Overview' });
+    expect(within(panel).getByRole('heading', { name: 'Overview', level: 1 })).toBeDefined();
+    const name = within(panel).getByRole('textbox', { name: 'Server name' }) as HTMLInputElement;
+    expect([name.value, name.readOnly]).toEqual(['Os Amigos', true]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close settings' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('moves between tabs with the arrows, Home and End, wrapping at the ends', () => {
-    expect(tabAfter('ArrowRight', 'members')).toBe('bans');
-    expect(tabAfter('ArrowLeft', 'members')).toBe('audit');
-    expect(tabAfter('ArrowRight', 'audit')).toBe('members');
-    expect([tabAfter('Home', 'audit'), tabAfter('End', 'members')]).toEqual(['members', 'audit']);
-    expect(tabAfter('ArrowDown', 'members')).toBeUndefined();
-    expect(SETTINGS_TABS).toHaveLength(4);
-    const moderator = settingsTabs(build('Member', { role: 'moderator' }));
-    expect(moderator).toEqual(['members', 'bans']);
-    expect(tabAfter('ArrowRight', 'bans', moderator)).toBe('members');
+  it('offers moderators the overview, the members and the bans', () => {
+    expect(SERVER_SECTIONS).toEqual(['overview', 'members', 'bans', 'invitations', 'audit']);
+    expect(serverSections(build('Member', { role: 'admin' }))).toBe(SERVER_SECTIONS);
+    const moderator = serverSections(build('Member', { role: 'moderator' }));
+    expect(moderator).toEqual(['overview', 'members', 'bans']);
   });
 
-  it('shows and focuses the tab an arrow moves to', async () => {
+  it('shows and focuses the section an arrow moves to, wrapping at the ends', async () => {
     await connectSettings();
-    const tabs = within(openSettings()).getByRole('tablist', { name: 'Settings sections' });
-    fireEvent.keyDown(within(tabs).getByRole('tab', { selected: true }), { key: 'ArrowLeft' });
+    const tabs = within(openSettings()).getByRole('tablist', { name: 'Server settings' });
+    expect(tabs.getAttribute('aria-orientation')).toBe('vertical');
+    fireEvent.keyDown(within(tabs).getByRole('tab', { selected: true }), { key: 'ArrowUp' });
     const audit = within(tabs).getByRole('tab', { name: 'Audit log' });
     expect([document.activeElement, audit.getAttribute('aria-selected')]).toEqual([audit, 'true']);
     fireEvent.keyDown(audit, { key: 'a' });
     expect(audit.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(audit, { key: 'ArrowDown' });
+    expect(within(tabs).getByRole('tab', { selected: true }).textContent).toBe('Overview');
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' });
+    expect(document.activeElement).toBe(audit);
     await settle();
   });
 
@@ -57,14 +59,14 @@ describe('server settings', () => {
   });
 });
 
-describe('the members tab', () => {
+describe('the members section', () => {
   const select = (dialog: HTMLElement, name: string) =>
     within(dialog).getByRole('combobox', { name: `Role of ${name}` }) as HTMLSelectElement;
   const patches = (requests: readonly Request[]) => requests.filter((r) => r.method === 'PATCH');
 
   it('changes a role only on Apply, following realtime updates', async () => {
     const { api, push } = await connectSettings();
-    const dialog = openSettings();
+    const dialog = openSettings('Server settings', 'Members');
     const bruno = select(dialog, 'Bruno');
     expect(within(dialog).queryByRole('combobox', { name: /Role of Ana/ })).toBeNull();
     expect(within(dialog).getByText('Ana (you)')).toBeDefined();
@@ -85,7 +87,7 @@ describe('the members tab', () => {
 
   it('keeps each row in place when a role changes, so focus stays on it', async () => {
     const { push } = await connectSettings();
-    const dialog = openSettings();
+    const dialog = openSettings('Server settings', 'Members');
     const names = () =>
       within(dialog)
         .getAllByRole('listitem')
@@ -101,7 +103,7 @@ describe('the members tab', () => {
 
   it('shows the server’s role again, with the reason, when a change is refused', async () => {
     await connectSettings();
-    const dialog = openSettings();
+    const dialog = openSettings('Server settings', 'Members');
     const carla = select(dialog, 'Carla');
     fireEvent.change(carla, { target: { value: 'admin' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Make Carla Admin' }));
@@ -121,7 +123,7 @@ describe('the members tab', () => {
       members: [...MEMBERS, newer, owner],
       answer: settingsApi({ invitations: [], audit: [] }),
     });
-    const dialog = openSettings();
+    const dialog = openSettings('Server settings', 'Members');
     expect(select(dialog, 'Davi').selectedOptions[0]?.text).toBe('Unknown role');
     expect(within(dialog).getByText('Eva').closest('li')?.textContent).toContain('Owner');
   });

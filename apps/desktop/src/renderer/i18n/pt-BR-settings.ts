@@ -157,6 +157,13 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
       version: 'Versão',
       versionUnknown: 'Desconhecida',
       settingsFormat: 'Formato do arquivo de configurações: versão {version}',
+      identity: 'Identidade',
+      identityProtected:
+        'Sua identidade neste dispositivo está protegida pelo chaveiro do sistema.',
+      identityUnprotected:
+        'Nenhum chaveiro do sistema foi encontrado, então sua identidade está guardada sem criptografia neste dispositivo. Quem puder ler seus arquivos pode agir como você nos seus servidores.',
+      identityFailed:
+        'Não foi possível carregar a identidade deste dispositivo. Reinicie o PartyCast para tentar de novo.',
     },
   },
   profile: {

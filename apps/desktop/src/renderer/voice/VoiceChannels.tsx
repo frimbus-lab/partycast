@@ -13,7 +13,7 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { Avatar } from '../shell/Avatar';
-import { offersVoice, presenceOf, type ServerState } from '../store/server-state';
+import { offersVoice, type ServerState } from '../store/server-state';
 import { inChannel } from '../store/voice-state';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
@@ -168,13 +168,15 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
   return (
     <li className={classes} data-voice-member={person.memberId}>
       <MemberRow title={t('voice.member.volume', { name })} volume={volume}>
-        <Avatar
-          name={name}
-          presence={presenceOf(state, person.memberId)}
-          picture={state.members.get(person.memberId)?.avatar}
-        />
+        <Avatar name={name} picture={state.members.get(person.memberId)?.avatar} size="small" />
+        {/*
+          The name stays as it is while they speak, so it never moves or truncates then;
+          the ring shows it, and a screen reader finds it in the row's text. Nothing
+          announces it: that would chatter on every syllable.
+        */}
         <span className="voice-member__name">
-          {speaking ? t('voice.member.speaking', { name }) : name}
+          {name}
+          {speaking ? <span className="visually-hidden">, {t('voice.view.speaking')}</span> : null}
         </span>
         <Switches person={person} />
       </MemberRow>

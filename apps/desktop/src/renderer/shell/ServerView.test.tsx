@@ -1,6 +1,6 @@
 import type { ServerFrame } from '@partycast/protocol';
 import { build } from '@partycast/testing';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Locale } from '../i18n/translate';
@@ -86,13 +86,49 @@ describe('ServerView', () => {
       ),
     ).toEqual(['general', 'game-night, unread, 2 mentions']);
     expect(screen.getByRole('heading', { name: 'general', level: 2 })).toBeDefined();
-    const members = screen.getByRole('complementary', { name: /Members/ });
-    expect(members.textContent).toContain('3 members');
-    expect(screen.getByRole('heading', { name: 'Online — 2' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Offline — 1' })).toBeDefined();
+    expect(screen.getByRole('complementary', { name: 'Members — 3' })).toBeDefined();
+    // Those online under their role, highest first, without empty roles; then the rest.
+    const headings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual(['Owner — 1', 'Admins — 1', 'Offline — 1']);
+    const admins = screen.getByRole('heading', { name: 'Admins — 1' }).closest('section');
+    expect(within(admins as HTMLElement).getByText('Bruno')).toBeDefined();
+    // The heading names the role, so the rows do not.
+    expect(screen.queryByText('Admin')).toBeNull();
     expect(screen.getByText('Ana (you)').closest('li')?.getAttribute('title')).toBe(
       'Member since Jan 15, 2026',
     );
+  });
+
+  it('groups new members after members, and a role a newer server adds with the members', async () => {
+    const { socket } = await connect();
+    act(() => {
+      socket.receive({
+        type: 'memberJoined',
+        seq: 1,
+        member: build('Member', { id: 4, nickname: 'Nina', role: 'newMember' }),
+      });
+      const streamer = { ...build('Member', { id: 5, nickname: 'Rui' }), role: 'streamer' };
+      socket.receive({ type: 'memberJoined', seq: 2, member: streamer as never });
+      for (const [seq, memberId] of [
+        [3, 3],
+        [4, 4],
+        [5, 5],
+      ]) {
+        socket.receive({ type: 'presence', seq, memberId, online: true } as ServerFrame);
+      }
+    });
+    const groups = [...document.querySelectorAll('.members__group')].map((group) => [
+      group.querySelector('h3')?.textContent,
+      [...group.querySelectorAll('.member__name')].map((name) => name.textContent),
+    ]);
+    expect(groups).toEqual([
+      ['Owner — 1', ['Ana (you)']],
+      ['Admins — 1', ['Bruno']],
+      ['Members — 2', ['Carla', 'Rui']],
+      ['New members — 1', ['Nina']],
+    ]);
   });
 
   it('shows skeleton messages while the channel’s history loads', async () => {
@@ -138,8 +174,9 @@ describe('ServerView', () => {
       });
       socket.receive({ type: 'channelDeleted', seq: 3, channelId: 1 });
     });
-    expect(screen.getByRole('heading', { name: 'Online — 3' })).toBeDefined();
-    expect(screen.getByText('Moderador')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Membros — 1' })).toBeDefined();
+    const offline = screen.getByRole('heading', { name: 'Offline — 1' }).closest('section');
+    expect(within(offline as HTMLElement).getByText('Diego')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'general' })).toBeNull();
     expect(screen.getByText('Ana (você)')).toBeDefined();
   });
@@ -147,11 +184,16 @@ describe('ServerView', () => {
   it('stays quiet through a blip, then explains a lost connection and reconnects on request', async () => {
     const { socket, services } = await connect();
     const banner = () => document.querySelector('.connection-banner')?.textContent;
+    // At rest the connection takes no line of its own; trouble shows one under the header.
+    const line = () => document.querySelector('.status-line')?.textContent;
+    expect(line()).toBeUndefined();
     act(() => socket.closeWith(1006));
     expect(screen.getByRole('status').textContent).toBe('Connected');
     expect(banner()).toBeUndefined();
+    expect(line()).toBeUndefined();
     await act(async () => services.clock.advance(3_000));
     expect(screen.getByRole('status').textContent).toBe('Connection lost. Reconnecting…');
+    expect(line()).toBe('Connection lost. Reconnecting…');
     expect(banner()).toBe('Lost the connection to Os Amigos. Trying again…Retry now');
     await act(async () => services.sockets.last.closeWith(1006));
     expect(banner()).toBe('Lost the connection to Os Amigos. Trying again in 1 second.Retry now');
@@ -164,6 +206,7 @@ describe('ServerView', () => {
     });
     expect(banner()).toBe('Reconnected');
     expect(screen.getByRole('status').textContent).toBe('Connected');
+    expect(line()).toBeUndefined();
     await act(async () => services.clock.advance(3_000));
     expect(banner()).toBeUndefined();
   });

@@ -13,7 +13,6 @@ export const voicePtBR: Dictionary['voice'] = {
   member: {
     muted: 'Microfone desligado',
     deafened: 'Áudio desligado',
-    speaking: '{name}, falando',
     volume: 'Volume de {name}',
     sharing: 'Compartilhando a tela',
     camera: 'Câmera ligada',

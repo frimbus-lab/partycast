@@ -4,7 +4,7 @@
 
 import type { AuditEntry, Invitation, ServerVersion } from '@partycast/protocol';
 import { build, type Overrides } from '@partycast/testing';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import { type Answer, connectChat, ME, type Request } from './chat';
 import { ORIGIN } from './render';
@@ -82,11 +82,21 @@ function create(server: SettingsServer): Answer {
   return { status: 201, body: { invitation: created, link: `${ORIGIN}/i/new9#pc1-x` } };
 }
 
-/** Opens the server settings from the server menu. */
-export function openSettings(name = 'Server settings') {
+/** Opens the server settings from the server menu, at `section` if given. */
+export function openSettings(name = 'Server settings', section?: string) {
   fireEvent.click(screen.getByRole('button', { name: /^(Server options|Opções do servidor)$/ }));
   fireEvent.click(screen.getByRole('menuitem', { name }));
-  return screen.getByRole('dialog', { name });
+  const dialog = screen.getByRole('dialog', { name });
+  if (section) {
+    fireEvent.click(within(dialog).getByRole('tab', { name: section }));
+  }
+  return dialog;
+}
+
+/** Chooses `item` from the ⋯ menu on `member`'s row inside `scope`. */
+export function chooseFor(scope: HTMLElement, member: string, item: string) {
+  fireEvent.click(within(scope).getByRole('button', { name: `Options for ${member}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
 }
 
 /** Ana, the owner, connected to a server with `server`'s data; Bruno is online too. */

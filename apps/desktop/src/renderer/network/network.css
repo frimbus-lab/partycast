@@ -68,26 +68,6 @@
   flex: none;
 }
 
-/* The status line beside the channels opens the panel, looking just as it did. */
-.status__details {
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.status__details:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.status--offline .status__line {
-  color: var(--color-ink-muted);
-}
-
 /* The rail dims a server whose connection is down. */
 .rail__token--down {
   border-style: dashed;

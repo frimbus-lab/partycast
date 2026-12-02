@@ -4,7 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { type Answer, connectChat, ME, type Request, settle } from '../test-support/chat';
-import { MEMBERS, NOON, openSettings, settingsApi } from '../test-support/settings';
+import { chooseFor, MEMBERS, NOON, openSettings, settingsApi } from '../test-support/settings';
 
 const MODERATOR = { ...ME, role: 'moderator' as const };
 const DAVI = build('Member', { id: 4, nickname: 'Davi', role: 'moderator' });
@@ -47,43 +47,45 @@ async function asModerator(bans: Ban[] = [], refuse = false) {
 }
 
 describe('removing members', () => {
-  it('lets a moderator open the settings with only the members and the bans', async () => {
+  it('lets a moderator open the settings with only the overview, members and bans', async () => {
     await asModerator();
     const dialog = openSettings();
     const tabs = within(dialog)
       .getAllByRole('tab')
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Members', 'Bans']);
+    expect(tabs).toEqual(['Overview', 'Members', 'Bans']);
     expect(within(dialog).queryByRole('button', { name: /icon/ })).toBeNull();
   });
 
-  it('offers Kick and Ban only on members ranked below the moderator', async () => {
+  it('offers Kick and Ban, in a row’s menu, only on members ranked below the moderator', async () => {
     await asModerator();
-    const dialog = openSettings();
-    expect(within(dialog).getByRole('button', { name: 'Kick Carla' })).toBeDefined();
-    expect(within(dialog).getByRole('button', { name: 'Ban Carla' })).toBeDefined();
+    const dialog = openSettings('Server settings', 'Members');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Options for Carla' }));
+    expect(screen.getByRole('menuitem', { name: 'Kick Carla' })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: 'Ban Carla' })).toBeDefined();
     for (const name of ['Ana', 'Bruno', 'Davi']) {
-      expect(within(dialog).queryByRole('button', { name: `Kick ${name}` })).toBeNull();
+      expect(within(dialog).queryByRole('button', { name: `Options for ${name}` })).toBeNull();
     }
   });
 
   it('asks before kicking, with Cancel focused, and sends nothing on Cancel', async () => {
     const { api } = await asModerator();
-    const dialog = openSettings();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Kick Carla' }));
-    const question = within(dialog).getByRole('region', { name: 'Kick Carla?' });
+    const dialog = openSettings('Server settings', 'Members');
+    chooseFor(dialog, 'Carla', 'Kick Carla');
+    const question = screen.getByRole('alertdialog', { name: 'Kick Carla?' });
     const cancel = within(question).getByRole('button', { name: 'Cancel' });
     expect(document.activeElement).toBe(cancel);
     fireEvent.click(cancel);
     expect(changes(api.requests)).toEqual([]);
-    expect(within(dialog).getByRole('button', { name: 'Kick Carla' })).toBeDefined();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Server settings' })).toBe(dialog);
   });
 
   it('kicks and bans once confirmed, and the row goes with the server’s event', async () => {
     const { api, push } = await asModerator();
-    const dialog = openSettings();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ban Carla' }));
-    const question = within(dialog).getByRole('region', { name: 'Ban Carla?' });
+    const dialog = openSettings('Server settings', 'Members');
+    chooseFor(dialog, 'Carla', 'Ban Carla');
+    const question = screen.getByRole('alertdialog', { name: 'Ban Carla?' });
     fireEvent.click(within(question).getByRole('button', { name: 'Ban' }));
     await settle();
     expect(changes(api.requests)).toEqual([
@@ -96,11 +98,12 @@ describe('removing members', () => {
 
   it('says why the server refused a removal', async () => {
     await asModerator([], true);
-    const dialog = openSettings();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Kick Carla' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Kick' }));
+    const dialog = openSettings('Server settings', 'Members');
+    chooseFor(dialog, 'Carla', 'Kick Carla');
+    const question = screen.getByRole('alertdialog', { name: 'Kick Carla?' });
+    fireEvent.click(within(question).getByRole('button', { name: 'Kick' }));
     await settle();
-    expect(within(dialog).getByRole('alert').textContent).toBe(
+    expect(within(question).getByRole('alert').textContent).toBe(
       'Carla was not removed. Your role on this server does not allow that.',
     );
   });
@@ -194,5 +197,6 @@ describe('the member list', () => {
     await push({ type: 'memberRemoved', memberId: 3 });
     expect(within(members).queryByText('Carla')).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement?.id).toBe('members-title');
   });
 });

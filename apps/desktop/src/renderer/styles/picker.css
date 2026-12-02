@@ -32,9 +32,13 @@
   color: var(--color-ink-muted);
 }
 
+/*
+ * The sources take three sevenths, enough for two thumbnails a row; sound and quality two
+ * each, so their options' titles and details fit on one or two lines in either language.
+ */
 .picker__columns {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
   min-height: 0;
   padding: var(--space-4) var(--space-5);
 }

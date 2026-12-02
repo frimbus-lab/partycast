@@ -80,7 +80,7 @@ export const ptBRAdmin: Dictionary['admin'] = {
     title: 'Configurações do servidor',
     name: 'Nome do servidor',
     nameHint: 'Definido na configuração do host. Só o host pode mudá-lo.',
-    sections: 'Seções das configurações',
+    overview: 'Visão geral',
     members: 'Membros',
     bans: 'Banimentos',
     invitations: 'Convites',

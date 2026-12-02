@@ -84,12 +84,14 @@ describe('approving new members', () => {
     await as({ ...ME, role: 'moderator' });
     expect(screen.getByText(/1 new member is waiting for approval/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.getByRole('dialog', { name: 'Server settings' })).toBeDefined();
+    const dialog = screen.getByRole('dialog', { name: 'Server settings' });
+    expect(within(dialog).getByRole('tab', { selected: true }).textContent).toBe('Members');
+    expect(within(dialog).getByRole('region', { name: 'Waiting for approval' })).toBeDefined();
   });
 
-  it('approves a new member from the top of the members tab', async () => {
+  it('approves a new member from the top of the members section', async () => {
     const { api, push } = await as({ ...ME, role: 'moderator' });
-    const dialog = openSettings();
+    const dialog = openSettings('Server settings', 'Members');
     const waiting = within(dialog).getByRole('region', { name: 'Waiting for approval' });
     fireEvent.click(within(waiting).getByRole('button', { name: 'Approve Nina' }));
     await settle();

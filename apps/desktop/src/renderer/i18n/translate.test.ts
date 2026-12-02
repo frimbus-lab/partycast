@@ -86,16 +86,16 @@ describe('createTranslator', () => {
   it('chooses plural forms with Intl.PluralRules', () => {
     const en = createTranslator('en').t;
     const pt = createTranslator('pt-BR').t;
-    expect([0, 1, 2].map((count) => en('shell.memberCount', { count }))).toEqual([
-      '0 members',
-      '1 member',
-      '2 members',
+    expect([0, 1, 2].map((count) => en('shell.mentions', { count }))).toEqual([
+      '0 mentions',
+      '1 mention',
+      '2 mentions',
     ]);
     // Portuguese treats 0 and 1 alike.
-    expect([0, 1, 2].map((count) => pt('shell.memberCount', { count }))).toEqual([
-      '0 membro',
-      '1 membro',
-      '2 membros',
+    expect([0, 1, 2].map((count) => pt('shell.mentions', { count }))).toEqual([
+      '0 menção',
+      '1 menção',
+      '2 menções',
     ]);
   });
 

@@ -11,6 +11,7 @@ export const ptBR: Dictionary = {
   app: {
     name: 'PartyCast',
     skipToContent: 'Pular para o conteúdo principal',
+    close: 'Fechar',
     starting: 'Iniciando o PartyCast…',
     loadFailed:
       'O PartyCast não conseguiu ler os servidores salvos neste dispositivo. Reinicie o app; se continuar acontecendo, relate o problema com a versão do app.',
@@ -20,6 +21,7 @@ export const ptBR: Dictionary = {
       'Nenhum chaveiro do sistema foi encontrado, então sua identidade está guardada sem criptografia neste dispositivo.',
     failed:
       'Não foi possível carregar a identidade deste dispositivo. Reinicie o PartyCast para tentar de novo.',
+    dismiss: 'Dispensar',
   },
   ...ptBRSettings,
   languages: {
@@ -108,8 +110,14 @@ export const ptBR: Dictionary = {
     mentions: { one: '{count} menção', other: '{count} menções' },
     noChannelPlaceholder: 'Escolha um canal para começar a conversar.',
     members: 'Membros',
-    memberCount: { one: '{count} membro', many: '{count} de membros', other: '{count} membros' },
-    online: 'Online — {count}',
+    membersHeading: 'Membros — {count}',
+    groups: {
+      owner: 'Dono — {count}',
+      admin: 'Admins — {count}',
+      moderator: 'Moderadores — {count}',
+      member: 'Membros — {count}',
+      newMember: 'Membros novos — {count}',
+    },
     offline: 'Offline — {count}',
     you: '{name} (você)',
     memberSince: 'Membro desde {date}',

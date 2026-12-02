@@ -1,12 +1,13 @@
-/* The User Settings: a full-window view under the title bar, its sections down a side
-   column like the channel sidebar, the chosen section on the stage beside it. Fields,
-   buttons and tabs use the shared controls, as the server settings do. */
+/* The settings pages (settings/SettingsPage.tsx), the User Settings and a server's: a
+   full-window view under the title bar, its sections down a side column like the channel
+   sidebar, the chosen section on the stage beside it, in the page's one scroll region.
+   Fields, buttons and tabs use the shared controls. */
 
 .app__main {
   display: contents;
 }
 
-.user-settings {
+.settings-page {
   position: fixed;
   z-index: 15;
   display: grid;
@@ -15,7 +16,33 @@
   inset: env(titlebar-area-height, var(--title-bar-height)) 0 0;
 }
 
-.user-settings__nav {
+/* A server's settings: the same page as a modal dialog (ui/Dialog.tsx), under the title bar. */
+.overlay--page {
+  padding: 0;
+  background: transparent;
+  inset: env(titlebar-area-height, var(--title-bar-height)) 0 0;
+}
+
+/* A <dialog> is as tall as its content unless told otherwise; the page fills the window. */
+.dialog.settings-page {
+  width: auto;
+  height: auto;
+  max-height: none;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-stage);
+  box-shadow: none;
+  transition: opacity var(--duration) var(--ease-out);
+
+  @starting-style {
+    scale: 1;
+  }
+}
+
+.settings-page__nav {
   display: grid;
   grid-template-columns: 13rem;
   align-content: start;
@@ -26,16 +53,16 @@
   background: var(--color-surface);
 }
 
-.user-settings__nav .section-title {
+.settings-page__nav .section-title {
   padding: 0 var(--space-3);
 }
 
-.user-settings__tabs {
+.settings-page__tabs {
   display: grid;
   gap: var(--space-half);
 }
 
-.user-settings__tab {
+.settings-page__tab {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -51,29 +78,29 @@
 }
 
 /* "App Settings" starts the app's own settings, from "Appearance". */
-.user-settings__group-label {
+.settings-page__group-label {
   margin-top: var(--space-4);
   margin-bottom: var(--space-1);
 }
 
-.user-settings__tab:hover {
+.settings-page__tab:hover {
   background: var(--color-raised);
   color: var(--color-ink);
 }
 
-.user-settings__tab[aria-selected="true"] {
+.settings-page__tab[aria-selected="true"] {
   background: var(--color-raised);
   box-shadow: inset 3px 0 0 var(--color-indicator);
   color: var(--color-ink);
 }
 
-.user-settings__tab[aria-selected="true"]:focus-visible {
+.settings-page__tab[aria-selected="true"]:focus-visible {
   box-shadow:
     inset 3px 0 0 var(--color-indicator),
     var(--focus-ring);
 }
 
-.user-settings__content {
+.settings-page__content {
   display: grid;
   grid-template-columns: minmax(0, 46rem) auto;
   align-items: start;
@@ -82,21 +109,30 @@
   overflow-y: auto;
 }
 
-.user-settings__panel {
+.settings-page__panel {
   display: grid;
   align-content: start;
   gap: var(--space-5);
 }
 
-.user-settings__heading {
-  font-size: var(--text-lg);
+/*
+ * Three levels: the section's title; a group's heading ("Theme", "Adjustments"), small
+ * capitals in the muted colour as in the navigation, with room above it; and a field's
+ * label in the body size. A group heading never reads as one more field.
+ */
+.settings-page__heading {
+  font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .user-settings__subheading {
-  font-size: var(--text-md);
+  margin-top: var(--space-2);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .user-settings__lede {
@@ -120,7 +156,9 @@
   border: 0;
 }
 
+/* A rendered legend sits outside the fieldset's grid, so it keeps its own gap. */
 .user-settings__fieldset legend {
+  margin-bottom: var(--space-3);
   padding: 0;
 }
 
@@ -139,7 +177,7 @@
 }
 
 /* Close: a ring with Esc under it, as people know it from other apps. */
-.user-settings__close {
+.settings-page__close {
   position: sticky;
   top: 0;
   display: grid;
@@ -154,7 +192,7 @@
   cursor: pointer;
 }
 
-.user-settings__close-ring {
+.settings-page__close-ring {
   display: grid;
   width: 2.25rem;
   height: 2.25rem;
@@ -164,19 +202,19 @@
   transition: border-color var(--duration);
 }
 
-.user-settings__close:hover {
+.settings-page__close:hover {
   color: var(--color-ink);
 }
 
-.user-settings__close:hover .user-settings__close-ring {
+.settings-page__close:hover .settings-page__close-ring {
   border-color: var(--color-ink);
 }
 
-.user-settings__close:focus-visible {
+.settings-page__close:focus-visible {
   box-shadow: none;
 }
 
-.user-settings__close:focus-visible .user-settings__close-ring {
+.settings-page__close:focus-visible .settings-page__close-ring {
   box-shadow: var(--focus-ring);
 }
 

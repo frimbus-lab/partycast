@@ -13,14 +13,19 @@
   align-content: stretch;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
+/* The header band, its rule meeting the sidebar's across the window. */
 .voice-view__header {
   display: flex;
   gap: var(--space-3);
   align-items: center;
   min-width: 0;
+  height: var(--header-height);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .voice-view__title {
@@ -29,7 +34,7 @@
   align-items: center;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
@@ -89,28 +94,34 @@
   list-style: none;
 }
 
+/*
+ * Each card spans two half columns, so a last row with fewer cards starts half a card in
+ * for each one missing and sits centred (ParticipantGrid's centredStart).
+ */
 .voice-grid[data-columns="1"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.voice-grid[data-columns="2"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.voice-grid[data-columns="3"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.voice-grid[data-columns="4"] {
+.voice-grid[data-columns="2"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.voice-grid[data-columns="5"] {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.voice-grid[data-columns="3"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
+.voice-grid[data-columns="4"] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.voice-grid[data-columns="5"] {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+/* Two of the people grid's half columns. */
 .voice-card {
   position: relative;
+  grid-column-end: span 2;
   animation: stream-enter calc(var(--duration) * 1.5) ease-out;
   display: grid;
   place-items: center;

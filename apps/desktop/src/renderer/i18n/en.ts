@@ -11,6 +11,7 @@ export const en = {
   app: {
     name: 'PartyCast',
     skipToContent: 'Skip to main content',
+    close: 'Close',
     starting: 'Starting PartyCast…',
     loadFailed:
       'PartyCast could not read the servers saved on this device. Restart the app; if this keeps happening, report it with the app version.',
@@ -19,6 +20,7 @@ export const en = {
     unprotected:
       'No system keyring was found, so your identity is stored unencrypted on this device.',
     failed: 'Your device identity could not be loaded. Restart PartyCast to try again.',
+    dismiss: 'Dismiss',
   },
   ...enSettings,
   languages: {
@@ -106,8 +108,14 @@ export const en = {
     mentions: { one: '{count} mention', other: '{count} mentions' },
     noChannelPlaceholder: 'Pick a channel to start talking.',
     members: 'Members',
-    memberCount: { one: '{count} member', other: '{count} members' },
-    online: 'Online — {count}',
+    membersHeading: 'Members — {count}',
+    groups: {
+      owner: 'Owner — {count}',
+      admin: 'Admins — {count}',
+      moderator: 'Moderators — {count}',
+      member: 'Members — {count}',
+      newMember: 'New members — {count}',
+    },
     offline: 'Offline — {count}',
     you: '{name} (you)',
     memberSince: 'Member since {date}',

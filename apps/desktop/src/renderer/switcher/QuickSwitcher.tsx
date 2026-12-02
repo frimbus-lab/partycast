@@ -43,7 +43,7 @@ export function QuickSwitcher({ close }: { close: () => void }) {
   const ids = { list: useId(), input: useId() };
   const { results, shown } = switcher;
   return (
-    <Dialog options={{ label: t('switcher.title'), close, className: 'switcher' }}>
+    <Dialog options={{ label: t('switcher.title'), close, className: 'switcher', bare: true }}>
       <label className="visually-hidden" htmlFor={ids.input}>
         {t('switcher.label')}
       </label>

@@ -1,6 +1,6 @@
 // The voice controls docked at the foot of the voice view, in a row of their own so they
 // never cover a stream: microphone and speakers, each with a menu of devices, the voice
-// settings, sharing the screen and the camera.
+// settings, sharing the screen and the camera; and, apart from them, leaving voice.
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
@@ -9,7 +9,7 @@ import { SlidersIcon } from '../../ui/voice-icons';
 import { CameraButton } from '../CameraControls';
 import { useVoiceView } from '../hooks';
 import { ShareButton } from '../ShareControls';
-import { DeafenButton, MuteButton } from '../VoicePanel';
+import { DeafenButton, LeaveButton, MuteButton } from '../VoicePanel';
 import { DeviceMenu } from './DeviceMenu';
 
 export function VoiceDock() {
@@ -26,6 +26,8 @@ export function VoiceDock() {
       <span className="voice-dock__divider" aria-hidden="true" />
       <ShareButton view={view} />
       <CameraButton view={view} />
+      <span className="voice-dock__divider" aria-hidden="true" />
+      <LeaveButton />
     </fieldset>
   );
 }

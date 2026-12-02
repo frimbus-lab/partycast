@@ -1,12 +1,12 @@
 // Membership and moderation against a real partycast-server (chat.md §1 and §9): a
 // nickname someone already has keeps the join form open; the owner kicks a member, whose
 // app says so at once; and bans one, whose key cannot join again until the ban is lifted
-// in the Bans tab. `mise run test:desktop-server` starts the server and passes the
+// in the Bans section. `mise run test:desktop-server` starts the server and passes the
 // invitations.
 
 import { randomBytes } from 'node:crypto';
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { joinAsMember } from './rest-member';
 import { answerDialogs, removeProfile, temporaryProfile, withApp } from './support';
@@ -48,7 +48,21 @@ async function startJoining(page: Page, link: string, nickname: string): Promise
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Server options' }).click();
   await page.getByRole('menuitem', { name: 'Server settings' }).click();
-  return page.getByRole('dialog', { name: 'Server settings' });
+  const settings = page.getByRole('dialog', { name: 'Server settings' });
+  await settings.getByRole('tab', { name: 'Members' }).click();
+  return settings;
+}
+
+/** Kicks or bans `name` from their row's menu in the settings, confirming the question. */
+async function remove(settings: Locator, name: string, removal: 'Kick' | 'Ban') {
+  await settings.getByRole('button', { name: `Options for ${name}` }).click();
+  await settings
+    .page()
+    .getByRole('menuitem', { name: `${removal} ${name}` })
+    .click();
+  const question = settings.page().getByRole('alertdialog', { name: `${removal} ${name}?` });
+  await question.getByRole('button', { name: removal }).click();
+  return question;
 }
 
 const members = (page: Page) => page.getByRole('complementary', { name: /Members/ });
@@ -77,17 +91,14 @@ test('a taken nickname, a kick, and a ban lifted again', async () => {
         await expect(members(owner)).toContainText('Caio');
 
         const settings = await openSettings(owner);
-        await settings.getByRole('button', { name: 'Kick Caio' }).click();
-        await settings
-          .getByRole('region', { name: 'Kick Caio?' })
-          .getByRole('button', { name: 'Kick' })
-          .click();
-        // The question goes with Caio's row once the server has removed them.
-        await expect(settings.getByRole('region', { name: 'Kick Caio?' })).toBeHidden();
+        const question = await remove(settings, 'Caio', 'Kick');
+        // The question closes once the server has removed Caio, and their row goes.
+        await expect(question).toBeHidden();
+        await expect(settings).not.toContainText('Caio');
         await expect(members(owner)).not.toContainText('Caio');
         await expect(friend.getByText(/A moderator removed you from this server/)).toBeVisible();
         await expect(friend.getByRole('button', { name: 'Forget this server' })).toBeVisible();
-        await settings.getByRole('button', { name: 'Close' }).click();
+        await settings.getByRole('button', { name: 'Close settings' }).click();
       });
       await banAndLift(owner);
     },
@@ -101,11 +112,7 @@ async function banAndLift(owner: Page): Promise<void> {
   await joinAsMember(memberInvitation, 'Dora', seed);
   await expect(members(owner)).toContainText('Dora');
   const settings = await openSettings(owner);
-  await settings.getByRole('button', { name: 'Ban Dora' }).click();
-  await settings
-    .getByRole('region', { name: 'Ban Dora?' })
-    .getByRole('button', { name: 'Ban' })
-    .click();
+  await remove(settings, 'Dora', 'Ban');
   await expect(members(owner)).not.toContainText('Dora');
   await expect(joinAsMember(memberInvitation, 'Dora', seed)).rejects.toThrow(/answered 403/);
   await settings.getByRole('tab', { name: 'Bans' }).click();

@@ -136,7 +136,7 @@ export function MuteButton({ view }: { view: VoiceView }) {
     <Tooltip content={title}>
       <button
         type="button"
-        className="icon-button voice-panel__button"
+        className="icon-button voice-panel__button voice-panel__button--silence"
         aria-pressed={muted}
         aria-label={t('voice.panel.mute')}
         disabled={view.listenOnly}
@@ -155,7 +155,7 @@ export function DeafenButton({ deafened }: { deafened: boolean }) {
     <Tooltip content={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}>
       <button
         type="button"
-        className="icon-button voice-panel__button"
+        className="icon-button voice-panel__button voice-panel__button--silence"
         aria-pressed={deafened}
         aria-label={t('voice.panel.deafen')}
         onClick={() => voice.setDeaf(!deafened)}
@@ -166,7 +166,8 @@ export function DeafenButton({ deafened }: { deafened: boolean }) {
   );
 }
 
-function LeaveButton() {
+/** Leave voice: in the danger colour, apart from the switches. */
+export function LeaveButton() {
   const { t } = useI18n();
   const { voice } = useServices();
   const leave = () => {

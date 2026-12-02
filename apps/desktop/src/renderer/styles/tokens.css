@@ -66,6 +66,11 @@
   --message-gutter: 3.5rem;
   --message-avatar: 2.5rem;
   /*
+   * The band at the top of the channel sidebar, the conversation and the member list:
+   * one height in every density, so their bottom rules meet in one line across the window.
+   */
+  --header-height: 3rem;
+  /*
    * The conversation's inline inset. The header's title, the dividers, notices, the
    * unread pill, the composer and each message's avatar all start this far from the
    * edge, so they share one left edge in every density.

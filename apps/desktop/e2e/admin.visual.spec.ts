@@ -59,6 +59,9 @@ const labels = {
     audit: 'Audit log',
     revoke: 'Revoke',
     everything: 'That is everything recorded.',
+    overview: 'Overview',
+    members: 'Members',
+    optionsCarla: 'Options for Carla',
     kickCarla: 'Kick Carla',
     approveNina: 'Approve Nina',
     cancel: 'Cancel',
@@ -81,6 +84,9 @@ const labels = {
     audit: 'Registro de auditoria',
     revoke: 'Revogar',
     everything: 'Isso é tudo o que foi registrado.',
+    overview: 'Visão geral',
+    members: 'Membros',
+    optionsCarla: 'Opções de Carla',
     kickCarla: 'Expulsar Carla',
     approveNina: 'Aprovar Nina',
     cancel: 'Cancelar',
@@ -142,20 +148,27 @@ async function invite(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-/** The server settings, tab by tab. */
+/** The server settings, section by section. */
 async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.serverMenu }).click();
   await page.getByRole('menuitem', { name: ui.settings }).click();
   const dialog = page.getByRole('dialog', { name: ui.settings });
+  await expect(dialog.getByRole('tab', { name: ui.overview })).toBeFocused();
+  // The welcome channel.
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await shot('settings-overview');
+  await dialog.getByRole('tab', { name: ui.members }).click();
   server.push({ type: 'memberJoined', member: NEWCOMER });
   await expect(dialog.getByRole('button', { name: ui.approveNina })).toBeVisible();
-  // The welcome channel, then the roles of Bruno, Carla, Diego and Elis.
-  await expect(dialog.getByRole('combobox')).toHaveCount(5);
+  // The roles of Bruno, Carla, Diego and Elis.
+  await expect(dialog.getByRole('combobox')).toHaveCount(4);
   await shot('settings-members');
-  await dialog.getByRole('button', { name: ui.kickCarla }).click();
-  await expect(dialog.getByRole('button', { name: ui.cancel })).toBeFocused();
+  await dialog.getByRole('button', { name: ui.optionsCarla }).click();
+  await page.getByRole('menuitem', { name: ui.kickCarla }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question.getByRole('button', { name: ui.cancel })).toBeFocused();
   await shot('settings-kick');
-  await dialog.getByRole('button', { name: ui.cancel }).click();
+  await question.getByRole('button', { name: ui.cancel }).click();
   await dialog.getByRole('tab', { name: ui.bans }).click();
   await expect(dialog.getByRole('button', { name: ui.liftFabi })).toBeVisible();
   await shot('settings-bans');

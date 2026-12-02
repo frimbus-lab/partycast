@@ -3,11 +3,17 @@
 // where it was. Rendered as an open <dialog> (jsdom, which runs the component tests,
 // has no showModal), positioned above a backdrop by styles/overlays.css. It fades and
 // grows in; a sheet instead slides in from the window's end, the app still in view
-// beside it. Both appear at once when motion is reduced.
+// beside it; a page covers the window under the title bar, as the settings do. They
+// appear at once when motion is reduced. Every dialog closes from the
+// same × at its top end, with a tooltip, last in the tab order so it never takes the
+// first focus; pickers that close on a choice leave it out.
 
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
+import { useI18n } from '../i18n/context';
+import { CloseIcon } from './icons';
 import { onPointerOutside } from './outside';
+import { Tooltip } from './Tooltip';
 
 export interface DialogOptions {
   /** The dialog's accessible name. */
@@ -16,7 +22,11 @@ export interface DialogOptions {
   readonly alert?: boolean;
   /** A panel along the window's end, for settings to try while the app shows. */
   readonly sheet?: boolean;
+  /** The whole window under the title bar, such as a server's settings. */
+  readonly page?: boolean;
   readonly className?: string;
+  /** A picker or a search, which closes on a choice: no × of its own. */
+  readonly bare?: boolean;
   /** Called on Escape and on a click outside; the owner unmounts the dialog. */
   close(): void;
 }
@@ -29,11 +39,14 @@ export function Dialog({ options, children }: { options: DialogOptions; children
   const close = useRef(options.close);
   close.current = options.close;
   useInitialFocus(ref);
-  useDialogKeys(ref, close);
-  const variant = options.sheet ? 'dialog dialog--sheet' : 'dialog';
-  const className = [variant, options.className ?? ''].join(' ').trim();
+  // Nothing is outside a page but the title bar, which moves the window.
+  useDialogKeys(ref, close, !options.page);
+  const variant = dialogVariant(options);
+  const className = ['dialog', variant && `dialog--${variant}`, options.className]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <div className={options.sheet ? 'overlay overlay--sheet' : 'overlay'}>
+    <div className={variant ? `overlay overlay--${variant}` : 'overlay'}>
       <dialog
         ref={ref}
         open
@@ -43,8 +56,34 @@ export function Dialog({ options, children }: { options: DialogOptions; children
         className={className}
       >
         {children}
+        {options.bare ? null : <DialogClose close={options.close} />}
       </dialog>
     </div>
+  );
+}
+
+function dialogVariant(options: DialogOptions): 'sheet' | 'page' | undefined {
+  if (options.sheet) {
+    return 'sheet';
+  }
+  return options.page ? 'page' : undefined;
+}
+
+/** The ×, at the dialog's top end. */
+function DialogClose({ close }: { close(): void }) {
+  const { t } = useI18n();
+  const label = t('app.close');
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className="icon-button dialog__close"
+        aria-label={label}
+        onClick={close}
+      >
+        <CloseIcon />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -85,7 +124,11 @@ function topDialog(): HTMLElement | undefined {
  * nothing inside could take it. A dialog opened from another, such as a confirmation,
  * takes them over until it closes.
  */
-function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObject<() => void>) {
+function useDialogKeys(
+  ref: RefObject<HTMLDialogElement | null>,
+  close: RefObject<() => void>,
+  outside: boolean,
+) {
   useEffect(() => {
     const node = ref.current;
     if (!node) {
@@ -106,13 +149,15 @@ function useDialogKeys(ref: RefObject<HTMLDialogElement | null>, close: RefObjec
       }
     };
     document.addEventListener('keydown', keyDown, true);
-    const stopOutside = onPointerOutside(node, () => onTop() && close.current());
+    const stopOutside = outside
+      ? onPointerOutside(node, () => onTop() && close.current())
+      : () => undefined;
     return () => {
       openDialogs.splice(openDialogs.indexOf(node), 1);
       document.removeEventListener('keydown', keyDown, true);
       stopOutside();
     };
-  }, [ref, close]);
+  }, [ref, close, outside]);
 }
 
 /** Keeps Tab inside `node`: from the last focusable element to the first, and back. */

@@ -18,7 +18,7 @@ export function ThemePicker({ group, themes, chosen, on }: PickerProps) {
   const { legend, name } = group;
   return (
     <fieldset className="user-settings__fieldset">
-      <legend className="field-label">{legend}</legend>
+      <legend className="user-settings__subheading">{legend}</legend>
       <ul className="theme-cards">
         {themes.map(({ theme, builtIn }) => (
           <li key={theme.id} className="theme-card">

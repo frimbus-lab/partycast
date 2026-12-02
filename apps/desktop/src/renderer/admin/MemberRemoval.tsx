@@ -1,19 +1,12 @@
-// Kicking and banning one member from the members tab (chat.md §9), for moderators and
-// above on a member ranked below them. Each action asks first, inside the member's row,
-// with Cancel focused: the settings are already a dialog, and a second one on top would
-// hide whom the question is about. Once the server has removed the member, its
-// `memberRemoved` event takes the row away, and focus returns to the selected tab.
+// Kicking and banning one member (chat.md §9), for moderators and above on a member ranked
+// below them: the words each question uses, and the request it sends once confirmed.
+// Both the member list and the server settings ask through MemberActions' menu.
 
 import type { Member } from '@partycast/protocol';
-import { Ban, UserMinus } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
-import { Icon } from '../ui/Icon';
 import { banMember, kickMember } from './api';
-import { FailureNote } from './Feedback';
-import { canRemove } from './roles';
 import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
 
@@ -24,51 +17,7 @@ export interface MemberRemovalProps {
   readonly member: Member;
 }
 
-/** Kick and Ban for `member`, and the question each asks first. */
-export function MemberRemoval({ server, member }: MemberRemovalProps) {
-  const [asking, setAsking] = useState<Removal>();
-  if (!canRemove(server.state.me, member)) {
-    return null;
-  }
-  return asking ? (
-    <RemovalQuestion
-      server={server}
-      member={member}
-      removal={asking}
-      cancel={() => setAsking(undefined)}
-    />
-  ) : (
-    <RemovalButtons member={member} ask={setAsking} />
-  );
-}
-
-function RemovalButtons({ member, ask }: { member: Member; ask(removal: Removal): void }) {
-  const { t } = useI18n();
-  const { nickname: name } = member;
-  return (
-    <span className="admin-list__actions">
-      <button
-        type="button"
-        className="button button--small button--quiet"
-        aria-label={t('admin.members.kickLabel', { name })}
-        onClick={() => ask('kick')}
-      >
-        <Icon icon={UserMinus} />
-        {t('admin.members.kick')}
-      </button>
-      <button
-        type="button"
-        className="button button--small button--danger"
-        aria-label={t('admin.members.banLabel', { name })}
-        onClick={() => ask('ban')}
-      >
-        <Icon icon={Ban} />
-        {t('admin.members.ban')}
-      </button>
-    </span>
-  );
-}
-
+/** The question's title and body, the button, and the button while it sends. */
 export const WORDS = {
   kick: [
     'admin.members.kickTitle',
@@ -83,50 +32,6 @@ export const WORDS = {
     'admin.members.banning',
   ],
 } as const;
-
-interface QuestionProps extends MemberRemovalProps {
-  readonly removal: Removal;
-  cancel(): void;
-}
-
-/** "Kick Ana?" with what it means, Cancel first, and the refusal if the server says no. */
-function RemovalQuestion({ server, member, removal, cancel }: QuestionProps) {
-  const { t } = useI18n();
-  const id = useId();
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  // The question replaces the button that asked it, so focus moves to its safe answer.
-  useEffect(() => cancelButton.current?.focus(), []);
-  const request = useRemoval({ server, member, removal }, focusSelectedTab);
-  const name = member.nickname;
-  const [title, body, act, acting] = WORDS[removal];
-  return (
-    <section className="admin-list__question" aria-labelledby={`${id}-title`}>
-      <p id={`${id}-title`} className="admin-list__question-title">
-        {t(title, { name })}
-      </p>
-      <p className="field-hint">{t(body, { name })}</p>
-      <FailureNote text={request.refused} />
-      <div className="button-row">
-        <button
-          type="button"
-          className="button button--small button--quiet"
-          ref={cancelButton}
-          onClick={cancel}
-        >
-          {t('admin.cancel')}
-        </button>
-        <button
-          type="button"
-          className="button button--small button--danger"
-          disabled={request.pending}
-          onClick={request.confirm}
-        >
-          {t(request.pending ? acting : act)}
-        </button>
-      </div>
-    </section>
-  );
-}
 
 /** Sends the removal; `done` runs once the server has removed the member. */
 export function useRemoval(
@@ -148,6 +53,6 @@ export function useRemoval(
   return { confirm, refused, pending: request.pending };
 }
 
-function focusSelectedTab(): void {
-  document.querySelector<HTMLElement>('.settings [role="tab"][aria-selected="true"]')?.focus();
-}
+/** Where focus goes once a member is removed from the settings: the section's tab. */
+export const selectedSection = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('.server-settings [role="tab"][aria-selected="true"]');

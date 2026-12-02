@@ -1,6 +1,8 @@
-// Who belongs to the server, online first.
+// Who belongs to the server: those online under their role's heading, highest first
+// (Owner, Admins, Moderators, Members, then New members, ADR 0024), and everyone offline
+// together at the end, dimmed. The heading says the role, so rows carry no role label.
 
-import type { Member, PresenceStatus } from '@partycast/protocol';
+import type { Member, PresenceStatus, Role } from '@partycast/protocol';
 import { useEffect, useRef } from 'react';
 
 import type { AdminServer } from '../admin/server';
@@ -20,6 +22,12 @@ export interface MemberListProps {
   readonly server?: AdminServer;
 }
 
+/** The roles that head a group of those online, highest first. */
+const GROUPED_ROLES: readonly Role[] = ['owner', 'admin', 'moderator', 'member', 'newMember'];
+
+/** A role a newer server adds is grouped with the members, as it ranks. */
+const groupOf = (role: string): Role => GROUPED_ROLES.find((known) => known === role) ?? 'member';
+
 export function MemberList({ state, panel, server }: MemberListProps) {
   const { t, locale } = useI18n();
   const members = [...state.members.values()].sort((a, b) =>
@@ -33,7 +41,14 @@ export function MemberList({ state, panel, server }: MemberListProps) {
     server,
   };
   const groups = [
-    { key: 'online', title: t('shell.online', { count: online.length }), members: online },
+    ...GROUPED_ROLES.map((role) => {
+      const inRole = online.filter((member) => groupOf(member.role) === role);
+      return {
+        key: role,
+        title: t(`shell.groups.${role}`, { count: inRole.length }),
+        members: inRole,
+      };
+    }),
     { key: 'offline', title: t('shell.offline', { count: offline.length }), members: offline },
   ];
   return (
@@ -59,8 +74,7 @@ function MembersHeading({ count, panel }: { count: number; panel: MembersPanel |
   return (
     <div className="members__header">
       <h2 id="members-title" className="section-title" tabIndex={-1}>
-        {t('shell.members')}{' '}
-        <span className="section-title__count">{t('shell.memberCount', { count })}</span>
+        {t('shell.membersHeading', { count })}
       </h2>
       {over ? (
         <button
@@ -130,9 +144,6 @@ function MemberItem({ member, mark, server }: MemberItemProps) {
       {mark.presence === 'idle' ? (
         <span className="visually-hidden">, {t('presence.idle')}</span>
       ) : null}
-      {member.role === 'member' ? null : (
-        <span className="member__role">{roleLabel(t, member.role)}</span>
-      )}
       {server ? <MemberActions server={server} member={member} /> : null}
     </li>
   );

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { SETTINGS_VERSION } from '../../shared/settings';
 import type { SettingsSection } from '../app/overlays';
 import { useServices } from '../app/services';
+import { useIdentityStatus } from '../app/useIdentityStatus';
 import { AppearanceSection } from '../appearance/AppearanceSection';
 import { VoiceSection } from '../devices/VoiceSection';
 import { useI18n } from '../i18n/context';
@@ -84,9 +85,35 @@ function LanguageSection() {
 function AdvancedSection() {
   return (
     <>
+      <IdentityGroup />
       <LogsGroup />
       <AboutGroup />
     </>
+  );
+}
+
+/** How this device keeps the identity: the keyring notice's lasting place, once dismissed. */
+function IdentityGroup() {
+  const { t } = useI18n();
+  const identity = useIdentityStatus();
+  if (identity.state === 'loading') {
+    return null;
+  }
+  const key =
+    identity.state === 'failed'
+      ? 'identityFailed'
+      : identity.value.protection === 'os'
+        ? 'identityProtected'
+        : 'identityUnprotected';
+  return (
+    <section className="user-settings__group" aria-labelledby="settings-identity">
+      <h2 id="settings-identity" className="user-settings__subheading">
+        {t('settings.advanced.identity')}
+      </h2>
+      <p className={key === 'identityProtected' ? 'field-hint' : 'note note--warning'}>
+        {t(`settings.advanced.${key}`)}
+      </p>
+    </section>
   );
 }
 

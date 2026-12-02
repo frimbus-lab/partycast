@@ -19,7 +19,7 @@ import { type ChannelMove, moveChannel } from './channel-order';
 import { InviteDialog } from './InviteDialog';
 import type { Administration } from './menu-entries';
 import { canManageChannels, canOpenSettings, invitableRoles } from './roles';
-import { ServerSettings } from './ServerSettings';
+import { type ServerSection, ServerSettings } from './ServerSettings';
 import type { AdminServer } from './server';
 import { useRequest } from './useRequest';
 
@@ -28,7 +28,7 @@ export type AdminDialog =
   | { readonly kind: 'renameChannel'; readonly channel: Channel }
   | { readonly kind: 'deleteChannel'; readonly channel: Channel }
   | { readonly kind: 'invite' }
-  | { readonly kind: 'settings' }
+  | { readonly kind: 'settings'; readonly section?: ServerSection }
   | { readonly kind: 'profile' };
 
 /** Finds, inside the server's sidebar, what to focus once a dialog has closed. */
@@ -128,7 +128,7 @@ export function AdminDialogs({ server, dialog, on }: AdminDialogsProps) {
     case 'invite':
       return <InviteDialog connection={connection} me={state.me} close={() => on.close()} />;
     case 'settings':
-      return <ServerSettings server={server} close={() => on.close()} />;
+      return <ServerSettings server={server} section={dialog.section} close={() => on.close()} />;
     case 'profile':
       return <ServerProfileDialog connection={connection} close={() => on.close()} />;
     default:
