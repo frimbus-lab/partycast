@@ -298,10 +298,22 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          install_args: node pnpm
+          install_args: rust node pnpm github:EmbarkStudios/cargo-about
           cache: true
       - run: pnpm install --frozen-lockfile
+      # The capture helper each installer carries (ADR 0027), for its architecture.
+      - name: Capture helpers
+        shell: bash
+        run: |
+          scripts/build-capture-helper.sh x64
+          scripts/build-capture-helper.sh arm64
       - run: pnpm --filter @partycast/desktop package
+      # electron-builder skips a missing extra resource silently; each helper must be there.
+      - name: Check the capture helpers are packaged
+        shell: bash
+        run: |
+          test -f apps/desktop/dist/win-unpacked/resources/partycast-capture.exe
+          test -f apps/desktop/dist/win-arm64-unpacked/resources/partycast-capture.exe
       # Both installers, their blockmaps and latest.yml, which lists both.
       - shell: bash
         run: node scripts/release-files.mjs windows "$(node -p "require('./apps/desktop/package.json').version")"

@@ -33,6 +33,7 @@ classify() {
     apps/desktop/electron-builder.yml | apps/desktop/build/* | apps/desktop/package.json)
       want test desktop desktop_server desktop_voice package ;;
     scripts/linux-package-*.sh | scripts/windows-package-test.ps1 | scripts/release-files.mjs | \
+      scripts/build-capture-helper.sh | scripts/capture-notices.sh | \
       .github/workflows/release-desktop.yml) want package ;;
     apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
       want test desktop desktop_server desktop_voice ;;
