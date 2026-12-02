@@ -94,16 +94,18 @@ impl NewMember<'_> {
     }
 
     /// Joins through a single-use host invitation and signs in. A generated
-    /// nickname that another member's matches (ADR 0021) is generated again.
+    /// nickname that another member's matches (ADR 0021) is generated again,
+    /// and joins through the same invitation, which the refusal did not use:
+    /// a test that lists invitations never finds one this left behind.
     pub async fn create(self) -> Client {
         let server = self.server;
         let device = self
             .device
             .unwrap_or_else(|| Device::from_seed(server, server.generate(any::<[u8; 32]>())));
+        let code = server.invite(self.role, Some(1), None).await;
         loop {
             let nickname =
                 (self.nickname.clone()).unwrap_or_else(|| server.generate(arbitrary::nickname()));
-            let code = server.invite(self.role, Some(1), None).await;
             let (status, session) = device.sign_in(server, join(&code, &nickname)).await;
             if status == StatusCode::CONFLICT && self.nickname.is_none() {
                 continue;
