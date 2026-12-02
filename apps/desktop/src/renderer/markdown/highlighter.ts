@@ -2,13 +2,18 @@
 // grammars take cubic time on crafted input: `[](` repeated in a markdown block takes
 // seconds at 4000 characters. So the grammars run in a worker (highlight-worker.ts), one
 // block at a time, and a block not done within the deadline gets the worker terminated
-// and replaced, and stays plain. Results are kept in a bounded cache, so a block that is
+// and replaced, and stays plain. The deadline starts once the worker has compiled the
+// block's grammar (`started`): compiling costs the same for any code, and a worker that
+// replaced a terminated one compiles every grammar again. Results are kept in a bounded cache, so a block that is
 // remounted or scrolled back into view does not ask again.
 
 import type { Clock, TimerHandle } from '../connection/ports';
 import type { HighlightJob, HighlightTree, WorkerMessage } from './highlight-messages';
 
-/** How long one block may take in the worker; real code takes a few milliseconds. */
+/**
+ * How long one block may take in the worker once its grammar is compiled; real code takes
+ * a few milliseconds.
+ */
 export const HIGHLIGHT_DEADLINE_MS = 100;
 const CACHE_SIZE = 300;
 
@@ -99,9 +104,6 @@ export class Highlighter {
     this.current = this.queue.shift();
     this.worker ??= this.start();
     this.worker.post((this.current as Pending).job);
-    if (this.ready) {
-      this.startDeadline();
-    }
   }
 
   private start(): WorkerHandle {
@@ -116,10 +118,11 @@ export class Highlighter {
   private received(message: WorkerMessage): void {
     if (message.type === 'ready') {
       this.ready = true;
-      if (this.current) {
-        this.startDeadline();
-      }
-    } else if (message.id === this.current?.job.id) {
+    } else if (message.id !== this.current?.job.id) {
+      return;
+    } else if (message.type === 'started') {
+      this.startDeadline();
+    } else {
       this.finish(message.tree ?? null);
     }
   }

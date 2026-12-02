@@ -12,7 +12,11 @@ export interface HighlightJob {
   readonly language: string;
 }
 
-/** `ready` once the grammars are loaded, then one `done` per job, in order. */
+/**
+ * `ready` once the grammars are loaded, then for each job, in order, `started` once its
+ * grammar is compiled and `done` with its colours.
+ */
 export type WorkerMessage =
   | { readonly type: 'ready' }
+  | { readonly type: 'started'; readonly id: number }
   | { readonly type: 'done'; readonly id: number; readonly tree: HighlightTree | undefined };

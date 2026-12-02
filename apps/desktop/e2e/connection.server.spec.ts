@@ -6,6 +6,7 @@
 
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 
+import { BACKOFF_CAP_MS } from '../src/renderer/connection/backoff';
 import {
   banner,
   bannersSeen,
@@ -22,6 +23,12 @@ const memberInvitation = process.env.PARTYCAST_E2E_MEMBER_INVITATION ?? '';
 const NAME = 'Desktop end-to-end test';
 /** The banner waits this long before showing anything (connection/notice.ts). */
 const GRACE_MS = 3_000;
+/**
+ * How long reconnecting may take once the server is back: the attempt counter starts over
+ * only after a stable connection (STABLE_AFTER_MS), so the blip and the failed attempts of
+ * the outage can leave the next one up to a full backoff away, then connecting and `ready`.
+ */
+const RECONNECT_MS = BACKOFF_CAP_MS + 10_000;
 
 let profile: string;
 
@@ -57,7 +64,7 @@ function reconnections(page: Page) {
 }
 
 test('a crash and restart: quiet blips, a calm outage, and queued messages delivered once', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const witness = await joinAsMember(memberInvitation, 'Bia');
   await withApp(
     profile,
@@ -106,7 +113,7 @@ async function outage(page: Page, witness: RestMember): Promise<void> {
   });
   await test.step('back: "Reconnected", then nothing, and each message delivered once, in order', async () => {
     await restart();
-    await expect(banner(page)).toHaveText('Reconnected', { timeout: 15_000 });
+    await expect(banner(page)).toHaveText('Reconnected', { timeout: RECONNECT_MS });
     await expect(banner(page)).toHaveCount(0, { timeout: 5_000 });
     await expect(page.locator('.message--pending')).toHaveCount(0, { timeout: 10_000 });
     const general = (await witness.channels()).find((channel) => channel.name === 'general');

@@ -94,11 +94,13 @@ async fn sign_in_is_limited_per_proxied_client_address() {
             StatusCode::OK
         );
     }
-    let limited = challenge_from(&state, PROXY, &client).await;
-    assert_eq!(
-        limited,
-        (StatusCode::TOO_MANY_REQUESTS, Some("3".to_owned()))
-    );
+    let (status, retry_after) = challenge_from(&state, PROXY, &client).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    // A request comes back every 3 seconds; the burst itself takes time, over
+    // a second on a busy machine, so the wait left is 1 to 3 seconds. The
+    // exact wait, on a clock the test sets, is limits.rs's to test.
+    let seconds: u64 = retry_after.as_deref().unwrap_or_default().parse().unwrap();
+    assert!((1..=3).contains(&seconds), "Retry-After: {seconds}");
     let other = [("x-forwarded-for", "2001:db8::2")];
     assert_eq!(
         challenge_from(&state, PROXY, &other).await.0,

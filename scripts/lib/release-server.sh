@@ -20,11 +20,23 @@
 # and the directory is removed when the calling script exits, whether or not
 # it fails. Set PARTYCAST_SERVER_NAME first to name the community.
 
-# Prints a loopback port that nothing is listening on.
+# Prints a loopback port that nothing is listening on, from 10000 up to the
+# lower of 30000 and the ephemeral range. The kernel gives outgoing connections
+# their local ports from the ephemeral range (Linux: 32768 and up; macOS and
+# Windows: 49152 and up), so a port chosen there could be taken by one of them
+# before the server binds it. From 30000, a PartyCast host relays TURN
+# (docs/architecture.md), and voice tests bind LiveKit's media port publicly.
 free_port() {
-  local port
+  local port limit=30000 ephemeral
+  if [ -r /proc/sys/net/ipv4/ip_local_port_range ]; then
+    read -r ephemeral _ </proc/sys/net/ipv4/ip_local_port_range
+    # A range moved below 11000 would leave no room; keep 30000 then.
+    if [ "${ephemeral}" -lt "${limit}" ] && [ "${ephemeral}" -gt 11000 ]; then
+      limit="${ephemeral}"
+    fi
+  fi
   for _ in $(seq 1 50); do
-    port=$((20000 + RANDOM % 40000))
+    port=$((10000 + RANDOM % (limit - 10000)))
     # Connecting succeeds only if something already listens there.
     if ! (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
       echo "${port}"

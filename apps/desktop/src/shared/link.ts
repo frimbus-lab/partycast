@@ -17,9 +17,14 @@ export const MAX_LINK_LENGTH = 4000;
  * The link that starts at index `at` of `line`, or `undefined` if none does: `https://`
  * not after a letter or digit, up to the next whitespace, `<`, `>` or bidirectional
  * control, less trailing punctuation and unmatched closing parentheses, with at least one
- * character after the scheme. Linear in the length of the link.
+ * character after the scheme. Linear in the length of the link; `countWork` hears how
+ * much work it did (renderer/markdown/work.ts).
  */
-export function linkAt(line: string, at: number): string | undefined {
+export function linkAt(
+  line: string,
+  at: number,
+  countWork: (steps: number) => void = () => undefined,
+): string | undefined {
   if (!hasScheme(line, at) || isAlphanumeric(characterBefore(line, at))) {
     return undefined;
   }
@@ -27,6 +32,8 @@ export function linkAt(line: string, at: number): string | undefined {
   while (end < line.length && !endsLink(line[end] ?? '')) {
     end += 1;
   }
+  // The scan, then trimLink's two counts and one backward pass, each at most this long.
+  countWork(3 * (end - at));
   const url = trimLink(line.slice(at, end));
   return url.length > LINK_SCHEME.length ? url : undefined;
 }

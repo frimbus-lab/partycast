@@ -16,6 +16,14 @@ class FakeWorker {
     this.events.message({ type: 'ready' });
   }
 
+  /** Says the oldest job's grammar is compiled, as the real worker does before colouring. */
+  start(): void {
+    const job = this.jobs[0];
+    if (job) {
+      this.events.message({ type: 'started', id: job.id });
+    }
+  }
+
   /** Answers the oldest job not yet answered, as the real worker would. */
   answer(): void {
     const job = this.jobs.shift();
@@ -95,9 +103,13 @@ describe('Highlighter', () => {
     const { highlighter, worker, workers, clock } = setup();
     const slow = highlighter.request('[](', 'md');
     const next = highlighter.request('let x', 'js');
-    // The deadline runs from when the worker is ready, not while it loads.
+    // The deadline runs from when the block's grammar is compiled, not while the worker
+    // loads or compiles it.
     clock.advance(HIGHLIGHT_DEADLINE_MS * 10);
     worker().ready();
+    clock.advance(HIGHLIGHT_DEADLINE_MS * 10);
+    expect(workers[0]?.terminated).toBe(false);
+    worker().start();
     clock.advance(HIGHLIGHT_DEADLINE_MS - 1);
     expect(workers[0]?.terminated).toBe(false);
     clock.advance(1);
@@ -112,15 +124,37 @@ describe('Highlighter', () => {
     expect(clock.pending()).toEqual([]);
   });
 
+  it('colours ordinary code after a terminated worker, however long its grammar compiles', async () => {
+    const { highlighter, worker, workers, clock } = setup();
+    const hostile = highlighter.request('[](', 'md');
+    const ordinary = highlighter.request('const x = 1', 'ts');
+    worker().ready();
+    worker().start();
+    clock.advance(HIGHLIGHT_DEADLINE_MS);
+    expect(await hostile).toBeNull();
+    // A fresh worker compiles TypeScript's grammar first, slowly on a busy machine.
+    worker().ready();
+    clock.advance(HIGHLIGHT_DEADLINE_MS * 5);
+    worker().start();
+    clock.advance(HIGHLIGHT_DEADLINE_MS - 1);
+    worker().answer();
+    expect(JSON.stringify(await ordinary)).toContain('hljs-keyword');
+    expect(workers).toHaveLength(2);
+  });
+
   it('ignores answers from a worker it terminated and answers that are not current', async () => {
     const { highlighter, worker, workers, clock } = setup();
     const slow = highlighter.request('a', 'js');
     worker().ready();
+    worker().start();
     clock.advance(HIGHLIGHT_DEADLINE_MS);
     expect(await slow).toBeNull();
     const next = highlighter.request('b', 'js');
     workers[0]?.answer();
     worker().ready();
+    worker().send({ type: 'started', id: -1 });
+    clock.advance(HIGHLIGHT_DEADLINE_MS);
+    expect(workers[1]?.terminated).toBe(false);
     worker().send({ type: 'done', id: -1, tree: undefined });
     expect(highlighter.peek('b', 'js')).toBeUndefined();
     worker().answer();

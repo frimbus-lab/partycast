@@ -78,6 +78,18 @@ export function highlight(code: string, language: string | undefined): Highlight
     : undefined;
 }
 
+/**
+ * Compiles `language`'s grammar, which highlight.js does on its first use; a block's
+ * deadline starts after it, since it costs the same for any code (highlighter.ts).
+ */
+export function prepare(language: string): void {
+  try {
+    highlight('', language);
+  } catch {
+    // The block itself fails the same way and shows plain (`answer`).
+  }
+}
+
 /** The worker's reply to `job`. Code a grammar fails on (lowlight throws) shows plain. */
 export function answer(job: HighlightJob, colour = highlight): WorkerMessage {
   try {

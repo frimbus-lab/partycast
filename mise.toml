@@ -198,7 +198,11 @@ run = "scripts/api-contract.sh"
 description = "Mutation-test the core Rust modules in .cargo/mutants.toml (slow, Linux only; extra arguments go to cargo-mutants)"
 # Hanging tests fail under this profile (.config/nextest.toml).
 env = { NEXTEST_PROFILE = "mutants" }
-run = "cargo mutants"
+# A mutant that loops while allocating, such as `at *= length` in the markdown
+# tokenizer, would take all of a CI runner's memory within those 30 seconds and
+# the runner would stop answering. Each process may use 3 GiB of data, twice
+# what building needs; such a mutant aborts at the limit and counts as caught.
+run = "ulimit -d 3145728 && cargo mutants"
 
 [tasks."test:js"]
 description = "Run the TypeScript unit and property tests"
@@ -213,9 +217,13 @@ run = "pnpm -r --if-present run coverage"
 description = "Mutation-test packages/identity and packages/testing with StrykerJS"
 run = "pnpm -r --workspace-concurrency=1 --filter @partycast/identity --filter @partycast/testing run mutants"
 
+# One suite after the other, as `check` runs them. Side by side, compiling the
+# Rust tests takes the CPUs that the TypeScript tests' timeouts count on: on
+# the Windows and macOS runners, which run this task, that made rendering tests
+# time out.
 [tasks.test]
 description = "Run every test suite"
-depends = ["test:rust", "test:js"]
+run = ["mise run test:rust", "mise run test:js"]
 
 [tasks.check]
 description = "Everything CI runs, in order: generated-file drift, then lint, then tests (Rust with coverage)"

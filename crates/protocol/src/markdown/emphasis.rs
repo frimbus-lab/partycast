@@ -4,7 +4,7 @@
 //! so each run takes constant work.
 
 use super::inline::{Token, push_text};
-use super::{Inline, MAX_DEPTH};
+use super::{Inline, MAX_DEPTH, work};
 
 /// An open run and the nodes after it, or (with `mark` 0) the whole line.
 struct Frame {
@@ -24,6 +24,7 @@ pub(super) fn spans(line: &str, tokens: Vec<Token<'_>>) -> Vec<Inline> {
         }],
     };
     for token in tokens {
+        work::count(1);
         match token {
             Token::Text(text) => push_text(stack.nodes(), text),
             Token::Atom(atom) => stack.nodes().push(atom),
@@ -115,6 +116,7 @@ impl Stack {
             self.frames.push(Frame { mark, count, nodes });
             return;
         }
+        work::count(left);
         push_text(self.nodes(), &char::from(mark).to_string().repeat(left));
     }
 
@@ -124,6 +126,7 @@ impl Stack {
     fn close(&mut self, mark: u8, count: usize, innermost: bool) -> usize {
         let mut left = count;
         while left > 0 {
+            work::count(self.frames.len());
             let Some(index) = self.frames.iter().rposition(|frame| frame.mark == mark) else {
                 break;
             };
@@ -174,6 +177,7 @@ impl Stack {
             &char::from(frame.mark).to_string().repeat(frame.count),
         );
         for node in frame.nodes {
+            work::count(1);
             match node {
                 Inline::Text { text } => push_text(nodes, &text),
                 other => nodes.push(other),
@@ -183,6 +187,7 @@ impl Stack {
 
     /// Levels of nesting the open runs make.
     fn depth(&self) -> usize {
+        work::count(self.frames.len());
         let open = self.frames.iter().skip(1);
         open.map(|frame| levels(frame.mark, frame.count)).sum()
     }

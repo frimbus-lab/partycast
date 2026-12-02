@@ -290,9 +290,13 @@ export function fakeScrollGeometry(
     },
   };
   Object.defineProperties(HTMLElement.prototype, descriptors);
+  // Removes only this geometry: a test that timed out runs on, and its late restore must
+  // not take away the geometry of the test after it.
   return () => {
-    for (const name of Object.keys(descriptors)) {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+    for (const [name, descriptor] of Object.entries(descriptors)) {
+      if (Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)?.get === descriptor.get) {
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+      }
     }
   };
 }
