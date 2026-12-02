@@ -196,12 +196,7 @@ async function startServices(
   const presence = () => idle.status;
   const window = windowServices(profile, settings, appearance.handlers);
   followPage = capture.followMainWindow;
-  const sharing = {
-    capture: capture.picker,
-    settled: capture.settled,
-    appAudio: capture.appAudioIpc,
-  };
-  return { identity, servers, links, presence, notifications, ...window, ...sharing };
+  return { identity, servers, links, presence, notifications, ...window, ...capture.ipc };
 }
 
 /** The updater, with its launch window in the app's look and language. */

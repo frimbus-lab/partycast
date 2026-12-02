@@ -47,13 +47,14 @@ export function startSharing(options: SharingOptions) {
     ...startTimeout(),
   });
   const main = () => mainWindow()?.webContents;
-  return {
-    ...capture,
+  // What the window's IPC reaches: the picker, how a share went, an application's sound.
+  const ipc = {
+    capture: capture.picker,
     settled: settledByMainWindow(capture.picker, main),
-    appAudio,
-    appAudioIpc: appAudioByMainWindow(appAudio, main),
-    followMainWindow: (window: BrowserWindow) => followMainWindow(window, capture.picker),
+    appAudio: appAudioByMainWindow(appAudio, main),
   };
+  const follow = (window: BrowserWindow) => followMainWindow(window, capture.picker);
+  return { ...capture, appAudio, ipc, followMainWindow: follow };
 }
 
 /**
