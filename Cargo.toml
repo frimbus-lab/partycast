@@ -14,10 +14,10 @@ partycast-identity = { path = "crates/identity" }
 partycast-protocol = { path = "crates/protocol" }
 
 age = "0.11.5"
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["macros"] }
-clap = { version = "4.6.9", features = ["derive", "env"] }
-crc32fast = "1.5.5"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+crc32fast = "1.5.6"
 data-encoding = "2.11.1"
 ed25519-dalek = "3.0.0"
 figment = { version = "0.10.19", features = ["toml", "env"] }
@@ -26,7 +26,7 @@ getrandom = "0.4.3"
 hkdf = "0.13.0"
 hmac = "0.13.0"
 http-body-util = "0.1.5"
-hyper = { version = "1.12.0", features = ["client", "http1"] }
+hyper = { version = "1.13.0", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
 # Update checks reach GitHub over TLS: rustls with ring, trusting the system's
 # CA certificates (ADR 0015). `tls12` on rustls below keeps TLS 1.2 for
