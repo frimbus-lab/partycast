@@ -40,3 +40,17 @@ overrides:
   # (c/cpp #4362, xml) that hostile chat messages could otherwise trigger. Remove once
   # lowlight allows 11.12.
   "lowlight>highlight.js": 11.12.0
+  # app-builder-lib 26 (electron-builder) and node-gyp 12 and 13 (through
+  # @electron/rebuild) ask for tar ^7, and every tar 7 is affected by
+  # GHSA-7c32-79xj-j3jp and 16 other advisories fixed only in tar 8 (8.0.2 for
+  # GHSA-7c32-79xj-j3jp). Remove once electron-builder and node-gyp depend on
+  # tar >= 8.0.2.
+  "tar@<8.0.2": 8.0.2
+
+# node-gyp 12 passes a Node.js stream to tar.extract(), which tar 8 (forced by the
+# override above) no longer accepts, so downloading the headers to build a native
+# module fails with "extract needs input or file". The patch is the upstream fix,
+# nodejs/node-gyp#3396. Remove it with the tar override once a node-gyp release
+# depends on tar 8.
+patchedDependencies:
+  node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
