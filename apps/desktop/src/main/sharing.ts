@@ -10,7 +10,8 @@ import { platform, startAppAudio } from './app-audio/electron';
 import type { AppAudioService } from './app-audio/service';
 import { appAudioSupport } from './app-audio/support';
 import type { Appearance } from './appearance-electron';
-import { shareQualityIn, startScreenCapture } from './capture';
+import { startScreenCapture } from './capture';
+import { shareQualityIn } from './capture/quality';
 import type { SettingsStore } from './settings/store';
 
 export interface SharingOptions {
