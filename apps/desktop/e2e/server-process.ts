@@ -87,7 +87,7 @@ export async function freshServer(): Promise<void> {
 }
 
 /** An invitation to the server, made with its command line: a web invitation link. */
-export function invite(role: 'owner' | 'admin' | 'member', uses?: number): string {
+export function invite(role: 'owner' | 'admin' | 'moderator' | 'member', uses?: number): string {
   const args = ['invite', 'create', '--role', role, ...(uses ? ['--uses', String(uses)] : [])];
   const output = execFileSync(env.PARTYCAST_E2E_SERVER_BIN ?? '', args, {
     env: serverEnv(),

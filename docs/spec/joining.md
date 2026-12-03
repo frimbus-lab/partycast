@@ -252,6 +252,34 @@ channel for approval, when `access` lists `request`. Without `request`, such
 a join is `403 invitation_invalid`. A server never offers `open`, joining
 as a full member without approval: one configured with it refuses to start.
 
+### Reaching a server by its address
+
+Joining with the password or a request, unlike an invitation, starts from no
+link: the person has the server's address, and perhaps its fingerprint. A
+client reaches such a server as follows; there is no link format for it.
+
+- The address names an origin (identity §2) and nothing else: no path but
+  `/`, no query, fragment or user information. A client MAY read a bare host
+  or `host:port` as `https://`. Identity §2 allows `http` only on a loopback
+  host, so without TLS nothing else can be reached this way.
+- A fingerprint is optional. With one, the discovery document MUST present
+  it, as for an invitation link (§1).
+- Without one, the client fetches the discovery document and checks that its
+  key matches its own fingerprint. Before it sends anything else to the
+  server, the client MUST show the person the community's name, the origin
+  and that fingerprint, say that it will remember this identity from now on,
+  and that a fingerprint an admin gave them must be this one; it continues
+  only once the person confirms. From then on the fingerprint is pinned like
+  one from an invitation link.
+- An origin the client has already pinned keeps its pin: a different
+  fingerprint, given or presented, is a pin conflict the person resolves by
+  forgetting the server, never a silent re-pin.
+- The client then offers what discovery's `access` lists: the password where
+  it lists `password`, a nickname alone where it lists `request`, and, where
+  it lists neither, says that an invitation is needed.
+- A client limits how often it fetches discovery documents for addresses it
+  was given, as it does for invitation links it inspects.
+
 ### Limits
 
 Per client address (an IPv4 address, or the /64 network of an IPv6 one,

@@ -1,13 +1,23 @@
 // What a moderator or above may do to a member, from the member list and from the
 // server settings' members (chat.md §9): a menu on the row with Approve for a new member
-// (ADR 0024), "Create a recovery link" where the settings offer it (ADR 0034), and Kick
+// (ADR 0024), the member's devices, "Create a recovery link" and removing their recovery
+// phrase where the settings offer them (ADR 0031, 0034, 0033), and Kick
 // and Ban for members ranked below them, each of which asks first in an alert dialog with
 // Cancel focused. The server's `memberRemoved` takes the row away;
 // focus then returns to the list's heading, or wherever `removed` puts it.
 
 import type { Member } from '@partycast/protocol';
-import { Ban, Ellipsis, KeyRound, UserCheck, UserMinus } from 'lucide-react';
+import {
+  Ban,
+  Ellipsis,
+  KeyRound,
+  MonitorSmartphone,
+  ShieldOff,
+  UserCheck,
+  UserMinus,
+} from 'lucide-react';
 import { useState } from 'react';
+import { ConfirmButtons } from '../admin/ConfirmButtons';
 import { FailureNote } from '../admin/Feedback';
 import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
 import { canApprove, canRemove } from '../admin/roles';
@@ -25,7 +35,11 @@ export interface MemberActionsOptions {
   /** Where focus goes once the member is gone: the member list's heading unless given. */
   readonly focusAfter?: FocusTarget;
   /** Opens the recovery link dialog for the member; no entry without it. */
-  readonly recover?: () => void;
+  readonly recover?: (() => void) | undefined;
+  /** Opens the member's devices (chat.md §11); no entry without it. */
+  readonly devices?: (() => void) | undefined;
+  /** Asks to remove the member's recovery phrase (chat.md §14); no entry without it. */
+  readonly removePhrase?: (() => void) | undefined;
 }
 
 export interface MemberActionsProps {
@@ -37,7 +51,7 @@ export interface MemberActionsProps {
 const memberListTitle: FocusTarget = () => document.getElementById('members-title');
 
 export function MemberActions({ server, member, options = {} }: MemberActionsProps) {
-  const { focusAfter = memberListTitle, recover } = options;
+  const { focusAfter = memberListTitle } = options;
   const { t } = useI18n();
   const [asking, setAsking] = useState<Removal>();
   // After the question has closed and handed focus back to the ⋯, which is about to go.
@@ -49,7 +63,7 @@ export function MemberActions({ server, member, options = {} }: MemberActionsPro
   const name = member.nickname;
   const entries = () => [
     ...approve.entries(t),
-    ...recoveryEntries(t, name, recover),
+    ...toolEntries(t, name, options),
     ...removalEntries(t, name, setAsking),
   ];
   return (
@@ -98,13 +112,17 @@ function useApprove(server: AdminServer, member: Member) {
   return { entries, refused: approval.refused };
 }
 
-/** "Create a recovery link", when the settings offer it for this member. */
-function recoveryEntries(t: Translate, name: string, recover?: () => void): MenuEntry[] {
-  if (!recover) {
-    return [];
-  }
-  const label = t('recoveryLinks.menuLabel', { name });
-  return [{ kind: 'item', key: 'recover', label, icon: KeyRound, select: recover }];
+/** The member's devices, "Create a recovery link" and removing their phrase, where offered. */
+function toolEntries(t: Translate, name: string, options: MemberActionsOptions): MenuEntry[] {
+  const tools = [
+    { key: 'devices', label: t('memberDevices.menuLabel', { name }), icon: MonitorSmartphone },
+    { key: 'recover', label: t('recoveryLinks.menuLabel', { name }), icon: KeyRound },
+    { key: 'removePhrase', label: t('memberPhrase.menuLabel', { name }), icon: ShieldOff },
+  ] as const;
+  return tools.flatMap(({ key, label, icon }) => {
+    const select = options[key];
+    return select ? [{ kind: 'item', key, label, icon, select } as const] : [];
+  });
 }
 
 /** Kick and Ban, each opening its question. */
@@ -139,19 +157,11 @@ function RemoveDialog({ target, close, removed }: RemoveDialogProps) {
       <h2 className="dialog__title">{t(title, { name })}</h2>
       <p>{t(body, { name })}</p>
       <FailureNote text={request.refused} />
-      <div className="button-row dialog__buttons">
-        <button type="button" className="button button--quiet" data-autofocus onClick={close}>
-          {t('admin.cancel')}
-        </button>
-        <button
-          type="button"
-          className="button button--danger"
-          disabled={request.pending}
-          onClick={request.confirm}
-        >
-          {t(request.pending ? acting : act)}
-        </button>
-      </div>
+      <ConfirmButtons
+        pending={request.pending}
+        words={{ act: t(act), acting: t(acting) }}
+        on={{ cancel: close, confirm: request.confirm }}
+      />
     </Dialog>
   );
 }

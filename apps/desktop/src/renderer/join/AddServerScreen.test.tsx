@@ -5,7 +5,7 @@ import { LINK, renderWith } from '../test-support/render';
 import { AddServerScreen } from './AddServerScreen';
 
 function show(firstRun: boolean, locale: 'en' | 'pt-BR' = 'en') {
-  const options = { firstRun, submit: vi.fn(), back: vi.fn() };
+  const options = { firstRun, submit: vi.fn(), byAddress: vi.fn(), back: vi.fn() };
   renderWith(<AddServerScreen options={options} />, locale);
   return options;
 }
@@ -37,5 +37,13 @@ describe('AddServerScreen', () => {
     expect(screen.getByRole('alert').textContent).toBe('Cole um link de convite primeiro.');
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(options.back).toHaveBeenCalled();
+  });
+
+  it('offers joining with a server’s address to people without an invitation', () => {
+    const options = show(true);
+    expect(screen.getByText(/No invitation\? If a community shares a password/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Join with the server’s address' }));
+    expect(options.byAddress).toHaveBeenCalled();
+    expect(options.submit).not.toHaveBeenCalled();
   });
 });

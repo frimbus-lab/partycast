@@ -5,7 +5,7 @@
 
 import type { ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
-
+import { ACCESS_OFFERS, accessRoutes } from './community-access';
 import { adminRoutes } from './community-admin';
 import { LIMITS, matchAttachmentRoute } from './community-attachments';
 import { historyPage } from './community-messages';
@@ -74,6 +74,11 @@ export interface CommunityOptions {
   readonly attachments?: boolean;
   /** Takes recovery links (chat.md §12), with a usable one for Carla; without it, none. */
   readonly recoveryLinks?: boolean;
+  /**
+   * Lists members' devices and takes recovery phrases (chat.md §11, §14), has a server
+   * password and takes requests (joining.md §4); without it, none of these.
+   */
+  readonly passwordAndDevices?: boolean;
 }
 
 /** Starts the community; the same port with another seed models a reinstalled server. */
@@ -90,7 +95,9 @@ export async function startCommunityServer(
     member: COMMUNITY.me,
     ...options,
     ...(options.recoveryLinks ? { features: ['recoveryLinks'] } : {}),
+    ...(options.passwordAndDevices ? ACCESS_OFFERS : {}),
     routes: {
+      ...(options.passwordAndDevices ? accessRoutes() : {}),
       ...adminRoutes(() => server.link('watchparty')),
       ...(options.recoveryLinks ? recoveryRoutes(() => server) : {}),
       ...(options.attachments

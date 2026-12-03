@@ -88,7 +88,7 @@ function Preview({ preview, context, on }: PreviewProps) {
     return <ConflictPanel conflict={conflict} on={events} />;
   }
   const events = { joined: on.joined, conflict: context.recheck };
-  return <JoinForm link={context.link} preview={preview} on={events} />;
+  return <JoinForm way={{ kind: 'invitation', link: context.link }} face={preview} on={events} />;
 }
 
 /** A member opening an invitation again goes straight to the server. */

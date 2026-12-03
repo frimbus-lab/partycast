@@ -145,6 +145,10 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversList, () => servers.list());
   handle(IpcChannel.serversInspect, (link) => servers.inspect(link));
   handle(IpcChannel.serversJoin, (link, nickname) => servers.join(link, nickname));
+  handle(IpcChannel.serversReach, (address, fingerprint) => servers.reach(address, fingerprint));
+  handle(IpcChannel.serversJoinByAddress, (origin, nickname, password) =>
+    servers.joinByAddress(origin, nickname, password),
+  );
   handle(IpcChannel.serversSignIn, (origin) => servers.signIn(origin));
   handle(IpcChannel.serversProbe, (origin) => servers.probe(origin));
   handle(IpcChannel.serversForget, (origin) => servers.forget(origin));

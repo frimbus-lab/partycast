@@ -17,6 +17,7 @@ import { RestClient, type RestResult } from '../connection/rest';
 import { SessionKeeper, type Token } from '../connection/session';
 import type { VoiceSwitches } from '../connection/standing';
 import { ProfileLoader } from './profile-loader';
+import { type Offered, withMedia, withSignIn } from './server-offers';
 import {
   applyCounts,
   applyFrame,
@@ -26,8 +27,6 @@ import {
   nextTypingExpiry,
   pruneTyping,
   type ServerState,
-  withMedia,
-  withSignIn,
   withStatus,
 } from './server-state';
 import { fetchCounts, fetchSnapshot } from './snapshot';
@@ -69,7 +68,7 @@ export class ServerConnection {
   constructor(
     readonly server: ServerSummary,
     private readonly ports: ConnectionPorts,
-    token?: Token & Partial<Pick<ServerSession, 'media' | 'livekitUrl' | 'recoveryLinks'>>,
+    token?: Token & Offered & Pick<Partial<ServerSession>, 'livekitUrl'>,
     gate?: AttemptGate,
   ) {
     const { clock } = ports;

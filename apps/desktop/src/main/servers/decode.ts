@@ -3,6 +3,7 @@
 // servers that add fields keep working (docs/spec/discovery.md, compatibility rules).
 
 import type {
+  AccessMode,
   Challenge,
   IdentityFeature,
   MediaFeature,
@@ -33,6 +34,10 @@ export interface DiscoveryEssentials {
   readonly inbox: boolean;
   /** Whether `identity.features` lists `recoveryLinks` (chat.md §12, joining §5). */
   readonly recoveryLinks: boolean;
+  /** Whether `identity.features` lists `recovery`: members commit phrases (chat.md §14). */
+  readonly recovery: boolean;
+  /** The ways to join it announces that this client knows, once each (joining §4). */
+  readonly access: readonly AccessMode[];
 }
 
 export interface DecodedSession {
@@ -84,7 +89,26 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     pairing: offers(isRecord(body) ? body.identity : undefined, 'pairing'),
     inbox: offers(isRecord(body) ? body.identity : undefined, 'inbox'),
     recoveryLinks: offers(isRecord(body) ? body.identity : undefined, 'recoveryLinks'),
+    recovery: offers(isRecord(body) ? body.identity : undefined, 'recovery'),
+    access: decodeAccess(isRecord(body) ? body.access : undefined),
   };
+}
+
+const ACCESS_MODES: Readonly<Record<AccessMode, true>> = {
+  invite: true,
+  request: true,
+  password: true,
+  open: true,
+};
+
+/** `access`, keeping the modes this client knows, once each; anything else is none. */
+function decodeAccess(access: unknown): readonly AccessMode[] {
+  const known = Array.isArray(access)
+    ? access.filter(
+        (mode): mode is AccessMode => typeof mode === 'string' && Object.hasOwn(ACCESS_MODES, mode),
+      )
+    : [];
+  return [...new Set(known)];
 }
 
 /** Whether `identity.features` lists `feature`; an absent or malformed `identity` offers none. */

@@ -278,6 +278,9 @@ const api: DesktopApi = {
     list: () => invoke(IpcChannel.serversList),
     inspect: (link) => invoke(IpcChannel.serversInspect, link),
     join: (link, nickname) => invoke(IpcChannel.serversJoin, link, nickname),
+    reach: (address, fingerprint) => invoke(IpcChannel.serversReach, address, fingerprint),
+    joinByAddress: (origin, nickname, password) =>
+      invoke(IpcChannel.serversJoinByAddress, origin, nickname, password),
     signIn: (origin) => invoke(IpcChannel.serversSignIn, origin),
     probe: (origin) => invoke(IpcChannel.serversProbe, origin),
     forget: (origin) => invoke(IpcChannel.serversForget, origin),

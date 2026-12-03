@@ -1,11 +1,18 @@
 // What the settings tabs load over HTTP: the usable invitations and the bans, which have
 // no realtime events, and the audit log, a page at a time (docs/spec/chat.md §4).
 
-import type { AuditEntry, Ban, Invitation, RecoveryLinkInfo } from '@partycast/protocol';
+import type {
+  AuditEntry,
+  Ban,
+  Invitation,
+  RecoveryLinkInfo,
+  ServerAccess,
+} from '@partycast/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { RestClient, RestResult } from '../connection/rest';
 import type { Failure } from '../i18n/failures';
+import { fetchServerAccess } from './access-api';
 import { AUDIT_PAGE_SIZE, fetchAuditLog, listBans, listInvitations } from './api';
 import { listRecoveryLinks } from './recovery-api';
 import type { RequestState } from './useRequest';
@@ -20,9 +27,9 @@ function failed(result: Extract<RestResult<unknown>, { ok: false }>) {
   return { state: 'failed', failure } as const;
 }
 
-/** A list loaded on mount and whenever `reload` is called. */
-function useList<T>(rest: RestClient, fetch: (rest: RestClient) => Promise<RestResult<T[]>>) {
-  const [list, setList] = useState<Loaded<T[]>>({ state: 'loading' });
+/** A value loaded on mount and whenever `reload` is called. */
+function useFetched<T>(rest: RestClient, fetch: (rest: RestClient) => Promise<RestResult<T>>) {
+  const [list, setList] = useState<Loaded<T>>({ state: 'loading' });
   const reload = useCallback(() => {
     fetch(rest).then(
       (result) => setList(result.ok ? { state: 'loaded', value: result.value } : failed(result)),
@@ -31,6 +38,16 @@ function useList<T>(rest: RestClient, fetch: (rest: RestClient) => Promise<RestR
   }, [rest, fetch]);
   useEffect(reload, [reload]);
   return { list, reload };
+}
+
+/** A list loaded on mount and whenever `reload` is called. */
+function useList<T>(rest: RestClient, fetch: (rest: RestClient) => Promise<RestResult<T[]>>) {
+  return useFetched<T[]>(rest, fetch);
+}
+
+/** Whether the server has a password and the role it grants (joining.md §4). */
+export function useServerAccess(rest: RestClient) {
+  return useFetched<ServerAccess>(rest, fetchServerAccess);
 }
 
 /** The usable invitations, which have no realtime events. */

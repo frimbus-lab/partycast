@@ -11,7 +11,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { Select } from '../ui/controls';
 import { FailureNote } from './Feedback';
-import { RecoveryDevices, useMemberDevices } from './RecoveryDevices';
+import { RecoveryDevices } from './RecoveryDevices';
 import {
   type CreatedRecoveryLink,
   createRecoveryLink,
@@ -21,6 +21,7 @@ import {
   type Lifetime,
 } from './recovery-api';
 import type { AdminServer } from './server';
+import { useMemberDevices } from './useMemberDevices';
 import { useRequest } from './useRequest';
 
 /** A lifetime as the admin reads it. */

@@ -284,6 +284,8 @@ function fakeServers() {
       list: vi.fn<Servers['list']>(() => Promise.resolve([])),
       inspect: vi.fn<Servers['inspect']>(unused),
       join: vi.fn<Servers['join']>(unused),
+      reach: vi.fn<Servers['reach']>(unused),
+      joinByAddress: vi.fn<Servers['joinByAddress']>(unused),
       signIn: vi.fn<Servers['signIn']>(() => new Promise(() => {})),
       probe: vi.fn<Servers['probe']>(() => Promise.resolve({ ok: true, value: HEALTHY_PROBE })),
       forget: vi.fn<Servers['forget']>(unused),

@@ -4,6 +4,7 @@
 import { type ReactNode, useRef, useSyncExternalStore } from 'react';
 
 import { useI18n } from '../i18n/context';
+import { AddressFlow } from '../join/AddressFlow';
 import { AddServerScreen } from '../join/AddServerScreen';
 import { JoinFlow } from '../join/JoinFlow';
 import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
@@ -77,6 +78,14 @@ function Screen({ model: { view, servers, actions } }: { model: AppModel }) {
       </Corner>
     );
   }
+  if (view.kind === 'address') {
+    const on = { ...actions, open: actions.openServer, forgotten: actions.refresh };
+    return (
+      <Corner>
+        <AddressFlow on={on} />
+      </Corner>
+    );
+  }
   if (view.kind === 'recover') {
     return <Corner>{recoverFlow(view.handle, actions)}</Corner>;
   }
@@ -84,6 +93,7 @@ function Screen({ model: { view, servers, actions } }: { model: AppModel }) {
     const options = {
       firstRun: servers.length === 0,
       submit: actions.openLink,
+      byAddress: actions.joinByAddress,
       back: actions.leave,
     };
     return (

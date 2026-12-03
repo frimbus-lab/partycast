@@ -1,7 +1,7 @@
 // Server registry and sign-in types shared by the main process and the renderer.
 // The renderer receives these summaries and session tokens, never keys (ADR 0008).
 
-import type { ErrorCode, MediaFeature, Member } from '@partycast/protocol';
+import type { AccessMode, ErrorCode, MediaFeature, Member } from '@partycast/protocol';
 
 /** A server this device has joined, as the renderer sees it. */
 export interface ServerSummary {
@@ -13,6 +13,21 @@ export interface ServerSummary {
   readonly name: string;
   /** Unix seconds when this device joined. */
   readonly addedAt: number;
+}
+
+/**
+ * A server reached by its address (joining.md §4), once the person trusted its
+ * fingerprint, or one this device has joined already.
+ */
+export interface AddressPreview {
+  readonly origin: string;
+  readonly fingerprint: string;
+  /** Community name from the discovery document. */
+  readonly name: string;
+  /** The ways to join it announces (discovery's `access`). */
+  readonly access: readonly AccessMode[];
+  /** Whether this device has already joined it. */
+  readonly joined: boolean;
 }
 
 /** What an invitation link points to, checked against its pinned fingerprint. */
@@ -45,6 +60,12 @@ export interface ServerSession {
   readonly livekitUrl?: string;
   /** Whether the server takes recovery links (`identity.features`); absent reads as not. */
   readonly recoveryLinks?: boolean;
+  /** Whether it lists members' devices (`identity.features`); absent reads as not. */
+  readonly devices?: boolean;
+  /** Whether members commit recovery phrases there (`identity.features`); absent: not. */
+  readonly recovery?: boolean;
+  /** The ways to join it announced at sign-in (discovery's `access`); absent: unknown. */
+  readonly access?: readonly AccessMode[];
 }
 
 /** The protocol major version this client implements. */
@@ -88,11 +109,19 @@ export type RequestFailure =
   /** The origin is pinned to another fingerprint; forget the server before joining again. */
   | 'pin_conflict'
   /** The user declined the confirmation the main process showed. */
-  | 'cancelled';
+  | 'cancelled'
+  /** A typed server address is not an origin and nothing else (joining.md §4). */
+  | 'invalid_address'
+  /** A typed fingerprint is not one (identity §3). */
+  | 'invalid_fingerprint';
 
 /** Why a server call failed: a closed set the renderer can translate. */
 export type ServerFailure =
-  | { readonly reason: ConnectionFailure | RequestFailure | ErrorCode }
+  | {
+      readonly reason: ConnectionFailure | RequestFailure | ErrorCode;
+      /** Seconds the server asked to wait before trying again (`Retry-After`), if it did. */
+      readonly retryAfter?: number;
+    }
   /** No protocol version in common; `update` says which side is too old. */
   | { readonly reason: 'incompatible'; readonly update: 'app' | 'server' };
 

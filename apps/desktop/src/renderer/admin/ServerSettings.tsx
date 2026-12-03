@@ -1,16 +1,18 @@
 // A server's settings: a full-window page (settings/SettingsPage.tsx, as the User
 // Settings are) and a modal dialog over the app. Moderators see the server's name, the
 // members, whom they may remove, and the bans; admins and owners also roles, the icon,
-// the welcome channel, invitations and the audit log. The server's name comes from the
-// host's configuration, so it is shown read-only, with the version the server runs.
+// the welcome channel, invitations, access (the server password) and the audit log. The
+// server's name comes from the host's configuration, so it is shown read-only, with the
+// version the server runs.
 
 import type { Member } from '@partycast/protocol';
-import { Ban, Info, ScrollText, Ticket, Users } from 'lucide-react';
+import { Ban, DoorOpen, Info, ScrollText, Ticket, Users } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
 import { type SettingsFrame, SettingsPage } from '../settings/SettingsPage';
 import { Dialog } from '../ui/Dialog';
+import { AccessTab } from './AccessTab';
 import { AuditLogTab } from './AuditLogTab';
 import { BansTab } from './BansTab';
 import { InvitationsTab } from './InvitationsTab';
@@ -21,11 +23,25 @@ import { ServerVersionNote } from './ServerVersion';
 import type { AdminServer } from './server';
 import { WelcomeChannelField } from './WelcomeChannelField';
 
-export const SERVER_SECTIONS = ['overview', 'members', 'bans', 'invitations', 'audit'] as const;
+export const SERVER_SECTIONS = [
+  'overview',
+  'members',
+  'bans',
+  'invitations',
+  'access',
+  'audit',
+] as const;
 
 export type ServerSection = (typeof SERVER_SECTIONS)[number];
 
-const ICONS = { overview: Info, members: Users, bans: Ban, invitations: Ticket, audit: ScrollText };
+const ICONS = {
+  overview: Info,
+  members: Users,
+  bans: Ban,
+  invitations: Ticket,
+  access: DoorOpen,
+  audit: ScrollText,
+};
 
 /** The sections `me` may see: every one for admins; the overview, members and bans else. */
 export function serverSections(me: Member | undefined): readonly ServerSection[] {
@@ -92,6 +108,8 @@ function SectionBody({ section, server, busy }: SectionBodyProps) {
       return <BansTab server={server} />;
     case 'invitations':
       return <InvitationsTab server={server} busy={busy} />;
+    case 'access':
+      return <AccessTab server={server} />;
     default:
       return <AuditLogTab server={server} />;
   }

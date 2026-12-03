@@ -3,6 +3,7 @@
 // belong to the chat views; here they only move each channel's newest message id.
 
 import type {
+  AccessMode,
   Channel,
   MediaFeature,
   Member,
@@ -57,6 +58,12 @@ export interface ServerState {
   readonly approvals: boolean | undefined;
   /** Whether the server takes recovery links (`identity.features`, chat.md §12). */
   readonly recoveryLinks: boolean;
+  /** Whether it lists members' devices (`identity.features`, chat.md §11). */
+  readonly devices: boolean;
+  /** Whether members commit recovery phrases there (`identity.features`, chat.md §14). */
+  readonly recovery: boolean;
+  /** The ways to join it announced at the latest sign-in (discovery's `access`). */
+  readonly access: readonly AccessMode[];
 }
 
 export interface Counts {
@@ -84,6 +91,9 @@ export const initialState: ServerState = {
   server: {},
   approvals: undefined,
   recoveryLinks: false,
+  devices: false,
+  recovery: false,
+  access: [],
 };
 
 export function withStatus(state: ServerState, status: RealtimeStatus): ServerState {
@@ -314,26 +324,6 @@ export function isTextChannel(channel: Channel): boolean {
 
 export function isVoiceChannel(channel: Channel): boolean {
   return (channel.kind as string) === 'voice';
-}
-
-/** Whether the server offers voice: voice channels and the voice controls show. */
-export function offersVoice(state: ServerState): boolean {
-  return state.media.includes('voice');
-}
-
-export function withMedia(state: ServerState, media: readonly MediaFeature[]): ServerState {
-  return { ...state, media };
-}
-
-/** What the server offered at a sign-in: its media, and whether it takes recovery links. */
-export function withSignIn(
-  state: ServerState,
-  offered: { readonly media?: readonly MediaFeature[]; readonly recoveryLinks?: boolean } = {},
-): ServerState {
-  return {
-    ...withMedia(state, offered.media ?? []),
-    recoveryLinks: offered.recoveryLinks === true,
-  };
 }
 
 /** Drops typing indicators that have expired at `now`. */

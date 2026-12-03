@@ -14,7 +14,7 @@ export interface TicketFace {
 export interface TicketProps {
   readonly face: TicketFace;
   /** What the ticket is for, above the name: an invitation unless given. */
-  readonly eyebrow?: string;
+  readonly eyebrow?: string | undefined;
   readonly children?: ReactNode;
 }
 

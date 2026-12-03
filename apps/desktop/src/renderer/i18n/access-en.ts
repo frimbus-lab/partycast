@@ -1,0 +1,130 @@
+// English messages for what Server settings administers about getting in and staying in:
+// a member's devices (chat.md §11), removing a member's recovery phrase (§14), and the
+// server's access, its password and requests to join (joining.md §4).
+
+export const accessEn = {
+  memberDevices: {
+    menuLabel: 'Devices of {name}',
+    title: '{name}’s devices',
+    lede: 'The devices signed in as {name} on this server. Revoking one signs it out of this server at once.',
+    loading: 'Loading {name}’s devices…',
+    failed: 'Could not load {name}’s devices. {reason}',
+    none: '{name} has no devices on this server. They can come back with their recovery phrase or a recovery link from an admin.',
+    unnamed: 'Unnamed device',
+    via: {
+      join: 'Joined with it',
+      device: 'Linked from another device',
+      recoveryLink: 'Added by a recovery link',
+      recoveryPhrase: 'Added with the recovery phrase',
+      unknown: 'Added before devices were recorded',
+    },
+    added: 'added {date}',
+    revoke: 'Revoke',
+    revokeLabel: 'Revoke {device} of {name}',
+    revokeTitle: 'Revoke {device}?',
+    revokeBody:
+      '{device} is signed out of {community} at once and cannot use it again unless {name} links it again. {name}’s other devices stay signed in.',
+    revokeLastBody:
+      '{device} is {name}’s last device here. Revoking it signs {name} out of {community} everywhere, without removing them. To come back, they will need their recovery phrase or a recovery link from an admin.',
+    revoking: 'Revoking…',
+    revokeFailed: '{device} was not revoked. {reason}',
+    revoked: '{device} was signed out. The list shows {name}’s devices now.',
+    done: 'Done',
+  },
+  memberPhrase: {
+    menuLabel: 'Remove {name}’s recovery phrase',
+    title: 'Remove {name}’s recovery phrase?',
+    body: 'If {name} has a recovery phrase on this server, it stops working here at once: those words can no longer give their membership in {community} back. A change to their phrase that is waiting is cancelled too.',
+    after: '{name} can set a new phrase from one of their devices.',
+    unknown:
+      'PartyCast cannot tell whether {name} has a phrase: the server answers the same either way.',
+    remove: 'Remove phrase',
+    removing: 'Removing…',
+    failed: '{name}’s recovery phrase was not removed. {reason}',
+    removed: '{name} has no recovery phrase on this server now.',
+  },
+  joinAddress: {
+    offer: 'Join with the server’s address',
+    offerHint:
+      'No invitation? If a community shares a password, or lets people ask to join, its address is enough.',
+    eyebrow: 'Join by address',
+    title: 'Join with an address',
+    lede: 'Type the server’s address as an admin gave it to you.',
+    address: 'Server address',
+    addressHint: 'Such as amigos.example.com.',
+    addressNeeded: 'Type the server’s address first.',
+    fingerprint: 'Fingerprint (optional)',
+    fingerprintHint:
+      'If an admin gave you the server’s fingerprint, which starts with pc1-, paste it here. Without it, PartyCast shows you the fingerprint to check before it trusts the server.',
+    submit: 'Continue',
+    reaching: 'Reaching the server…',
+    back: 'Back',
+    password: 'Server password',
+    passwordHint: 'The password the community shares. Ask an admin if you do not have it.',
+    passwordOrRequestHint:
+      'If you have the community’s password, type it. Leave it empty to ask to join instead.',
+    passwordNeeded: 'Type the server’s password.',
+    request:
+      'You join as a new member: until a moderator approves you, you see only the welcome channel.',
+    invitationOnly:
+      '{community} takes only invitations, so its address is not enough. Ask an admin for an invitation link.',
+    useInvitation: 'Use an invitation link',
+    needsInvitation:
+      '{community} takes no requests to join now. Ask an admin for the password or an invitation link.',
+    passwordWrong:
+      'That password is not right. Check it with an admin: after a few wrong tries, the server makes you wait.',
+    busy: 'The server is checking other passwords right now. Try again in {time}.',
+    limited: 'Too many attempts to join from your network. Try again in {time}.',
+    seconds: { one: '{count} second', other: '{count} seconds' },
+    minutes: { one: '{count} minute', other: '{count} minutes' },
+    hours: { one: '{count} hour', other: '{count} hours' },
+  },
+  password: {
+    show: 'Show',
+    showLabel: 'Show password',
+  },
+  access: {
+    lede: 'Who can join {community}, and how.',
+    ways: 'Ways in',
+    invitations: 'With an invitation link: always.',
+    passwordOn: 'With the server password: on. People who know it join as {role}.',
+    passwordOff: 'With the server password: off.',
+    requestOn:
+      'By asking with a nickname alone: on. They join as new members and wait for approval.',
+    requestOff: 'By asking with a nickname alone: off.',
+    requestHint: 'Only the host turns asking to join on or off, in the server’s configuration.',
+    roleNewMember: 'new members, who wait for a moderator’s approval',
+    roleMember: 'members, at once',
+    password: 'Server password',
+    passwordSince: 'Set or changed on {date}.',
+    passwordNone: 'No password is set.',
+    field: 'New password',
+    fieldHint:
+      '8 to 128 characters. Anyone who knows it can join, so share it only with people you want in.',
+    tooShort: 'The password needs at least 8 characters.',
+    tooLong: 'The password can have at most 128 characters.',
+    role: 'People who join with the password become',
+    newMember: 'New members',
+    newMemberHint: 'They wait in the welcome channel until a moderator approves them.',
+    member: 'Members',
+    memberHint: 'They join at once, without approval.',
+    roleHint: 'To change only the role, type the password again, or a new one.',
+    set: 'Set password',
+    change: 'Change password',
+    saving: 'Saving…',
+    setFailed: 'The password was not set. {reason}',
+    badPassword: 'The server did not accept that password. It needs 8 to 128 characters.',
+    busy: 'The server is checking other passwords right now. Try again in a few seconds.',
+    didSet: 'Password set. Anyone who knows it can now join {community} as {role}.',
+    unaffected: 'Nobody who already joined is affected.',
+    remove: 'Remove password',
+    removeTitle: 'Remove the server password?',
+    removeBody: 'Nobody can join with it any more. Afterwards, people can join {ways}.',
+    waysInvite: 'with an invitation link',
+    waysInviteOrRequest:
+      'with an invitation link, or by asking with a nickname and waiting for approval',
+    removing: 'Removing…',
+    removeFailed: 'The password was not removed. {reason}',
+    didRemove: 'Password removed. People can now join only {ways}.',
+  },
+} as const;

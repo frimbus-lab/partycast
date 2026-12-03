@@ -96,3 +96,26 @@ export function canMakeRecoveryLink(
   }
   return me.role === 'owner' || rank(member.role) < rank(me.role);
 }
+
+/**
+ * List and revoke `member`'s devices (chat.md §11): under the rank rules of kicking, so
+ * moderators and above on members ranked below them, owners on anyone else; nobody on
+ * themselves, who use their own device list instead.
+ */
+export function canManageDevices(
+  me: Member | undefined,
+  member: Pick<Member, 'id' | 'role'>,
+): boolean {
+  return canRemove(me, member);
+}
+
+/**
+ * Remove `member`'s recovery phrase (chat.md §14): under the rank rules of recovery links,
+ * so admins for members ranked below them, owners for anyone else; nobody for themselves.
+ */
+export function canRemovePhrase(
+  me: Member | undefined,
+  member: Pick<Member, 'id' | 'role'>,
+): boolean {
+  return canMakeRecoveryLink(me, member);
+}

@@ -20,6 +20,8 @@ const request: Record<RequestFailure, true> = {
   invalid_request: true,
   pin_conflict: true,
   cancelled: true,
+  invalid_address: true,
+  invalid_fingerprint: true,
 };
 const codes: Record<ErrorCode, true> = {
   bad_request: true,

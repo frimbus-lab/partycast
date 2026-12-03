@@ -3,6 +3,7 @@
 // fingerprints and keeps the network allowlist; the renderer gets session tokens.
 
 import type {
+  AddressPreview,
   InvitationPreview,
   Result,
   ServerProbe,
@@ -20,6 +21,21 @@ export interface ServersApi {
    * native dialog first.
    */
   join(link: string, nickname: string): Promise<Result<ServerSession>>;
+  /**
+   * Reaches a server by its address and, if the person has one, its fingerprint
+   * (joining.md §4): a server this device has not pinned is trusted only once the person
+   * confirms its fingerprint in a native dialog. Sends nothing but the discovery request.
+   */
+  reach(address: string, fingerprint: string): Promise<Result<AddressPreview>>;
+  /**
+   * Joins a server `reach` trusted, with the server password, or with `null` for a
+   * request where the server takes them, and saves it.
+   */
+  joinByAddress(
+    origin: string,
+    nickname: string,
+    password: string | null,
+  ): Promise<Result<ServerSession>>;
   /** A new session on a server this device has joined. */
   signIn(origin: string): Promise<Result<ServerSession>>;
   /**

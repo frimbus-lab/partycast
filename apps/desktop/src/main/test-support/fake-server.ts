@@ -45,6 +45,10 @@ export class FakeServer implements ServerNetwork {
   inboxFeature = true;
   /** Whether discovery lists the `recoveryLinks` identity feature. */
   recoveryLinksFeature = true;
+  /** The server password, which discovery then lists as `password` (joining §4). */
+  password: string | undefined;
+  /** Whether it takes requests to join with a nickname alone. */
+  requests = false;
   /** Member keys as devices: `enroll` adds another key to a member, as linking would. */
   readonly devices = new FakeDevices((nonce) => this.take(nonce));
   readonly invitations = new Set<string>(['welcome']);
@@ -138,7 +142,13 @@ export class FakeServer implements ServerNetwork {
         ...(this.recoveryLinksFeature ? (['recoveryLinks'] as const) : []),
       ];
       const identity = { features };
-      return json(200, build('Discovery', { protocol: { min: 1, max: 1 }, server, identity }));
+      const access = [
+        'invite' as const,
+        ...(this.requests ? (['request'] as const) : []),
+        ...(this.password === undefined ? [] : (['password'] as const)),
+      ];
+      const discovery = { protocol: { min: 1, max: 1 }, server, identity, access };
+      return json(200, build('Discovery', discovery));
     }
     return route === 'challenge'
       ? this.challenge(body as { clientNonce: string })
@@ -180,11 +190,23 @@ export class FakeServer implements ServerNetwork {
     if (!join) {
       return this.devices.revoked.has(key) ? 'device_revoked' : 'not_a_member';
     }
-    if (join.invitation === undefined || !this.invitations.delete(join.invitation)) {
-      return 'invitation_invalid';
+    const refused = this.refusal(join);
+    if (refused) {
+      return refused;
     }
     const member = ++this.memberCount;
     this.devices.enroll(key, member);
     return member;
+  }
+
+  /** Why `join` gets no way in: an invitation, the password, or a request (joining §4). */
+  private refusal(join: JoinRequest): ErrorCode | undefined {
+    if (join.invitation !== undefined) {
+      return this.invitations.delete(join.invitation) ? undefined : 'invitation_invalid';
+    }
+    if (join.password !== undefined && this.password !== undefined) {
+      return join.password === this.password ? undefined : 'password_incorrect';
+    }
+    return this.requests ? undefined : 'invitation_invalid';
   }
 }

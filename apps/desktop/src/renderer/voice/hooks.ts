@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import type { VoiceSettings } from '../../shared/settings';
 import { type Services, useServices } from '../app/services';
-import { offersVoice } from '../store/server-state';
+import { offersVoice } from '../store/server-offers';
 import { VoiceCues } from './voice-cues';
 import type { VoiceView } from './voice-session';
 

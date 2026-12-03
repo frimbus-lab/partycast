@@ -5,6 +5,7 @@
 // system delivered, or the user's answer to a native confirmation.
 
 import type {
+  AddressPreview,
   InvitationPreview,
   Result,
   ServerProbe,
@@ -16,8 +17,9 @@ import { formatInvitation, type Invitation, parseInvitation } from './invitation
 import { leaveServer } from './leave';
 import type { ServerNetwork } from './network';
 import type { RateLimit } from './rate-limit';
+import { type ReachPorts, reachServer } from './reach';
 import type { ServerEntry, ServerRegistry } from './registry';
-import { failure } from './result';
+import { failure, success } from './result';
 import {
   authenticate,
   type DiscoveredServer,
@@ -44,7 +46,10 @@ export interface ServerServiceOptions {
   readonly confirm: Confirmations;
   /** Whether the operating system delivered this web link to the app (a deep link). */
   readonly openedByUser: (link: string) => boolean;
-  /** Limits `inspect`, which makes the main process contact any origin the renderer names. */
+  /**
+   * Limits `inspect` and `reach`, which make the main process contact any origin the
+   * renderer names.
+   */
   readonly inspectLimit: RateLimit;
   /** Unix seconds. */
   readonly now: () => number;
@@ -72,6 +77,8 @@ export class ServerService {
   private readonly forgotten = new Set<string>();
   /** A different fingerprint an inspected invitation showed for a pinned origin. */
   private readonly presented = new Map<string, string>();
+  /** The fingerprint the person trusted for each origin reached by address, to join. */
+  private readonly trusted = new Map<string, string>();
 
   constructor(private readonly options: ServerServiceOptions) {}
 
@@ -142,6 +149,47 @@ export class ServerService {
       : signedIn;
     if (joined.ok && !previous) {
       this.options.joined?.(invitation.origin);
+    }
+    return joined;
+  }
+
+  /**
+   * Reaches a server by its address and an optional fingerprint (reach.ts), asking the
+   * person before trusting a new one, and remembers the pin for `joinByAddress`.
+   */
+  async reach(address: string, fingerprint: string): Promise<Result<AddressPreview>> {
+    const reached = await reachServer(this.reachPorts(), { address, fingerprint });
+    if (!reached.ok) {
+      return reached;
+    }
+    const { pin, server, known } = reached.value;
+    if (!known) {
+      this.trusted.set(pin.origin, pin.fingerprint);
+    }
+    return success({ ...pin, name: server.name, access: server.access, joined: known });
+  }
+
+  /**
+   * Joins a server the person reached and trusted by its address, with the server
+   * password, or with a nickname alone where the server takes requests (joining §4).
+   */
+  async joinByAddress(
+    origin: string,
+    nickname: string,
+    password: string | null,
+  ): Promise<Result<ServerSession>> {
+    const fingerprint = this.trusted.get(origin);
+    const previous = this.options.registry.get(origin);
+    if (fingerprint === undefined || (previous && previous.fingerprint !== fingerprint)) {
+      return failure(fingerprint === undefined ? 'invalid_request' : 'pin_conflict');
+    }
+    const pin = { origin, fingerprint };
+    const join = password === null ? { nickname } : { password, nickname };
+    const signedIn = await signIn(this.options.network, pin, this.options.sign, { join });
+    const joined = signedIn.ok ? await this.register(pin, previous, signedIn.value) : signedIn;
+    if (joined.ok && !previous) {
+      this.trusted.delete(origin);
+      this.options.joined?.(origin);
     }
     return joined;
   }
@@ -277,6 +325,17 @@ export class ServerService {
     return this.options.confirm.join({ name: server.name, origin, fingerprint, repin });
   }
 
+  private reachPorts(): ReachPorts {
+    const { network, inspectLimit, registry, confirm } = this.options;
+    return {
+      network,
+      limit: inspectLimit,
+      pinned: (origin) => registry.get(origin)?.fingerprint,
+      forgotten: (origin) => this.forgotten.has(origin),
+      confirm: (details) => confirm.reach(details),
+    };
+  }
+
   /** Saves the server, then opens the allowlist to it, before the renderer gets a token. */
   private async register(
     invitation: Pin,
@@ -326,12 +385,15 @@ function summary({ origin, fingerprint, name, addedAt }: ServerEntry): ServerSum
 
 function session(entry: ServerEntry, { server, session }: SignedIn): ServerSession {
   const { media, livekitUrl } = server.probe;
-  const { recoveryLinks } = server;
+  const { recoveryLinks, devices, recovery, access } = server;
   return {
     server: summary(entry),
     media,
     ...(livekitUrl ? { livekitUrl } : {}),
     recoveryLinks,
+    devices,
+    recovery,
+    access,
     ...session,
   };
 }
