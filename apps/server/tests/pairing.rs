@@ -238,6 +238,17 @@ async fn paired(server: &Server, address: SocketAddr) -> (Socket, Socket) {
     (laptop, phone)
 }
 
+/// Joining §6: what a side sent before it left is forwarded ahead of `end`.
+#[tokio::test]
+async fn a_frame_sent_just_before_leaving_still_arrives() {
+    let (server, _, address) = relay().await;
+    let (mut laptop, mut phone) = paired(&server, address).await;
+    data(&mut laptop, b"done").await;
+    laptop.close(None).await.unwrap();
+    assert_eq!(received(&mut phone).await, b"done");
+    ends(&mut phone, "peerLeft").await;
+}
+
 #[tokio::test]
 async fn a_frame_over_256_kib_ends_the_pairing() {
     let (server, _, address) = relay().await;

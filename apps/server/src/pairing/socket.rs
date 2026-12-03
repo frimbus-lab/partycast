@@ -207,10 +207,12 @@ impl Pairing {
         let mut ended = self.slot.ended();
         let mut pings = interval_at(Instant::now() + PING, PING);
         loop {
+            // Queued frames first: what a side sent before it left, or before
+            // the slot's time was over, still reaches the other side.
             let next = tokio::select! {
                 biased;
-                reason = ended_with(&mut ended) => Next::Stop(Outcome::Ended(reason)),
                 relayed = seat.inbound.recv() => deliver(socket, relayed).await,
+                reason = ended_with(&mut ended) => Next::Stop(Outcome::Ended(reason)),
                 message = socket.recv() => self.receive(seat.side, message),
                 _ = pings.tick() => ping(socket).await,
             };

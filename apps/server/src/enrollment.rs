@@ -140,6 +140,8 @@ pub struct Usable {
     pub id: u64,
     pub member_id: u64,
     pub kind: Kind,
+    /// The member who made it; `None` for the host.
+    pub created_by: Option<u64>,
     pub created_by_key: Option<u64>,
     pub sign_out_devices: bool,
 }
@@ -158,7 +160,7 @@ pub fn find(connection: &Connection, text: &str, now: i64) -> rusqlite::Result<O
     connection
         .query_row(
             &format!(
-                "SELECT id, member_id, kind, created_by_key, sign_out_devices \
+                "SELECT id, member_id, kind, created_by, created_by_key, sign_out_devices \
                  FROM device_invitations WHERE code_hash = ?2 AND {USABLE}"
             ),
             params![now, code.hash()],
@@ -172,8 +174,9 @@ pub fn find(connection: &Connection, text: &str, now: i64) -> rusqlite::Result<O
                     } else {
                         Kind::Device
                     },
-                    created_by_key: row.get(3)?,
-                    sign_out_devices: row.get(4)?,
+                    created_by: row.get(3)?,
+                    created_by_key: row.get(4)?,
+                    sign_out_devices: row.get(5)?,
                 })
             },
         )

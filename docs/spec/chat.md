@@ -614,6 +614,12 @@ code bound to the member (identity §13), redeemed with `enroll` (joining
 - `link` is `<origin>/r/<code>#<fingerprint>` and `appLink` the
   `partycast://` form (identity §13), absent for an `https` origin on a
   loopback host. The response is the only time they are shown.
+- **A link works only while its maker could make it again:** redeeming a
+  link an admin or owner made is `403 invitation_invalid` (joining §5) when
+  its maker is no longer a member, no longer ranks high enough, or the
+  link's member has risen to the maker's rank. An admin who is demoted or
+  removed keeps no way into the members they made links for. The host's
+  links have no maker and are not affected.
 - **A member has at most one usable link:** creating one revokes the
   member's earlier links that were not used, expired or revoked yet, so a
   link sent to the wrong person stops working when the right one is made.

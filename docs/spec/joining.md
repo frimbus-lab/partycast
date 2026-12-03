@@ -312,7 +312,8 @@ fails:
 3. the code: an unknown, expired, used or revoked code, and a malformed one,
    are all `403 invitation_invalid`, with the same body. The lookup is one
    indexed query, so neither the response nor its timing tells these cases
-   apart;
+   apart. A recovery link whose maker may no longer make one for its member
+   (chat.md §12) is refused the same way, and stays unused;
 4. the key:
    - a key of the code's member signs in as usual, and the code stays
      unused;
@@ -406,7 +407,9 @@ Frames are JSON text messages with a `type`:
   to both sides), when the member opens another (`expired`), when a frame
   goes over the limits (`tooLarge`), or when either side disconnects or is
   closed for breaking the rules after taking its seat: the other side
-  receives `end` with `peerLeft`. An ended slot is `404 not_found`. A
+  receives `end` with `peerLeft`. The relay forwards the `data` a side sent
+  before the slot ended ahead of `end`, so a device may send its last frame
+  and disconnect at once. An ended slot is `404 not_found`. A
   connection refused before it took a side ends nothing.
 - The relay pings every 30 seconds, and drops a connection that cannot take
   a frame for 10 seconds.

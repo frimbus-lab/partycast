@@ -10,7 +10,7 @@ mod common;
 
 use common::devices::signed_in;
 use common::realtime::{connect, listen, next_event};
-use common::{Server, error, expected, join};
+use common::{Client, Server, error, expected, join};
 
 fn invalid() -> (StatusCode, String) {
     expected(StatusCode::FORBIDDEN, "invitation_invalid")
@@ -221,4 +221,59 @@ async fn a_device_invitation_needs_a_proof_and_a_lifetime_within_30_days() {
         error(refused),
         expected(StatusCode::UNAUTHORIZED, "authentication_failed")
     );
+}
+
+/// The code of a recovery link `admin` makes for member `member`.
+async fn recovery_code(server: &Server, admin: &Client, member: u64) -> String {
+    let path = format!("/members/{member}/recovery-links");
+    let (status, created) = server.act(admin, Method::POST, &path, json!({})).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let link = created["link"].as_str().unwrap();
+    let (_, tail) = link.rsplit_once("/r/").unwrap();
+    tail.split_once('#').unwrap().0.to_owned()
+}
+
+async fn set_role(server: &Server, owner: &Client, member: &Client, role: &str) {
+    let path = format!("/members/{}", member.id);
+    let (status, body) = server
+        .act(owner, Method::PATCH, &path, json!({ "role": role }))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+/// Chat §12: a recovery link works only while its maker could make it again,
+/// so no admin's link reaches a member who became their equal, and a demoted
+/// admin keeps no way into the members they made links for.
+#[tokio::test]
+async fn a_recovery_link_is_refused_once_its_maker_ranks_too_low() {
+    let server = Server::new();
+    let with = |role| server.new_member().role(role).create();
+    let (owner, admin) = (with(Role::Owner).await, with(Role::Admin).await);
+    let (risen, ana) = (with(Role::Member).await, with(Role::Member).await);
+    let for_risen = recovery_code(&server, &admin, risen.id).await;
+    let for_ana = recovery_code(&server, &admin, ana.id).await;
+    set_role(&server, &owner, &risen, "admin").await;
+    let refused = server.enroll(&server.new_device(), &for_risen).await;
+    assert_eq!(error(refused), invalid());
+    set_role(&server, &owner, &admin, "member").await;
+    let refused = server.enroll(&server.new_device(), &for_ana).await;
+    assert_eq!(error(refused), invalid());
+    // A refused link is not spent: it works again once its maker may make it.
+    set_role(&server, &owner, &admin, "admin").await;
+    let back = server.enroll(&server.new_device(), &for_ana).await;
+    assert_eq!(signed_in(back, &ana.nickname).id, ana.id);
+}
+
+#[tokio::test]
+async fn a_recovery_link_is_refused_once_its_maker_was_removed() {
+    let server = Server::new();
+    let with = |role| server.new_member().role(role).create();
+    let (owner, admin) = (with(Role::Owner).await, with(Role::Admin).await);
+    let ana = with(Role::Member).await;
+    let code = recovery_code(&server, &admin, ana.id).await;
+    let path = format!("/members/{}", admin.id);
+    let kicked = server.act(&owner, Method::DELETE, &path, Value::Null).await;
+    assert_eq!(kicked.0, StatusCode::NO_CONTENT);
+    let refused = server.enroll(&server.new_device(), &code).await;
+    assert_eq!(error(refused), invalid());
 }

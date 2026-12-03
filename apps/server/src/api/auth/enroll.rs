@@ -1,6 +1,7 @@
 //! Signing in with `enroll` (joining §5): a device invitation or a recovery
 //! link adds the key to the member it names. The server checks, in this
-//! order, the signature, bans, the code, then the key: a key of the code's
+//! order, the signature, bans, the code (and, for a recovery link, that its
+//! maker may still make one for the member), then the key: a key of the code's
 //! member just signs in, a key of another member or revoked from one is
 //! `key_in_use`, and any other key, or one revoked from this member, is
 //! enrolled. Everything happens in the sign-in's transaction, so a refused
@@ -17,7 +18,7 @@ use crate::enrollment::{self, Kind, Usable};
 use crate::http::AppState;
 use crate::realtime::Hub;
 use crate::voice::state::Action;
-use crate::{audit, bans, members};
+use crate::{audit, bans, members, permissions};
 
 /// Enrolls `key`, already verified, with `code`, and opens its session.
 /// Then announces the member's new device list; a recovery link that signed
@@ -100,6 +101,9 @@ pub(super) fn enroll(
     }
     let usable =
         enrollment::find(connection, code, now)?.ok_or_else(ApiError::invitation_invalid)?;
+    if !still_vouched_for(connection, usable)? {
+        return Err(ApiError::invitation_invalid());
+    }
     match members::find_by_key(connection, key)? {
         Some(member) if member.id == usable.member_id => return Ok(Enrolled::Already(member)),
         Some(_) => return Err(ApiError::key_in_use()),
@@ -121,6 +125,21 @@ pub(super) fn enroll(
         devices,
         signed_out,
     })
+}
+
+/// Whether the maker of a recovery link may still make one for its member
+/// (chat.md §12): a link outlives neither its maker's membership or rank nor
+/// the member's rise to the maker's rank. The host's links and device
+/// invitations, which members make for themselves, always are.
+fn still_vouched_for(connection: &Connection, usable: Usable) -> rusqlite::Result<bool> {
+    let (Kind::Recovery, Some(maker_id)) = (usable.kind, usable.created_by) else {
+        return Ok(true);
+    };
+    let maker = members::get(connection, maker_id)?;
+    let member = members::get(connection, usable.member_id)?;
+    Ok(maker
+        .zip(member)
+        .is_some_and(|(maker, member)| permissions::can_recover(maker.role, member.role)))
 }
 
 /// Adds the key, spends the code and records how the key came.
