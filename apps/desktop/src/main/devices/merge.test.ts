@@ -189,10 +189,12 @@ describe('mergeDevices', () => {
 describe('RefTable', () => {
   it('gives each target one opaque ref, and resolves only refs it gave', () => {
     const refs = new RefTable();
-    const ref = refs.ref({ kind: 'sibling', deviceId: 'abc' });
-    expect(refs.ref({ kind: 'sibling', deviceId: 'abc' })).toBe(ref);
-    expect(ref).not.toContain('abc');
-    expect(refs.resolve(ref)).toEqual({ kind: 'sibling', deviceId: 'abc' });
+    // Not hexadecimal, so no random UUID can contain it by chance.
+    const deviceId = 'device-xyz';
+    const ref = refs.ref({ kind: 'sibling', deviceId });
+    expect(refs.ref({ kind: 'sibling', deviceId })).toBe(ref);
+    expect(ref).not.toContain(deviceId);
+    expect(refs.resolve(ref)).toEqual({ kind: 'sibling', deviceId });
     expect(refs.resolve('nope')).toBeUndefined();
     expect(refs.resolve(7)).toBeUndefined();
   });
