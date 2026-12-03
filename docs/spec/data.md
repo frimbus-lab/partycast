@@ -70,7 +70,7 @@ hashes, so a copy of the database cannot be used to sign in or join. The
 server password is stored only as an Argon2id hash (`server_secrets`).
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 10.
+applied. This document describes schema version 11.
 
 ### `members`
 
@@ -103,14 +103,94 @@ a member is deleted and never removed.
 
 ### `member_keys`
 
-The public keys a member signs in with: one per linked device or recovery
-phrase. Deleting a member deletes its keys.
+The public keys a member signs in with, one per device: its devices
+(chat.md §11). Deleting a member deletes its keys. Migration 11 rebuilt the
+table with an id, keeping its rows in order; keys from before it have no
+label and `enrolled_via` `unknown`.
 
-| Column       | Type    | Meaning                                                |
-| ------------ | ------- | ------------------------------------------------------ |
-| `public_key` | TEXT    | The member's per-server public key (identity §5), key. |
-| `member_id`  | INTEGER | The member it belongs to.                              |
-| `added_at`   | INTEGER | When the key was added.                                |
+| Column         | Type    | Meaning                                                                                                     |
+| -------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `id`           | INTEGER | The device id (`Device.id`), `AUTOINCREMENT` from migration 11: never reused.                               |
+| `public_key`   | TEXT    | The member's per-server public key (identity §5), unique. Sessions refer to it.                             |
+| `member_id`    | INTEGER | The member it belongs to.                                                                                   |
+| `added_at`     | INTEGER | When the key was added.                                                                                     |
+| `label`        | TEXT    | From migration 11: the device's name; NULL: none.                                                           |
+| `enrolled_via` | TEXT    | From migration 11: `join`, `device`, `recoveryLink`, `recoveryPhrase` or `unknown` (the default), no CHECK. |
+| `added_by`     | INTEGER | From migration 11: the id of the key whose device invitation enrolled it. Not a foreign key.                |
+| `last_seen_at` | INTEGER | From migration 11: the day of its last sign-in, at 00:00 UTC; NULL: none since.                             |
+
+### `revoked_keys`
+
+From migration 11: keys revoked from a member who still is one (chat.md
+§11). Such a key signing in gets `device_revoked`; banning the member bans
+these keys too. Deleting the member deletes them.
+
+| Column       | Type    | Meaning                                                                  |
+| ------------ | ------- | ------------------------------------------------------------------------ |
+| `public_key` | TEXT    | The revoked key, key. Revoking a key again replaces its row.             |
+| `member_id`  | INTEGER | The member it was revoked from.                                          |
+| `key_id`     | INTEGER | The id it had in `member_keys`.                                          |
+| `revoked_at` | INTEGER | When.                                                                    |
+| `revoked_by` | INTEGER | The member who revoked it, themselves or a moderator; NULL for the host. |
+
+### `device_invitations`
+
+From migration 11, for a later release: device invitations, a member's own
+codes to enroll another of their devices, and recovery links, an admin's
+codes for another member (ADR 0029, 0034). Codes are stored only as
+SHA-256 hashes and used once. Deleting the member deletes them.
+
+| Column             | Type    | Meaning                                                       |
+| ------------------ | ------- | ------------------------------------------------------------- |
+| `id`               | INTEGER | `AUTOINCREMENT`.                                              |
+| `code_hash`        | BLOB    | SHA-256 of the code, unique.                                  |
+| `member_id`        | INTEGER | The member the code enrolls a key for.                        |
+| `kind`             | TEXT    | `device` or `recovery`.                                       |
+| `created_by`       | INTEGER | The member who made it, not a foreign key; NULL for the host. |
+| `created_by_key`   | INTEGER | The key id that made a device invitation.                     |
+| `created_at`       | INTEGER | When.                                                         |
+| `expires_at`       | INTEGER | When it stops working.                                        |
+| `sign_out_devices` | INTEGER | 1 when using a recovery link revokes the member's other keys. |
+| `used_at`          | INTEGER | When it was used; NULL: not yet.                              |
+| `used_by_key`      | INTEGER | The key id it enrolled.                                       |
+| `revoked_at`       | INTEGER | When it was revoked; NULL: not revoked.                       |
+
+### `recovery`
+
+From migration 11, for a later release: a member's recovery phrase (ADR
+0033), at most one row per member. Key ids are `member_keys` ids. Deleting
+the member deletes it; revoking the key that asked for a pending change
+cancels the change.
+
+| Column               | Type    | Meaning                                                    |
+| -------------------- | ------- | ---------------------------------------------------------- |
+| `member_id`          | INTEGER | The member, key.                                           |
+| `commitment`         | BLOB    | The phrase's commitment, unique; NULL: no phrase yet.      |
+| `created_at`         | INTEGER | When the phrase was set.                                   |
+| `created_by_key`     | INTEGER | The key that set it.                                       |
+| `pending_action`     | TEXT    | A change waiting seven days: `set`, `replace` or `remove`. |
+| `pending_commitment` | BLOB    | The commitment it would set.                               |
+| `pending_at`         | INTEGER | When the change was asked for.                             |
+| `pending_by_key`     | INTEGER | The key that asked for it.                                 |
+| `snapshot`           | BLOB    | The member's sealed snapshot.                              |
+| `snapshot_at`        | INTEGER | When it was stored.                                        |
+
+### `inbox`
+
+From migration 11, for a later release: sealed messages between a member's
+devices, waiting for the recipient key (ADR 0032). Deleting the member or
+the recipient key deletes them; revoking a key also deletes the messages it
+sent.
+
+| Column       | Type    | Meaning                                  |
+| ------------ | ------- | ---------------------------------------- |
+| `id`         | INTEGER | `AUTOINCREMENT`.                         |
+| `member_id`  | INTEGER | The member whose devices these are.      |
+| `to_key`     | INTEGER | The recipient key id (`member_keys.id`). |
+| `from_key`   | INTEGER | The sender key id.                       |
+| `sealed`     | BLOB    | The sealed message.                      |
+| `created_at` | INTEGER | When it was posted.                      |
+| `expires_at` | INTEGER | When it is deleted unread.               |
 
 ### `sessions`
 
@@ -197,14 +277,14 @@ Administrative changes (chat.md §4), written in the same transaction as the
 change.
 Rows are never updated.
 
-| Column      | Type    | Meaning                                                                                                                                                                                                                                                                                                     |
-| ----------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                                                                                  |
-| `at`        | INTEGER | When.                                                                                                                                                                                                                                                                                                       |
-| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                                                                                     |
-| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned`, `serverUpdated`, `attachmentDeleted`, `passwordSet` or `passwordRemoved`. |
-| `target_id` | INTEGER | The member, invitation, channel, message, attachment or ban acted on; none for `serverUpdated`, `passwordSet` and `passwordRemoved`.                                                                                                                                                                        |
-| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                                                                                |
+| Column      | Type    | Meaning                                                                                                                                                                                                                                                                                                                      |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                                                                                                   |
+| `at`        | INTEGER | When.                                                                                                                                                                                                                                                                                                                        |
+| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                                                                                                      |
+| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned`, `serverUpdated`, `attachmentDeleted`, `passwordSet`, `passwordRemoved` or `deviceRevoked`. |
+| `target_id` | INTEGER | The member, invitation, channel, message, attachment or ban acted on; none for `serverUpdated`, `passwordSet` and `passwordRemoved`.                                                                                                                                                                                         |
+| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                                                                                                 |
 
 ### `bans`
 
@@ -222,10 +302,10 @@ its keys.
 
 ### `banned_keys`
 
-| Column       | Type    | Meaning                                      |
-| ------------ | ------- | -------------------------------------------- |
-| `public_key` | TEXT    | A key the banned member signed in with, key. |
-| `ban_id`     | INTEGER | The ban. Deleting the ban deletes its keys.  |
+| Column       | Type    | Meaning                                                                                                                     |
+| ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `public_key` | TEXT    | A key the banned member signed in with, or one revoked from them, key. A key already banned with another ban stays with it. |
+| `ban_id`     | INTEGER | The ban. Deleting the ban deletes its keys.                                                                                 |
 
 ### `server_profile`
 
@@ -319,8 +399,9 @@ the archive. An importer accepts work factors up to 18, or up to about 16
 seconds of work on its own hardware if that is more (age's default bound),
 so an archive from any PartyCast server imports on any other.
 
-An archive holds the server's private key and every message, so it MUST
-NOT be written unencrypted, and SHOULD be created with mode 0600. Standard
+An archive holds the server's private key, every message and every table of
+the database unchanged, devices, revoked keys and recovery included, so it
+MUST NOT be written unencrypted, and SHOULD be created with mode 0600. Standard
 tools read it: `age -d archive.tar.zst.age | zstd -d | tar -t`.
 
 ### Members

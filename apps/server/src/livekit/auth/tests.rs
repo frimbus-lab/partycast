@@ -28,6 +28,7 @@ fn access_tokens_grant_one_room_and_the_given_sources() {
         room: "pc1-x-voice-2",
         identity: "7",
         name: "Ana",
+        metadata: "",
         sources: &[
             MediaSource::Microphone,
             MediaSource::ScreenShare,
@@ -57,6 +58,7 @@ fn a_member_who_may_publish_nothing_only_listens() {
         room: "r",
         identity: "7",
         name: "Ana",
+        metadata: "",
         sources: &[],
         data: false,
     };

@@ -54,5 +54,6 @@ async fn voice_token(
         return Err(ApiError::bad_request("not a voice channel"));
     }
     let now = u64::try_from(unix_time()).unwrap_or_default();
-    Ok(Json(voice.token(&session.member, id, now)))
+    let token = voice.token((&session.member, session.key.id), id, now)?;
+    Ok(Json(token))
 }

@@ -20,7 +20,10 @@ proptest! {
         let member = members::create(&connection, "Ana", Role::Member, KEY, 0).unwrap();
         let (token, expires_at) = create(&connection, KEY, 0).unwrap();
         prop_assert_eq!(expires_at, 24 * 60 * 60, "joining §2: tokens last 24 hours");
-        prop_assert_eq!(authenticate(&connection, &token, age).unwrap(), Some(member));
+        let signed = authenticate(&connection, &token, age).unwrap().unwrap();
+        prop_assert_eq!(signed.member, member);
+        prop_assert_eq!(signed.key.public_key, KEY);
+        prop_assert_eq!(signed.key.id, 1);
         prop_assert_eq!(authenticate(&connection, &token, expires_at).unwrap(), None);
         prop_assume!(guess != token);
         prop_assert_eq!(authenticate(&connection, &guess, age).unwrap(), None);

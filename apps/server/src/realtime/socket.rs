@@ -16,6 +16,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use super::access::Access;
+use super::check;
 use super::hub::{Event, Hub, Subscription};
 use super::presence::{StatusThrottle, Throttle};
 use super::send::{End, finish, forward, send, transmit};
@@ -137,10 +138,11 @@ async fn sign_in(state: &AppState, token: String, cursor: Option<Cursor>) -> Res
     let signed_in = state
         .db
         .call(move |connection| {
-            let Some(member) = sessions::authenticate(connection, &token, unix_time())? else {
+            let Some(signed) = sessions::authenticate(connection, &token, unix_time())? else {
                 return Ok(None);
             };
-            let access = Access::read(connection, &member)?;
+            let member = signed.member;
+            let access = Access::read(connection, &member, signed.key.id)?;
             let subscription = hub.connect(member.id, cursor.as_ref(), access.new_member);
             Ok::<_, anyhow::Error>(Some(subscription.map(|subscription| SignedIn {
                 member,
@@ -376,21 +378,7 @@ impl<'a> Peer<'a> {
         if self.heard_at.elapsed() > SILENCE {
             return Err(None);
         }
-        if authenticate(self.state, self.token).await.is_none() {
-            return Err(Some((close::UNAUTHORIZED, "session ended")));
-        }
+        check::session(self.state, self.token, self.access.key_id).await?;
         transmit(socket, WsMessage::Ping(Vec::new().into())).await
     }
-}
-
-async fn authenticate(state: &AppState, token: &str) -> Option<Member> {
-    let token = token.to_owned();
-    state
-        .db
-        .call(move |connection| {
-            Ok::<_, anyhow::Error>(sessions::authenticate(connection, &token, unix_time())?)
-        })
-        .await
-        .ok()
-        .flatten()
 }

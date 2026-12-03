@@ -3,6 +3,7 @@
 //! voice is kept by the realtime hub, fed by webhooks and listings.
 
 mod grants;
+mod key_tag;
 mod reconcile;
 pub mod state;
 mod webhook;
@@ -26,7 +27,7 @@ use crate::livekit::{Credentials, LiveKit};
 use crate::media::MediaFeatures;
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
-use crate::{channels, members, server_profile};
+use crate::{channels, devices, members, server_profile};
 pub use grants::{sends_data, sources};
 use state::{Action, Session, Source};
 use worker::{Job, Worker};
@@ -81,25 +82,52 @@ impl Voice {
         }
     }
 
-    /// An access token for `member` to join voice channel `channel_id`.
-    pub fn token(&self, member: &Member, channel_id: u64, now: u64) -> VoiceToken {
+    /// An access token for `member`, signed in with key `key_id`, to join
+    /// voice channel `channel_id`.
+    ///
+    /// # Errors
+    /// Fails when no randomness is available.
+    pub fn token(
+        &self,
+        (member, key_id): (&Member, u64),
+        channel_id: u64,
+        now: u64,
+    ) -> anyhow::Result<VoiceToken> {
         let sources = sources(member.role, self.features);
         let room = self.names.room(channel_id);
         let identity = member.id.to_string();
         let expires_at = now + ACCESS_TOKEN_TTL;
+        let tag = key_tag::tag(self.api.secret.expose(), key_id)?;
         let participant = Participant {
             room: &room,
             identity: &identity,
             name: &member.nickname,
+            metadata: &tag,
             sources: &sources,
             data: sends_data(member.role),
         };
-        VoiceToken {
+        Ok(VoiceToken {
             token: auth::access_token(&self.api, participant, expires_at),
             expires_at,
             identity,
             sources,
-        }
+        })
+    }
+
+    /// Whether `tag`, a participant's metadata, names a key member
+    /// `member_id` still signs in with.
+    ///
+    /// # Errors
+    /// Fails on a database error.
+    fn key_enrolled(
+        &self,
+        connection: &Connection,
+        member_id: u64,
+        tag: &str,
+    ) -> rusqlite::Result<bool> {
+        let secret = self.api.secret.expose();
+        let keys = devices::key_ids(connection, member_id)?;
+        Ok(keys.into_iter().any(|key| key_tag::names(secret, tag, key)))
     }
 
     /// Asks LiveKit to end the voice channel's room.

@@ -5,7 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use partycast_protocol::{
-    ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, VoiceState,
+    ClientStatus, Cursor, Device, MemberPresence, PresenceStatus, ServerFrame, VoiceState, close,
 };
 use tokio::sync::{broadcast, watch};
 
@@ -26,9 +26,17 @@ pub struct Event {
     /// `None`: everyone. `Some(id)`: only that member's connections.
     pub audience: Option<u64>,
     pub frame: ServerFrame,
-    /// A member whose connections close, with this code, once they have
-    /// passed the event on.
-    pub closes: Option<(u64, u16)>,
+    /// Connections that close once they have passed the event on.
+    pub closes: Option<Closes>,
+}
+
+/// Whose connections an event closes, and with which close code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Closes {
+    /// Every connection of a member.
+    Member(u64, u16),
+    /// The connections signed in with one key, by its id.
+    Key(u64, u16),
 }
 
 impl Event {
@@ -36,11 +44,13 @@ impl Event {
         self.audience.is_none_or(|id| id == member_id)
     }
 
-    /// The close code that ends `member_id`'s connections after this event.
-    pub fn closing(&self, member_id: u64) -> Option<u16> {
-        self.closes
-            .filter(|&(closed, _)| closed == member_id)
-            .map(|(_, code)| code)
+    /// The close code that ends a connection of `member_id`, signed in with
+    /// key `key_id`, after this event.
+    pub fn closing(&self, member_id: u64, key_id: u64) -> Option<u16> {
+        match self.closes? {
+            Closes::Member(closed, code) => (closed == member_id).then_some(code),
+            Closes::Key(closed, code) => (closed == key_id).then_some(code),
+        }
     }
 }
 
@@ -132,7 +142,17 @@ impl Hub {
     pub fn remove_member(&self, member_id: u64, code: u16) {
         let mut state = self.lock();
         let frame = |seq| ServerFrame::MemberRemoved { seq, member_id };
-        self.publish_event(&mut state, (None, Some((member_id, code))), true, frame);
+        let closes = Closes::Member(member_id, code);
+        self.publish_event(&mut state, (None, Some(closes)), true, frame);
+    }
+
+    /// Sends a member's devices to their own connections, then closes the
+    /// connections of the key `revoked`, if any, with `DEVICE_REVOKED`.
+    pub fn devices_updated(&self, member_id: u64, devices: Vec<Device>, revoked: Option<u64>) {
+        let mut state = self.lock();
+        let frame = |seq| ServerFrame::DevicesUpdated { seq, devices };
+        let closes = revoked.map(|key_id| Closes::Key(key_id, close::DEVICE_REVOKED));
+        self.publish_event(&mut state, (Some(member_id), closes), true, frame);
     }
 
     /// Announces a change of the welcome channel: every new member's view
@@ -183,11 +203,11 @@ impl Hub {
         self.publish_event(state, (audience, None), replayable, frame);
     }
 
-    /// [`Hub::publish_locked`], with the member whose connections it closes.
+    /// [`Hub::publish_locked`], with the connections it closes.
     fn publish_event(
         &self,
         state: &mut State,
-        (audience, closes): (Option<u64>, Option<(u64, u16)>),
+        (audience, closes): (Option<u64>, Option<Closes>),
         replayable: bool,
         frame: impl FnOnce(u64) -> ServerFrame,
     ) {

@@ -19,7 +19,7 @@ use crate::openapi::{Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
 use crate::realtime::Hub;
 use crate::voice::state::Action;
-use crate::{audit, bans, invitations, members};
+use crate::{audit, bans, devices, invitations, members};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -55,7 +55,8 @@ async fn kick(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Removes a member and bans every key they sign in with.
+/// Removes a member and bans every key they sign in with, and every key
+/// revoked from them.
 ///
 /// As kicking, and no invitation lets those keys join again until the ban is
 /// lifted. Their connections close with `4006`.
@@ -248,7 +249,9 @@ fn remove_member(
     removal.check(&transaction, actor_id, &member)?;
     let ban = match removal {
         Removal::Ban => {
-            let keys = members::keys(&transaction, id)?;
+            // Their revoked keys too, so a revoked device cannot join again (ADR 0031).
+            let mut keys = members::keys(&transaction, id)?;
+            keys.extend(devices::revoked(&transaction, id)?);
             Some(bans::create(&transaction, &member, &keys, actor_id, now)?)
         }
         Removal::Kick | Removal::Leave => None,

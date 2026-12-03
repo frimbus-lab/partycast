@@ -1,0 +1,157 @@
+//! Renaming and revoking devices, each in one transaction that announces the
+//! member's new device list to their own connections (ADR 0031).
+
+use partycast_protocol::{AuditAction, Device};
+use rusqlite::Connection;
+use tokio::time::Instant;
+
+use super::super::{ApiError, Authenticated, current_role};
+use crate::db::unix_time;
+use crate::devices::{self, Revocation};
+use crate::http::AppState;
+use crate::realtime::Hub;
+use crate::voice::state::Action;
+use crate::{audit, members, permissions};
+
+/// Who revokes, which decides the rules.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum By {
+    /// The member, from the session signed in with `session_key`. They may
+    /// not revoke their last key.
+    Member { session_key: u64 },
+    /// A moderator, under the rank rules of kicking. They may revoke the
+    /// member's last key.
+    Moderator,
+}
+
+/// Member `member_id`'s key `key_id`, revoked by `actor`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Revoke {
+    pub actor: u64,
+    pub member_id: u64,
+    pub key_id: u64,
+    pub by: By,
+}
+
+/// Refuses unless `actor_id` may see and revoke member `member_id`'s
+/// devices as a moderator: they may kick them, so they are not that member.
+///
+/// # Errors
+/// `forbidden`, or `not_found` for no such member.
+pub(super) fn may_moderate(
+    connection: &Connection,
+    actor_id: u64,
+    member_id: u64,
+) -> Result<(), ApiError> {
+    let actor = current_role(connection, actor_id)?;
+    if !permissions::allows(actor, permissions::Permission::RemoveMembers) {
+        return Err(ApiError::forbidden());
+    }
+    let member = members::get(connection, member_id)?.ok_or(ApiError::missing("member"))?;
+    if actor_id == member_id || !permissions::can_remove(actor, member.role) {
+        return Err(ApiError::forbidden());
+    }
+    Ok(())
+}
+
+/// Revokes the key, then removes the member's voice participant: a
+/// participant is a member, so another of their devices in voice rejoins.
+pub(super) async fn revoke(state: &AppState, revoke: Revoke) -> Result<(), ApiError> {
+    let now = unix_time();
+    let voice = state
+        .write(move |connection, hub| revoke_key(connection, hub, revoke, now))
+        .await?;
+    if let Some(livekit) = &state.voice {
+        livekit.perform(voice);
+    }
+    Ok(())
+}
+
+fn revoke_key(
+    connection: &mut Connection,
+    hub: &Hub,
+    revoke: Revoke,
+    now: i64,
+) -> Result<Vec<Action>, ApiError> {
+    let transaction = connection.transaction()?;
+    check(&transaction, revoke)?;
+    let Revoke {
+        actor,
+        member_id,
+        key_id,
+        ..
+    } = revoke;
+    let revocation = Revocation {
+        member_id,
+        key_id,
+        actor: Some(actor),
+    };
+    devices::revoke(&transaction, revocation, now)?;
+    let detail = key_id.to_string();
+    let change = audit::Change {
+        actor: Some(actor),
+        action: AuditAction::DeviceRevoked,
+        target: Some(member_id),
+        detail: Some(&detail),
+    };
+    audit::record(&transaction, change, now)?;
+    let list = devices::list(&transaction, member_id, None)?;
+    transaction.commit()?;
+    hub.devices_updated(member_id, list, Some(key_id));
+    Ok(hub.voice(|voice| voice.remove(member_id, Instant::now())))
+}
+
+/// Refuses a revocation its rules do not allow, or of a key that is not the
+/// member's.
+fn check(connection: &Connection, revoke: Revoke) -> Result<(), ApiError> {
+    let Revoke {
+        actor,
+        member_id,
+        key_id,
+        by,
+    } = revoke;
+    match by {
+        By::Member { session_key } => still_signed_in(connection, member_id, session_key)?,
+        By::Moderator => may_moderate(connection, actor, member_id)?,
+    }
+    if !devices::is_enrolled(connection, member_id, key_id)? {
+        return Err(ApiError::missing("device"));
+    }
+    let own = matches!(by, By::Member { .. });
+    if own && devices::count(connection, member_id)? <= 1 {
+        return Err(ApiError::last_device());
+    }
+    Ok(())
+}
+
+/// Refuses a session whose key was revoked while its request was on the way.
+fn still_signed_in(connection: &Connection, member_id: u64, key: u64) -> Result<(), ApiError> {
+    if devices::is_enrolled(connection, member_id, key)? {
+        Ok(())
+    } else {
+        Err(ApiError::unauthorized())
+    }
+}
+
+/// Renames the session member's device `key_id` and announces the new list.
+pub(super) async fn rename(
+    state: &AppState,
+    (session, key_id): (&Authenticated, u64),
+    label: String,
+) -> Result<Device, ApiError> {
+    let (member_id, session_key) = (session.member.id, session.key.id);
+    state
+        .write(move |connection, hub| {
+            let transaction = connection.transaction()?;
+            still_signed_in(&transaction, member_id, session_key)?;
+            if !devices::rename(&transaction, (member_id, key_id), &label)? {
+                return Err(ApiError::missing("device"));
+            }
+            let list = devices::list(&transaction, member_id, Some(session_key))?;
+            transaction.commit()?;
+            let device = list.iter().find(|device| device.id == key_id).cloned();
+            hub.devices_updated(member_id, list, None);
+            device.ok_or_else(|| ApiError::missing("device"))
+        })
+        .await
+}

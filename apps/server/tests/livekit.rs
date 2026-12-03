@@ -56,7 +56,9 @@ impl Community {
 
     /// The admin joins the voice channel through this server's `/rtc` proxy.
     async fn join(&self, camera: bool) -> Participant {
-        Participant::join(&self.url(), self.key, &self.room(), self.admin.id, camera).await
+        let tag = self.server.key_tag(&self.admin, self.channel.id).await;
+        let who = (self.admin.id, tag.as_str());
+        Participant::join(&self.url(), self.key, &self.room(), who, camera).await
     }
 
     async fn watch(&self) -> Socket {
@@ -236,7 +238,8 @@ async fn joining_a_second_channel_ends_the_first_session() {
         .await;
     let lounge_room = amigos.server.room(lounge.id);
     let (url, id) = (amigos.url(), amigos.admin.id);
-    let _second = Participant::join(&url, "amigos", &lounge_room, id, false).await;
+    let tag = amigos.server.key_tag(&amigos.admin, lounge.id).await;
+    let _second = Participant::join(&url, "amigos", &lounge_room, (id, &tag), false).await;
     let moved = frame_of(&mut watcher, "voiceJoined").await;
     assert_eq!(moved["voiceState"]["channelId"], json!(lounge.id));
     let (rooms, first_room) = (amigos.rooms(&media), amigos.room());

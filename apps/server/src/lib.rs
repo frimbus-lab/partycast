@@ -15,6 +15,7 @@ pub mod client_ip;
 pub mod config;
 pub mod db;
 pub mod decodes;
+pub mod devices;
 pub mod doctor;
 pub mod health;
 pub mod hosting;

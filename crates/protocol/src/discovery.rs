@@ -19,6 +19,40 @@ pub struct Discovery {
     pub media: Option<MediaInfo>,
     /// How new members may join. Empty means the server is not accepting anyone.
     pub access: Vec<AccessMode>,
+    /// The identity features the server offers, such as devices. Absent
+    /// from servers that predate them, which offer none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub identity: Option<IdentityInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct IdentityInfo {
+    /// What the server offers beyond signing in with one key. Absent means
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub features: Option<Vec<IdentityFeature>>,
+}
+
+/// An identity feature a server offers (`docs/spec/discovery.md`, identity features).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum IdentityFeature {
+    /// A member's keys are listed as devices, which the member and
+    /// moderators may rename and revoke (`docs/spec/chat.md` §11).
+    Devices,
+    /// A feature added by a newer server. Clients ignore it.
+    #[serde(other)]
+    #[ts(skip)]
+    Unknown,
 }
 
 /// Inclusive range of protocol major versions.
@@ -120,11 +154,23 @@ mod tests {
             },
             media: None,
             access: vec![AccessMode::Invite],
+            identity: None,
         };
         let json = serde_json::to_value(&discovery).unwrap();
         assert!(json.get("media").is_none());
         assert_eq!(json["server"]["softwareVersion"], "0.1.0");
         assert_eq!(json["access"][0], "invite");
+        assert!(json.get("identity").is_none());
+    }
+
+    #[test]
+    fn identity_features_are_an_open_enum_and_may_be_absent() {
+        let info: IdentityInfo =
+            serde_json::from_str(r#"{ "features": ["devices", "pairing"] }"#).unwrap();
+        let features = [IdentityFeature::Devices, IdentityFeature::Unknown];
+        assert_eq!(info.features.as_deref(), Some(&features[..]));
+        let none: IdentityInfo = serde_json::from_str("{}").unwrap();
+        assert_eq!(none.features, None);
     }
 
     #[test]

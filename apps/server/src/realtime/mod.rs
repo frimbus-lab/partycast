@@ -2,6 +2,7 @@
 //! every connected client, plus presence and typing.
 
 mod access;
+mod check;
 mod hub;
 mod presence;
 mod send;

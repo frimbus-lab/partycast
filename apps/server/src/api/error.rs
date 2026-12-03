@@ -101,6 +101,24 @@ impl ApiError {
         )
     }
 
+    /// The key was revoked from its member (ADR 0031).
+    pub fn device_revoked() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::DeviceRevoked,
+            "this device was signed out of this server; link it again",
+        )
+    }
+
+    /// A member may not revoke their only key (ADR 0031).
+    pub fn last_device() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::LastDevice,
+            "this is your only device on this server; leave the server instead",
+        )
+    }
+
     /// The key is banned (ADR 0022).
     pub fn banned() -> Self {
         Self::new(

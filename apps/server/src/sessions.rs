@@ -31,7 +31,22 @@ pub fn create(
     Ok((token, expires_at))
 }
 
-/// The member a live session token belongs to.
+/// The key a session signed in with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionKey {
+    /// Its id in `member_keys`, `Device.id`.
+    pub id: u64,
+    pub public_key: String,
+}
+
+/// A live session: its member and its key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signed {
+    pub member: Member,
+    pub key: SessionKey,
+}
+
+/// The member a live session token belongs to, and the key it signed in with.
 ///
 /// # Errors
 /// Fails on a database error.
@@ -39,18 +54,25 @@ pub fn authenticate(
     connection: &Connection,
     token: &str,
     now: i64,
-) -> rusqlite::Result<Option<Member>> {
+) -> rusqlite::Result<Option<Signed>> {
     connection
         .query_row(
             &format!(
-                "SELECT {} FROM sessions \
+                "SELECT {}, member_keys.id, member_keys.public_key FROM sessions \
                  JOIN member_keys ON member_keys.public_key = sessions.public_key \
                  JOIN members ON members.id = member_keys.member_id \
                  WHERE sessions.token_hash = ?1 AND sessions.expires_at > ?2",
                 members::COLUMNS
             ),
             params![token::hash(token), now],
-            members::from_row,
+            |row| {
+                let key = SessionKey {
+                    id: row.get::<_, i64>(5)?.unsigned_abs(),
+                    public_key: row.get(6)?,
+                };
+                let member = members::from_row(row)?;
+                Ok(Signed { member, key })
+            },
         )
         .optional()
 }

@@ -46,6 +46,11 @@ pub struct SessionRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub join: Option<JoinRequest>,
+    /// Names the device whose key joins: 1 to 32 characters, under the
+    /// nickname rules. Ignored for keys that are already a member's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub label: Option<String>,
 }
 
 /// How a new key joins: with an invitation, with the server password, or,
@@ -220,6 +225,10 @@ pub enum ErrorCode {
     Banned,
     /// The last owner of a server cannot leave it.
     LastOwner,
+    /// This key was revoked from its member; link the device again.
+    DeviceRevoked,
+    /// The member's only key cannot be revoked by the member; leave instead.
+    LastDevice,
     /// The file is larger than the server's limit for attachments.
     FileTooLarge,
     /// Attachments have filled the storage the host set aside for them.

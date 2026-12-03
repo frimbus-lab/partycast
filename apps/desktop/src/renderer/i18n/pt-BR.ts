@@ -350,6 +350,10 @@ export const ptBR: Dictionary = {
     banned: 'Você foi banido deste servidor.',
     last_owner:
       'Você é o último dono, então não pode sair. Quem hospeda pode tornar outro membro dono pelo terminal do host antes.',
+    device_revoked:
+      'Este dispositivo foi desconectado deste servidor. Vincule-o de novo para usá-lo aqui.',
+    last_device:
+      'Este é o seu único dispositivo neste servidor, então não pode ser desconectado. Saia do servidor em vez disso.',
     forbidden: 'Seu cargo neste servidor não permite isso.',
     feature_disabled: 'Este servidor não oferece isso. Peça a quem hospeda para ativar.',
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',

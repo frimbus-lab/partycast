@@ -8,7 +8,10 @@ use axum::response::Response;
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use partycast_identity::{PublicKey, SigningKey};
-use partycast_protocol::{API_V1, DISCOVERY_PATH, Discovery, MediaInfo, PROTOCOL, ServerInfo};
+use partycast_protocol::{
+    API_V1, DISCOVERY_PATH, Discovery, IdentityFeature, IdentityInfo, MediaInfo, PROTOCOL,
+    ServerInfo,
+};
 use rusqlite::Connection;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -258,5 +261,8 @@ fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures
         }),
         // Filled in per request: the password can change while the server runs.
         access: Vec::new(),
+        identity: Some(IdentityInfo {
+            features: Some(vec![IdentityFeature::Devices]),
+        }),
     }
 }

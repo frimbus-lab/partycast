@@ -21,6 +21,22 @@ impl Server {
         self.act(client, Method::POST, &path, Value::Null).await
     }
 
+    /// The participant metadata of a voice token the server issues `client`
+    /// for voice channel `channel_id` now: the tag of their session's key.
+    pub async fn key_tag(&self, client: &Client, channel_id: u64) -> String {
+        let (status, body) = self.voice_token(client, channel_id).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        metadata(body["token"].as_str().unwrap())
+    }
+
+    /// A `participant_joined` webhook for `client` in voice channel
+    /// `channel_id`, with a token the server issues them now.
+    pub async fn joined(&self, client: &Client, channel_id: u64, id: &str) -> Value {
+        let tag = self.key_tag(client, channel_id).await;
+        let (room, who) = (self.room(channel_id), client.id.to_string());
+        tagged(event(id, "participant_joined", &room, &who, "PA_1"), &tag)
+    }
+
     /// Posts `event` to the webhook endpoint, signed by `signer`.
     pub async fn webhook(&self, signer: &Credentials, event: &Value) -> StatusCode {
         let body = event.to_string();
@@ -61,6 +77,24 @@ pub fn event(id: &str, kind: &str, room: &str, identity: &str, sid: &str) -> Val
         },
         "createdAt": "1795706695",
     })
+}
+
+/// The participant metadata a LiveKit access token sets.
+pub fn metadata(token: &str) -> String {
+    let payload = token.split('.').nth(1).unwrap();
+    let claims: Value = serde_json::from_slice(
+        &data_encoding::BASE64URL_NOPAD
+            .decode(payload.as_bytes())
+            .unwrap(),
+    )
+    .unwrap();
+    claims["metadata"].as_str().unwrap_or_default().to_owned()
+}
+
+/// `event` with its participant's metadata set to `tag`.
+pub fn tagged(mut event: Value, tag: &str) -> Value {
+    event["participant"]["metadata"] = json!(tag);
+    event
 }
 
 /// A track webhook: `source` is LiveKit's name, such as `CAMERA`.

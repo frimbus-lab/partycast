@@ -106,10 +106,18 @@ pub struct Participant {
 }
 
 impl Participant {
-    /// Joins `room` as member `identity` through `url`, with a token the
-    /// CLI signs with `key`; `camera` also publishes a looping test video.
-    pub async fn join(url: &str, key: &str, room: &str, identity: u64, camera: bool) -> Self {
+    /// Joins `room` as member `identity`, whose session key has tag `tag`
+    /// (as PartyCast's voice tokens carry it), through `url`, with a token
+    /// the CLI signs with `key`; `camera` also publishes a looping test video.
+    pub async fn join(
+        url: &str,
+        key: &str,
+        room: &str,
+        (identity, tag): (u64, &str),
+        camera: bool,
+    ) -> Self {
         let mut options = vec!["--identity".to_owned(), identity.to_string()];
+        options.extend(["--metadata".to_owned(), tag.to_owned()]);
         if camera {
             options.push("--publish-demo".to_owned());
         }
