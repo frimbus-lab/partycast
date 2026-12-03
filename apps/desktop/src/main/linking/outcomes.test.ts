@@ -100,7 +100,7 @@ describe('openLinking', () => {
       servers: { registry: host.registry, enroll: guest.service.enroll.bind(guest.service) },
       settings: { get: () => DEFAULT_SETTINGS, changeWith: vi.fn() },
       profile: { setNickname: vi.fn(), setPicture: vi.fn(), picture: vi.fn() },
-      links: { take: () => null, wasOpened: () => false } as never,
+      links: { take: () => null } as never,
       dialogs: { compare: vi.fn(), joinRelay: vi.fn() },
       changed: vi.fn(),
       notify: vi.fn(),

@@ -60,7 +60,6 @@ export function openLinking(options: OpenLinkingOptions) {
     guest: {
       ...common,
       confirmJoin: dialogs.joinRelay,
-      openedByUser: (link) => links.wasOpened(link),
       directory,
       servers,
       changed,

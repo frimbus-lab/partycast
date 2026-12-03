@@ -90,13 +90,12 @@ describe('LinkingService as guest', () => {
     expect(hostStates.at(-1)).toMatchObject({ peer: 'Laptop' });
   });
 
-  it('does not ask again for a link the operating system delivered', async () => {
+  it('asks before joining with an app link too, wherever it came from', async () => {
     const { hostService, guestService, guest } = await services(fakes());
     const started = await hostService.start();
     const link = started.outcome === 'started' ? started.invite.link : '';
-    Object.assign(guest.ports, { openedByUser: (text: string) => text === link });
     expect(await guestService.join(link, 'Laptop')).toMatchObject({ outcome: 'connecting' });
-    expect(guest.confirmJoin).not.toHaveBeenCalled();
+    expect(guest.confirmJoin).toHaveBeenCalledOnce();
   });
 
   it.each([

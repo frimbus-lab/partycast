@@ -139,7 +139,6 @@ export async function guestDevice(servers: readonly FakeServer[]) {
     now: nowSeconds,
     compare,
     confirmJoin,
-    openedByUser: () => false,
     directory,
     servers: service,
     apply,

@@ -24,7 +24,7 @@ describe('findPairingLink', () => {
 });
 
 describe('PairingLinks', () => {
-  it('holds the latest link once, tells the window, and remembers it was opened', () => {
+  it('holds the latest link once and tells the window', () => {
     const notify = vi.fn();
     const links = new PairingLinks(notify);
     links.offer(['app']);
@@ -33,16 +33,14 @@ describe('PairingLinks', () => {
     expect(notify).toHaveBeenCalledOnce();
     expect(links.take()).toBe(LINK);
     expect(links.take()).toBeNull();
-    expect(links.wasOpened(LINK)).toBe(true);
-    expect(links.wasOpened(LINK.replace('1T0R', 'ABCD'))).toBe(false);
   });
 
-  it('forgets old links', () => {
+  it('keeps only the latest of several links', () => {
     const links = new PairingLinks(() => undefined);
+    const later = `partycast://other.example/link/1T0R7K9M#${FINGERPRINT}`;
     links.offer([LINK]);
-    for (let index = 0; index < 16; index += 1) {
-      links.offer([`partycast://a${index}.example/link/1T0R7K9M#${FINGERPRINT}`]);
-    }
-    expect(links.wasOpened(LINK)).toBe(false);
+    links.offer([later]);
+    expect(links.take()).toBe(later);
+    expect(links.take()).toBeNull();
   });
 });

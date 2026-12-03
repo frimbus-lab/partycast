@@ -1,6 +1,7 @@
 // The new device's side of linking (ADR 0030): it reads a short code or an app link,
-// looks the relay up without pinning it, asks its person before connecting unless the
-// operating system delivered the link, runs the handshake as the committing side, and
+// looks the relay up without pinning it, asks its person before connecting (always: a
+// link the operating system delivered may come from any web page, and a device tricked
+// into being linked would take a stranger's devices for its own), commits first, and
 // once its person confirms the digits sends its description. Then it joins each server
 // of the bundle with its device invitation, reports each to the host, and keeps the
 // siblings, profile and settings the bundle carries.
@@ -37,10 +38,8 @@ export interface GuestPorts {
   /** Unix seconds. */
   readonly now: () => number;
   readonly compare: ConfirmComparison;
-  /** Asks before connecting to a relay a typed code named. */
+  /** Asks before connecting to the relay a code or a link named. */
   readonly confirmJoin: (question: JoinRelayQuestion) => Promise<boolean>;
-  /** Whether the operating system delivered `link` to the app. */
-  readonly openedByUser: (link: string) => boolean;
   readonly directory: Pick<DeviceDirectory, 'self' | 'addSibling' | 'linked'>;
   readonly servers: Pick<ServerService, 'enroll'>;
   /** Applies the bundle's profile and settings, once the relay is left. */
@@ -77,9 +76,7 @@ export async function prepareGuest(
     return { outcome: 'unsupported' };
   }
   const { name, fingerprint } = relay.value;
-  const asked =
-    ports.openedByUser(typed) ||
-    (await ports.confirmJoin({ name, origin: invite.relay, fingerprint }));
+  const asked = await ports.confirmJoin({ name, origin: invite.relay, fingerprint });
   return asked ? { invite, name } : { outcome: 'cancelled' };
 }
 

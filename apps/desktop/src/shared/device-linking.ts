@@ -139,7 +139,7 @@ export interface DeviceLinkingApi {
   /**
    * Guest, possibly at first run with no server: joins the pairing a short code or an app
    * link names, sending `label` as this device's name. The main process asks the person
-   * in a native dialog before connecting, unless the operating system delivered the link.
+   * in a native dialog before connecting, wherever the code or link came from.
    */
   join(code: string, label: string): Promise<LinkingJoin>;
   /** Ends the running pairing, if any; the other device sees `peerLeft`. */

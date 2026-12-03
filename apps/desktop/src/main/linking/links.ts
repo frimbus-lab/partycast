@@ -1,14 +1,12 @@
 // Pairing links handed to the app by the operating system (`partycast://<host>/link/
 // <slot>#<fingerprint>`, identity §15.1), held until the renderer takes one, as
-// invitation links are (`servers/invitation-inbox.ts`). The inbox remembers which links
-// came from the operating system: opening one is the person's own act, so joining its
-// pairing needs no further question; the digits are still compared on both devices.
+// invitation links are (`servers/invitation-inbox.ts`). Unlike an invitation, a pairing
+// link the operating system delivered earns no trust: any web page can open one, so the
+// main process asks before joining its pairing, as it does for a typed code.
 
 import { formatPairingLink, parsePairingInvite } from '@partycast/identity';
 
 import { APP_LINK_SCHEME } from '../servers/invitation';
-
-const REMEMBERED_LINKS = 16;
 
 /** The canonical pairing app link among `args`, the last that parses; `undefined` if none. */
 export function findPairingLink(args: readonly string[]): string | undefined {
@@ -23,7 +21,6 @@ export function findPairingLink(args: readonly string[]): string | undefined {
 
 export class PairingLinks {
   #pending: string | null = null;
-  readonly #opened: string[] = [];
 
   /** `notify` tells the renderer, if there is one, that a pairing link is waiting. */
   constructor(private readonly notify: () => void) {}
@@ -35,8 +32,6 @@ export class PairingLinks {
       return;
     }
     this.#pending = link;
-    this.#opened.push(link);
-    this.#opened.splice(0, this.#opened.length - REMEMBERED_LINKS);
     this.notify();
   }
 
@@ -45,10 +40,5 @@ export class PairingLinks {
     const link = this.#pending;
     this.#pending = null;
     return link;
-  }
-
-  /** Whether the operating system delivered `link`. */
-  wasOpened(link: string): boolean {
-    return this.#opened.includes(link);
   }
 }
