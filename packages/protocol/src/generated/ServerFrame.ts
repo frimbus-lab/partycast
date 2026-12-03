@@ -2,6 +2,7 @@
 import type { Channel } from "./Channel";
 import type { Cursor } from "./Cursor";
 import type { Device } from "./Device";
+import type { InboxMessage } from "./InboxMessage";
 import type { Member } from "./Member";
 import type { MemberPresence } from "./MemberPresence";
 import type { Message } from "./Message";
@@ -37,4 +38,4 @@ voice?: Array<VoiceState>, } | { "type": "messageCreated", seq: number, message:
 /**
  * Absent from servers that predate idle presence.
  */
-status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, } | { "type": "voiceJoined", seq: number, voiceState: VoiceState, } | { "type": "voiceUpdated", seq: number, voiceState: VoiceState, } | { "type": "voiceLeft", seq: number, memberId: number, channelId: number, } | { "type": "devicesUpdated", seq: number, devices: Array<Device>, };
+status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, } | { "type": "voiceJoined", seq: number, voiceState: VoiceState, } | { "type": "voiceUpdated", seq: number, voiceState: VoiceState, } | { "type": "voiceLeft", seq: number, memberId: number, channelId: number, } | { "type": "devicesUpdated", seq: number, devices: Array<Device>, } | { "type": "inbox", seq: number, message: InboxMessage, };

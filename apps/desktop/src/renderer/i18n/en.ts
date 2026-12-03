@@ -350,6 +350,10 @@ export const en = {
     device_revoked: 'This device was signed out of this server. Link it again to use it here.',
     last_device:
       'This is your only device on this server, so it cannot be signed out. Leave the server instead.',
+    key_in_use:
+      'This computer already joined this server separately. Leave that membership to link it, or keep both.',
+    inbox_full:
+      'Your other device has too many updates waiting on this server. Open PartyCast on it, then try again.',
     forbidden: 'Your role on this server does not allow that.',
     feature_disabled: 'This server does not offer that. Ask its host to turn it on.',
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',

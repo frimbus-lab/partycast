@@ -5,8 +5,12 @@ import type { ClientFrame, ServerFrame } from '@partycast/protocol';
 
 type FrameType = ServerFrame['type'];
 
-/** Every frame type this client handles; the `Record` stops compiling when one is added. */
-const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
+/**
+ * Every frame type this client handles; the `Record` stops compiling when one is added.
+ * Sibling messages (`inbox`) come with linking devices, which this client does not do yet,
+ * so they are dropped like any frame it does not know.
+ */
+const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'inbox'>, true>> = {
   ready: true,
   messageCreated: true,
   messageUpdated: true,

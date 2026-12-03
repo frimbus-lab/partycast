@@ -26,6 +26,8 @@ const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
   last_owner: true,
   device_revoked: true,
   last_device: true,
+  key_in_use: true,
+  inbox_full: true,
   file_too_large: true,
   storage_full: true,
   invalid_attachment: true,

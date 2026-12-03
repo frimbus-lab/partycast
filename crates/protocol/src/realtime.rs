@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Channel, Device, Member, Message, ReadState, ServerProfile, VoiceState};
+use crate::{Channel, Device, InboxMessage, Member, Message, ReadState, ServerProfile, VoiceState};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -251,6 +251,14 @@ pub enum ServerFrame {
         #[ts(type = "number")]
         seq: u64,
         devices: Vec<Device>,
+    },
+    /// A sibling message arrived for this connection's key. Only to the
+    /// connections of the recipient key, and never replayed on resume: a
+    /// client lists its inbox after every `ready`.
+    Inbox {
+        #[ts(type = "number")]
+        seq: u64,
+        message: InboxMessage,
     },
     /// A frame type added by a newer server. Clients ignore it.
     #[serde(other)]
