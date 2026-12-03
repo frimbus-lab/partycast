@@ -7,10 +7,11 @@ type FrameType = ServerFrame['type'];
 
 /**
  * Every frame type this client handles; the `Record` stops compiling when one is added.
- * Sibling messages (`inbox`) come with linking devices, which this client does not do yet,
- * so they are dropped like any frame it does not know.
+ * Sibling messages (`inbox`) come with linking devices, and `recoveryUpdated` with the
+ * recovery phrase, neither of which this client does yet, so they are dropped like any
+ * frame it does not know.
  */
-const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'inbox'>, true>> = {
+const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'inbox' | 'recoveryUpdated'>, true>> = {
   ready: true,
   messageCreated: true,
   messageUpdated: true,

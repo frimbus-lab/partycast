@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Channel, Device, InboxMessage, Member, Message, ReadState, ServerProfile, VoiceState};
+use crate::{
+    Channel, Device, InboxMessage, Member, Message, ReadState, Recovery, ServerProfile, VoiceState,
+};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -251,6 +253,15 @@ pub enum ServerFrame {
         #[ts(type = "number")]
         seq: u64,
         devices: Vec<Device>,
+    },
+    /// The member's recovery phrase changed: a change was asked for,
+    /// approved, cancelled or applied, or the member recovered. Only to the
+    /// member's own connections, each with `pending.approvable` for its own
+    /// key.
+    RecoveryUpdated {
+        #[ts(type = "number")]
+        seq: u64,
+        recovery: Recovery,
     },
     /// A sibling message arrived for this connection's key. Only to the
     /// connections of the recipient key, and never replayed on resume: a

@@ -22,6 +22,7 @@ mod inbox;
 pub mod markdown;
 mod profile;
 mod realtime;
+mod recovery;
 mod relay;
 mod server;
 mod version;
@@ -54,6 +55,10 @@ pub use inbox::{InboxMessage, PostInboxMessage, PostedInboxMessage};
 pub use profile::{UpdateProfile, UploadedAvatar};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
+};
+pub use recovery::{
+    PendingRecovery, PutRecoverySnapshot, RecoverRequest, RecoveredSession, Recovery,
+    RecoveryAction, SetRecovery,
 };
 pub use relay::{PairingEnd, PairingFrame, PairingSlotInfo, pairing_close};
 pub use server::{ServerProfile, UpdateServerProfile};
