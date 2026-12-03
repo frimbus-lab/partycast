@@ -208,7 +208,8 @@ async function startServices(
   const links = externalLinks(locale);
   const presence = () => idle.status;
   followPage = capture.followMainWindow;
-  return { ...started, links, presence, notifications, ...window, ...capture.ipc };
+  // `started.profile` tells linked devices of each change, so it replaces `window.profile`.
+  return { ...window, ...started, links, presence, notifications, ...capture.ipc };
 }
 
 /** The updater, with its launch window in the app's look and language. */

@@ -326,6 +326,11 @@ function fakeDevices() {
       }),
       updated: vi.fn<DevicesPort['updated']>(() => Promise.resolve()),
       revoked: vi.fn<DevicesPort['revoked']>(() => Promise.resolve(true)),
+      inbox: vi.fn<DevicesPort['inbox']>(() => Promise.resolve()),
+      notices: vi.fn<DevicesPort['notices']>(() => Promise.resolve([])),
+      retryNotice: vi.fn<DevicesPort['retryNotice']>(() => Promise.resolve('invalid')),
+      dismissNotice: vi.fn<DevicesPort['dismissNotice']>(() => Promise.resolve(false)),
+      shareServer: vi.fn<DevicesPort['shareServer']>(() => Promise.resolve('nothing')),
     },
     change: () => {
       for (const listener of listeners) {

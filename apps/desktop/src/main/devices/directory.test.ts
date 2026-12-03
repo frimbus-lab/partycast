@@ -150,3 +150,41 @@ describe('linking in the directory', () => {
     },
   );
 });
+
+describe('the directory and linked devices keeping up to date', () => {
+  test.prop([siblingKeys, sibling])(
+    'keeps a revoked sibling and the recovery keys',
+    (keys, other) => {
+      fc.pre(keys.deviceId !== other.deviceId);
+      const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
+      const recovery = { key: other.signKey, boxKey: other.boxKey };
+      const contents = { self, siblings: [{ ...other, revokedAt: 3 }], recovery };
+      expect(parseDirectory(serializeDirectory(contents))).toEqual(contents);
+      const bad = JSON.stringify({ version: 1, self, siblings: [], recovery: { key: 'x' } });
+      expect(() => parseDirectory(bad)).toThrow('Unrecognized');
+      const late = JSON.stringify({ version: 1, self, siblings: [{ ...other, revokedAt: -1 }] });
+      expect(() => parseDirectory(late)).toThrow('Unrecognized');
+    },
+  );
+
+  it('stops accepting a revoked sibling, keeps the first revocation, and keeps the recovery keys', async () => {
+    const [keys, other] = fc.sample(siblingKeys, { numRuns: 2, seed: 9 }) as [
+      SiblingPublicKeys,
+      SiblingPublicKeys,
+    ];
+    const directory = await DeviceDirectory.open({ storage: new MemoryFile(), self: keys, now });
+    await directory.addSibling({ ...other, label: null, linkedBy: null, linkedAt: 1, keyIds: {} });
+    expect(directory.signKeyOf(other.deviceId)).toBe(other.signKey);
+    expect(directory.signKeyOf(keys.deviceId)).toBeUndefined();
+    await directory.setRecovery({ key: other.signKey, boxKey: other.boxKey });
+    await directory.revoke(other.deviceId, 5);
+    await directory.revoke(other.deviceId, 9);
+    expect(directory.signKeyOf(other.deviceId)).toBeUndefined();
+    expect(directory.current).toEqual([]);
+    expect(directory.siblings[0]?.revokedAt).toBe(5);
+    await directory.rename(keys.deviceId, 'Desk');
+    expect(directory.recovery).toEqual({ key: other.signKey, boxKey: other.boxKey });
+    await directory.setRecovery(null);
+    expect(directory.recovery).toBeUndefined();
+  });
+});

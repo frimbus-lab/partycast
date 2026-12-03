@@ -29,11 +29,26 @@ export interface DirectoryDevice {
  */
 export interface SiblingDevice extends DirectoryDevice {
   readonly keyIds: Readonly<Record<string, number>>;
+  /**
+   * Unix seconds when this device learned the sibling was revoked: from then on it is no
+   * longer accepted as a sender nor sealed to (ADR 0032). Absent while it is a sibling.
+   */
+  readonly revokedAt?: number;
+}
+
+/** The recovery phrase's public keys (identity §14.2), as the bundle carries them. */
+export interface RecoveryKeys {
+  /** `ed25519:…` */
+  readonly key: string;
+  /** `b64u` of the X25519 public key. */
+  readonly boxKey: string;
 }
 
 export interface DirectoryContents {
   readonly self: DirectoryDevice;
   readonly siblings: readonly SiblingDevice[];
+  /** The person's recovery phrase keys, when a sibling or the bundle told of one. */
+  readonly recovery?: RecoveryKeys;
 }
 
 /** The directory is not one this version can read: damaged, or from a newer version. */
@@ -48,12 +63,13 @@ export function serializeDirectory(contents: DirectoryContents): string {
 /** The directory in `text`. Throws `UnrecognizedDirectoryError` unless every part is valid. */
 export function parseDirectory(text: string): DirectoryContents {
   const value = parseJson(text);
-  const { version, self, siblings } = isRecord(value) ? value : {};
+  const { version, self, siblings, recovery } = isRecord(value) ? value : {};
   const valid =
     version === DIRECTORY_VERSION &&
     isDevice(self) &&
     Array.isArray(siblings) &&
-    siblings.every(isSibling);
+    siblings.every(isSibling) &&
+    (recovery === undefined || isRecovery(recovery));
   if (!valid) {
     throw new UnrecognizedDirectoryError('Unrecognized device directory');
   }
@@ -61,7 +77,18 @@ export function parseDirectory(text: string): DirectoryContents {
   if (new Set(ids).size !== ids.length) {
     throw new UnrecognizedDirectoryError('The device directory lists a device twice');
   }
-  return { self: pickDevice(self), siblings: siblings.map(pickSibling) };
+  const keys = recovery === undefined ? {} : { recovery: pickRecovery(recovery) };
+  return { self: pickDevice(self), siblings: siblings.map(pickSibling), ...keys };
+}
+
+function pickRecovery({ key, boxKey }: RecoveryKeys): RecoveryKeys {
+  return { key, boxKey };
+}
+
+/** Whether `value` holds a recovery phrase's public keys. */
+export function isRecovery(value: unknown): value is RecoveryKeys {
+  const { key, boxKey } = isRecord(value) ? value : {};
+  return isSigningKey(key) && typeof boxKey === 'string' && isBoxPublicKey(boxKey);
 }
 
 function pickDevice(device: DirectoryDevice): DirectoryDevice {
@@ -70,7 +97,9 @@ function pickDevice(device: DirectoryDevice): DirectoryDevice {
 }
 
 function pickSibling(sibling: SiblingDevice): SiblingDevice {
-  return { ...pickDevice(sibling), keyIds: { ...sibling.keyIds } };
+  const { revokedAt } = sibling;
+  const revoked = revokedAt === undefined ? {} : { revokedAt };
+  return { ...pickDevice(sibling), keyIds: { ...sibling.keyIds }, ...revoked };
 }
 
 function isDevice(value: unknown): value is DirectoryDevice {
@@ -94,9 +123,10 @@ function isSibling(value: unknown): value is SiblingDevice {
   if (!isDevice(value)) {
     return false;
   }
-  const { keyIds } = value as unknown as Record<string, unknown>;
+  const { keyIds, revokedAt } = value as unknown as Record<string, unknown>;
   return (
     isRecord(keyIds) &&
+    (revokedAt === undefined || isWireInteger(revokedAt)) &&
     Object.entries(keyIds).every(([origin, id]) => isOrigin(origin) && isWireInteger(id))
   );
 }

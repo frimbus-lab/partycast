@@ -8,6 +8,7 @@ import type { ProfileHandlers } from '../profile/handlers';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerService } from '../servers/service';
 import type { SettingsStore } from '../settings/store';
+import type { BundleDevice } from './bundle';
 import type { ConfirmComparison } from './comparison';
 import { linkingHandlers } from './handlers';
 import type { PairingLinks } from './links';
@@ -35,6 +36,8 @@ export interface OpenLinkingOptions {
   readonly changed: () => void;
   /** Tells every window the linking state changed. */
   readonly notify: (state: LinkingState) => void;
+  /** Tells the other siblings of a device this one linked (ADR 0032). */
+  readonly announce?: (device: BundleDevice) => Promise<void>;
 }
 
 const timers = { setTimeout, clearTimeout };
@@ -55,6 +58,7 @@ export function openLinking(options: OpenLinkingOptions) {
       sessions,
       stepUp,
       changed,
+      ...(options.announce ? { announce: options.announce } : {}),
       share: () => shareProfile({ settings, servers: registry.list(), picture }),
     },
     guest: {

@@ -24,6 +24,11 @@ const words = {
     linkAdvice:
       'The new device becomes you on these servers: it can read and send messages as you, and it receives your settings. Revoke it from the Devices list if you did not expect this.',
     linkButton: 'Share',
+    share: (server: string) => `Add your other devices to ${server} too?`,
+    devices: 'Devices',
+    shareAdvice:
+      'Each of these devices receives an invitation, sealed so only it can read it, and joins the server as you the next time it is online.',
+    notNow: 'Not now',
     revokeButton: 'Sign out',
     renameButton: 'Rename',
     cancel: 'Cancel',
@@ -46,6 +51,11 @@ const words = {
     linkAdvice:
       'O novo dispositivo passa a ser você nestes servidores: pode ler e enviar mensagens em seu nome, e recebe suas configurações. Desconecte-o na lista de dispositivos se você não esperava isto.',
     linkButton: 'Compartilhar',
+    share: (server: string) => `Adicionar seus outros dispositivos a ${server} também?`,
+    devices: 'Dispositivos',
+    shareAdvice:
+      'Cada um destes dispositivos recebe um convite, selado para que só ele possa lê-lo, e entra no servidor como você na próxima vez que estiver on-line.',
+    notNow: 'Agora não',
     revokeButton: 'Desconectar',
     renameButton: 'Renomear',
     cancel: 'Cancelar',
@@ -54,6 +64,9 @@ const words = {
 
 export function stepUpText(locale: Locale, question: StepUpQuestion): DialogText {
   const w = words[locale];
+  if (question.action === 'shareServer') {
+    return shareText(w, question.server, question.devices);
+  }
   const named = question.device === null ? null : `“${question.device}”`;
   if (question.action === 'deviceInvitation') {
     return linkText(w, named, question.servers);
@@ -84,5 +97,18 @@ function linkText(
     message: w.link(named ?? w.newDevice),
     detail: [...facts, '', w.linkAdvice].join('\n'),
     buttons: [w.linkButton, w.cancel],
+  };
+}
+
+function shareText(
+  w: (typeof words)[Locale],
+  server: string,
+  devices: readonly (string | null)[],
+): DialogText {
+  const names = devices.map((device) => (device === null ? w.unnamed : `“${device}”`));
+  return {
+    message: w.share(`“${server}”`),
+    detail: [`${w.devices}: ${names.join(', ')}`, '', w.shareAdvice].join('\n'),
+    buttons: [w.linkButton, w.notNow],
   };
 }

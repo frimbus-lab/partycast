@@ -24,6 +24,8 @@ export interface DeviceSession {
   readonly devices: boolean;
   /** Whether the server relays linking (`identity.features` lists `pairing`). */
   readonly pairing: boolean;
+  /** Whether the server carries sibling messages (`identity.features` lists `inbox`). */
+  readonly inbox: boolean;
 }
 
 export interface DeviceSessionsOptions {
@@ -80,8 +82,8 @@ export class DeviceSessions {
     }
     const { server, session } = signedIn.value;
     const { token, expiresAt } = session;
-    const { key: serverKey, devices, pairing } = server;
-    const kept = { token, expiresAt, serverKey, devices, pairing };
+    const { key: serverKey, devices, pairing, inbox } = server;
+    const kept = { token, expiresAt, serverKey, devices, pairing, inbox };
     this.sessions.set(pin.origin, kept);
     return success(kept);
   }

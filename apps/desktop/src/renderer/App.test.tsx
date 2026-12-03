@@ -57,6 +57,14 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Os Amigos', level: 1 })).toBeDefined();
   });
 
+  it('lists the servers again when a linked device had this one join another', async () => {
+    const { bridge } = start();
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+    bridge.servers.list.mockResolvedValue([SERVER]);
+    act(() => bridge.changeDevices());
+    expect(await screen.findByRole('navigation', { name: 'Servers' })).toBeDefined();
+  });
+
   it('joins from the add-server screen and lands in the server view', async () => {
     const { bridge, services } = start();
     bridge.servers.inspect.mockResolvedValue({ ok: true, value: preview() });

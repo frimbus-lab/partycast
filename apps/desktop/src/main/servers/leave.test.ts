@@ -24,6 +24,16 @@ describe('ServerService.leave', () => {
     expect(allowlist.allows(`${ORIGIN}/api/v1/me`)).toBe(false);
   });
 
+  it('tells the linked devices of a server left, and of a server joined once only', async () => {
+    const setup = await joined();
+    expect(setup.joined.mock.calls).toEqual([[ORIGIN]]);
+    await setup.service.join(setup.link, 'Ana');
+    expect(setup.joined).toHaveBeenCalledTimes(1);
+    expect(setup.left).not.toHaveBeenCalled();
+    await setup.service.leave(ORIGIN);
+    expect(setup.left).toHaveBeenCalledWith(expect.objectContaining({ origin: ORIGIN }));
+  });
+
   it('does nothing when the person cancels', async () => {
     const { server, confirm, service } = await joined();
     confirm.answer = false;

@@ -2,7 +2,7 @@
 // key ids, its other siblings, each server with the invitation made there, the default
 // profile and the settings. Key ids go by server fingerprint, as the guest pins them.
 
-import type { DirectoryDevice, SiblingDevice } from '../devices/directory-file';
+import type { DirectoryDevice, RecoveryKeys, SiblingDevice } from '../devices/directory-file';
 import type { Bundle, BundleDevice, KeyIds } from './bundle';
 import { MAX_BUNDLE_DEVICES } from './bundle';
 import type { Invited } from './invitations';
@@ -21,6 +21,7 @@ export function hostBundle(
     readonly directory: {
       readonly self: DirectoryDevice;
       readonly siblings: readonly SiblingDevice[];
+      readonly recovery?: RecoveryKeys | undefined;
     };
   },
   { guest, invited, shared }: BundleParts,
@@ -33,7 +34,7 @@ export function hostBundle(
     ),
   );
   const devices = siblings
-    .filter((sibling) => sibling.deviceId !== guest.deviceId)
+    .filter((sibling) => sibling.deviceId !== guest.deviceId && sibling.revokedAt === undefined)
     .slice(0, MAX_BUNDLE_DEVICES)
     .map((sibling): BundleDevice => {
       const { linkedBy, linkedAt } = sibling;
@@ -44,7 +45,9 @@ export function hostBundle(
     return { origin, fingerprint, key, name, ...(invitation ? { invitation } : {}) };
   });
   const picture = shared.picture ? { picture: shared.picture.length } : {};
+  const { recovery } = ports.directory;
   return {
+    ...(recovery ? { recovery: { key: recovery.key, boxKey: recovery.boxKey } } : {}),
     from: { ...described(self), keys: keysOf(own) },
     devices,
     servers,

@@ -20,6 +20,7 @@ import { originOf } from './policy';
 import type { ProfileHandlers } from './profile/handlers';
 import type { ServerHandlers } from './servers/handlers';
 import type { SettingsStore } from './settings/store';
+import type { SiblingHandlers } from './siblings/handlers';
 import type { UpdateController } from './updates/controller';
 
 export interface IpcServices {
@@ -29,6 +30,8 @@ export interface IpcServices {
   readonly devices: DeviceHandlers;
   /** Linking a new device; the handlers check every argument. */
   readonly linking: LinkingHandlers;
+  /** Linked devices keeping each other up to date; the handlers check every argument. */
+  readonly siblings: SiblingHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
@@ -89,6 +92,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
   registerDeviceIpc(handle, services.devices);
+  registerSiblingIpc(handle, services.siblings);
   registerLinkingIpc(handle, services.linking);
   registerUpdatesIpc(handle, services);
   registerTestIpc(handle, services);
@@ -145,6 +149,15 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversCopyInvitation, (origin, link) =>
     servers.copyInvitationLink(origin, link),
   );
+}
+
+/** Sibling messages: inbox signals and notices; the handlers check every argument. */
+function registerSiblingIpc(handle: Handle, siblings: SiblingHandlers): void {
+  handle(IpcChannel.devicesInbox, (origin) => siblings.inbox(origin));
+  handle(IpcChannel.devicesNotices, () => siblings.notices());
+  handle(IpcChannel.devicesRetryNotice, (ref) => siblings.retryNotice(ref));
+  handle(IpcChannel.devicesDismissNotice, (ref) => siblings.dismissNotice(ref));
+  handle(IpcChannel.devicesShareServer, (origin) => siblings.shareServer(origin));
 }
 
 /** The person's devices; the handlers check every argument. */

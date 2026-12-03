@@ -565,3 +565,74 @@ its sibling box key and drops it silently, checking in this order, unless:
 3. `server` is the fingerprint of the server it read the message from;
 4. `to` is its own device id;
 5. it has not seen `id` in the last 30 days.
+
+A device revoked from the recipient's directory, by the person on this device
+or by a `deviceRevoked` it accepted, fails check 2 from then on. A recipient
+also drops a message whose `sentAt` is more than 30 days before its own clock,
+or more than a day after it: an id it no longer remembers is then never one it
+could accept. It records `id` once checks 1 to 5 pass, before it acts, and
+deletes the message from the server whether it acted, dropped it or could not
+open it (chat.md §13), so nothing waits there forever.
+
+### 16.1 Message types
+
+`type` names what happened on the sender, and `body` is a JSON object that
+describes it. A recipient ignores a message with a `type` it does not know, or
+whose `body` lacks a field or has a malformed one, and ignores fields a body
+does not define, so later versions can add types and fields. A server is named
+by its fingerprint; a recipient ignores a message about a server it has not
+joined unless the type says otherwise. Key ids are those of §11, labels and
+nicknames those of joining §2, `Device` that of §15.4.
+
+| `type`          | `body`                                                                       |
+| --------------- | ---------------------------------------------------------------------------- |
+| `serverJoined`  | `{ origin, fingerprint, key, name, invitation, expiresAt, keyId? }`          |
+| `serverLeft`    | `{ fingerprint }`                                                            |
+| `deviceKey`     | `{ fingerprint, keyId }`                                                     |
+| `deviceLinked`  | `{ device }`: a `Device` with `linkedBy`, `linkedAt` and `keys`, as in §15.4 |
+| `deviceRenamed` | `{ deviceId, label }`, `label` a string or `null`                            |
+| `deviceRevoked` | `{ deviceId, revokedAt }`                                                    |
+| `profile`       | `{ nickname, picture? }`, `nickname` a string or `null`                      |
+| `picturePart`   | `{ digest, size, offset, data }`                                             |
+| `recovery`      | `{ recovery }`: `{ key, boxKey }` as the bundle's, or `null`                 |
+
+- **`serverJoined`**: the sender joined the server `origin`, with the key
+  `key` whose fingerprint is `fingerprint`, and made there a device invitation
+  (§13) `invitation` for the recipient, which expires at `expiresAt` (Unix
+  seconds). `keyId` is the sender's key id there, when it knows it. The
+  recipient pins `fingerprint` for `origin`, trusting it as it trusts the
+  sender, and signs in with `enroll` and its own label (joining §5), as a
+  linking guest does. Already a member there, it answers with `deviceKey`.
+  An invitation it cannot redeem now (the server cannot be reached, its key
+  there is another membership's, it pins another fingerprint for the origin,
+  or the server lacks `devices`) it keeps, without writing the code where
+  anyone but this device can read it, until it expires.
+- **`serverLeft`**: the sender left the server. The recipient forgets the
+  sender's key id there and may show it; it does not leave.
+- **`deviceKey`**: `keyId` is the sender's key id on the server.
+- **`deviceLinked`**: the sender linked `device`; `keys` maps a server
+  fingerprint to that device's key id there. The recipient adds it to its
+  directory, unless it is the recipient itself, or a device it holds as
+  revoked at or after `linkedAt`.
+- **`deviceRenamed`**: the device `deviceId`, the recipient included, is now
+  called `label`. A recipient applies the newest it received by `sentAt`.
+- **`deviceRevoked`**: the person revoked `deviceId` at `revokedAt` (Unix
+  seconds). The recipient stops accepting messages from it and sealing to it,
+  unless it holds that device as linked after `revokedAt`. A recipient that is
+  `deviceId` checks with each server, as if its connection closed with `4009`.
+- **`profile`**: the person's default nickname, `null` for none, and default
+  picture: absent for unchanged, `null` for none, or `{ digest, size }`, the
+  lowercase hexadecimal SHA-256 of a picture of `size` bytes, at most 1 MiB.
+  The recipient applies them as untrusted input under its own profile rules,
+  and applies none older, by `sentAt`, than one it applied.
+- **`picturePart`**: the bytes `data` (`b64u`, 1 to 24 KiB) at `offset`, a
+  multiple of 24 KiB, of the picture `digest` of `size` bytes. A recipient
+  that has every byte of a picture, and whose SHA-256 is `digest`, applies it
+  as `profile` says.
+- **`recovery`**: the recovery phrase's public keys (§14.2) changed, or the
+  phrase was removed (`null`). The recipient keeps them as it keeps the
+  bundle's `recovery`.
+
+A device sends a message to each sibling it has not revoked, on every server
+where both have a key id, with the same `id` on each, so it arrives through
+whichever the recipient reaches first.

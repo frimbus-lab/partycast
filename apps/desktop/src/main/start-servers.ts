@@ -20,9 +20,14 @@ import type { ProfileHandlers } from './profile/handlers';
 import type { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
 import type { InvitationInbox } from './servers/invitation-inbox';
+import type { ServerEntry } from './servers/registry';
 import type { ServerService } from './servers/service';
 import { openServers } from './servers/setup';
 import type { SettingsStore } from './settings/store';
+import { siblingHandlers } from './siblings/handlers';
+import { sharedProfileHandlers } from './siblings/profile';
+import type { SiblingSync } from './siblings/service';
+import { openSiblings } from './siblings/setup';
 
 export interface StartServersOptions {
   readonly profile: string;
@@ -31,41 +36,94 @@ export interface StartServersOptions {
   readonly inbox: InvitationInbox;
   readonly pairingLinks: PairingLinks;
   readonly settings: Pick<SettingsStore, 'get' | 'changeWith'>;
-  readonly profileHandlers: Pick<ProfileHandlers, 'setNickname' | 'setPicture' | 'picture'>;
+  readonly profileHandlers: ProfileHandlers;
+}
+
+/** The services that hear of servers before they exist: set once they are started. */
+interface Late {
+  devices?: DeviceService;
+  siblings?: SiblingSync;
 }
 
 export async function startServers(options: StartServersOptions) {
-  const { profile, locale, allowlist, inbox } = options;
+  const { profile, locale, inbox } = options;
   const identity = await DeviceIdentity.load(join(profile, 'device-seed.json'));
-  let devices: DeviceService | undefined;
-  const servers = await openServers({
-    profile,
-    sign: identity.signAuth.bind(identity),
-    allowlist,
-    confirm: nativeConfirmations(locale),
-    openedByUser: (link) => inbox.wasOpened(link),
-    signedIn: (origin, token) => {
-      devices?.learnKeyId(origin, token).catch((error: unknown) => {
-        console.warn(`Could not learn this device's key id on ${origin}`, error);
-      });
-    },
-  });
+  const late: Late = {};
+  const servers = await openServers(serverOptions(options, identity, late));
   const started = await startDevices({ profile, locale, identity, servers });
-  devices = started.service;
+  late.devices = started.service;
+  const synced = await startSiblings(options, { identity, devices: started, servers });
+  late.siblings = synced.sync;
   const handlers = serverHandlers(servers, inbox, clipboard);
   return {
     identity,
     servers: handlers,
-    devices: deviceHandlers(devices),
-    linking: startLinking(options, { devices: started, servers }),
+    devices: deviceHandlers(started.service),
+    siblings: siblingHandlers(synced.sync),
+    profile: sharedProfileHandlers(options.profileHandlers, synced.sync),
+    linking: startLinking(options, { devices: started, servers, siblings: synced.sync }),
     attachments: attachmentHandlers(() => handlers.list()),
   };
+}
+
+/** The server service's ports, telling the device and sibling services once they run. */
+function serverOptions(options: StartServersOptions, identity: DeviceIdentity, late: Late) {
+  const warn = (what: string) => (error: unknown) => console.warn(`Could not ${what}`, error);
+  return {
+    profile: options.profile,
+    sign: identity.signAuth.bind(identity),
+    allowlist: options.allowlist,
+    confirm: nativeConfirmations(options.locale),
+    openedByUser: (link: string) => options.inbox.wasOpened(link),
+    signedIn: (origin: string, token: string) => {
+      late.devices?.learnKeyId(origin, token).catch(warn(`learn the key id on ${origin}`));
+    },
+    joined: (origin: string) => {
+      late.siblings?.shareServer(origin).catch(warn(`share ${origin} with the linked devices`));
+    },
+    left: (entry: ServerEntry) => {
+      late.siblings?.left(entry).catch(warn(`tell the linked devices of leaving ${entry.origin}`));
+    },
+  };
+}
+
+/** Sibling messages, their outbox running, the device service telling them of changes. */
+async function startSiblings(
+  options: StartServersOptions,
+  started: {
+    identity: DeviceIdentity;
+    devices: Awaited<ReturnType<typeof startDevices>>;
+    servers: ServerService;
+  },
+) {
+  const { identity, devices, servers } = started;
+  const synced = await openSiblings({
+    profile: options.profile,
+    keys: {
+      seal: (message) => identity.sealSibling(message),
+      open: (wire, checks) => identity.openSibling(wire, checks),
+      openFromSelf: (purpose, sealed) => identity.openFromSelf(purpose, sealed),
+    },
+    devices,
+    registry: servers.registry,
+    servers,
+    settings: options.settings,
+    profileHandlers: options.profileHandlers,
+    changed: broadcastDevicesChanged,
+  });
+  devices.service.observe(synced.sync);
+  app.on('will-quit', () => synced.outbox.stop());
+  return synced;
 }
 
 /** Linking, its native dialogs in the app's language, its progress sent to every window. */
 function startLinking(
   options: StartServersOptions,
-  started: { devices: Awaited<ReturnType<typeof startDevices>>; servers: ServerService },
+  started: {
+    devices: Awaited<ReturnType<typeof startDevices>>;
+    servers: ServerService;
+    siblings: SiblingSync;
+  },
 ) {
   const { locale } = options;
   return openLinking({
@@ -79,6 +137,7 @@ function startLinking(
     },
     changed: broadcastDevicesChanged,
     notify: broadcastLinking,
+    announce: (device) => started.siblings.linked(device),
   });
 }
 

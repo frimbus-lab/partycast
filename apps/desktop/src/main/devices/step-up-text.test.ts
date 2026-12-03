@@ -43,4 +43,13 @@ describe('stepUpText', () => {
     const signOut = stepUpText('pt-BR', { ...question, action: 'revokeDevice' });
     expect(signOut.message).toBe('Desconectar este dispositivo?');
   });
+
+  it('asks to add the other devices to a server just joined, naming each', () => {
+    const question = { action: 'shareServer', server: 'Games', devices: ['Laptop', null] } as const;
+    const text = stepUpText('en', question);
+    expect(text.message).toBe('Add your other devices to “Games” too?');
+    expect(text.detail).toContain('Devices: “Laptop”, an unnamed device');
+    expect(text.buttons).toEqual(['Share', 'Not now']);
+    expect(stepUpText('pt-BR', question).buttons).toEqual(['Compartilhar', 'Agora não']);
+  });
 });

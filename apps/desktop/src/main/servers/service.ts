@@ -53,6 +53,10 @@ export interface ServerServiceOptions {
    * device's key id there is learned (`devices/service.ts`).
    */
   readonly signedIn?: (origin: string, token: string) => void;
+  /** Hears each server this device became a member of with an invitation link (ADR 0032). */
+  readonly joined?: (origin: string) => void;
+  /** Hears each server this device left, once it is forgotten (ADR 0032). */
+  readonly left?: (entry: ServerEntry) => void;
 }
 
 export class ServerService {
@@ -120,7 +124,13 @@ export class ServerService {
     const join = { invitation: invitation.code, nickname };
     const { network, sign } = this.options;
     const signedIn = await authenticate(network, invitation, server.value, sign, { join });
-    return signedIn.ok ? this.register(invitation, previous, signedIn.value) : signedIn;
+    const joined = signedIn.ok
+      ? await this.register(invitation, previous, signedIn.value)
+      : signedIn;
+    if (joined.ok && !previous) {
+      this.options.joined?.(invitation.origin);
+    }
+    return joined;
   }
 
   /**
@@ -211,7 +221,11 @@ export class ServerService {
       return failure('cancelled');
     }
     const left = await leaveServer(this.options.network, entry, this.options.sign);
-    return left.ok ? this.remove(origin) : left;
+    const removed = left.ok ? await this.remove(origin) : left;
+    if (removed.ok) {
+      this.options.left?.(entry);
+    }
+    return removed;
   }
 
   /**

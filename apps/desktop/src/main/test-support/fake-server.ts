@@ -17,6 +17,7 @@ import { build } from '@partycast/testing';
 
 import type { ApiRequest, JsonResponse, ServerNetwork } from '../servers/network';
 import { apiError, FakeDevices } from './fake-devices';
+import { FakeInbox } from './fake-inbox';
 import { FakeLinking } from './fake-linking';
 import { FakeRelay } from './fake-relay';
 
@@ -40,11 +41,15 @@ export class FakeServer implements ServerNetwork {
   devicesFeature = true;
   /** Whether discovery lists the `pairing` identity feature. */
   pairingFeature = true;
+  /** Whether discovery lists the `inbox` identity feature. */
+  inboxFeature = true;
   /** Member keys as devices: `enroll` adds another key to a member, as linking would. */
   readonly devices = new FakeDevices((nonce) => this.take(nonce));
   readonly invitations = new Set<string>(['welcome']);
   /** Pairing slots on its own relay, device invitations and enrolling. */
   readonly linking = new FakeLinking(this.devices, new FakeRelay());
+  /** Sibling messages between a member's keys. */
+  readonly inbox = new FakeInbox(this.devices);
   /** Replaces a route's answer; may also reject, like an unreachable server. */
   readonly answers: Partial<Record<Route, (normal: JsonResponse) => Promise<JsonResponse>>> = {};
   /** The origin the server signs proofs for; another value models a relaying host. */
@@ -86,6 +91,7 @@ export class FakeServer implements ServerNetwork {
     const normal =
       this.devices.answer(request, path) ??
       this.linking.answer(request, path) ??
+      this.inbox.answer(request, path) ??
       apiError(404, 'not_found');
     return this.answers.devices?.(normal) ?? Promise.resolve(normal);
   }
@@ -126,6 +132,7 @@ export class FakeServer implements ServerNetwork {
       const features = [
         ...(this.devicesFeature ? (['devices'] as const) : []),
         ...(this.pairingFeature ? (['pairing'] as const) : []),
+        ...(this.inboxFeature ? (['inbox'] as const) : []),
       ];
       const identity = { features };
       return json(200, build('Discovery', { protocol: { min: 1, max: 1 }, server, identity }));

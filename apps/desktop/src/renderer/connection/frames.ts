@@ -7,11 +7,11 @@ type FrameType = ServerFrame['type'];
 
 /**
  * Every frame type this client handles; the `Record` stops compiling when one is added.
- * Sibling messages (`inbox`) come with linking devices, and `recoveryUpdated` with the
- * recovery phrase, neither of which this client does yet, so they are dropped like any
- * frame it does not know.
+ * An `inbox` frame only tells the main process to read the inbox (`device-signals.ts`).
+ * `recoveryUpdated` comes with the recovery phrase, which this client does not do yet, so
+ * it is dropped like any frame it does not know.
  */
-const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'inbox' | 'recoveryUpdated'>, true>> = {
+const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'recoveryUpdated'>, true>> = {
   ready: true,
   messageCreated: true,
   messageUpdated: true,
@@ -31,6 +31,7 @@ const FRAME_TYPES: Readonly<Record<Exclude<FrameType, 'inbox' | 'recoveryUpdated
   voiceUpdated: true,
   voiceLeft: true,
   devicesUpdated: true,
+  inbox: true,
 };
 
 /** Frames that are not events, so carry no `seq`. */

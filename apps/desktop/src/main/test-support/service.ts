@@ -58,8 +58,13 @@ export async function serviceFor(server: FakeServer, storage = new MemoryStorage
   };
   /** Hears each session on a server that lists devices. */
   const signedIn = vi.fn<(origin: string, token: string) => void>();
+  /** Hear each server joined with a link, and each left. */
+  const joined = vi.fn<(origin: string) => void>();
+  const left = vi.fn<(entry: { origin: string }) => void>();
   const service = new ServerService({
     signedIn,
+    joined,
+    left,
     registry,
     network,
     sign: deviceSigner(),
@@ -88,5 +93,7 @@ export async function serviceFor(server: FakeServer, storage = new MemoryStorage
     link,
     reinstall,
     signedIn,
+    joined,
+    left,
   };
 }

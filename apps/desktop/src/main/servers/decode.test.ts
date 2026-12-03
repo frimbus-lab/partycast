@@ -30,6 +30,7 @@ describe('decodeDiscovery', () => {
         ),
         devices: (body.identity?.features ?? []).includes('devices'),
         pairing: (body.identity?.features ?? []).includes('pairing'),
+        inbox: (body.identity?.features ?? []).includes('inbox'),
       });
     },
   );
@@ -45,6 +46,9 @@ describe('decodeDiscovery', () => {
     const pairing = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.pairing;
     expect(pairing({ features: ['devices', 'pairing'] })).toBe(true);
     expect(pairing({ features: ['devices'] })).toBe(false);
+    const inbox = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.inbox;
+    expect(inbox({ features: ['devices', 'inbox'] })).toBe(true);
+    expect(inbox({ features: ['devices'] })).toBe(false);
   });
 
   it('keeps the media features it knows, once each, and reads none as chat only', () => {
