@@ -4416,7 +4416,8 @@
           "sealed": {
             "type": "string",
             "description": "The sealed message (identity §16), base64url without padding, at most\n64 KiB decoded.",
-            "pattern": "^[A-Za-z0-9_-]+$"
+            "maxLength": 87382,
+            "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$"
           },
           "toKey": {
             "type": "integer",

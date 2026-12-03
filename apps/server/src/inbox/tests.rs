@@ -15,6 +15,19 @@ proptest! {
     }
 }
 
+proptest! {
+    /// The OpenAPI document's pattern for `sealed` accepts exactly what the
+    /// server decodes, so the contract tests' valid data is valid.
+    #[test]
+    fn the_documented_pattern_matches_what_decodes(text in "[A-Za-z0-9_-]{1,12}") {
+        let pattern = regex::Regex::new(
+            "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$",
+        )
+        .unwrap();
+        prop_assert_eq!(pattern.is_match(&text), decode(&text).is_some());
+    }
+}
+
 #[test]
 fn sealed_messages_are_one_byte_to_64_kib() {
     let largest = BASE64URL_NOPAD.encode(&vec![1; MAX_SEALED]);

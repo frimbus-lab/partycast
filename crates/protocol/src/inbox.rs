@@ -18,7 +18,13 @@ pub struct PostInboxMessage {
     pub to_key: u64,
     /// The sealed message (identity §16), base64url without padding, at most
     /// 64 KiB decoded.
-    #[cfg_attr(feature = "openapi", schema(pattern = "^[A-Za-z0-9_-]+$"))]
+    #[cfg_attr(
+        feature = "openapi",
+        schema(
+            pattern = "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$",
+            max_length = 87_382
+        )
+    )]
     pub sealed: String,
 }
 
