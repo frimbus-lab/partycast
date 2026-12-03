@@ -1,6 +1,7 @@
 // Every member with their role, highest first: a choice of role for each member the
 // signed-in admin ranks above (chat.md §1), and Kick and Ban in the row's menu for each
-// member a moderator or above ranks above (§9). The list is the store's, so changes from
+// member a moderator or above ranks above (§9). Where the server takes recovery links,
+// admins also find "Create a recovery link" there, and the usable links below (§12). The list is the store's, so changes from
 // anyone show at once through `memberUpdated` and `memberRemoved`.
 
 import type { Member, Role } from '@partycast/protocol';
@@ -19,7 +20,8 @@ import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { selectedSection } from './MemberRemoval';
 import { NewMembers } from './NewMembers';
-import { adminRoleLabel, assignableRoles, canManageServer } from './roles';
+import { RecoveryAdmin } from './RecoveryLinks';
+import { adminRoleLabel, assignableRoles, canMakeRecoveryLink, canManageServer } from './roles';
 import type { TabProps } from './server';
 import { useRequest } from './useRequest';
 
@@ -29,15 +31,28 @@ export function MembersTab({ server }: TabProps) {
   const waiting = all.filter((member) => member.role === 'newMember');
   const members = useSteadyOrder(all.filter((member) => member.role !== 'newMember'));
   const hint = canManageServer(server.state.me) ? 'fixedHint' : 'removeHint';
+  const [recovering, setRecovering] = useState<Member>();
+  const recovery = canManageServer(server.state.me) && server.state.recoveryLinks;
+  const recoverFor = (member: Member) =>
+    recovery && canMakeRecoveryLink(server.state.me, member)
+      ? () => setRecovering(member)
+      : undefined;
   return (
     <>
       <NewMembers server={server} members={waiting} />
       <p className="field-hint">{t(`admin.members.${hint}`)}</p>
       <ul className="admin-list">
         {members.map((member) => (
-          <MemberRow key={member.id} server={server} member={member} />
+          <MemberRow key={member.id} server={server} member={member} recover={recoverFor(member)} />
         ))}
       </ul>
+      {recovery ? (
+        <RecoveryAdmin
+          server={server}
+          recovering={recovering}
+          close={() => setRecovering(undefined)}
+        />
+      ) : null}
     </>
   );
 }
@@ -60,7 +75,13 @@ function useSteadyOrder(members: readonly Member[]): Member[] {
   return order.current.flatMap((id) => byId.get(id) ?? []);
 }
 
-function MemberRow({ server, member }: TabProps & { member: Member }) {
+interface MemberRowProps extends TabProps {
+  readonly member: Member;
+  /** Opens the recovery link dialog for the member, where the admin may make one. */
+  readonly recover: (() => void) | undefined;
+}
+
+function MemberRow({ server, member, recover }: MemberRowProps) {
   const { t } = useI18n();
   const { state } = server;
   const me = state.me?.id === member.id;
@@ -82,7 +103,11 @@ function MemberRow({ server, member }: TabProps & { member: Member }) {
         ) : (
           <span className="admin-list__meta">{adminRoleLabel(t, member.role)}</span>
         )}
-        <MemberActions server={server} member={member} focusAfter={selectedSection} />
+        <MemberActions
+          server={server}
+          member={member}
+          options={{ focusAfter: selectedSection, ...(recover ? { recover } : {}) }}
+        />
       </div>
       <FailureNote text={role.refused} />
     </li>

@@ -13,14 +13,25 @@ import { deviceHandlers } from './devices/handlers';
 import type { DeviceService } from './devices/service';
 import type { DeviceSessions } from './devices/sessions';
 import { openDevices } from './devices/setup';
-import { confirmComparison, confirmJoinRelay, confirmStepUp, nativeConfirmations } from './dialogs';
+import {
+  confirmComparison,
+  confirmJoinRelay,
+  confirmStepUp,
+  confirmText,
+  nativeConfirmations,
+} from './dialogs';
 import { DeviceIdentity } from './identity';
 import type { PairingLinks } from './linking/links';
 import { openLinking } from './linking/setup';
 import type { ProfileHandlers } from './profile/handlers';
+import { recoveryHandlers } from './recovery/handlers';
+import type { RecoveryLinks } from './recovery/links';
+import { RecoveryService } from './recovery/service';
+import { recoveryText } from './recovery/text';
 import type { NetworkAllowlist } from './servers/allowlist';
 import { serverHandlers } from './servers/handlers';
 import type { InvitationInbox } from './servers/invitation-inbox';
+import { RateLimit } from './servers/rate-limit';
 import type { ServerEntry } from './servers/registry';
 import type { ServerService } from './servers/service';
 import { openServers } from './servers/setup';
@@ -37,6 +48,7 @@ export interface StartServersOptions {
   readonly allowlist: NetworkAllowlist;
   readonly inbox: InvitationInbox;
   readonly pairingLinks: PairingLinks;
+  readonly recoveryLinks: RecoveryLinks;
   readonly settings: Pick<SettingsStore, 'get' | 'changeWith'>;
   readonly profileHandlers: ProfileHandlers;
 }
@@ -66,6 +78,7 @@ export async function startServers(options: StartServersOptions) {
     siblings: siblingHandlers(synced.sync),
     profile: sharedProfileHandlers(options.profileHandlers, synced.sync),
     linking: startLinking(options, { devices: started, servers, siblings: synced.sync }),
+    recovery: startRecovery(options, servers),
     attachments: attachmentHandlers(() => handlers.list()),
   };
 }
@@ -121,6 +134,32 @@ async function startSiblings(
   devices.service.observe(synced.sync);
   app.on('will-quit', () => synced.outbox.stop());
   return synced;
+}
+
+/** `inspect` calls for recovery links: a person opens one link, maybe twice. */
+const RECOVERY_INSPECT_LIMIT = { calls: 10, windowMs: 60_000 };
+
+/** Recovery links, their native question in the app's language, and the clipboard. */
+function startRecovery(options: StartServersOptions, servers: ServerService) {
+  const { locale, recoveryLinks: links } = options;
+  const service = new RecoveryService({
+    links,
+    servers,
+    network: servers.network,
+    confirm: (question) => confirmText(recoveryText(locale(), question)),
+    inspectLimit: new RateLimit(RECOVERY_INSPECT_LIMIT.calls, RECOVERY_INSPECT_LIMIT.windowMs),
+  });
+  return recoveryHandlers({
+    service,
+    links,
+    servers: () => servers.list(),
+    clipboard: {
+      writeText: (text) => clipboard.writeText(text),
+      readText: () => clipboard.readText(),
+      clear: () => clipboard.clear(),
+      later: (run, ms) => setTimeout(run, ms).unref(),
+    },
+  });
 }
 
 /** Linking, its native dialogs in the app's language, its progress sent to every window. */

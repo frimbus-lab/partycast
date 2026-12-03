@@ -50,6 +50,8 @@ export interface ChatFixture {
   readonly locale?: Locale;
   /** The media features the server offers; none unless a test needs voice. */
   readonly media?: MediaFeature[];
+  /** Whether the server takes recovery links (chat.md §12); not unless a test needs them. */
+  readonly recoveryLinks?: boolean;
   /** Who `ready` says is in voice. */
   readonly voice?: VoiceState[];
   /** Answers requests before the fixture does, from the first one on. */
@@ -71,7 +73,7 @@ export type Answer = { status: number; body?: unknown };
 export type Override = (request: Request) => Answer | Promise<Answer> | undefined;
 
 type Fixture = Required<
-  Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me' | 'media' | 'voice'>
+  Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me' | 'media' | 'voice' | 'recoveryLinks'>
 >;
 
 /** Answers requests from `fixture`; `override` answers first when it returns something. */
@@ -184,7 +186,9 @@ export async function connectChat(fixture: ChatFixture = {}) {
   };
   const server = { origin: ORIGIN, fingerprint: 'pc1-x', name: 'Os Amigos', addedAt: 0 };
   const member = fixture.me ?? ME;
-  const session = { server, token: 't', expiresAt: 2 ** 40, member, media: fixture.media ?? [] };
+  const media = fixture.media ?? [];
+  const recoveryLinks = fixture.recoveryLinks === true;
+  const session = { server, token: 't', expiresAt: 2 ** 40, member, media, recoveryLinks };
   const connection = services.connections.add(session);
   const ui = (
     <>

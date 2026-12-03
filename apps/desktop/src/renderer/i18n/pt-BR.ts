@@ -4,6 +4,7 @@ import { attachmentsPtBR } from './attachments-pt-BR';
 import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import { ptBRSettings } from './pt-BR-settings';
+import { recoveryPtBR } from './recovery-pt-BR';
 import type { Dictionary } from './types';
 import { updatesPtBR } from './updates-pt-BR';
 import { voicePtBR } from './voice-pt-BR';
@@ -25,6 +26,7 @@ export const ptBR: Dictionary = {
     dismiss: 'Dispensar',
   },
   ...ptBRSettings,
+  ...recoveryPtBR,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',

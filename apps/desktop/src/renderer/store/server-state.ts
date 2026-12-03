@@ -55,6 +55,8 @@ export interface ServerState {
    * `GET /server`, which arrived in the same release. `undefined` until that is known.
    */
   readonly approvals: boolean | undefined;
+  /** Whether the server takes recovery links (`identity.features`, chat.md §12). */
+  readonly recoveryLinks: boolean;
 }
 
 export interface Counts {
@@ -81,6 +83,7 @@ export const initialState: ServerState = {
   typing: new Map(),
   server: {},
   approvals: undefined,
+  recoveryLinks: false,
 };
 
 export function withStatus(state: ServerState, status: RealtimeStatus): ServerState {
@@ -320,6 +323,17 @@ export function offersVoice(state: ServerState): boolean {
 
 export function withMedia(state: ServerState, media: readonly MediaFeature[]): ServerState {
   return { ...state, media };
+}
+
+/** What the server offered at a sign-in: its media, and whether it takes recovery links. */
+export function withSignIn(
+  state: ServerState,
+  offered: { readonly media?: readonly MediaFeature[]; readonly recoveryLinks?: boolean } = {},
+): ServerState {
+  return {
+    ...withMedia(state, offered.media ?? []),
+    recoveryLinks: offered.recoveryLinks === true,
+  };
 }
 
 /** Drops typing indicators that have expired at `now`. */

@@ -31,6 +31,27 @@ describe('describeEntry (chat.md §4)', () => {
     [{ action: 'channelDeleted', detail: 'old' }, 'Ana deleted #old'],
     [{ action: 'messageDeleted', detail: '2' }, 'Ana deleted a message by Bruno'],
     [{ action: 'memberRenamed', detail: 'Aninha' }, 'Ana changed their nickname from Aninha'],
+    [
+      { action: 'recoveryLinkCreated', targetId: 2, detail: '3' },
+      'Ana created a recovery link for Bruno',
+    ],
+    [
+      { action: 'recoveryLinkRevoked', targetId: 2, detail: '3' },
+      'Ana revoked a recovery link for Bruno',
+    ],
+    [
+      { action: 'memberRecovered', actorId: 2, targetId: 2, detail: 'link' },
+      'Bruno recovered their membership with a recovery link',
+    ],
+    [
+      { action: 'memberRecovered', actorId: 2, targetId: 2, detail: 'phrase' },
+      'Bruno recovered their membership with their recovery phrase',
+    ],
+    [
+      { action: 'deviceAdded', actorId: 2, targetId: 2, detail: 'recoveryLink' },
+      'Bruno added a device',
+    ],
+    [{ action: 'deviceRevoked', targetId: 2, detail: '4' }, 'Ana signed out a device of Bruno'],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });

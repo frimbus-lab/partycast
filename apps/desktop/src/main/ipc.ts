@@ -18,6 +18,7 @@ import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
 import { originOf } from './policy';
 import type { ProfileHandlers } from './profile/handlers';
+import type { RecoveryHandlers } from './recovery/handlers';
 import type { ServerHandlers } from './servers/handlers';
 import type { SettingsStore } from './settings/store';
 import type { SiblingHandlers } from './siblings/handlers';
@@ -32,6 +33,8 @@ export interface IpcServices {
   readonly linking: LinkingHandlers;
   /** Linked devices keeping each other up to date; the handlers check every argument. */
   readonly siblings: SiblingHandlers;
+  /** Recovery links, named by handle; the handlers check every argument. */
+  readonly recovery: RecoveryHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
@@ -94,6 +97,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerDeviceIpc(handle, services.devices);
   registerSiblingIpc(handle, services.siblings);
   registerLinkingIpc(handle, services.linking);
+  registerRecoveryIpc(handle, services.recovery);
   registerUpdatesIpc(handle, services);
   registerTestIpc(handle, services);
 }
@@ -178,6 +182,16 @@ function registerLinkingIpc(handle: Handle, linking: LinkingHandlers): void {
   handle(IpcChannel.linkingState, () => linking.state());
   handle(IpcChannel.linkingRetry, (origin) => linking.retry(origin));
   handle(IpcChannel.linkingTakeLink, () => linking.takeLink());
+}
+
+/** Recovery links, named by handle; the handlers check every argument. */
+function registerRecoveryIpc(handle: Handle, recovery: RecoveryHandlers): void {
+  handle(IpcChannel.recoveryOpen, (link) => recovery.open(link));
+  handle(IpcChannel.recoveryTake, () => recovery.take());
+  handle(IpcChannel.recoveryInspect, (ref) => recovery.inspect(ref));
+  handle(IpcChannel.recoveryRedeem, (ref, label) => recovery.redeem(ref, label));
+  handle(IpcChannel.recoveryDiscard, (ref) => recovery.discard(ref));
+  handle(IpcChannel.recoveryCopyLink, (origin, link) => recovery.copyLink(origin, link));
 }
 
 /** Links from messages, the logs folder, this device's presence, and screen sharing. */

@@ -17,6 +17,7 @@ import { type Locale, systemLocale } from '../shared/locale';
 import type { WindowChrome } from '../shared/window-chrome';
 import { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
+import { appLinkInboxes } from './app-links';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
@@ -25,7 +26,6 @@ import { receiveAppLinks } from './deep-links';
 import { confirmLink } from './dialogs';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
-import { PairingLinks } from './linking/links';
 import { OpenThrottle } from './links';
 import { MAIN_LOG, teeToLog } from './log-file';
 import { appIconPath, MainWindow } from './main-window';
@@ -39,7 +39,6 @@ import { QuitCoordinator } from './quit';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
 import { carriesAppLink } from './servers/invitation';
-import { InvitationInbox } from './servers/invitation-inbox';
 import { openSettings } from './settings/setup';
 import type { SettingsStore } from './settings/store';
 import { startSharing } from './sharing';
@@ -63,15 +62,9 @@ const rendererOrigin = originOf(rendererUrl);
 const allowlist = new NetworkAllowlist(
   devServerUrl ? [rendererOrigin, rendererOrigin.replace(/^http/, 'ws')] : [rendererOrigin],
 );
-// A link opened while the window is hidden in the tray shows it.
-const inbox = new InvitationInbox(() => {
+const { inbox, pairingLinks, recoveryLinks } = appLinkInboxes((channel) => {
   showMainWindow();
-  mainWindow()?.webContents.send(IpcChannel.invitationAvailable);
-});
-// A pairing link opened while the window is hidden shows it too.
-const pairingLinks = new PairingLinks(() => {
-  showMainWindow();
-  mainWindow()?.webContents.send(IpcChannel.linkingLinkAvailable);
+  mainWindow()?.webContents.send(channel);
 });
 const activity = new MediaActivityStore();
 /** Answers the main window's "left voice" before a quit; set while one is awaited. */
@@ -103,7 +96,7 @@ hardenWebContents();
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  receiveAppLinks([inbox, pairingLinks], Boolean(userDataDir));
+  receiveAppLinks([inbox, pairingLinks, recoveryLinks], Boolean(userDataDir));
   // A link, even a malformed one, is not an open: its own handler shows the window
   // (`receiveAppLinks`), and it never restarts to update.
   app.on('second-instance', (_event, argv) =>
@@ -196,6 +189,7 @@ async function startServices(
     allowlist,
     inbox,
     pairingLinks,
+    recoveryLinks,
     settings,
     profileHandlers: window.profile,
   });

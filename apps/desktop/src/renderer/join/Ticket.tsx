@@ -11,12 +11,19 @@ export interface TicketFace {
   readonly fingerprint: string;
 }
 
-export function Ticket({ face, children }: { face: TicketFace; children?: ReactNode }) {
+export interface TicketProps {
+  readonly face: TicketFace;
+  /** What the ticket is for, above the name: an invitation unless given. */
+  readonly eyebrow?: string;
+  readonly children?: ReactNode;
+}
+
+export function Ticket({ face, eyebrow, children }: TicketProps) {
   const { t } = useI18n();
   return (
     <section className="ticket" aria-labelledby="ticket-name">
       <div className="ticket__face">
-        <p className="eyebrow">{t('join.eyebrow')}</p>
+        <p className="eyebrow">{eyebrow ?? t('join.eyebrow')}</p>
         <h1 id="ticket-name" className="ticket__name" tabIndex={-1}>
           {face.name}
         </h1>

@@ -31,6 +31,8 @@ export interface DiscoveryEssentials {
   readonly pairing: boolean;
   /** Whether `identity.features` lists `inbox`: it carries sibling messages (chat.md §13). */
   readonly inbox: boolean;
+  /** Whether `identity.features` lists `recoveryLinks` (chat.md §12, joining §5). */
+  readonly recoveryLinks: boolean;
 }
 
 export interface DecodedSession {
@@ -81,6 +83,7 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     devices: offers(isRecord(body) ? body.identity : undefined, 'devices'),
     pairing: offers(isRecord(body) ? body.identity : undefined, 'pairing'),
     inbox: offers(isRecord(body) ? body.identity : undefined, 'inbox'),
+    recoveryLinks: offers(isRecord(body) ? body.identity : undefined, 'recoveryLinks'),
   };
 }
 

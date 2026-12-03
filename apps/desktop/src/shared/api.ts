@@ -15,6 +15,7 @@ import type {
   SettingsChange,
 } from './notifications';
 import type { PicturePick } from './profile';
+import type { RecoveryApi } from './recovery';
 import type {
   InvitationPreview,
   Result,
@@ -30,6 +31,7 @@ import type { WindowChrome } from './window-chrome';
 
 export type * from './device-linking';
 export type * from './linked-devices';
+export type * from './recovery';
 export type * from './servers';
 export type * from './sibling-sync';
 
@@ -233,6 +235,11 @@ export interface DesktopApi {
   /** Linking a new device through a server's pairing relay (ADR 0030); see `device-linking.ts`. */
   readonly linking: DeviceLinkingApi;
   /**
+   * Recovering a membership with an admin's recovery link (ADR 0034), and copying one an
+   * admin made; see `recovery.ts`. Codes stay in the main process.
+   */
+  readonly recovery: RecoveryApi;
+  /**
    * Servers this device has joined. The main process signs in, pins fingerprints and
    * keeps the network allowlist; the renderer gets session tokens to call each server.
    */
@@ -362,6 +369,14 @@ export const IpcChannel = {
   /** Main to renderer: a pairing link is waiting for `linkingTakeLink`. */
   linkingLinkAvailable: 'linking:link-available',
   serversCopyInvitation: 'servers:copy-invitation',
+  recoveryOpen: 'recovery:open',
+  recoveryTake: 'recovery:take',
+  recoveryInspect: 'recovery:inspect',
+  recoveryRedeem: 'recovery:redeem',
+  recoveryDiscard: 'recovery:discard',
+  recoveryCopyLink: 'recovery:copy-link',
+  /** Main to renderer: a recovery link is waiting for `recoveryTake`. */
+  recoveryAvailable: 'recovery:available',
   attachmentsSave: 'attachments:save',
   capturePick: 'capture:pick',
   captureCancel: 'capture:cancel',

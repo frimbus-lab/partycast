@@ -1,0 +1,57 @@
+/* Recovery links (ADR 0034): the screen of the person recovering, and the admin's dialog
+   and list in Server settings → Members. */
+
+.recovered {
+  display: grid;
+  width: 100%;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-line);
+  border-top: 6px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.recovered__title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.recovery-dialog {
+  width: min(34rem, 100%);
+}
+
+.recovery-devices {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  list-style: none;
+}
+
+.recovery-devices__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+}
+
+.recovery-devices__when {
+  color: var(--color-ink-muted);
+}
+
+.recovery-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.recovery-check input {
+  flex: none;
+  margin-top: 0.2em;
+}

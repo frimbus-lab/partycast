@@ -1,11 +1,12 @@
 // What a moderator or above may do to a member, from the member list and from the
 // server settings' members (chat.md §9): a menu on the row with Approve for a new member
-// (ADR 0024), and Kick and Ban for members ranked below them, each of which asks first in
-// an alert dialog with Cancel focused. The server's `memberRemoved` takes the row away;
+// (ADR 0024), "Create a recovery link" where the settings offer it (ADR 0034), and Kick
+// and Ban for members ranked below them, each of which asks first in an alert dialog with
+// Cancel focused. The server's `memberRemoved` takes the row away;
 // focus then returns to the list's heading, or wherever `removed` puts it.
 
 import type { Member } from '@partycast/protocol';
-import { Ban, Ellipsis, UserCheck, UserMinus } from 'lucide-react';
+import { Ban, Ellipsis, KeyRound, UserCheck, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { FailureNote } from '../admin/Feedback';
 import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
@@ -20,20 +21,23 @@ import { Icon } from '../ui/Icon';
 import type { MenuEntry } from '../ui/Menu';
 import { type FocusTarget, useFocusLater } from '../ui/useFocusLater';
 
+export interface MemberActionsOptions {
+  /** Where focus goes once the member is gone: the member list's heading unless given. */
+  readonly focusAfter?: FocusTarget;
+  /** Opens the recovery link dialog for the member; no entry without it. */
+  readonly recover?: () => void;
+}
+
 export interface MemberActionsProps {
   readonly server: AdminServer;
   readonly member: Member;
-  /** Where focus goes once the member is gone: the member list's heading unless given. */
-  readonly focusAfter?: FocusTarget;
+  readonly options?: MemberActionsOptions;
 }
 
 const memberListTitle: FocusTarget = () => document.getElementById('members-title');
 
-export function MemberActions({
-  server,
-  member,
-  focusAfter = memberListTitle,
-}: MemberActionsProps) {
+export function MemberActions({ server, member, options = {} }: MemberActionsProps) {
+  const { focusAfter = memberListTitle, recover } = options;
   const { t } = useI18n();
   const [asking, setAsking] = useState<Removal>();
   // After the question has closed and handed focus back to the ⋯, which is about to go.
@@ -43,7 +47,11 @@ export function MemberActions({
     return null;
   }
   const name = member.nickname;
-  const entries = () => [...approve.entries(t), ...removalEntries(t, name, setAsking)];
+  const entries = () => [
+    ...approve.entries(t),
+    ...recoveryEntries(t, name, recover),
+    ...removalEntries(t, name, setAsking),
+  ];
   return (
     <>
       <MemberMenu label={t('shell.memberOptions', { name })} entries={entries} />
@@ -88,6 +96,15 @@ function useApprove(server: AdminServer, member: Member) {
         ]
       : [];
   return { entries, refused: approval.refused };
+}
+
+/** "Create a recovery link", when the settings offer it for this member. */
+function recoveryEntries(t: Translate, name: string, recover?: () => void): MenuEntry[] {
+  if (!recover) {
+    return [];
+  }
+  const label = t('recoveryLinks.menuLabel', { name });
+  return [{ kind: 'item', key: 'recover', label, icon: KeyRound, select: recover }];
 }
 
 /** Kick and Ban, each opening its question. */

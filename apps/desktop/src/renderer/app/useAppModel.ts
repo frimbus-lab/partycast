@@ -1,11 +1,13 @@
 // Which screen the app shows, and the servers it knows. On start it loads the joined
-// servers and takes any invitation the operating system opened the app with; later
-// invitations arrive through `onInvitation`. An invitation always wins the screen.
+// servers and takes any invitation or recovery link the operating system opened the app
+// with; later ones arrive through `onInvitation` and `recovery.onLink`. A link always wins
+// the screen. A recovery link's code stays in the main process: the screen has a handle.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ServerSession, ServerSummary } from '../../shared/servers';
 import { type JoinChoices, rememberJoin } from '../profile/custom';
+import { looksLikeRecoveryLink } from '../recover/recover-text';
 import { useServices } from './services';
 
 export type View =
@@ -13,11 +15,14 @@ export type View =
   | { readonly kind: 'loadFailed' }
   | { readonly kind: 'add' }
   | { readonly kind: 'join'; readonly link: string }
+  /** `handle` names the link in the main process; `null` for a pasted one that did not parse. */
+  | { readonly kind: 'recover'; readonly handle: string | null }
   | { readonly kind: 'server'; readonly origin: string };
 
 export interface AppActions {
   openServer(origin: string): void;
   addServer(): void;
+  /** Opens a pasted link: an invitation, or a recovery link, which the main process keeps. */
   openLink(link: string): void;
   joined(session: ServerSession, choices: JoinChoices): void;
   /** Leaves the add or join screen for the first server, or the add screen. */
@@ -41,6 +46,7 @@ export function useAppModel(): AppModel {
   const [view, setView] = useState<View>({ kind: 'starting' });
   const { servers, load } = useServerList();
   useStartup(load, setView);
+  useRecoveryLinks(setView);
   const actions = useActions({ servers, load, setView });
   return { view, servers, actions };
 }
@@ -75,7 +81,7 @@ function useActions({ servers, load, setView }: ActionContext): AppActions {
     () => ({
       openServer: (origin) => setView({ kind: 'server', origin }),
       addServer: () => setView({ kind: 'add' }),
-      openLink: (link) => setView({ kind: 'join', link }),
+      openLink: (link) => openLink(bridge, link, setView),
       // The server's profile is recorded before it connects, so the default never
       // replaces what the person chose for it (ADR 0016).
       joined: (session, choices) => {
@@ -128,6 +134,39 @@ function useStartup(
     );
     return unsubscribe;
   }, [bridge, load, setView]);
+}
+
+/** Recovery links the operating system delivers, at start and while the app runs. */
+function useRecoveryLinks(setView: (change: (view: View) => View) => void) {
+  const { bridge } = useServices();
+  useEffect(() => {
+    const open = (handle: string) => setView(() => ({ kind: 'recover', handle }));
+    const unsubscribe = bridge.recovery.onLink(open);
+    bridge.recovery.take().then(
+      (handle) => handle !== null && open(handle),
+      (error: unknown) => console.error('Could not take the recovery link', error),
+    );
+    return unsubscribe;
+  }, [bridge, setView]);
+}
+
+/** A pasted recovery link goes to the main process, which keeps it; any other is joined. */
+function openLink(
+  bridge: ReturnType<typeof useServices>['bridge'],
+  link: string,
+  setView: (view: View) => void,
+): void {
+  if (!looksLikeRecoveryLink(link)) {
+    setView({ kind: 'join', link });
+    return;
+  }
+  bridge.recovery.open(link).then(
+    (handle) => setView({ kind: 'recover', handle }),
+    (error: unknown) => {
+      console.error('Could not open the recovery link', error);
+      setView({ kind: 'recover', handle: null });
+    },
+  );
 }
 
 function reportLoadFailure(error: unknown): void {

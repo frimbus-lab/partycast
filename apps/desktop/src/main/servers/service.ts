@@ -64,6 +64,9 @@ export interface ServerServiceOptions {
   readonly left?: (entry: ServerEntry) => void;
 }
 
+/** The identity feature a code needs: `devices` for a device invitation. */
+export type EnrollFeature = 'devices' | 'recoveryLinks';
+
 export class ServerService {
   /** Origins forgotten since the app started; joining one again always asks the user. */
   private readonly forgotten = new Set<string>();
@@ -75,6 +78,11 @@ export class ServerService {
   /** The joined servers, for the device service, which records key ids and sign-outs. */
   get registry(): ServerRegistry {
     return this.options.registry;
+  }
+
+  /** How the main process reaches servers, for recovery, which discovers before it asks. */
+  get network(): ServerNetwork {
+    return this.options.network;
   }
 
   list(): ServerSummary[] {
@@ -139,12 +147,18 @@ export class ServerService {
   }
 
   /**
-   * Redeems a device invitation that linking brought (joining §5) on a server the bundle
-   * names: pins the bundle's fingerprint, signs in with `enroll` and this device's label,
-   * and saves the server. The person confirmed the link on both devices, so nothing more
-   * is asked. A server without the `devices` feature is `feature_disabled`, unasked.
+   * Redeems a code bound to a member (joining §5) on `server`: pins its fingerprint, signs
+   * in with `enroll` and this device's label, and saves the server. Linking redeems a
+   * device invitation the person confirmed on both devices; recovery, a recovery link the
+   * person confirmed first (`recovery/service.ts`). A server without `feature` is
+   * `feature_disabled`, unasked and with nothing signed.
    */
-  async enroll(server: Pin, code: string, label: string | null): Promise<Result<ServerSession>> {
+  async enroll(
+    server: Pin,
+    code: string,
+    label: string | null,
+    feature: EnrollFeature = 'devices',
+  ): Promise<Result<ServerSession>> {
     const previous = this.options.registry.get(server.origin);
     if (previous && previous.fingerprint !== server.fingerprint) {
       return failure('pin_conflict');
@@ -153,7 +167,7 @@ export class ServerService {
     if (!discovered.ok) {
       return discovered;
     }
-    if (!discovered.value.devices) {
+    if (!discovered.value[feature]) {
       return failure('feature_disabled');
     }
     const extra = { enroll: { code }, ...(label === null ? {} : { label }) };
@@ -312,5 +326,12 @@ function summary({ origin, fingerprint, name, addedAt }: ServerEntry): ServerSum
 
 function session(entry: ServerEntry, { server, session }: SignedIn): ServerSession {
   const { media, livekitUrl } = server.probe;
-  return { server: summary(entry), media, ...(livekitUrl ? { livekitUrl } : {}), ...session };
+  const { recoveryLinks } = server;
+  return {
+    server: summary(entry),
+    media,
+    ...(livekitUrl ? { livekitUrl } : {}),
+    recoveryLinks,
+    ...session,
+  };
 }
