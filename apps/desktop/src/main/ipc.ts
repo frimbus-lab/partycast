@@ -13,6 +13,7 @@ import type { AttachmentHandlers } from './attachments/electron';
 import type { ScreenPicker } from './capture/picker';
 import type { DeviceHandlers } from './devices/handlers';
 import type { DeviceIdentity } from './identity';
+import type { LinkingHandlers } from './linking/handlers';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
 import { originOf } from './policy';
@@ -26,6 +27,8 @@ export interface IpcServices {
   readonly servers: ServerHandlers;
   /** The person's devices; the handlers check every argument. */
   readonly devices: DeviceHandlers;
+  /** Linking a new device; the handlers check every argument. */
+  readonly linking: LinkingHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
@@ -86,6 +89,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
   registerDeviceIpc(handle, services.devices);
+  registerLinkingIpc(handle, services.linking);
   registerUpdatesIpc(handle, services);
   registerTestIpc(handle, services);
 }
@@ -151,6 +155,16 @@ function registerDeviceIpc(handle: Handle, devices: DeviceHandlers): void {
   handle(IpcChannel.devicesSignOut, () => devices.signOut());
   handle(IpcChannel.devicesUpdated, (origin) => devices.updated(origin));
   handle(IpcChannel.devicesRevoked, (origin) => devices.revoked(origin));
+}
+
+/** Linking a new device; the handlers check every argument. */
+function registerLinkingIpc(handle: Handle, linking: LinkingHandlers): void {
+  handle(IpcChannel.linkingStart, () => linking.start());
+  handle(IpcChannel.linkingJoin, (code, label) => linking.join(code, label));
+  handle(IpcChannel.linkingCancel, () => linking.cancel());
+  handle(IpcChannel.linkingState, () => linking.state());
+  handle(IpcChannel.linkingRetry, (origin) => linking.retry(origin));
+  handle(IpcChannel.linkingTakeLink, () => linking.takeLink());
 }
 
 /** Links from messages, the logs folder, this device's presence, and screen sharing. */

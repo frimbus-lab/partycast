@@ -66,7 +66,7 @@ export async function openDevices(options: OpenDevicesOptions) {
   });
   const service = new DeviceService({ ...options, network, directory, sessions, stepUp, queue });
   queue.start();
-  return { service, queue };
+  return { service, queue, network, directory, sessions, stepUp };
 }
 
 /** A private file in the profile, which an unreadable copy is moved aside from. */

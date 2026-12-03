@@ -133,3 +133,20 @@ describe('DeviceDirectory', () => {
     expect(directory.self.label).toBeNull();
   });
 });
+
+describe('linking in the directory', () => {
+  test.prop([siblingKeys, sibling, label])(
+    'adds a sibling once, replaces it when it comes again, and records this device’s link',
+    async (keys, other, name) => {
+      fc.pre(other.deviceId !== keys.deviceId);
+      const directory = await DeviceDirectory.open({ storage: new MemoryFile(), self: keys, now });
+      await directory.addSibling(other);
+      await directory.addSibling({ ...other, label: name });
+      expect(directory.siblings).toEqual([{ ...other, label: name }]);
+      await directory.addSibling({ ...other, ...keys, keyIds: {} });
+      expect(directory.siblings).toHaveLength(1);
+      await directory.linked({ label: name, linkedBy: other.deviceId, linkedAt: 3 });
+      expect(directory.self).toMatchObject({ label: name, linkedBy: other.deviceId, linkedAt: 3 });
+    },
+  );
+});

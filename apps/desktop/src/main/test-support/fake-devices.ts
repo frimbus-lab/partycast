@@ -36,6 +36,11 @@ export class FakeDevices {
     return id;
   }
 
+  /** Removes one key, as its member leaving the server would. */
+  remove(key: string): void {
+    this.keys.delete(key);
+  }
+
   /** Removes every member, as kicking everyone would. */
   clear(): void {
     this.keys.clear();
@@ -50,6 +55,12 @@ export class FakeDevices {
     const token = `token-${this.nextToken++}`;
     this.tokens.set(token, key);
     return token;
+  }
+
+  /** The key a live token belongs to. */
+  holder(token: string): string | undefined {
+    const key = this.tokens.get(token);
+    return key !== undefined && this.keys.has(key) ? key : undefined;
   }
 
   /** Answers a device request, or `undefined` for another path. */
@@ -108,7 +119,8 @@ export class FakeDevices {
     return json(204, undefined);
   }
 
-  private proven(key: string, header: string | undefined, stepUp: StepUp): boolean {
+  /** Whether `header` is a step-up proof by `key` for `stepUp` over a challenge issued. */
+  proven(key: string, header: string | undefined, stepUp: StepUp): boolean {
     const proof = header === undefined ? undefined : parseProof(header);
     const context = proof && this.takeChallenge(proof.serverNonce);
     return Boolean(context && proof && verifyStepUp(key, context, stepUp, proof.signature));

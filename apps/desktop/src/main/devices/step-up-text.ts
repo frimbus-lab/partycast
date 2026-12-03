@@ -19,6 +19,11 @@ const words = {
     signOutAdvice:
       'This device stops using these servers, and PartyCast forgets them here. Your other devices keep them.',
     renameAdvice: 'The new name is sent to these servers, so their moderators can see it.',
+    link: (device: string) => `Share your servers with ${device}?`,
+    newDevice: 'the new device',
+    linkAdvice:
+      'The new device becomes you on these servers: it can read and send messages as you, and it receives your settings. Revoke it from the Devices list if you did not expect this.',
+    linkButton: 'Share',
     revokeButton: 'Sign out',
     renameButton: 'Rename',
     cancel: 'Cancel',
@@ -36,6 +41,11 @@ const words = {
     signOutAdvice:
       'Este dispositivo deixa de usar estes servidores, e o PartyCast os esquece aqui. Seus outros dispositivos continuam com eles.',
     renameAdvice: 'O novo nome é enviado a estes servidores, e a moderação deles pode vê-lo.',
+    link: (device: string) => `Compartilhar seus servidores com ${device}?`,
+    newDevice: 'o novo dispositivo',
+    linkAdvice:
+      'O novo dispositivo passa a ser você nestes servidores: pode ler e enviar mensagens em seu nome, e recebe suas configurações. Desconecte-o na lista de dispositivos se você não esperava isto.',
+    linkButton: 'Compartilhar',
     revokeButton: 'Desconectar',
     renameButton: 'Renomear',
     cancel: 'Cancelar',
@@ -45,6 +55,9 @@ const words = {
 export function stepUpText(locale: Locale, question: StepUpQuestion): DialogText {
   const w = words[locale];
   const named = question.device === null ? null : `“${question.device}”`;
+  if (question.action === 'deviceInvitation') {
+    return linkText(w, named, question.servers);
+  }
   const device = named ?? (question.current ? w.thisDevice : w.unnamed);
   const facts = [`${w.device}: ${named ?? device}`, `${w.servers}: ${question.servers.join(', ')}`];
   if (question.action === 'renameDevice') {
@@ -58,5 +71,18 @@ export function stepUpText(locale: Locale, question: StepUpQuestion): DialogText
     message: question.current ? w.signOut : w.revoke(device),
     detail: [...facts, '', question.current ? w.signOutAdvice : w.revokeAdvice].join('\n'),
     buttons: [w.revokeButton, w.cancel],
+  };
+}
+
+function linkText(
+  w: (typeof words)[Locale],
+  named: string | null,
+  servers: readonly string[],
+): DialogText {
+  const facts = [`${w.device}: ${named ?? w.unnamed}`, `${w.servers}: ${servers.join(', ')}`];
+  return {
+    message: w.link(named ?? w.newDevice),
+    detail: [...facts, '', w.linkAdvice].join('\n'),
+    buttons: [w.linkButton, w.cancel],
   };
 }

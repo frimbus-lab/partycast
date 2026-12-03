@@ -36,6 +36,13 @@ export type StepUpQuestion =
       readonly servers: readonly string[];
       /** The new name. */
       readonly label: string;
+    }
+  | {
+      /** Linking: a device invitation on each server, for the device being linked. */
+      readonly action: 'deviceInvitation';
+      /** The new device's name, as it sent it over the pairing; `null` when it has none. */
+      readonly device: string | null;
+      readonly servers: readonly string[];
     };
 
 /** Asks the person in a native dialog; resolves whether they confirmed. */

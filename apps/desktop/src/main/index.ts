@@ -25,6 +25,7 @@ import { receiveAppLinks } from './deep-links';
 import { confirmLink } from './dialogs';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
+import { PairingLinks } from './linking/links';
 import { OpenThrottle } from './links';
 import { MAIN_LOG, teeToLog } from './log-file';
 import { appIconPath, MainWindow } from './main-window';
@@ -67,6 +68,11 @@ const inbox = new InvitationInbox(() => {
   showMainWindow();
   mainWindow()?.webContents.send(IpcChannel.invitationAvailable);
 });
+// A pairing link opened while the window is hidden shows it too.
+const pairingLinks = new PairingLinks(() => {
+  showMainWindow();
+  mainWindow()?.webContents.send(IpcChannel.linkingLinkAvailable);
+});
 const activity = new MediaActivityStore();
 /** Answers the main window's "left voice" before a quit; set while one is awaited. */
 let voiceLeft: (() => void) | undefined;
@@ -97,7 +103,7 @@ hardenWebContents();
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  receiveAppLinks(inbox, Boolean(userDataDir));
+  receiveAppLinks([inbox, pairingLinks], Boolean(userDataDir));
   // A link, even a malformed one, is not an open: its own handler shows the window
   // (`receiveAppLinks`), and it never restarts to update.
   app.on('second-instance', (_event, argv) =>
@@ -183,7 +189,16 @@ async function startServices(
   const capture = startSharing(options);
   appAudio = capture.appAudio;
   secureRenderer(appearance.fontFile, capture.gate);
-  const started = await startServers({ profile, locale, allowlist, inbox });
+  const window = windowServices(profile, settings, appearance.handlers);
+  const started = await startServers({
+    profile,
+    locale,
+    allowlist,
+    inbox,
+    pairingLinks,
+    settings,
+    profileHandlers: window.profile,
+  });
   const { servers } = started;
   const idle = startIdleMonitor();
   const notifications = await startNotifications(profile, {
@@ -192,7 +207,6 @@ async function startServices(
   });
   const links = externalLinks(locale);
   const presence = () => idle.status;
-  const window = windowServices(profile, settings, appearance.handlers);
   followPage = capture.followMainWindow;
   return { ...started, links, presence, notifications, ...window, ...capture.ipc };
 }

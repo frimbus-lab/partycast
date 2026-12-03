@@ -475,6 +475,65 @@ its person confirms; the host sends nothing encrypted until its person
 confirms and it has opened that message. Any message that fails to open, or
 opens to more than 192 KiB, ends the pairing.
 
+### 15.4 Linking messages
+
+The handshake messages of §15.2 and the plaintexts of §15.3 are UTF-8 JSON
+objects. A handshake message is at most 1 KiB, and its `key`, `nonce` and
+`commit` are `b64u` of 32 bytes. Every encrypted message carries `"v": 1`, the
+version of these messages, and a `t` naming it. A device ends the pairing on a
+message it cannot read: one that is not an object, has another `v` or an
+unknown `t`, lacks a field or has a malformed one, or comes out of the order
+below. Fields a message does not define are ignored. In order:
+
+1. G → A: `{"t":"confirmed","v":1,"device":Device}`, the guest's own `Device`.
+2. A → G: `{"t":"bundle","v":1,…}`, below.
+3. A → G: `{"t":"picture","v":1,"data":b64u(bytes)}`, zero or more, each of
+   at most 128 KiB of bytes, until their bytes add up to `profile.picture`;
+   the guest concatenates them into the default picture.
+4. G → A: for each server of the bundle with an `invitation`, in any order,
+   `{"t":"enrolled","v":1,"fingerprint","keyId"}` once the guest signed in
+   with it (joining §5), `keyId` being the guest's `Device.id` there, or
+   `{"t":"failed","v":1,"fingerprint","error"}`. `error` is an error code of
+   joining §3, `unreachable`, `unsupported` (the server lists no `devices`
+   feature) or `pinConflict` (the guest pins another fingerprint for the
+   origin); a host reads any other as `unexpected`.
+5. G → A: `{"t":"done","v":1}`, after which the guest leaves.
+
+`Device` is `{ "deviceId", "label", "signKey", "boxKey" }`: the device id,
+sibling signing key (`ed25519:…`) and sibling box key (`b64u`) of §11, and the
+device's name under the nickname rules of joining §2, at most 32 characters,
+or `null`. `deviceId` MUST be the device id of `signKey`, and a device MUST
+NOT be the receiver itself.
+
+The bundle's fields:
+
+- `from`: the host's `Device`, with `keys`, a map of server fingerprint to the
+  host's key id there.
+- `devices`: the host's other siblings, at most 64, each a `Device` with
+  `linkedBy` (a device id or `null`), `linkedAt` (Unix seconds) and `keys` as
+  in `from`.
+- `servers`: at most 500 `{ origin, fingerprint, key, name, invitation? }`,
+  with `origin` valid under §2, `key` a key whose fingerprint is `fingerprint`,
+  each origin and fingerprint listed once, and `invitation` a code of §13.
+- `recovery`: absent, or `{ "key": "ed25519:…", "boxKey": b64u(32) }`, the
+  recovery phrase's public keys (§14).
+- `profile`: `{ "nickname", "custom", "picture"? }`: the default nickname or
+  `null`; `custom`, a map of server fingerprint to the profile fields
+  (`nickname`, `picture`) that server keeps its own; `picture`, the size in
+  bytes, at most 1 MiB, of the default picture that follows.
+- `settings`: an object, the app's settings without keys and without what
+  belongs to the computer (audio and video devices, window, imported fonts).
+
+A server has no `invitation` when the host could not make one there: it was
+unreachable or lacks the `devices` feature. A key id in `keys` is a
+non-negative integer; an entry whose fingerprint names no server of the bundle
+is ignored. The guest pins each server it signs in to with the bundle's
+fingerprint, trusting it as it trusts the host. It applies `settings` as
+untrusted input: what it does not recognize, or what fails its checks, is left
+as it was. The host sends nothing but the bundle and the picture, and the
+guest sends nothing but its reports, so a host learns of a server the guest
+could not join from `failed`, not by its absence.
+
 ## 16. Sibling messages
 
 A **sibling message** is posted on a server from one of a person's devices to

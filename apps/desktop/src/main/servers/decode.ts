@@ -2,7 +2,14 @@
 // each decoder checks exactly the fields the client uses and ignores the rest, so newer
 // servers that add fields keep working (docs/spec/discovery.md, compatibility rules).
 
-import type { Challenge, MediaFeature, Member, ProtocolRange, Role } from '@partycast/protocol';
+import type {
+  Challenge,
+  IdentityFeature,
+  MediaFeature,
+  Member,
+  ProtocolRange,
+  Role,
+} from '@partycast/protocol';
 import { isDigest } from '../../shared/profile';
 import { isLoopbackHost } from './invitation';
 
@@ -20,6 +27,8 @@ export interface DiscoveryEssentials {
   readonly livekitUrl?: string;
   /** Whether `identity.features` lists `devices` (discovery.md, identity features). */
   readonly devices: boolean;
+  /** Whether `identity.features` lists `pairing`: the server relays linking (joining §6). */
+  readonly pairing: boolean;
 }
 
 export interface DecodedSession {
@@ -67,14 +76,15 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     server: { name, key, fingerprint },
     softwareVersion: typeof softwareVersion === 'string' ? softwareVersion.slice(0, 64) : '',
     ...decodeMedia(isRecord(body) ? body.media : undefined),
-    devices: offersDevices(isRecord(body) ? body.identity : undefined),
+    devices: offers(isRecord(body) ? body.identity : undefined, 'devices'),
+    pairing: offers(isRecord(body) ? body.identity : undefined, 'pairing'),
   };
 }
 
-/** Whether `identity.features` lists `devices`; an absent or malformed `identity` offers none. */
-function offersDevices(identity: unknown): boolean {
+/** Whether `identity.features` lists `feature`; an absent or malformed `identity` offers none. */
+function offers(identity: unknown, feature: IdentityFeature): boolean {
   const { features } = isRecord(identity) ? identity : {};
-  return Array.isArray(features) && features.includes('devices');
+  return Array.isArray(features) && features.includes(feature);
 }
 
 /**

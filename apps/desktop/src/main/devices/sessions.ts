@@ -22,6 +22,8 @@ export interface DeviceSession {
   readonly serverKey: string;
   /** Whether the server lists devices (`identity.features`). */
   readonly devices: boolean;
+  /** Whether the server relays linking (`identity.features` lists `pairing`). */
+  readonly pairing: boolean;
 }
 
 export interface DeviceSessionsOptions {
@@ -78,7 +80,8 @@ export class DeviceSessions {
     }
     const { server, session } = signedIn.value;
     const { token, expiresAt } = session;
-    const kept = { token, expiresAt, serverKey: server.key, devices: server.devices };
+    const { key: serverKey, devices, pairing } = server;
+    const kept = { token, expiresAt, serverKey, devices, pairing };
     this.sessions.set(pin.origin, kept);
     return success(kept);
   }

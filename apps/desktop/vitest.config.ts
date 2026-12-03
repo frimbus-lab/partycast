@@ -15,6 +15,9 @@ export default defineConfig({
           name: 'main',
           environment: 'node',
           include: ['src/main/**/*.test.ts', 'src/shared/**/*.test.ts', 'scripts/**/*.test.ts'],
+          // The device and linking property tests derive keys in every generated case:
+          // pure CPU work, up to 3.4 s for one property on a busy machine with coverage.
+          testTimeout: 15_000,
         },
       },
       {
@@ -40,6 +43,8 @@ export default defineConfig({
         // Spawning the capture helper and its channel; the rest of app-audio/ is tested.
         'src/main/app-audio/electron.ts',
         'src/main/notifications/electron.ts',
+        // Node.js's WebSocket; devices-linking.server.spec.ts drives it against the real relay.
+        'src/main/linking/relay-socket.ts',
         // The save dialog and net.fetch; attachments.server.spec.ts saves a file through it.
         'src/main/attachments/electron.ts',
         'src/main/tray/{setup,tray}.ts',

@@ -31,6 +31,7 @@ type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
 type UpdatesPort = DesktopApi['updates'];
 type DevicesPort = DesktopApi['devices'];
+type LinkingPort = DesktopApi['linking'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
 export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
@@ -53,6 +54,7 @@ export interface FakeBridge extends DesktopApi {
   readonly devices: { [K in keyof DevicesPort]: ReturnType<typeof vi.fn<DevicesPort[K]>> };
   /** Tells the `devices.onChange` listeners the list may have changed, as the preload does. */
   changeDevices(): void;
+  readonly linking: { [K in keyof LinkingPort]: ReturnType<typeof vi.fn<LinkingPort[K]>> };
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   readonly capture: FakeCapture;
@@ -152,6 +154,16 @@ export function fakeBridge(): FakeBridge {
     deliver: servers.deliver,
     devices: devices.port,
     changeDevices: devices.change,
+    linking: {
+      start: vi.fn<LinkingPort['start']>(unused),
+      join: vi.fn<LinkingPort['join']>(unused),
+      cancel: vi.fn<LinkingPort['cancel']>(() => Promise.resolve()),
+      state: vi.fn<LinkingPort['state']>(() => Promise.resolve(null)),
+      onChange: vi.fn<LinkingPort['onChange']>(() => () => undefined),
+      retry: vi.fn<LinkingPort['retry']>(unused),
+      takeLink: vi.fn<LinkingPort['takeLink']>(() => Promise.resolve(null)),
+      onLink: vi.fn<LinkingPort['onLink']>(() => () => undefined),
+    },
     changePresence: presence.change,
     clickNotification: notifications.click,
     resume: () => {

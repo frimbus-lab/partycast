@@ -23,6 +23,7 @@ import {
 } from '../shared/notifications';
 import type { Settings } from '../shared/settings';
 import { isTrayCommand, type TrayCommand, type UpdateStatus } from '../shared/updates';
+import { linking } from './linking';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -265,6 +266,7 @@ const api: DesktopApi = {
     updated: (origin) => invoke<void>(IpcChannel.devicesUpdated, origin),
     revoked: (origin) => invoke<boolean>(IpcChannel.devicesRevoked, origin),
   },
+  linking,
   servers: {
     list: () => invoke(IpcChannel.serversList),
     inspect: (link) => invoke(IpcChannel.serversInspect, link),
