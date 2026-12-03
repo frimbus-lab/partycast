@@ -17,7 +17,7 @@ export const recoveryPtBR: Pick<Dictionary, 'recover' | 'recoveryLinks'> = {
     submit: 'Recuperar participação',
     recovering: 'Recuperando…',
     cancelled: 'Você não recuperou. Nada foi enviado.',
-    doneTitle: 'Bem-vindo de volta, {nickname}',
+    doneTitle: 'Que bom ter você de volta, {nickname}',
     doneBody:
       'Este dispositivo agora é um dos dispositivos de {nickname} em {community}, com seu papel e seu histórico.',
     alreadyTitle: 'Este dispositivo já é seu',
