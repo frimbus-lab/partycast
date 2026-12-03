@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fingerprintText, serverOrigin } from '../test-support/arbitraries';
 import { MemoryFile } from '../test-support/devices';
 import { type Delivery, delay, FIRST_DELAY_MS, MAX_DELAY_MS, RevocationQueue } from './queue';
-import { type PendingRevocation, parseQueue, serializeQueue } from './queue-file';
+import {
+  type PendingRevocation,
+  parseQueue,
+  serializeQueue,
+  UnrecognizedQueueError,
+} from './queue-file';
 
 const START = 1_700_000_000_000;
 
@@ -47,8 +52,42 @@ describe('the revocation queue file', () => {
     expect(parseQueue(serializeQueue(entries))).toEqual(entries);
   });
 
+  test.prop([
+    pending,
+    fc.constantFrom(
+      { origin: 'http://a.example' },
+      { origin: 7 },
+      { fingerprint: 'pc1-short' },
+      { fingerprint: 7 },
+      { name: 7 },
+      { label: 7 },
+      { keyId: -1 },
+      { attempts: 1.5 },
+      { nextAt: '0' },
+      { deviceId: 'short' },
+      { deviceId: 7 },
+      { self: 'yes' },
+    ),
+  ])('refuses an entry that breaks any rule', (entry, change) => {
+    const text = JSON.stringify({ version: 1, pending: [{ ...entry, ...change }] });
+    expect(() => parseQueue(text)).toThrow(UnrecognizedQueueError);
+    expect(() => parseQueue(text)).toThrow('Unrecognized revocation queue');
+  });
+
+  test.prop([pending])('keeps only known fields', (entry) => {
+    const text = JSON.stringify({ version: 1, pending: [{ ...entry, extra: true }] });
+    expect(parseQueue(text)).toEqual([entry]);
+  });
+
+  it('names its error', () => {
+    expect(() => parseQueue('{')).toThrow('The revocation queue is not JSON');
+    expect(new UnrecognizedQueueError('x').name).toBe('UnrecognizedQueueError');
+  });
+
   it.each([
     '{',
+    '[]',
+    '{"version":1,"pending":[null]}',
     '{"version":2,"pending":[]}',
     '{"version":1,"pending":[{}]}',
     '{"version":1,"pending":{}}',

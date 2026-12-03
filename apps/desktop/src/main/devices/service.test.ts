@@ -211,3 +211,87 @@ describe('DeviceService signals', () => {
     expect(registry.get(GAMES)?.keyId).toBe(1);
   });
 });
+
+describe('DeviceService and siblings', () => {
+  async function withLaptop() {
+    const servers = [new FakeServer(AMIGOS), new FakeServer(GAMES)] as const;
+    return { servers, ...(await deviceServiceFor(servers, { withLaptop: true })) };
+  }
+
+  it('lists a sibling by its key ids: enrolled on one server, not told on the other', async () => {
+    const { servers, service } = await withLaptop();
+    const { devices } = await service.list();
+    expect(devices).toHaveLength(2);
+    expect(devices[1]).toMatchObject({ known: true, current: false, label: 'Laptop', linkedAt: 7 });
+    expect(standings(devices[1])).toEqual([
+      [servers[0].name, 'enrolled'],
+      [servers[1].name, 'notTold'],
+    ]);
+  });
+
+  it('revokes a sibling where it is enrolled, naming it, and queues it when unreachable', async () => {
+    const { servers, service, asked, changed, queue, laptop } = await withLaptop();
+    const sibling = (await service.list()).devices[1];
+    servers[0].answers.devices = async (normal) =>
+      normal.status === 204 ? Promise.reject(new Error('dropped')) : normal;
+    changed.mockClear();
+    const action = await service.revoke(sibling?.ref ?? '');
+    expect(asked).toEqual([
+      { action: 'revokeDevice', device: 'Laptop', current: false, servers: [servers[0].name] },
+    ]);
+    expect(outcomes(action)).toEqual([[AMIGOS, 'pending']]);
+    expect(queue.list()).toMatchObject([
+      { origin: AMIGOS, label: 'Laptop', deviceId: laptop?.deviceId, self: false },
+    ]);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('renames a sibling on its servers and in the directory', async () => {
+    const { servers, service, directory, laptop, changed } = await withLaptop();
+    const sibling = (await service.list()).devices[1];
+    changed.mockClear();
+    const action = await service.rename(sibling?.ref ?? '', 'Old laptop');
+    expect(outcomes(action)).toEqual([[AMIGOS, 'done']]);
+    expect(directory.find(laptop?.deviceId ?? '')?.label).toBe('Old laptop');
+    expect(directory.self.label).toBeNull();
+    expect(sent(servers[1], 'PATCH')).toEqual([]);
+    expect(changed).toHaveBeenCalled();
+  });
+});
+
+describe('DeviceService, more outcomes', () => {
+  it('renames nothing when the person declines', async () => {
+    const { servers, service, confirm, directory } = await twoServers();
+    const [me] = (await service.list()).devices;
+    confirm.answer = false;
+    expect(await service.rename(me?.ref ?? '', 'Desk')).toEqual({ outcome: 'declined' });
+    expect(sent(servers[0], 'PATCH')).toEqual([]);
+    expect(directory.self.label).toBeNull();
+  });
+
+  it('names a device the server lists by its label there, and renames it there only', async () => {
+    const { servers, service, asked, directory, enrollOther } = await twoServers();
+    enrollOther(servers[0]);
+    const other = (await service.list()).devices[1];
+    await service.rename(other?.ref ?? '', 'Phone');
+    const renamed = (await service.list()).devices[1];
+    expect(renamed?.label).toBe('Phone');
+    await service.revoke(renamed?.ref ?? '');
+    expect(asked.map((question) => question.device)).toEqual([null, 'Phone']);
+    expect(directory.self.label).toBeNull();
+  });
+
+  it('signs out nowhere it is already signed out, and says so', async () => {
+    const { servers, service, registry, confirm, changed } = await twoServers();
+    await registry.patch(AMIGOS, { signedOut: true });
+    {
+      const [me] = (await service.list()).devices;
+      confirm.answer = false;
+      expect(await service.revoke(me?.ref ?? '')).toEqual({ outcome: 'declined' });
+    }
+    await registry.patch(GAMES, { signedOut: true });
+    expect(await service.signOut()).toEqual({ outcome: 'invalid' });
+    expect(sent(servers[0], 'DELETE')).toEqual([]);
+    expect(changed).not.toHaveBeenCalled();
+  });
+});

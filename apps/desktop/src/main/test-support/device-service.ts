@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 
 import { deliverQueued } from '../devices/delivery';
 import { DeviceDirectory } from '../devices/directory';
+import { type SiblingDevice, serializeDirectory } from '../devices/directory-file';
 import { RevocationQueue } from '../devices/queue';
 import { DeviceService } from '../devices/service';
 import { DeviceSessions } from '../devices/sessions';
@@ -49,6 +50,20 @@ async function joinedRegistry(seed: Uint8Array, servers: readonly FakeServer[]) 
   return registry;
 }
 
+/**
+ * A sibling this device linked, "Laptop", enrolled on `server` alone: its keys come from
+ * its own seed, as a linked device's would.
+ */
+function linkedLaptop(
+  server: FakeServer | undefined,
+  enroll: (server: FakeServer, seed: Uint8Array) => number,
+): SiblingDevice {
+  const laptopSeed = randomBytes(32);
+  const keyIds = server ? { [server.origin]: enroll(server, laptopSeed) } : {};
+  const keys = siblingPublicKeys(laptopSeed);
+  return { ...keys, label: 'Laptop', linkedBy: null, linkedAt: 7, keyIds };
+}
+
 /** A step-up service whose dialog records each question and answers `confirm.answer`. */
 function scriptedStepUp(seed: Uint8Array, network: ServerNetwork) {
   const asked: StepUpQuestion[] = [];
@@ -64,10 +79,23 @@ function scriptedStepUp(seed: Uint8Array, network: ServerNetwork) {
   return { stepUp, asked, confirm };
 }
 
-/** This device, a member of each of `servers`; `enrollOther` adds another device there. */
-export async function deviceServiceFor(servers: readonly FakeServer[]) {
+/**
+ * This device, a member of each of `servers`; `enrollOther` adds another device there,
+ * and `withLaptop` a sibling it linked, enrolled on the first server.
+ */
+export async function deviceServiceFor(
+  servers: readonly FakeServer[],
+  { withLaptop = false }: { readonly withLaptop?: boolean } = {},
+) {
   const seed = new Uint8Array(randomBytes(32));
   const registry = await joinedRegistry(seed, servers);
+  /** Adds another device's key to this person on `server`, as linking would. */
+  const enrollOther = (server: FakeServer, otherSeed: Uint8Array = randomBytes(32)) =>
+    server.devices.enroll(
+      memberPublicKey(otherSeed, server.fingerprint),
+      1 + servers.indexOf(server),
+    );
+  const laptop = withLaptop ? linkedLaptop(servers[0], enrollOther) : undefined;
   const network = networkOf(servers);
   const changed = vi.fn();
   const forget = vi.fn((origin: string) => registry.remove(origin));
@@ -80,7 +108,12 @@ export async function deviceServiceFor(servers: readonly FakeServer[]) {
   });
   const { stepUp, asked, confirm } = scriptedStepUp(seed, network);
   const self = siblingPublicKeys(seed);
-  const directory = await DeviceDirectory.open({ storage: new MemoryFile(), self, now: () => 5 });
+  const directoryText = serializeDirectory({
+    self: { ...self, label: null, linkedBy: null, linkedAt: 5 },
+    siblings: laptop ? [laptop] : [],
+  });
+  const storage = new MemoryFile(directoryText);
+  const directory = await DeviceDirectory.open({ storage, self, now: () => 5 });
   const queue = await RevocationQueue.open({
     storage: new MemoryFile(),
     clock: { now: () => Date.now(), setTimeout, clearTimeout },
@@ -90,11 +123,5 @@ export async function deviceServiceFor(servers: readonly FakeServer[]) {
   queue.start();
   const parts = { network, registry, directory, sessions, stepUp, queue, forget, changed };
   const service = new DeviceService(parts);
-  /** Adds another device's key to this person on `server`, as linking would. */
-  const enrollOther = (server: FakeServer) =>
-    server.devices.enroll(
-      memberPublicKey(randomBytes(32), server.fingerprint),
-      1 + servers.indexOf(server),
-    );
-  return { ...parts, seed, service, asked, confirm, enrollOther };
+  return { ...parts, seed, service, asked, confirm, enrollOther, laptop };
 }
