@@ -307,8 +307,10 @@ async fn five_wrong_passwords_make_the_address_wait_even_with_the_right_one() {
 async fn request_lets_people_join_as_new_members_under_the_same_limits() {
     let server = Server::with_access(&[AccessMode::Invite, AccessMode::Request]);
     assert_eq!(announced(&server).await, ["invite", "request"]);
-    for _ in 0..5 {
-        let (status, session) = join_with(&server, json!({})).await;
+    // Distinct nicknames: every attempt counts, so a generated one that
+    // collided could not be tried again.
+    for nickname in ["Ana", "Bia", "Caio", "Davi", "Edu"] {
+        let (status, session) = join_with(&server, json!({ "nickname": nickname })).await;
         assert_eq!(status, StatusCode::OK, "{session}");
         assert_eq!(session["member"]["role"], "newMember");
     }
