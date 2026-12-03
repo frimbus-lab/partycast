@@ -54,7 +54,7 @@ async function makeLink(page: Page): Promise<string> {
   await settings.getByRole('button', { name: 'Options for Bia' }).click();
   await page.getByRole('menuitem', { name: 'Create a recovery link for Bia' }).click();
   const dialog = page.getByRole('dialog', { name: 'Recovery link for Bia' });
-  await expect(dialog.getByText('Active today')).toHaveCount(2);
+  await expect(dialog.getByText('Active today', { exact: true })).toHaveCount(2);
   await expect(dialog.getByRole('alert')).toContainText('would not have been online today');
   await dialog.getByRole('checkbox', { name: /I am talking to Bia/ }).check();
   await dialog.getByRole('button', { name: 'Create recovery link' }).click();
@@ -109,9 +109,7 @@ test('an admin’s recovery link gives a member back on a new device', async () 
             await page.getByLabel('Invitation link').fill(link);
             await page.getByRole('button', { name: 'Continue' }).click();
             await page.getByRole('button', { name: 'Recover membership' }).click();
-            await expect(page.getByRole('alert')).toContainText(
-              'This recovery link no longer works.',
-            );
+            await expect(page.getByText(/^This recovery link no longer works\./)).toBeVisible();
           });
           await showsWhatHappened(anaPage);
         },
