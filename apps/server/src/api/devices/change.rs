@@ -125,7 +125,11 @@ fn check(connection: &Connection, revoke: Revoke) -> Result<(), ApiError> {
 }
 
 /// Refuses a session whose key was revoked while its request was on the way.
-fn still_signed_in(connection: &Connection, member_id: u64, key: u64) -> Result<(), ApiError> {
+pub(in crate::api) fn still_signed_in(
+    connection: &Connection,
+    member_id: u64,
+    key: u64,
+) -> Result<(), ApiError> {
     if devices::is_enrolled(connection, member_id, key)? {
         Ok(())
     } else {

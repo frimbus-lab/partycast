@@ -18,16 +18,22 @@ export type { ClientFrame } from './generated/ClientFrame';
 export type { ClientStatus } from './generated/ClientStatus';
 export type { CreateBan } from './generated/CreateBan';
 export type { CreateChannel } from './generated/CreateChannel';
+export type { CreateDeviceInvitation } from './generated/CreateDeviceInvitation';
+export type { CreatedDeviceInvitation } from './generated/CreatedDeviceInvitation';
 export type { CreatedInvitation } from './generated/CreatedInvitation';
+export type { CreatedRecoveryLink } from './generated/CreatedRecoveryLink';
 export type { CreateInvitation } from './generated/CreateInvitation';
+export type { CreateRecoveryLink } from './generated/CreateRecoveryLink';
 export type { Cursor } from './generated/Cursor';
 export type { Device } from './generated/Device';
 export type { Discovery } from './generated/Discovery';
 export type { EditMessage } from './generated/EditMessage';
 export type { EnrolledVia } from './generated/EnrolledVia';
+export type { EnrollRequest } from './generated/EnrollRequest';
 export type { ErrorCode } from './generated/ErrorCode';
 export type { IdentityFeature } from './generated/IdentityFeature';
 export type { IdentityInfo } from './generated/IdentityInfo';
+export type { InboxMessage } from './generated/InboxMessage';
 export type { Invitation } from './generated/Invitation';
 export type { JoinRequest } from './generated/JoinRequest';
 export type { MarkdownBlock } from './generated/MarkdownBlock';
@@ -39,11 +45,17 @@ export type { MediaSource } from './generated/MediaSource';
 export type { Member } from './generated/Member';
 export type { MemberPresence } from './generated/MemberPresence';
 export type { Message } from './generated/Message';
+export type { PairingEnd } from './generated/PairingEnd';
+export type { PairingFrame } from './generated/PairingFrame';
+export type { PairingSlotInfo } from './generated/PairingSlotInfo';
 export type { PasswordAccess } from './generated/PasswordAccess';
+export type { PostedInboxMessage } from './generated/PostedInboxMessage';
+export type { PostInboxMessage } from './generated/PostInboxMessage';
 export type { PresenceStatus } from './generated/PresenceStatus';
 export type { ProtocolRange } from './generated/ProtocolRange';
 export type { Reaction } from './generated/Reaction';
 export type { ReadState } from './generated/ReadState';
+export type { RecoveryLinkInfo } from './generated/RecoveryLinkInfo';
 export type { Role } from './generated/Role';
 export type { SendMessage } from './generated/SendMessage';
 export type { ServerAccess } from './generated/ServerAccess';
@@ -81,4 +93,11 @@ export const CLOSE = {
   left: 4007,
   accessChanged: 4008,
   deviceRevoked: 4009,
+} as const;
+
+/** WebSocket close codes of `/api/v1/pairing/{slot}`. Mirrors `pairing_close` in the Rust crate. */
+export const PAIRING_CLOSE = {
+  unauthorized: 4001,
+  protocol: 4003,
+  taken: 4004,
 } as const;

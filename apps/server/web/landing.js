@@ -1,9 +1,10 @@
-// The invitation landing page's script (docs/spec/joining.md §1). The server inlines it
+// The landing page's script, for invitation and recovery links (docs/spec/joining.md §1,
+// §5). The server inlines it
 // and allows it by its hash. The server fingerprint is in the link's fragment, which
 // browsers never send, so only this script sees it: it builds the app link from the
 // address bar, and does nothing with a fragment that is not a fingerprint.
 
-const CODE_PATH = /^\/i\/[A-Za-z0-9]{1,64}$/;
+const CODE_PATH = /^\/(i\/[A-Za-z0-9]{1,64}|r\/[A-Za-z2-7]{26})$/;
 const FINGERPRINT = /^#pc1-[a-z2-7]{32}$/;
 
 /**
@@ -16,8 +17,8 @@ const FINGERPRINT = /^#pc1-[a-z2-7]{32}$/;
  */
 
 /**
- * The web link of the invitation in `address`, without any query, or `undefined` unless
- * it has the form `/i/<code>#<fingerprint>`.
+ * The web link of the invitation or recovery link in `address`, without any query, or
+ * `undefined` unless it has the form `/i/<code>#<fingerprint>` or `/r/<code>#<fingerprint>`.
  * @param {Address} address
  * @returns {string | undefined}
  */
@@ -26,8 +27,8 @@ export function webLink({ host, pathname, hash }) {
 }
 
 /**
- * The app link `partycast://<host>/i/<code>#<fingerprint>` for `address`, or `undefined`
- * unless it is an invitation.
+ * The app link `partycast://<host>/i/<code>#<fingerprint>`, or `/r/` for a recovery link,
+ * for `address`, or `undefined` unless it is one of those.
  * @param {Address} address
  * @returns {string | undefined}
  */

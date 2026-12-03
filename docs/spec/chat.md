@@ -165,7 +165,8 @@ test against it.
 
 Role changes, invitations created or revoked, channels created, changed or
 deleted, members joining, leaving or changing their nickname, members kicked
-or banned and bans lifted, devices revoked, changes to the server's profile,
+or banned and bans lifted, devices added or revoked, recovery links created
+or revoked, members recovered, changes to the server's profile,
 the server password set or removed, and moderators
 deleting others' messages or removing files from them are recorded with who acted, when, and on what. Entries are
 never edited.
@@ -183,8 +184,15 @@ invitation, channel, message or attachment acted on. `detail` is the new role fo
 grants for `passwordSet`. `passwordSet` and `passwordRemoved` have no
 `targetId`, and no entry ever contains the password. `deviceRevoked`'s
 `targetId` is the member whose device it was and its `detail` the device's
-id; its actor is the member or the moderator who revoked it. No entry ever
-contains a key. `memberLeft`'s actor is
+id; its actor is the member or the moderator who revoked it, and the member
+for the devices a recovery link signs out (joining §5). `deviceAdded`'s actor
+and `targetId` are the member a key was enrolled for, and its `detail` how
+(`device` or `recoveryLink`). `recoveryLinkCreated` and `recoveryLinkRevoked`
+have the admin as actor, or none for the host, the member as `targetId`, and
+the link's id as `detail`; a link revoked because a newer one was made for
+the same member is recorded as revoked by the newer link's creator.
+`memberRecovered`'s actor and `targetId` are the member, and its `detail` how
+(`link`). No entry ever contains a key or a code. `memberLeft`'s actor is
 the member who left.
 
 `actorId` is absent when the host acted from the command line. It stays
@@ -202,6 +210,7 @@ moderator who is gone.
 | 403    | `forbidden`            | The member's role does not allow the action                                                            |
 | 403    | `last_owner`           | The last owner tries to leave (§9)                                                                     |
 | 409    | `last_device`          | A member tries to revoke their only device (§11)                                                       |
+| 409    | `inbox_full`           | 200 sibling messages already wait for the recipient key (§13)                                          |
 | 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)                |
 | 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
 | 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
@@ -556,5 +565,105 @@ log records `deviceRevoked` (§4). Then:
   with an ordinary invitation makes it a new member, like any other key.
 - Banning the member also bans their revoked keys (§9).
 
-Renaming sends `devicesUpdated` to the member's own connections too. A
-sign-in that only records `lastSeenAt` sends nothing.
+Renaming sends `devicesUpdated` to the member's own connections too, as does
+enrolling a key (joining §5). A sign-in that only records `lastSeenAt` sends
+nothing.
+
+### Device invitations
+
+`POST /me/device-invitations` with `{ expiresIn? }` makes a code that enrolls
+another of the signed-in member's devices (joining §5,
+[ADR 0029](../adr/0029-linked-devices-are-separate-keys-on-each-server.md)):
+
+- It carries a step-up proof (identity §12) with the action
+  `deviceInvitation` and an empty subject, checked as for `PATCH` and
+  `DELETE` above. Discovery announces it with the identity feature
+  `recoveryLinks`.
+- `expiresIn` is in seconds, 60 to 30 days; absent, 30 days. Any other value
+  is `400 bad_request`, before the proof is looked at.
+- The response, `201 { id, code, expiresAt }`, is the only time the code is
+  shown: the server stores its SHA-256 hash. `expiresAt` is in Unix seconds.
+  The code is never shown as a link.
+- The code is used once, by a key that is not another member's; the key it
+  enrolls lists the device id of the key that made it as `addedBy`.
+- Revoking a key also revokes the device invitations it made that were not
+  used yet, so a lost device's invitations stop working with it.
+- It counts against the member's limit on changes.
+
+## 12. Recovery links
+
+A **recovery link** gives a member who lost every device their membership
+back on a new one ([ADR 0034](../adr/0034-admin-recovery-links.md)). It is a
+code bound to the member (identity §13), redeemed with `enroll` (joining
+§5). Discovery announces recovery links with the identity feature
+`recoveryLinks`.
+
+| Endpoint                            | Who   | Body → result                                                               |
+| ----------------------------------- | ----- | --------------------------------------------------------------------------- |
+| `POST /members/{id}/recovery-links` | admin | `{ expiresIn?, signOutDevices? }` → `201 { id, link, appLink?, expiresAt }` |
+| `GET /recovery-links`               | admin | `[RecoveryLinkInfo]`, newest first                                          |
+| `DELETE /recovery-links/{id}`       | admin | `204`                                                                       |
+
+- **Who:** admins, for members ranked below them; owners, for anyone else,
+  other owners included. Nobody makes one for themselves. Anything else is
+  `403 forbidden`; an unknown member is `404 not_found`. Revoking a link
+  follows the same rules for the link's member.
+- `expiresIn` is in seconds, 60 to 7 days; absent, 24 hours. Any other value
+  is `400 bad_request`. `signOutDevices` is absent or true by default:
+  redeeming the link then revokes the member's other keys (joining §5).
+- `link` is `<origin>/r/<code>#<fingerprint>` and `appLink` the
+  `partycast://` form (identity §13), absent for an `https` origin on a
+  loopback host. The response is the only time they are shown.
+- **A link works only while its maker could make it again:** redeeming a
+  link an admin or owner made is `403 invitation_invalid` (joining §5) when
+  its maker is no longer a member, no longer ranks high enough, or the
+  link's member has risen to the maker's rank. An admin who is demoted or
+  removed keeps no way into the members they made links for. The host's
+  links have no maker and are not affected.
+- **A member has at most one usable link:** creating one revokes the
+  member's earlier links that were not used, expired or revoked yet, so a
+  link sent to the wrong person stops working when the right one is made.
+- `RecoveryLinkInfo` is `{ id, memberId, createdBy?, createdAt, expiresAt,
+  signOutDevices }`: the links that can still be used. `createdBy` is absent
+  for the host. Codes are never listed.
+- `DELETE` revokes a link that can still be used; any other id is
+  `404 not_found`.
+- Creating and revoking count against the admin's limit on changes, and are
+  recorded as `recoveryLinkCreated` and `recoveryLinkRevoked` (§4).
+- The host makes one from the command line, for a lone owner too, with
+  `partycast-server recovery-link create --member <id> [--expires 24h]
+  [--keep-devices]`, which prints the web link. `--expires` takes minutes,
+  hours or days (`30m`, `24h`, `7d`), at most 7 days; `--keep-devices`
+  leaves the member's other devices signed in.
+
+## 13. Sibling messages
+
+A member's key may leave a sealed message for another of that member's keys
+on the same server ([ADR 0032](../adr/0032-linked-devices-keep-each-other-up-to-date.md),
+identity §16). The server never reads it. Discovery announces this with the
+identity feature `inbox`.
+
+| Endpoint                | Who    | Body → result                                                              |
+| ----------------------- | ------ | -------------------------------------------------------------------------- |
+| `POST /me/inbox`        | member | `{ toKey, sealed }` → `201 { id }`                                         |
+| `GET /me/inbox`         | member | `[{ id, fromKey, sealed, createdAt }]` for the session's key, oldest first |
+| `DELETE /me/inbox/{id}` | member | `204`                                                                      |
+
+- `toKey` is the device id of **another current key of the same member**.
+  The session's own key, a revoked key, another member's key and an unknown
+  id are all `404 not_found`.
+- `sealed` is base64url without padding of 1 byte to 64 KiB (identity §16);
+  anything else is `400 bad_request`. The server stores the bytes and
+  returns them as sent.
+- At most 200 messages wait for one recipient key; one more is
+  `409 inbox_full`. A message waits 30 days, then is deleted unread. Posting
+  is limited to 60 messages a minute per member (`429 rate_limited`).
+- A posted message is sent at once as an `inbox` event to the connections of
+  the recipient key only (realtime.md §1); the member's other connections do
+  not receive it. The event is not replayed on resume, so a client lists its
+  inbox after every `ready`.
+- `GET` lists the messages waiting for the session's key, and `DELETE`
+  removes one of them once the device has it; a message that does not wait
+  for the session's key is `404 not_found`.
+- Revoking a key deletes the messages waiting for it and those it sent
+  (§11).

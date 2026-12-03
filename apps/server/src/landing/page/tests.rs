@@ -9,6 +9,7 @@ fn content(name: &str, locale: Locale) -> Content<'_> {
         name,
         download_url: "https://example.com/get?a=1&b=2",
         locale,
+        recovery: false,
     }
 }
 
@@ -30,6 +31,22 @@ fn every_locale_renders_every_placeholder() {
             assert!(!html.contains("{{"), "{locale:?}");
             assert!(html.contains(&format!("<html lang=\"{}\">", locale.tag())));
         }
+    }
+}
+
+#[test]
+fn recovery_pages_say_they_recover_a_membership() {
+    for locale in Locale::ALL {
+        let invitation = page("Os Amigos", locale);
+        let recovery = render(
+            INVITATION,
+            &Content {
+                recovery: true,
+                ..content("Os Amigos", locale)
+            },
+        );
+        assert_ne!(invitation, recovery, "{locale:?}");
+        assert!(!recovery.replace(SCRIPT, "").contains("{{"), "{locale:?}");
     }
 }
 

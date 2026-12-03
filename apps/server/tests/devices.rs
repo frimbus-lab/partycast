@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 mod common;
 
+use common::devices::{Linked, signed_in};
 use common::realtime::{connect, listen, next_event};
 use common::{Client, ORIGIN, Server, error, expected, join};
 
@@ -27,13 +28,10 @@ async fn a_join_names_the_device_and_the_list_marks_the_current_one() {
         .await;
     request["label"] = json!("  Laptop ");
     let (status, session) = server.post("/auth/session", request).await;
-    assert_eq!(status, StatusCode::OK, "{session}");
-    let ana = Client {
-        id: session["member"]["id"].as_u64().unwrap(),
-        token: session["token"].as_str().unwrap().to_owned(),
-        nickname: "Ana".into(),
-    };
+    let client = signed_in((status, session), "Ana");
+    let ana = Linked { device, client };
     let phone = server.link_device(&ana).await;
+    let ana = ana.client;
     let (status, listed) = server
         .act(&ana, Method::GET, "/me/devices", Value::Null)
         .await;
@@ -72,7 +70,7 @@ async fn renaming_signs_the_label_as_sent_and_tells_the_members_connections() {
     let server = Server::new();
     let address = listen(&server).await;
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let phone_id = server.key_id(&phone.client).await;
     let (mut on_phone, _) = connect(address, &phone.client, Value::Null).await;
     let label = " Phone ";
@@ -116,8 +114,8 @@ async fn assert_refused(server: &Server, client: &Client, key_id: u64, proof: &s
 async fn a_proof_is_refused_unless_for_this_action_subject_origin_and_session() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
-    let tablet = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
+    let tablet = server.link_device(&ana).await;
     let (phone_id, tablet_id) = (
         server.key_id(&phone.client).await,
         server.key_id(&tablet.client).await,
@@ -146,7 +144,7 @@ async fn a_proof_is_refused_unless_for_this_action_subject_origin_and_session() 
 async fn a_used_proof_is_refused() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let phone_id = server.key_id(&phone.client).await;
     let step_up = StepUp::revoke_device(phone_id).unwrap();
     let proof = server.proof(&ana.device, &step_up).await;
@@ -155,7 +153,7 @@ async fn a_used_proof_is_refused() {
         .act_with_proof(&ana.client, (Method::DELETE, &path), Value::Null, &proof)
         .await;
     assert_eq!(used.0, StatusCode::NO_CONTENT, "{}", used.1);
-    server.link_device(&ana.client).await;
+    server.link_device(&ana).await;
     assert_refused(&server, &ana.client, phone_id, &proof).await;
     let missing = server.proof(&ana.device, &step_up).await;
     let gone = server
@@ -168,7 +166,7 @@ async fn a_used_proof_is_refused() {
 async fn a_device_of_another_member_is_not_found() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Member).await;
-    server.link_device(&ana.client).await;
+    server.link_device(&ana).await;
     let bia = server.new_member_with_device(Role::Member).await;
     let theirs = server.key_id(&bia.client).await;
     let response = server.revoke(&ana, theirs).await;
@@ -187,9 +185,9 @@ async fn a_device_of_another_member_is_not_found() {
 }
 
 /// Discovery: `identity.features` lists what the server offers, and
-/// nothing a later release adds.
+/// nothing a later release adds: no `recovery` until the phrase is served.
 #[tokio::test]
-async fn discovery_announces_devices() {
+async fn discovery_announces_the_device_features() {
     let server = Server::new();
     let request = Request::get("/.well-known/partycast")
         .body(Body::empty())
@@ -197,5 +195,6 @@ async fn discovery_announces_devices() {
     let (status, _, body) = server.call_bytes(request).await;
     assert_eq!(status, StatusCode::OK);
     let discovery: Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(discovery["identity"], json!({ "features": ["devices"] }));
+    let features = json!(["devices", "pairing", "inbox", "recoveryLinks"]);
+    assert_eq!(discovery["identity"], json!({ "features": features }));
 }

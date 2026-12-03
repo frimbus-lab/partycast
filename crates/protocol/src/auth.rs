@@ -46,8 +46,14 @@ pub struct SessionRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub join: Option<JoinRequest>,
-    /// Names the device whose key joins: 1 to 32 characters, under the
-    /// nickname rules. Ignored for keys that are already a member's.
+    /// Instead of `join`: enrolls the key for the member a device invitation
+    /// or a recovery link names (joining §5). Ignored for keys that are
+    /// already that member's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub enroll: Option<crate::EnrollRequest>,
+    /// Names the device whose key joins or enrolls: 1 to 32 characters, under
+    /// the nickname rules. Ignored for keys that are already a member's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub label: Option<String>,
@@ -229,6 +235,12 @@ pub enum ErrorCode {
     DeviceRevoked,
     /// The member's only key cannot be revoked by the member; leave instead.
     LastDevice,
+    /// The key belongs to another member of this server; leave that
+    /// membership before enrolling it for this one.
+    KeyInUse,
+    /// The recipient key already has as many sibling messages waiting as the
+    /// server keeps.
+    InboxFull,
     /// The file is larger than the server's limit for attachments.
     FileTooLarge,
     /// Attachments have filled the storage the host set aside for them.

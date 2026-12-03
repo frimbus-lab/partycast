@@ -311,7 +311,7 @@
           "auth"
         ],
         "summary": "Signs in with a signed challenge.",
-        "description": "A key that is not a member yet joins first with `join`: with an\ninvitation, with the server password, or, when discovery's `access` lists\n`request`, with only a nickname, as a new member who waits for approval.",
+        "description": "A key that is not a member yet joins first with `join`: with an\ninvitation, with the server password, or, when discovery's `access` lists\n`request`, with only a nickname, as a new member who waits for approval.\nOr it enrolls with `enroll`, the code of a device invitation or a recovery\nlink, as a key of the member the code names.",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -335,7 +335,7 @@
             }
           },
           "400": {
-            "description": "The body is malformed, or the label breaks the nickname rules (`bad_request`), or the nickname breaks the rules (`invalid_nickname`)",
+            "description": "The body is malformed, has both `join` and `enroll`, or the label breaks the nickname rules (`bad_request`), or the nickname breaks the rules (`invalid_nickname`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -355,7 +355,7 @@
             }
           },
           "403": {
-            "description": "The key is not a member (`not_a_member`), the key was revoked from its member and signs in without joining (`device_revoked`), the invitation is unknown, expired, revoked or used up, or the join has neither an invitation nor a correct password on a server without `request` (`invitation_invalid`), the server password is wrong (`password_incorrect`), or the key is banned (`banned`)",
+            "description": "The key is not a member (`not_a_member`), the key was revoked from its member and signs in without joining (`device_revoked`), the invitation, device invitation or recovery link is unknown, expired, revoked or used up, or the join has neither an invitation nor a correct password on a server without `request` (`invitation_invalid`), the server password is wrong (`password_incorrect`), or the key is banned (`banned`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -365,7 +365,7 @@
             }
           },
           "409": {
-            "description": "Another member's nickname matches the one to join with (`nickname_taken`); choose another",
+            "description": "Another member's nickname matches the one to join with (`nickname_taken`); choose another; or the key to enroll belongs to another member, or was revoked from one (`key_in_use`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1631,6 +1631,80 @@
         ]
       }
     },
+    "/api/v1/me/device-invitations": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Creates a device invitation: a code, shown once, that enrolls another of\nthe signed-in member's devices when it signs in with `enroll`.",
+        "description": "Needs a step-up proof whose action is `deviceInvitation`, with an empty\nsubject. The code is used once and expires after `expiresIn` seconds,\n30 days at most and by default.",
+        "operationId": "createDeviceInvitation",
+        "parameters": [
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeviceInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeviceInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`expiresIn` is under 60 seconds or over 30 days, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/devices": {
       "get": {
         "tags": [
@@ -1814,6 +1888,159 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/inbox": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "The messages waiting for this session's key, oldest first.",
+        "operationId": "listInbox",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InboxMessage"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Posts a sealed message for another of the signed-in member's keys.",
+        "description": "It is sent at once to the connections of that key as an `inbox` event,\nand waits for it for 30 days, or until it deletes it.",
+        "operationId": "postInboxMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostInboxMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostedInboxMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`sealed` is not base64url of 1 byte to 64 KiB, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`toKey` is not another current key of the member (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "200 messages wait for that key already (`inbox_full`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/inbox/{id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Deletes a message waiting for this session's key, once the device has it.",
+        "operationId": "deleteInboxMessage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The message was deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/Internal"
@@ -2098,6 +2325,81 @@
         ]
       }
     },
+    "/api/v1/members/{id}/recovery-links": {
+      "post": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Creates a recovery link for a member, revoking their earlier unused one.",
+        "description": "Needs admin, and a role above the member's, or owner. The link is shown\nonce; redeeming it enrolls the key that signs in with it as the member's,\nand by default revokes the member's other keys.",
+        "operationId": "createRecoveryLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecoveryLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedRecoveryLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`expiresIn` is under 60 seconds or over 7 days, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/messages/{id}": {
       "delete": {
         "tags": [
@@ -2339,6 +2641,96 @@
         ]
       }
     },
+    "/api/v1/pairing": {
+      "post": {
+        "tags": [
+          "pairing"
+        ],
+        "summary": "Opens a pairing slot for 10 minutes, ending the member's earlier one.",
+        "operationId": "openPairingSlot",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingSlotInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pairing/{slot}": {
+      "get": {
+        "tags": [
+          "pairing"
+        ],
+        "summary": "Joins a pairing slot as its host or its guest.",
+        "description": "The frames and limits are specified in `docs/spec/joining.md` §6.",
+        "operationId": "joinPairingSlot",
+        "parameters": [
+          {
+            "name": "slot",
+            "in": "path",
+            "description": "The slot, in Crockford base32: any letter case, `I` and `L` read as\n`1`, `O` as `0`, hyphens ignored.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching to the WebSocket protocol"
+          },
+          "400": {
+            "description": "Not a valid WebSocket handshake (plain text)"
+          },
+          "404": {
+            "description": "No open slot has this name (`not_found`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "The request did not ask to upgrade (plain text)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/read-states": {
       "get": {
         "tags": [
@@ -2396,6 +2788,96 @@
             "$ref": "#/components/responses/RateLimited"
           }
         }
+      }
+    },
+    "/api/v1/recovery-links": {
+      "get": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "The recovery links that can still be used, newest first. Codes are never\nlisted.",
+        "description": "Needs admin.",
+        "operationId": "listRecoveryLinks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryLinkInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recovery-links/{id}": {
+      "delete": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Revokes a recovery link that was not used yet.",
+        "description": "Needs the rights to create one for its member.",
+        "operationId": "revokeRecoveryLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link was revoked"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/api/v1/server": {
@@ -2739,6 +3221,72 @@
           }
         }
       }
+    },
+    "/r/{code}": {
+      "get": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "The page a recovery link opens in a browser: the community name, a button\nthat opens the link in the app, and downloads per platform. It is the\nsame for every well-formed code, valid or not, in English or Brazilian\nPortuguese by `Accept-Language`.",
+        "operationId": "getRecoveryPage",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "The recovery link's code, 26 base32 characters in any letter case.\nValid, unknown and used codes get the same page.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z2-7]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`no-store`"
+              },
+              "Content-Security-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Only the page's own inline style and script"
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`no-referrer`"
+              }
+            },
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The path is not a recovery link; a page that says so",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2869,7 +3417,11 @@
               "attachmentDeleted",
               "passwordSet",
               "passwordRemoved",
-              "deviceRevoked"
+              "deviceRevoked",
+              "deviceAdded",
+              "recoveryLinkCreated",
+              "recoveryLinkRevoked",
+              "memberRecovered"
             ]
           },
           {
@@ -3112,6 +3664,22 @@
           }
         }
       },
+      "CreateDeviceInvitation": {
+        "type": "object",
+        "description": "`POST /api/v1/me/device-invitations`: a code to enroll another of the\nmember's devices.",
+        "properties": {
+          "expiresIn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds until it expires, 60 to 30 days. Absent: 30 days.",
+            "maximum": 2592000,
+            "minimum": 60
+          }
+        }
+      },
       "CreateInvitation": {
         "type": "object",
         "description": "`POST /api/v1/invitations`",
@@ -3152,6 +3720,55 @@
           }
         }
       },
+      "CreateRecoveryLink": {
+        "type": "object",
+        "description": "`POST /api/v1/members/{id}/recovery-links`: a link that gives the member\ntheir membership back on a new device.",
+        "properties": {
+          "expiresIn": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds until it expires, 60 to 7 days. Absent: 24 hours.",
+            "maximum": 604800,
+            "minimum": 60
+          },
+          "signOutDevices": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether redeeming it revokes the member's other keys. Absent: true."
+          }
+        }
+      },
+      "CreatedDeviceInvitation": {
+        "type": "object",
+        "description": "A new device invitation. Its code is shown this once.",
+        "required": [
+          "id",
+          "code",
+          "expiresAt"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code, 26 lowercase base32 characters. Never shown as a link."
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      },
       "CreatedInvitation": {
         "type": "object",
         "required": [
@@ -3165,6 +3782,39 @@
           "link": {
             "type": "string",
             "description": "`<origin>/i/<code>#<fingerprint>`; shown once."
+          }
+        }
+      },
+      "CreatedRecoveryLink": {
+        "type": "object",
+        "description": "A new recovery link. Its link is shown this once.",
+        "required": [
+          "id",
+          "link",
+          "expiresAt"
+        ],
+        "properties": {
+          "appLink": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`partycast://<host>[:<port>]/r/<code>#<fingerprint>`. Absent for an\n`https` origin on a loopback host, which an app link cannot name."
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "link": {
+            "type": "string",
+            "description": "`<origin>/r/<code>#<fingerprint>`."
           }
         }
       },
@@ -3286,6 +3936,19 @@
           }
         }
       },
+      "EnrollRequest": {
+        "type": "object",
+        "description": "Redeems a device invitation or a recovery link in `POST\n/api/v1/auth/session`, instead of `join`.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code: 26 characters of base32, in any letter case."
+          }
+        }
+      },
       "EnrolledVia": {
         "anyOf": [
           {
@@ -3331,6 +3994,8 @@
               "last_owner",
               "device_revoked",
               "last_device",
+              "key_in_use",
+              "inbox_full",
               "file_too_large",
               "storage_full",
               "invalid_attachment",
@@ -3349,7 +4014,10 @@
           {
             "type": "string",
             "enum": [
-              "devices"
+              "devices",
+              "pairing",
+              "inbox",
+              "recoveryLinks"
             ]
           },
           {
@@ -3371,6 +4039,39 @@
               "$ref": "#/components/schemas/IdentityFeature"
             },
             "description": "What the server offers beyond signing in with one key. Absent means\nnone."
+          }
+        }
+      },
+      "InboxMessage": {
+        "type": "object",
+        "description": "A sibling message waiting for the session's key.",
+        "required": [
+          "id",
+          "fromKey",
+          "sealed",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "fromKey": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `Device.id` of the key that posted it.",
+            "minimum": 1
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sealed": {
+            "type": "string",
+            "description": "The sealed message as posted, base64url without padding."
           }
         }
       },
@@ -3656,6 +4357,27 @@
           }
         }
       },
+      "PairingSlotInfo": {
+        "type": "object",
+        "description": "`POST /api/v1/pairing`: a slot the member opened.",
+        "required": [
+          "slot",
+          "expiresAt"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds: 10 minutes after it was opened.",
+            "minimum": 0
+          },
+          "slot": {
+            "type": "string",
+            "description": "Crockford base32 of 5 random bytes: 8 uppercase characters.",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      },
       "PasswordAccess": {
         "type": "object",
         "description": "Whether the server has a password, never the password itself.",
@@ -3680,6 +4402,42 @@
           "set": {
             "type": "boolean",
             "description": "Whether a password is set, so discovery lists `password`."
+          }
+        }
+      },
+      "PostInboxMessage": {
+        "type": "object",
+        "description": "`POST /api/v1/me/inbox`: a sealed message for another of the member's keys.",
+        "required": [
+          "toKey",
+          "sealed"
+        ],
+        "properties": {
+          "sealed": {
+            "type": "string",
+            "description": "The sealed message (identity §16), base64url without padding, at most\n64 KiB decoded.",
+            "maxLength": 87382,
+            "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$"
+          },
+          "toKey": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The recipient: the `Device.id` of another of the member's keys.",
+            "minimum": 1
+          }
+        }
+      },
+      "PostedInboxMessage": {
+        "type": "object",
+        "description": "A posted sibling message's id.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
           }
         }
       },
@@ -3751,6 +4509,55 @@
             "format": "int32",
             "description": "Unread messages that mention the member.",
             "minimum": 0
+          }
+        }
+      },
+      "RecoveryLinkInfo": {
+        "type": "object",
+        "description": "A recovery link that can still be used, as `GET /api/v1/recovery-links`\nlists it. The code is never listed.",
+        "required": [
+          "id",
+          "memberId",
+          "createdAt",
+          "expiresAt",
+          "signOutDevices"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "createdBy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The admin who created it. Absent: the host, from the command line.",
+            "minimum": 1
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "memberId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The member it recovers.",
+            "minimum": 1
+          },
+          "signOutDevices": {
+            "type": "boolean",
+            "description": "Whether redeeming it revokes the member's other keys."
           }
         }
       },
@@ -3967,6 +4774,17 @@
           "signature"
         ],
         "properties": {
+          "enroll": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EnrollRequest",
+                "description": "Instead of `join`: enrolls the key for the member a device invitation\nor a recovery link names (joining §5). Ignored for keys that are\nalready that member's."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "join": {
             "oneOf": [
               {
@@ -3987,7 +4805,7 @@
               "string",
               "null"
             ],
-            "description": "Names the device whose key joins: 1 to 32 characters, under the\nnickname rules. Ignored for keys that are already a member's."
+            "description": "Names the device whose key joins or enrolls: 1 to 32 characters, under\nthe nickname rules. Ignored for keys that are already a member's."
           },
           "serverNonce": {
             "type": "string"

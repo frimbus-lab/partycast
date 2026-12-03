@@ -55,6 +55,29 @@ describe('appLink', () => {
   });
 });
 
+describe('recovery links', () => {
+  const recoveryCode = fc.stringMatching(/^[A-Za-z2-7]{26}$/);
+
+  test.prop([host, recoveryCode, fingerprint])(
+    'keep every part of a well-formed recovery link',
+    (host, code, fingerprint) => {
+      const address = { host, pathname: `/r/${code}`, hash: `#${fingerprint}` };
+      expect(appLink(address)).toBe(`partycast://${host}/r/${code}#${fingerprint}`);
+      expect(webLink(address)).toMatch(new RegExp(`/r/${code}#${fingerprint}$`));
+    },
+  );
+
+  it.each([
+    'abc',
+    'ucq2fi5euwtkpkfjvkv2zlnov',
+    'ucq2fi5euwtkpkfjvkv2zlnov44',
+    'ucq2fi5euwtkpkfjvkv2zlnov1',
+  ])('refuses the code %j', (code) => {
+    const address = { host: 'amigos.example.com', pathname: `/r/${code}`, hash: `#${FINGERPRINT}` };
+    expect(appLink(address)).toBeUndefined();
+  });
+});
+
 describe('webLink', () => {
   it.each([
     ['localhost:8480', 'http://localhost:8480'],

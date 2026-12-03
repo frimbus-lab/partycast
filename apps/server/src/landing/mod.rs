@@ -1,6 +1,6 @@
-//! The invitation landing page: what an invitation link `<origin>/i/<code>`
-//! shows in a browser (`docs/spec/joining.md` §1). It offers to open the app
-//! and to download it.
+//! The landing pages: what an invitation link `<origin>/i/<code>` and a
+//! recovery link `<origin>/r/<code>` show in a browser (`docs/spec/joining.md`
+//! §1, §5). They offer to open the app and to download it.
 //!
 //! The page never looks the code up, so it cannot tell anyone whether a code
 //! is valid: every well-formed code gets the same page, rendered once at
@@ -22,6 +22,10 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+
+use std::net::IpAddr;
+
+use partycast_identity::EnrollmentCode;
 
 use self::locale::Locale;
 use crate::Config;
@@ -45,6 +49,7 @@ pub struct Landing {
 #[derive(Debug)]
 struct Pages {
     invitation: Bytes,
+    recovery: Bytes,
     not_found: Bytes,
 }
 
@@ -57,11 +62,19 @@ impl Landing {
                 name: &config.server_name,
                 download_url,
                 locale,
+                recovery: false,
             };
-            let render = |template| Bytes::from(page::render(template, &content));
+            let render = |template, recovery| {
+                let content = page::Content {
+                    recovery,
+                    ..content
+                };
+                Bytes::from(page::render(template, &content))
+            };
             Pages {
-                invitation: render(page::INVITATION),
-                not_found: render(page::NOT_FOUND),
+                invitation: render(page::INVITATION, false),
+                recovery: render(page::INVITATION, true),
+                not_found: render(page::NOT_FOUND, false),
             }
         };
         Self {
@@ -108,18 +121,29 @@ fn is_code(code: &str) -> bool {
     (1..=64).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
-/// The documented route. [`router`] adds the rest of `/i/`.
-pub fn routes() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(invitation_page))
+/// Whether `code` has the form of a recovery link's code (identity §13).
+fn is_recovery_code(code: &str) -> bool {
+    code.parse::<EnrollmentCode>().is_ok()
 }
 
-/// The landing page, and its not-found page for every other path under `/i/`.
+/// The documented routes. [`router`] adds the rest of `/i/` and `/r/`.
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(invitation_page))
+        .routes(routes!(recovery_page))
+}
+
+/// The landing pages, and the not-found page for every other path under
+/// `/i/` and `/r/`.
 pub fn router() -> Router<AppState> {
     let (router, _) = routes().split_for_parts();
     router
         .route("/i/", get(invitation_page))
         .route("/i/{code}/", get(invitation_page))
         .route("/i/{code}/{*rest}", get(invitation_page))
+        .route("/r/", get(recovery_page))
+        .route("/r/{code}/", get(recovery_page))
+        .route("/r/{code}/{*rest}", get(recovery_page))
 }
 
 /// `{code}` in the landing page's path. It only documents the parameter: the
@@ -158,18 +182,74 @@ async fn invitation_page(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
+    // The path as written: axum's path parameters are percent-decoded, and a
+    // code such as `abc%41` is malformed.
+    let well_formed = uri.path().strip_prefix("/i/").is_some_and(is_code);
+    let page = well_formed.then_some(Page::Invitation);
+    serve(&state, address, &headers, page)
+}
+
+/// `{code}` in the recovery page's path, checked as written as for `/i/`.
+#[derive(Debug, utoipa::IntoParams)]
+#[into_params(parameter_in = Path)]
+#[expect(dead_code, reason = "documents the path parameter for OpenAPI")]
+struct RecoveryCode {
+    /// The recovery link's code, 26 base32 characters in any letter case.
+    /// Valid, unknown and used codes get the same page.
+    #[param(pattern = "^[A-Za-z2-7]{26}$")]
+    code: String,
+}
+
+/// The page a recovery link opens in a browser: the community name, a button
+/// that opens the link in the app, and downloads per platform. It is the
+/// same for every well-formed code, valid or not, in English or Brazilian
+/// Portuguese by `Accept-Language`.
+#[utoipa::path(
+    get, path = "/r/{code}",
+    operation_id = "getRecoveryPage", tag = "recovery",
+    params(RecoveryCode),
+    responses(
+        (status = 200, content_type = "text/html", body = String, headers(
+            ("Content-Security-Policy" = String, description = "Only the page's own inline style and script"),
+            ("Referrer-Policy" = String, description = "`no-referrer`"),
+            ("Cache-Control" = String, description = "`no-store`"),
+        )),
+        (status = 404, description = "The path is not a recovery link; a page that says so",
+            content_type = "text/html", body = String),
+        (status = 429, response = RateLimited),
+    ),
+)]
+async fn recovery_page(
+    State(state): State<AppState>,
+    ClientIp(address): ClientIp,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    let well_formed = (uri.path().strip_prefix("/r/")).is_some_and(is_recovery_code);
+    let page = well_formed.then_some(Page::Recovery);
+    serve(&state, address, &headers, page)
+}
+
+/// Which landing page a well-formed path gets.
+#[derive(Debug, Clone, Copy)]
+enum Page {
+    Invitation,
+    Recovery,
+}
+
+/// Serves `page`, or the not-found page for `None`, under the landing
+/// pages' rate limit and headers.
+fn serve(state: &AppState, address: IpAddr, headers: &HeaderMap, page: Option<Page>) -> Response {
     let landing = &state.landing;
     let accept_language = headers.get(ACCEPT_LANGUAGE);
     let pages = landing.pages(locale::negotiate(
         accept_language.and_then(|value| value.to_str().ok()),
     ));
-    // The path as written: axum's path parameters are percent-decoded, and a
-    // code such as `abc%41` is malformed.
-    let well_formed = uri.path().strip_prefix("/i/").is_some_and(is_code);
-    let response = match state.limit(Limit::Landing, Client::address(address)) {
-        Err(limited) => limited.into_response(),
-        Ok(()) if well_formed => Html(pages.invitation.clone()).into_response(),
-        Ok(()) => (StatusCode::NOT_FOUND, Html(pages.not_found.clone())).into_response(),
+    let response = match (state.limit(Limit::Landing, Client::address(address)), page) {
+        (Err(limited), _) => limited.into_response(),
+        (Ok(()), Some(Page::Invitation)) => Html(pages.invitation.clone()).into_response(),
+        (Ok(()), Some(Page::Recovery)) => Html(pages.recovery.clone()).into_response(),
+        (Ok(()), None) => (StatusCode::NOT_FOUND, Html(pages.not_found.clone())).into_response(),
     };
     (landing.headers.clone(), response).into_response()
 }

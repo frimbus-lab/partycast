@@ -20,6 +20,9 @@ pub enum Permission {
     ManageServer,
     /// Read the audit log.
     ViewAuditLog,
+    /// List and revoke recovery links, and create them for members ranked
+    /// below oneself (ADR 0034).
+    RecoverMembers,
     /// See the server's version and whether a newer release exists.
     ViewUpdates,
     /// Join voice channels: get a voice token and be admitted to the room.
@@ -62,6 +65,7 @@ pub const fn allows(role: Role, permission: Permission) -> bool {
         | Permission::ManageMembers
         | Permission::ManageServer
         | Permission::ViewAuditLog
+        | Permission::RecoverMembers
         | Permission::ViewUpdates => Role::Admin,
     };
     rank(role) >= rank(needed)
@@ -128,9 +132,34 @@ pub const fn can_remove(actor: Role, target: Role) -> bool {
         && (rank(actor) > rank(target) || matches!(actor, Role::Owner))
 }
 
+/// Whether `actor` may create or revoke a recovery link for a member of role
+/// `target` (ADR 0034): admins for members ranked below them, owners for
+/// anyone, other owners included. Nobody does it for themselves.
+pub const fn can_recover(actor: Role, target: Role) -> bool {
+    allows(actor, Permission::RecoverMembers)
+        && (rank(actor) > rank(target) || matches!(actor, Role::Owner))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    proptest::proptest! {
+        /// ADR 0034, chat.md §12: admins recover members ranked below them,
+        /// owners anyone, and nobody below admin anyone.
+        #[test]
+        fn recovery_links_follow_the_rank_rules(
+            actor in proptest::prelude::any::<Role>(),
+            target in proptest::prelude::any::<Role>(),
+        ) {
+            let expected = match actor {
+                Role::Owner => true,
+                Role::Admin => rank(target) < rank(Role::Admin),
+                _ => false,
+            };
+            proptest::prop_assert_eq!(can_recover(actor, target), expected);
+        }
+    }
 
     #[test]
     fn roles_grant_increasing_permissions() {
@@ -177,7 +206,7 @@ mod tests {
     }
 
     /// Every permission, so the matrix below cannot miss one.
-    const ALL: [Permission; 14] = [
+    const ALL: [Permission; 15] = [
         Permission::CreateInvitations,
         Permission::ManageMessages,
         Permission::ManageChannels,
@@ -186,6 +215,7 @@ mod tests {
         Permission::RemoveMembers,
         Permission::ManageServer,
         Permission::ViewAuditLog,
+        Permission::RecoverMembers,
         Permission::ViewUpdates,
         Permission::JoinVoice,
         Permission::Speak,

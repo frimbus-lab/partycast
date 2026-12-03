@@ -16,15 +16,21 @@ import type {
   ChannelKind,
   CreateBan,
   CreateChannel,
+  CreateDeviceInvitation,
+  CreatedDeviceInvitation,
   CreatedInvitation,
+  CreatedRecoveryLink,
   CreateInvitation,
+  CreateRecoveryLink,
   Device,
   Discovery,
   EditMessage,
   EnrolledVia,
+  EnrollRequest,
   ErrorCode,
   IdentityFeature,
   IdentityInfo,
+  InboxMessage,
   Invitation,
   JoinRequest,
   MarkRead,
@@ -33,10 +39,14 @@ import type {
   MediaSource,
   Member,
   Message,
+  PairingSlotInfo,
   PasswordAccess,
+  PostedInboxMessage,
+  PostInboxMessage,
   ProtocolRange,
   Reaction,
   ReadState,
+  RecoveryLinkInfo,
   Role,
   SendMessage,
   ServerAccess,
@@ -72,15 +82,21 @@ export interface Protocol {
   ChannelKind: ChannelKind;
   CreateBan: CreateBan;
   CreateChannel: CreateChannel;
+  CreatedDeviceInvitation: CreatedDeviceInvitation;
+  CreateDeviceInvitation: CreateDeviceInvitation;
   CreatedInvitation: CreatedInvitation;
+  CreatedRecoveryLink: CreatedRecoveryLink;
   CreateInvitation: CreateInvitation;
+  CreateRecoveryLink: CreateRecoveryLink;
   Device: Device;
   Discovery: Discovery;
   EditMessage: EditMessage;
   EnrolledVia: EnrolledVia;
+  EnrollRequest: EnrollRequest;
   ErrorCode: ErrorCode;
   IdentityFeature: IdentityFeature;
   IdentityInfo: IdentityInfo;
+  InboxMessage: InboxMessage;
   Invitation: Invitation;
   JoinRequest: JoinRequest;
   MarkRead: MarkRead;
@@ -89,10 +105,14 @@ export interface Protocol {
   MediaSource: MediaSource;
   Member: Member;
   Message: Message;
+  PairingSlotInfo: PairingSlotInfo;
   PasswordAccess: PasswordAccess;
+  PostedInboxMessage: PostedInboxMessage;
+  PostInboxMessage: PostInboxMessage;
   ProtocolRange: ProtocolRange;
   Reaction: Reaction;
   ReadState: ReadState;
+  RecoveryLinkInfo: RecoveryLinkInfo;
   Role: Role;
   SendMessage: SendMessage;
   ServerAccess: ServerAccess;

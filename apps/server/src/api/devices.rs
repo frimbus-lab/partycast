@@ -3,6 +3,7 @@
 //! member's under the rank rules of kicking.
 
 mod change;
+mod invitations;
 
 use axum::Json;
 use axum::extract::State;
@@ -18,6 +19,7 @@ use crate::devices;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{Forbidden, NotFound, RateLimited};
+pub(super) use change::still_signed_in;
 use change::{By, Revoke};
 
 pub fn routes() -> OpenApiRouter<AppState> {
@@ -26,6 +28,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(rename_mine, revoke_mine))
         .routes(routes!(list_members))
         .routes(routes!(revoke_members))
+        .merge(invitations::routes())
 }
 
 /// `{id}` and `{device}` in a path.
@@ -202,7 +205,7 @@ async fn revoke_members(
 }
 
 /// Why a request that needs a step-up proof is refused with `401`.
-const PROOF_REFUSED: &str = "The session token is missing, unknown or expired \
+pub(super) const PROOF_REFUSED: &str = "The session token is missing, unknown or expired \
     (`unauthorized`), or the step-up proof is missing, malformed, already used, or does \
     not verify for this action, subject and session (`authentication_failed`)";
 
@@ -210,7 +213,7 @@ const PROOF_REFUSED: &str = "The session token is missing, unknown or expired \
 #[derive(Debug, utoipa::IntoParams)]
 #[into_params(parameter_in = Header)]
 #[expect(dead_code, reason = "only describes the header; `Proof` reads it")]
-struct ProofHeader {
+pub(super) struct ProofHeader {
     /// A step-up proof (identity §12): `<server_nonce> <signature>`, the
     /// nonce of a challenge from `POST /auth/challenge` and the session
     /// key's signature over the step-up message.

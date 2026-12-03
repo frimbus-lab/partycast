@@ -354,6 +354,10 @@ export const ptBR: Dictionary = {
       'Este dispositivo foi desconectado deste servidor. Vincule-o de novo para usá-lo aqui.',
     last_device:
       'Este é o seu único dispositivo neste servidor, então não pode ser desconectado. Saia do servidor em vez disso.',
+    key_in_use:
+      'Este computador já entrou neste servidor separadamente. Saia dessa participação para vinculá-lo, ou mantenha as duas.',
+    inbox_full:
+      'Seu outro dispositivo tem atualizações demais esperando neste servidor. Abra o PartyCast nele e tente de novo.',
     forbidden: 'Seu cargo neste servidor não permite isso.',
     feature_disabled: 'Este servidor não oferece isso. Peça a quem hospeda para ativar.',
     invalid_channel_name: 'Nomes de canal precisam de 1 a 32 caracteres visíveis.',

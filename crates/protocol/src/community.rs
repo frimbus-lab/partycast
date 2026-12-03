@@ -197,6 +197,19 @@ pub enum AuditAction {
     /// One of a member's keys was revoked, by the member or a moderator;
     /// `targetId` is the member, `detail` the key's device id.
     DeviceRevoked,
+    /// A key was added to a member through a device invitation or a recovery
+    /// link; `targetId` is the member, `detail` how (`device` or
+    /// `recoveryLink`).
+    DeviceAdded,
+    /// An admin or the host created a recovery link; `targetId` is the
+    /// member, `detail` the link's id.
+    RecoveryLinkCreated,
+    /// A recovery link was revoked, by an admin or by a newer link for the
+    /// same member; `targetId` is the member, `detail` the link's id.
+    RecoveryLinkRevoked,
+    /// A member came back without any of their devices; `targetId` is the
+    /// member, `detail` how (`link`).
+    MemberRecovered,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -204,7 +217,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 18] = [
+    const NAMED: [Self; 22] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -223,6 +236,10 @@ impl AuditAction {
         Self::PasswordSet,
         Self::PasswordRemoved,
         Self::DeviceRevoked,
+        Self::DeviceAdded,
+        Self::RecoveryLinkCreated,
+        Self::RecoveryLinkRevoked,
+        Self::MemberRecovered,
     ];
 
     /// The name used on the wire and in storage.
@@ -246,6 +263,10 @@ impl AuditAction {
             Self::PasswordSet => "passwordSet",
             Self::PasswordRemoved => "passwordRemoved",
             Self::DeviceRevoked => "deviceRevoked",
+            Self::DeviceAdded => "deviceAdded",
+            Self::RecoveryLinkCreated => "recoveryLinkCreated",
+            Self::RecoveryLinkRevoked => "recoveryLinkRevoked",
+            Self::MemberRecovered => "memberRecovered",
             Self::Unknown => "unknown",
         }
     }

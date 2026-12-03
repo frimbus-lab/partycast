@@ -55,8 +55,8 @@ fn fill_later_tables(server: &Server, member_id: u64, key_id: u64) {
 async fn devices_revoked_keys_and_recovery_survive_export_and_import() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Owner).await;
-    let phone = server.link_device(&ana.client).await;
-    let tablet = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
+    let tablet = server.link_device(&ana).await;
     server
         .revoke(&ana, server.key_id(&phone.client).await)
         .await;

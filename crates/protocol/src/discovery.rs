@@ -49,6 +49,15 @@ pub enum IdentityFeature {
     /// A member's keys are listed as devices, which the member and
     /// moderators may rename and revoke (`docs/spec/chat.md` §11).
     Devices,
+    /// A member opens pairing slots that relay a new device's linking
+    /// (`docs/spec/joining.md` §6).
+    Pairing,
+    /// A member's keys leave sealed messages for each other
+    /// (`docs/spec/chat.md` §13).
+    Inbox,
+    /// Admins create recovery links, and members create device invitations
+    /// (`docs/spec/joining.md` §5).
+    RecoveryLinks,
     /// A feature added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -167,7 +176,7 @@ mod tests {
     fn identity_features_are_an_open_enum_and_may_be_absent() {
         let info: IdentityInfo =
             serde_json::from_str(r#"{ "features": ["devices", "pairing"] }"#).unwrap();
-        let features = [IdentityFeature::Devices, IdentityFeature::Unknown];
+        let features = [IdentityFeature::Devices, IdentityFeature::Pairing];
         assert_eq!(info.features.as_deref(), Some(&features[..]));
         let none: IdentityInfo = serde_json::from_str("{}").unwrap();
         assert_eq!(none.features, None);

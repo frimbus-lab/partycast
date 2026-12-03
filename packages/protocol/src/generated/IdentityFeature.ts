@@ -3,4 +3,4 @@
 /**
  * An identity feature a server offers (`docs/spec/discovery.md`, identity features).
  */
-export type IdentityFeature = "devices";
+export type IdentityFeature = "devices" | "pairing" | "inbox" | "recoveryLinks";

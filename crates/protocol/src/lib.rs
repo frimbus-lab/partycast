@@ -17,9 +17,12 @@ mod chat;
 mod community;
 mod devices;
 mod discovery;
+mod enrollment;
+mod inbox;
 pub mod markdown;
 mod profile;
 mod realtime;
+mod relay;
 mod server;
 mod version;
 mod voice;
@@ -43,10 +46,16 @@ pub use discovery::{
     AccessMode, Discovery, IdentityFeature, IdentityInfo, MediaFeature, MediaInfo, ProtocolRange,
     ServerInfo,
 };
+pub use enrollment::{
+    CreateDeviceInvitation, CreateRecoveryLink, CreatedDeviceInvitation, CreatedRecoveryLink,
+    EnrollRequest, RecoveryLinkInfo,
+};
+pub use inbox::{InboxMessage, PostInboxMessage, PostedInboxMessage};
 pub use profile::{UpdateProfile, UploadedAvatar};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,
 };
+pub use relay::{PairingEnd, PairingFrame, PairingSlotInfo, pairing_close};
 pub use server::{ServerProfile, UpdateServerProfile};
 pub use version::ServerVersion;
 pub use voice::{MediaSource, VoiceState, VoiceToken};

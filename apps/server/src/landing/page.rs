@@ -31,6 +31,9 @@ pub struct Content<'a> {
     /// Where the download buttons lead.
     pub download_url: &'a str,
     pub locale: Locale,
+    /// Whether the page is for a recovery link rather than an invitation:
+    /// its texts say so where they differ.
+    pub recovery: bool,
 }
 
 /// `template` filled in for `content`.
@@ -45,13 +48,18 @@ pub fn render(template: &str, content: &Content<'_>) -> String {
         "lang" => Cow::Borrowed(content.locale.tag()),
         "name" => escape(content.name),
         "download" => escape(content.download_url),
-        key => escape(
-            content
-                .locale
-                .text(key)
-                .unwrap_or_else(|| panic!("no `{key}` text in {:?}", content.locale)),
-        ),
+        key => escape(text(content, key)),
     })
+}
+
+/// The text for `key`: a recovery page's own where it has one.
+fn text(content: &Content<'_>, key: &str) -> &'static str {
+    let locale = content.locale;
+    let own = (content.recovery)
+        .then(|| locale.text(&format!("recovery_{key}")))
+        .flatten();
+    own.or_else(|| locale.text(key))
+        .unwrap_or_else(|| panic!("no `{key}` text in {locale:?}"))
 }
 
 /// A CSP source expression that allows exactly `source` inline.

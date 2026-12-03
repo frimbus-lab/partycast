@@ -41,6 +41,11 @@ pub enum Limit {
     /// Downloaded attachments, per member, generous enough for previews
     /// while scrolling.
     Download,
+    /// Pairing relay connections, per client address: 10 a minute, so the
+    /// 40 bits of a slot cannot be searched (ADR 0030).
+    Pairing,
+    /// Posted sibling messages, per member: 60 a minute.
+    Inbox,
 }
 
 impl Limit {
@@ -48,8 +53,8 @@ impl Limit {
     const fn rule(self) -> (u32, Duration) {
         match self {
             Self::SignIn => (20, Duration::from_secs(3)),
-            Self::Connect => (10, Duration::from_secs(6)),
-            Self::Landing => (60, Duration::from_secs(1)),
+            Self::Connect | Self::Pairing => (10, Duration::from_secs(6)),
+            Self::Landing | Self::Inbox => (60, Duration::from_secs(1)),
             Self::Read => (60, Duration::from_millis(250)),
             Self::Message => (10, Duration::from_secs(1)),
             Self::Reaction => (30, Duration::from_millis(500)),

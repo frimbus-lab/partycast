@@ -17,9 +17,11 @@ pub mod db;
 pub mod decodes;
 pub mod devices;
 pub mod doctor;
+pub mod enrollment;
 pub mod health;
 pub mod hosting;
 pub mod http;
+pub mod inbox;
 pub mod invitations;
 pub mod keys;
 mod landing;
@@ -30,6 +32,7 @@ pub mod members;
 pub mod messages;
 pub mod nicknames;
 pub mod openapi;
+pub mod pairing;
 pub mod password;
 pub mod permissions;
 pub mod proxy;
@@ -45,6 +48,7 @@ pub mod updates;
 pub mod voice;
 
 use anyhow::Context;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::serve::ListenerExt;
@@ -75,13 +79,11 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     let reconciler = livekit
         .is_some()
         .then(|| tokio::spawn(voice::run_reconciler(state.clone())));
-    let update_checks = updates::start(state.updates());
+    let [update_checks, sweeper] = start_checks(&state);
     log_ready(&config, &state);
     let served = run_http(listener, tls_listener, state).await;
-    for task in [backups, reconciler, update_checks, renewal]
-        .into_iter()
-        .flatten()
-    {
+    let tasks = [backups, reconciler, update_checks, renewal, sweeper];
+    for task in tasks.into_iter().flatten() {
         task.abort();
     }
     if let Some(supervisor) = supervisor {
@@ -90,6 +92,13 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         let _ = supervisor.await;
     }
     served
+}
+
+/// Starts the update checks, if configured, and the pairing relay's sweep.
+fn start_checks(state: &http::AppState) -> [Option<JoinHandle<()>>; 2] {
+    let relay = Arc::clone(state.relay());
+    let sweeper = tokio::spawn(pairing::sweep_every_second(relay));
+    [updates::start(state.updates()), Some(sweeper)]
 }
 
 /// Opens the database, backing it up first if it needs migrating, and
@@ -216,12 +225,7 @@ pub async fn invite(
     config: &Config,
     invitation: invitations::NewInvitation,
 ) -> anyhow::Result<String> {
-    let key = keys::load(&config.data_dir).with_context(|| {
-        format!(
-            "no server in {}; check data_dir, or start the server once to create it",
-            config.data_dir.display()
-        )
-    })?;
+    let key = server_key(config)?;
     let db = db::Database::open_existing(&config.data_dir)?;
     let now = db::unix_time();
     let (_, code) = db
@@ -235,6 +239,69 @@ pub async fn invite(
         .await?;
     let fingerprint = partycast_identity::PublicKey::of(&key).fingerprint();
     Ok(invitations::link(&config.origin, &code, &fingerprint))
+}
+
+/// A recovery link the host creates from the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostRecoveryLink {
+    pub member_id: u64,
+    /// Seconds it stays valid.
+    pub lifetime: u64,
+    /// Whether redeeming it revokes the member's other keys.
+    pub sign_out_devices: bool,
+}
+
+/// Creates a recovery link the way an owner would, as the host, revoking
+/// the member's earlier one, and returns its web link (ADR 0034).
+///
+/// # Errors
+/// Fails if there is no server in the data directory, no such member, or
+/// the lifetime is out of range.
+pub async fn recovery_link(config: &Config, link: HostRecoveryLink) -> anyhow::Result<String> {
+    let key = server_key(config)?;
+    let max = enrollment::RECOVERY_MAX_LIFETIME;
+    anyhow::ensure!(
+        enrollment::lifetime(Some(link.lifetime), 0, max).is_some(),
+        "a recovery link lasts 1 minute to 7 days"
+    );
+    let db = db::Database::open_existing(&config.data_dir)?;
+    let now = db::unix_time();
+    let code = link.code(now);
+    let (_, secret) = db
+        .call(move |connection| {
+            let transaction = connection.transaction()?;
+            let found = members::get(&transaction, code.member_id)?.is_some();
+            anyhow::ensure!(found, "no member has the id {}", code.member_id);
+            let issued = enrollment::issue_recovery(&transaction, &code, now)?;
+            transaction.commit()?;
+            Ok(issued)
+        })
+        .await?;
+    let identity = api::ServerIdentity::new(config.origin.clone(), key);
+    Ok(identity.recovery_link(secret).web_link())
+}
+
+impl HostRecoveryLink {
+    const fn code(self, now: i64) -> enrollment::NewCode {
+        enrollment::NewCode {
+            member_id: self.member_id,
+            kind: enrollment::Kind::Recovery,
+            created_by: None,
+            created_by_key: None,
+            expires_at: now + self.lifetime.cast_signed(),
+            sign_out_devices: self.sign_out_devices,
+        }
+    }
+}
+
+/// The server's key, which the host's commands need.
+fn server_key(config: &Config) -> anyhow::Result<partycast_identity::SigningKey> {
+    keys::load(&config.data_dir).with_context(|| {
+        format!(
+            "no server in {}; check data_dir, or start the server once to create it",
+            config.data_dir.display()
+        )
+    })
 }
 
 /// Resolves on Ctrl+C, or on SIGTERM from systemd, Docker or Kubernetes.

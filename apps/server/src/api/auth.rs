@@ -7,8 +7,8 @@ use axum::http::StatusCode;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use partycast_identity::{
-    AuthContext, Fingerprint, IdentityError, Origin, PublicKey, SigningKey, decode_signature,
-    encode_signature, sign_server_proof, verify_member_auth,
+    AuthContext, EnrollmentCode, Fingerprint, IdentityError, Origin, PublicKey, RecoveryLink,
+    SigningKey, decode_signature, encode_signature, sign_server_proof, verify_member_auth,
 };
 use partycast_protocol::{
     Challenge, ChallengeRequest, Member, ServerFrame, Session, SessionRequest,
@@ -46,6 +46,11 @@ impl ServerIdentity {
 
     pub const fn fingerprint(&self) -> &Fingerprint {
         &self.fingerprint
+    }
+
+    /// The recovery link for `code`, in both forms (identity §13).
+    pub fn recovery_link(&self, code: EnrollmentCode) -> RecoveryLink {
+        RecoveryLink::new(self.origin.clone(), code, self.fingerprint.clone())
     }
 
     /// The invitation link for `code`.
@@ -116,25 +121,29 @@ async fn challenge(
 /// A key that is not a member yet joins first with `join`: with an
 /// invitation, with the server password, or, when discovery's `access` lists
 /// `request`, with only a nickname, as a new member who waits for approval.
+/// Or it enrolls with `enroll`, the code of a device invitation or a recovery
+/// link, as a key of the member the code names.
 #[utoipa::path(
     post, path = "/auth/session",
     operation_id = "signIn", tag = "auth",
     request_body = SessionRequest,
     responses(
         (status = 200, body = Session),
-        (status = 400, body = ErrorBody, description = "The body is malformed, or the label \
-            breaks the nickname rules (`bad_request`), or the nickname breaks the rules \
+        (status = 400, body = ErrorBody, description = "The body is malformed, has both \
+            `join` and `enroll`, or the label breaks the nickname rules (`bad_request`), or the nickname breaks the rules \
             (`invalid_nickname`)"),
         (status = 401, body = ErrorBody, description = "The challenge or signature was rejected \
             (`authentication_failed`); request a new challenge"),
         (status = 403, body = ErrorBody, description = "The key is not a member (`not_a_member`), \
             the key was revoked from its member and signs in without joining \
-            (`device_revoked`), the invitation is unknown, expired, revoked or used up, or the join has neither \
+            (`device_revoked`), the invitation, device invitation or recovery link is unknown, \
+            expired, revoked or used up, or the join has neither \
             an invitation nor a correct password on a server without `request` \
             (`invitation_invalid`), the server password is wrong (`password_incorrect`), \
             or the key is banned (`banned`)"),
         (status = 409, body = ErrorBody, description = "Another member's nickname matches the \
-            one to join with (`nickname_taken`); choose another"),
+            one to join with (`nickname_taken`); choose another; or the key to enroll \
+            belongs to another member, or was revoked from one (`key_in_use`)"),
         (status = 429, response = RateLimited),
         (status = 503, body = ErrorBody, description = "Two server passwords are being \
             checked already (`busy`); retry after `Retry-After` seconds"),
@@ -147,10 +156,18 @@ async fn sign_in(
 ) -> Result<Json<Session>, ApiError> {
     let client = Client::address(ip);
     state.limit(Limit::SignIn, client)?;
+    if request.join.is_some() && request.enroll.is_some() {
+        return Err(ApiError::bad_request("join and enroll are alternatives"));
+    }
     let key = verify(&state, &request)
         .ok_or_else(ApiError::authentication_failed)?
         .to_string();
     let label = request.label.as_deref().map(device_label).transpose()?;
+    if let Some(enroll) = request.enroll {
+        return enroll::sign_in(&state, (key, label), enroll.code)
+            .await
+            .map(Json);
+    }
     let admission = match request.join {
         Some(join) => Some(
             join::admit(&state, client, &key, join)
@@ -159,8 +176,18 @@ async fn sign_in(
         ),
         None => None,
     };
+    join_session(&state, key, admission).await.map(Json)
+}
+
+/// Signs in `key`, already verified, joining first with `admission`, and
+/// announces a member who joined.
+async fn join_session(
+    state: &AppState,
+    key: String,
+    admission: Option<join::Admission>,
+) -> Result<Session, ApiError> {
     let now = unix_time();
-    let session = state
+    state
         .write(move |connection, hub| {
             let (session, joined) = start_session(connection, &key, admission, now)?;
             if joined {
@@ -169,8 +196,7 @@ async fn sign_in(
             }
             Ok(session)
         })
-        .await?;
-    Ok(Json(session))
+        .await
 }
 
 /// Checks the member's signature against a challenge this server issued. The
@@ -207,15 +233,25 @@ fn start_session(
     }
     let joined = existing.is_none();
     let member = existing.map_or_else(|| join::join_with(&transaction, key, admission, now), Ok)?;
-    devices::seen(&transaction, key, now)?;
-    let (token, expires_at) = sessions::create(&transaction, key, now)?;
+    let session = open_session(&transaction, key, member, now)?;
     transaction.commit()?;
-    let session = Session {
+    Ok((session, joined))
+}
+
+/// A new session for `key`, `member`'s, recording the day it was seen.
+fn open_session(
+    connection: &Connection,
+    key: &str,
+    member: Member,
+    now: i64,
+) -> Result<Session, ApiError> {
+    devices::seen(connection, key, now)?;
+    let (token, expires_at) = sessions::create(connection, key, now)?;
+    Ok(Session {
         token,
         expires_at: expires_at.unsigned_abs(),
         member,
-    };
-    Ok((session, joined))
+    })
 }
 
 /// Refuses a key that is no member's: a banned one, and a revoked one that
@@ -313,6 +349,7 @@ impl Authenticated {
     }
 }
 
+mod enroll;
 mod join;
 #[cfg(test)]
 mod properties;

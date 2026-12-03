@@ -38,7 +38,7 @@ async fn revoking_another_device_signs_it_out_at_once() {
     let server = Server::new();
     let address = listen(&server).await;
     let ana = server.new_member_with_device(Role::Owner).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let (ana_id, phone_id) = (
         server.key_id(&ana.client).await,
         server.key_id(&phone.client).await,
@@ -72,7 +72,7 @@ fn revoked() -> (StatusCode, String) {
 async fn revoking_is_in_the_audit_log() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Owner).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let phone_id = server.key_id(&phone.client).await;
     server.revoke(&ana, phone_id).await;
     let (_, log) = server
@@ -92,7 +92,7 @@ async fn a_client_that_predates_4009_is_refused_when_it_reconnects() {
     let server = Server::new();
     let address = listen(&server).await;
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let phone_id = server.key_id(&phone.client).await;
     server.revoke(&ana, phone_id).await;
     let mut reconnecting = open(address).await;
@@ -109,7 +109,7 @@ async fn a_member_signs_out_this_device_but_cannot_revoke_their_last() {
     let own = server.key_id(&ana.client).await;
     let last = server.revoke(&ana, own).await;
     assert_eq!(error(last), expected(StatusCode::CONFLICT, "last_device"));
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     let (status, _) = server.revoke(&ana, own).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "signing out this device");
     let me = server
@@ -133,7 +133,7 @@ async fn moderators_list_a_members_devices() {
     let server = Server::new();
     let moderator = server.new_member().role(Role::Moderator).create().await;
     let member = server.new_member_with_device(Role::Member).await;
-    server.link_device(&member.client).await;
+    server.link_device(&member).await;
     let path = devices_path(member.client.id);
     let (status, list) = server
         .act(&moderator, Method::GET, &path, Value::Null)
@@ -224,7 +224,7 @@ async fn a_moderator_may_revoke_a_members_last_key() {
 async fn a_revoked_key_joins_again_only_as_a_new_member() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     server
         .revoke(&ana, server.key_id(&phone.client).await)
         .await;
@@ -241,7 +241,7 @@ async fn a_ban_covers_the_members_revoked_keys() {
     let server = Server::new();
     let moderator = server.new_member().role(Role::Moderator).create().await;
     let ana = server.new_member_with_device(Role::Member).await;
-    let phone = server.link_device(&ana.client).await;
+    let phone = server.link_device(&ana).await;
     server
         .revoke(&ana, server.key_id(&phone.client).await)
         .await;
@@ -278,7 +278,7 @@ async fn revocation_ends_voice_and_the_revoked_keys_token_is_useless() {
     let server = voice_server();
     let address = listen(&server).await;
     let ana = server.new_member_with_device(Role::Admin).await;
-    let phone: Linked = server.link_device(&ana.client).await;
+    let phone: Linked = server.link_device(&ana).await;
     let channel = server.new_channel(&ana.client).voice().create().await;
     let (mut watcher, _) = connect(address, &ana.client, Value::Null).await;
     let stolen = server.key_tag(&phone.client, channel.id).await;
@@ -295,4 +295,28 @@ async fn revocation_ends_voice_and_the_revoked_keys_token_is_useless() {
     quiet(&mut watcher, Duration::from_millis(300)).await;
     join_voice(&server, &ana.client, channel.id, "EV_3").await;
     assert_eq!(next_event(&mut watcher).await["type"], "voiceJoined");
+}
+
+/// ADR 0034: a recovery link that signs out the member's devices takes the
+/// member out of voice, as revoking them one by one would.
+#[tokio::test]
+async fn a_recovery_link_that_signs_out_devices_ends_voice() {
+    let server = voice_server();
+    let address = listen(&server).await;
+    let admin = server.new_member_with_device(Role::Admin).await;
+    let ana = server.new_member_with_device(Role::Member).await;
+    let channel = server.new_channel(&admin.client).voice().create().await;
+    let (mut watcher, _) = connect(address, &admin.client, Value::Null).await;
+    join_voice(&server, &ana.client, channel.id, "EV_1").await;
+    assert_eq!(next_event(&mut watcher).await["type"], "voiceJoined");
+    let path = format!("/members/{}/recovery-links", ana.client.id);
+    let (status, link) = server
+        .act(&admin.client, Method::POST, &path, json!({}))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{link}");
+    let code = link["link"].as_str().unwrap().split_once("/r/").unwrap().1;
+    let code = code.split_once('#').unwrap().0;
+    let (status, session) = server.enroll(&server.new_device(), code).await;
+    assert_eq!(status, StatusCode::OK, "{session}");
+    assert_eq!(next_event(&mut watcher).await["type"], "voiceLeft");
 }

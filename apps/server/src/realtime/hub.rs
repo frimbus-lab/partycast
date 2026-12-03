@@ -5,7 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use partycast_protocol::{
-    ClientStatus, Cursor, Device, MemberPresence, PresenceStatus, ServerFrame, VoiceState, close,
+    ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, VoiceState,
 };
 use tokio::sync::{broadcast, watch};
 
@@ -25,6 +25,9 @@ pub struct Event {
     pub seq: u64,
     /// `None`: everyone. `Some(id)`: only that member's connections.
     pub audience: Option<u64>,
+    /// `Some(id)`: only the connections signed in with that key, of the
+    /// member in `audience`.
+    pub key: Option<u64>,
     pub frame: ServerFrame,
     /// Connections that close once they have passed the event on.
     pub closes: Option<Closes>,
@@ -146,15 +149,6 @@ impl Hub {
         self.publish_event(&mut state, (None, Some(closes)), true, frame);
     }
 
-    /// Sends a member's devices to their own connections, then closes the
-    /// connections of the key `revoked`, if any, with `DEVICE_REVOKED`.
-    pub fn devices_updated(&self, member_id: u64, devices: Vec<Device>, revoked: Option<u64>) {
-        let mut state = self.lock();
-        let frame = |seq| ServerFrame::DevicesUpdated { seq, devices };
-        let closes = revoked.map(|key_id| Closes::Key(key_id, close::DEVICE_REVOKED));
-        self.publish_event(&mut state, (Some(member_id), closes), true, frame);
-    }
-
     /// Announces a change of the welcome channel: every new member's view
     /// changes, so none of them resumes from before it.
     pub fn welcome_changed(&self, frame: impl FnOnce(u64) -> ServerFrame) {
@@ -216,6 +210,7 @@ impl Hub {
         let event = Arc::new(Event {
             seq,
             audience,
+            key: None,
             frame: frame(seq),
             closes,
         });
@@ -379,5 +374,6 @@ impl State {
     }
 }
 
+mod devices;
 #[cfg(test)]
 mod tests;

@@ -31,6 +31,7 @@ use crate::landing::{self, Landing};
 use crate::limits::{Client, Limit, Limiter};
 use crate::livekit::LiveKit;
 use crate::media::MediaFeatures;
+use crate::pairing::{Clock, Relay};
 use crate::password::store;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
@@ -87,6 +88,8 @@ pub struct AppState {
     pub(crate) updates: Updates,
     /// The access modes, and the limits of joins without an invitation.
     pub(crate) joins: Joins,
+    /// The pairing relay's open slots.
+    pub(crate) relay: Arc<Relay>,
 }
 
 impl AppState {
@@ -123,7 +126,23 @@ impl AppState {
             uploads: Decodes::new(UPLOADS),
             updates: Updates::new(config.update_check),
             joins: Joins::new(&config.access),
+            relay: Arc::default(),
         }
+    }
+
+    /// The same server, with a pairing relay that reads the time from
+    /// `clock`, so tests move time instead of waiting.
+    #[must_use]
+    pub fn with_pairing_clock(self, clock: Arc<dyn Clock>) -> Self {
+        Self {
+            relay: Arc::new(Relay::new(clock)),
+            ..self
+        }
+    }
+
+    /// The pairing relay.
+    pub fn relay(&self) -> &Arc<Relay> {
+        &self.relay
     }
 
     /// What `GET /server` reports of the host's attachment limits.
@@ -262,7 +281,12 @@ fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures
         // Filled in per request: the password can change while the server runs.
         access: Vec::new(),
         identity: Some(IdentityInfo {
-            features: Some(vec![IdentityFeature::Devices]),
+            features: Some(vec![
+                IdentityFeature::Devices,
+                IdentityFeature::Pairing,
+                IdentityFeature::Inbox,
+                IdentityFeature::RecoveryLinks,
+            ]),
         }),
     }
 }
