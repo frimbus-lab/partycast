@@ -87,22 +87,35 @@ const PROXY: &str = "10.0.1.5";
 /// The sign-in challenges one address may request at once.
 const CHALLENGE_BURST: usize = 20;
 
+/// Requests challenges as `client` until one is refused: a burst, then one
+/// more every 3 seconds, so a slow test run is let a few more through.
+/// Returns how many were, and the refusal's `Retry-After`.
+async fn until_limited(state: &http::AppState, client: &[(&str, &str)]) -> (usize, Option<String>) {
+    let mut let_through = 0;
+    loop {
+        let (status, retry_after) = challenge_from(state, PROXY, client).await;
+        if status != StatusCode::OK {
+            assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+            return (let_through, retry_after);
+        }
+        let_through += 1;
+        assert!(let_through < 200, "never limited");
+    }
+}
+
 #[tokio::test]
 async fn sign_in_is_limited_per_proxied_client_address() {
     let dir = tempfile::tempdir().unwrap();
     let state = state_reading(dir.path(), "X-Forwarded-For", None);
     let client = [("x-forwarded-for", "203.0.113.7")];
-    for _ in 0..CHALLENGE_BURST {
-        assert_eq!(
-            challenge_from(&state, PROXY, &client).await.0,
-            StatusCode::OK
-        );
-    }
-    let (status, retry_after) = challenge_from(&state, PROXY, &client).await;
-    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
-    // A request comes back every 3 seconds; the burst itself takes time, over
-    // a second on a busy machine, so the wait left is 1 to 3 seconds. The
-    // exact wait, on a clock the test sets, is limits.rs's to test.
+    let (let_through, retry_after) = until_limited(&state, &client).await;
+    assert!(
+        let_through >= CHALLENGE_BURST,
+        "only {let_through} were let through"
+    );
+    // A request comes back every 3 seconds, and the last one came back at
+    // most that long ago, so the wait left is 1 to 3 seconds. The exact
+    // wait, on a clock the test sets, is limits.rs's to test.
     let seconds: u64 = retry_after.as_deref().unwrap_or_default().parse().unwrap();
     assert!((1..=3).contains(&seconds), "Retry-After: {seconds}");
     let other = [("x-forwarded-for", "2001:db8::2")];

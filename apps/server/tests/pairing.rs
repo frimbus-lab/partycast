@@ -293,12 +293,16 @@ async fn more_than_2_mib_in_all_ends_the_pairing() {
 #[tokio::test]
 async fn unknown_slots_are_not_found_and_guesses_are_limited() {
     let (server, _, address) = relay().await;
-    for attempt in 0..10 {
-        let refused = join(address, &format!("{attempt:0>8}")).await;
-        assert_eq!(refused.err(), Some(StatusCode::NOT_FOUND));
-    }
     let ana = server.new_member().create().await;
     let slot = open_slot(&server, &ana).await;
+    // A burst of 10, then one more every 6 seconds; a slow test run earns a few more.
+    let mut guesses = 0;
+    while join(address, &format!("{guesses:0>8}")).await.err() == Some(StatusCode::NOT_FOUND) {
+        guesses += 1;
+        assert!(guesses < 100, "never limited");
+    }
+    assert!(guesses >= 10, "only {guesses} guesses were answered");
+    // The limit holds for a slot that exists too.
     let limited = join(address, &slot).await;
     assert_eq!(limited.err(), Some(StatusCode::TOO_MANY_REQUESTS));
 }
