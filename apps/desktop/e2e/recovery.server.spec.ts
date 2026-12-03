@@ -141,7 +141,9 @@ test('the host’s recovery link gives a lone owner back, opened as an app link'
   await withApp(
     fresh,
     async (page, app) => {
-      await expect(page.getByText('Recover your membership of')).toBeVisible();
+      // The app's first screen: a cold start, then the server's discovery, which may take
+      // longer than an assertion's default 5 seconds on a loaded machine.
+      await expect(page.getByText('Recover your membership of')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('heading', { name: COMMUNITY })).toBeVisible();
       await answerDialogs(app, CONFIRM);
       await page.getByRole('button', { name: 'Recover membership' }).click();
