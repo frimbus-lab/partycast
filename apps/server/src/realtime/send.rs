@@ -27,7 +27,7 @@ pub async fn forward(
     match event {
         Ok(event) => {
             if access.sees(&event) {
-                send(socket, &event.frame).await?;
+                send(socket, &access.tailor(&event.frame)).await?;
             }
             match access.closing(&event) {
                 Some(code) => Err(Some((code, removal_reason(code)))),
@@ -40,11 +40,12 @@ pub async fn forward(
 }
 
 /// The close reason sent with a removal's close code.
-const fn removal_reason(code: u16) -> &'static str {
+pub(super) const fn removal_reason(code: u16) -> &'static str {
     match code {
         close::BANNED => "banned from this server",
         close::LEFT => "left this server",
         close::ACCESS_CHANGED => "what you may see changed; reconnect",
+        close::DEVICE_REVOKED => "this device was signed out of this server",
         _ => "removed from this server",
     }
 }

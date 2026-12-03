@@ -5,7 +5,9 @@
 //! and the client reconnects into a stream that does not resume, refetching
 //! what it shows.
 
-use partycast_protocol::{Member, Role, ServerFrame, close};
+use std::borrow::Cow;
+
+use partycast_protocol::{Device, Member, Role, ServerFrame, close};
 use rusqlite::Connection;
 
 use super::hub::Event;
@@ -15,6 +17,8 @@ use crate::server_profile;
 #[derive(Debug, Clone, Copy)]
 pub struct Access {
     pub member_id: u64,
+    /// The id of the key the connection signed in with.
+    pub key_id: u64,
     pub new_member: bool,
     pub welcome: Option<u64>,
 }
@@ -26,14 +30,15 @@ impl Access {
     ///
     /// # Errors
     /// Fails on a database error.
-    pub fn read(connection: &Connection, member: &Member) -> rusqlite::Result<Self> {
+    pub fn read(connection: &Connection, member: &Member, key_id: u64) -> rusqlite::Result<Self> {
         let welcome = server_profile::welcome_channel(connection)?;
-        Ok(Self::new(member.id, member.role, welcome))
+        Ok(Self::new((member.id, key_id), member.role, welcome))
     }
 
-    pub fn new(member_id: u64, role: Role, welcome: Option<u64>) -> Self {
+    pub fn new((member_id, key_id): (u64, u64), role: Role, welcome: Option<u64>) -> Self {
         Self {
             member_id,
+            key_id,
             new_member: role == Role::NewMember,
             welcome,
         }
@@ -49,10 +54,25 @@ impl Access {
         event.is_for(self.member_id) && (!self.new_member || self.sees_frame(&event.frame))
     }
 
+    /// The frame as this connection receives it: a device list marks the
+    /// connection's own key as `current`.
+    pub fn tailor<'a>(&self, frame: &'a ServerFrame) -> Cow<'a, ServerFrame> {
+        let ServerFrame::DevicesUpdated { seq, devices } = frame else {
+            return Cow::Borrowed(frame);
+        };
+        let devices = (devices.iter())
+            .map(|device| Device {
+                current: device.id == self.key_id,
+                ..device.clone()
+            })
+            .collect();
+        Cow::Owned(ServerFrame::DevicesUpdated { seq: *seq, devices })
+    }
+
     /// The close code that ends the connection after `event`, if any.
     pub fn closing(&self, event: &Event) -> Option<u16> {
         let changed = self.changes_access(&event.frame);
-        (event.closing(self.member_id)).or(changed.then_some(close::ACCESS_CHANGED))
+        (event.closing(self.member_id, self.key_id)).or(changed.then_some(close::ACCESS_CHANGED))
     }
 
     /// What a new member sees: frames about the welcome channel, and every

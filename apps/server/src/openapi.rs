@@ -36,6 +36,7 @@ use crate::http::{self, AppState};
         (name = "auth", description = "Sign-in, joining and sessions"),
         (name = "community", description = "Members, invitations and the audit log"),
         (name = "profile", description = "The signed-in member's nickname and picture"),
+        (name = "devices", description = "A member's devices: the keys they sign in with"),
         (name = "channels", description = "Channels and read state"),
         (name = "messages", description = "Messages and reactions"),
         (name = "voice", description = "Joining voice channels"),
@@ -163,7 +164,7 @@ fn apply_conventions(document: &mut OpenApi) {
     let mut closed = BTreeMap::new();
     for (name, schema) in &mut components.schemas {
         if let RefOr::T(schema) = schema
-            && let Some(known) = open_enum(schema)
+            && let Some(known) = open_enum(name, schema)
         {
             closed.insert(name.clone(), known);
         }
@@ -184,16 +185,22 @@ fn apply_conventions(document: &mut OpenApi) {
     }
 }
 
+/// Enums in which `unknown` is a value servers send, not only how clients
+/// read a value from a newer server.
+const UNKNOWN_IS_A_VALUE: [&str; 1] = ["EnrolledVia"];
+
 /// Every enum has an `unknown` variant that parses values from newer servers.
 /// Within v1 enums only grow (`discovery.md`, compatibility rules), so the
 /// document lists the known values and also accepts any other string, which
 /// clients must tolerate. Returns the closed list of known values.
-fn open_enum(schema: &mut Schema) -> Option<Schema> {
+fn open_enum(name: &str, schema: &mut Schema) -> Option<Schema> {
     let Schema::Object(known) = schema else {
         return None;
     };
     let values = known.enum_values.as_mut()?;
-    values.retain(|value| value != "unknown");
+    if !UNKNOWN_IS_A_VALUE.contains(&name) {
+        values.retain(|value| value != "unknown");
+    }
     let closed = Schema::Object(known.clone());
     let description = known.description.take();
     let known = Schema::Object(known.clone());

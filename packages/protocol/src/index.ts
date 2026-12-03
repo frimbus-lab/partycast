@@ -21,9 +21,13 @@ export type { CreateChannel } from './generated/CreateChannel';
 export type { CreatedInvitation } from './generated/CreatedInvitation';
 export type { CreateInvitation } from './generated/CreateInvitation';
 export type { Cursor } from './generated/Cursor';
+export type { Device } from './generated/Device';
 export type { Discovery } from './generated/Discovery';
 export type { EditMessage } from './generated/EditMessage';
+export type { EnrolledVia } from './generated/EnrolledVia';
 export type { ErrorCode } from './generated/ErrorCode';
+export type { IdentityFeature } from './generated/IdentityFeature';
+export type { IdentityInfo } from './generated/IdentityInfo';
 export type { Invitation } from './generated/Invitation';
 export type { JoinRequest } from './generated/JoinRequest';
 export type { MarkdownBlock } from './generated/MarkdownBlock';
@@ -52,6 +56,7 @@ export type { SessionRequest } from './generated/SessionRequest';
 export type { SetServerPassword } from './generated/SetServerPassword';
 export type { TimeStyle } from './generated/TimeStyle';
 export type { UpdateChannel } from './generated/UpdateChannel';
+export type { UpdateDevice } from './generated/UpdateDevice';
 export type { UpdateMember } from './generated/UpdateMember';
 export type { UpdateProfile } from './generated/UpdateProfile';
 export type { UpdateServerProfile } from './generated/UpdateServerProfile';
@@ -75,4 +80,5 @@ export const CLOSE = {
   banned: 4006,
   left: 4007,
   accessChanged: 4008,
+  deviceRevoked: 4009,
 } as const;

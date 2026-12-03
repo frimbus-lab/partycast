@@ -25,7 +25,8 @@ pub fn find_by_key(connection: &Connection, public_key: &str) -> rusqlite::Resul
         .optional()
 }
 
-/// Creates a member that signs in with `public_key`.
+/// Creates a member that signs in with `public_key`, a device enrolled by
+/// joining.
 ///
 /// Nicknames are unique (ADR 0021): the caller checks with
 /// [`crate::nicknames::is_taken`] in the same transaction. That holds because
@@ -47,7 +48,8 @@ pub fn create(
         |row| row.get(0),
     )?;
     connection.execute(
-        "INSERT INTO member_keys (public_key, member_id, added_at) VALUES (?1, ?2, ?3)",
+        "INSERT INTO member_keys (public_key, member_id, added_at, enrolled_via) \
+         VALUES (?1, ?2, ?3, 'join')",
         params![public_key, id, now],
     )?;
     Ok(Member {

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Channel, Member, Message, ReadState, ServerProfile, VoiceState};
+use crate::{Channel, Device, Member, Message, ReadState, ServerProfile, VoiceState};
 
 /// A frame the client sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -243,6 +243,15 @@ pub enum ServerFrame {
         #[ts(type = "number")]
         channel_id: u64,
     },
+    /// The member's devices changed: one was renamed or revoked. Only to
+    /// the member's own connections, each with its own key as `current`. The
+    /// connections of a revoked key close right after it, with
+    /// `DEVICE_REVOKED`.
+    DevicesUpdated {
+        #[ts(type = "number")]
+        seq: u64,
+        devices: Vec<Device>,
+    },
     /// A frame type added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -269,6 +278,9 @@ pub mod close {
     /// What the member may see changed: they were approved, made a new member,
     /// or the welcome channel changed. Reconnect; the stream does not resume.
     pub const ACCESS_CHANGED: u16 = 4008;
+    /// This device's key was revoked from its member, by another of their
+    /// devices or by a moderator. Do not reconnect.
+    pub const DEVICE_REVOKED: u16 = 4009;
 }
 
 #[cfg(test)]

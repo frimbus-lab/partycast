@@ -16,4 +16,9 @@ signature: string,
 /**
  * Becomes a member first when `key` is not one yet. Ignored for members.
  */
-join?: JoinRequest, };
+join?: JoinRequest, 
+/**
+ * Names the device whose key joins: 1 to 32 characters, under the
+ * nickname rules. Ignored for keys that are already a member's.
+ */
+label?: string, };

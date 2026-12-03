@@ -194,6 +194,9 @@ pub enum AuditAction {
     PasswordSet,
     /// The server password was removed.
     PasswordRemoved,
+    /// One of a member's keys was revoked, by the member or a moderator;
+    /// `targetId` is the member, `detail` the key's device id.
+    DeviceRevoked,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -201,7 +204,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 17] = [
+    const NAMED: [Self; 18] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -219,6 +222,7 @@ impl AuditAction {
         Self::AttachmentDeleted,
         Self::PasswordSet,
         Self::PasswordRemoved,
+        Self::DeviceRevoked,
     ];
 
     /// The name used on the wire and in storage.
@@ -241,6 +245,7 @@ impl AuditAction {
             Self::AttachmentDeleted => "attachmentDeleted",
             Self::PasswordSet => "passwordSet",
             Self::PasswordRemoved => "passwordRemoved",
+            Self::DeviceRevoked => "deviceRevoked",
             Self::Unknown => "unknown",
         }
     }

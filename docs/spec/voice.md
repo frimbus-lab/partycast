@@ -53,6 +53,14 @@ it, as a new member sees no voice channel (ADR 0024), and `429 rate_limited`
 they may not join, such as one made a new member since their token, removes
 them.
 
+**Devices.** A token belongs to the key whose session asked for it (chat.md
+§11). The participant identity is the member, shared by all their devices,
+so revoking any of a member's devices removes their participant; a device
+that still holds a session asks for a new token and joins again. A token
+issued to a key that has since been revoked joins nobody: LiveKit reporting
+its participant joining removes it
+([ADR 0031](../adr/0031-the-device-list-and-revocation.md)).
+
 **Sources.** A member may publish a source when the server offers its
 feature (§6) and their role has its permission; in v1 every role but
 `newMember`, which has none, has every permission. `sources` lists exactly those, so a host's switch, a later role
@@ -85,6 +93,14 @@ one with:
   `camera`, `screen_share`, `screen_share_audio`), `canPublishData` (whether
   the role may watch, which every role may: for the audience messages of §7)
   and `canUpdateOwnMetadata: false`.
+- `metadata`: the **key tag** of the key the token was issued to, which the
+  participant cannot change and LiveKit keeps when it renews the token:
+  `k1.` + `b64u(nonce)` + `.` + `b64u(mac)`, where `nonce` is 16 fresh random
+  bytes and `mac` the first 16 bytes of HMAC-SHA256, keyed with the server's
+  LiveKit API secret, over the ASCII `partycast-voice-key-v1`, `nonce` and
+  the key's id as 8 bytes, big-endian. Other participants see the metadata
+  but learn nothing from it: it differs on every token and names no key
+  without the secret.
 
 ## 3. Voice state
 
@@ -157,8 +173,10 @@ server, outside `/api/v1` and the OpenAPI document. The server:
    Otherwise it answers `401`.
 2. Ignores, with `200`, an event whose `id` it has already applied, and
    events about rooms that are not its own.
-3. Applies `participant_joined` (enter, if the identity is a member and the
-   room's channel is a voice channel; any other participant is removed),
+3. Applies `participant_joined` (enter, if the identity is a member who
+   may join the room's channel, a voice channel, and the participant's
+   metadata is the key tag of one of that member's keys (§2); any other
+   participant is removed, so are tokens issued before key tags were),
    `participant_left` and `participant_connection_aborted` (leave),
    `track_published` and `track_unpublished` with source `CAMERA` or
    `SCREEN_SHARE` (the `video` and `screen` flags) and `room_finished`

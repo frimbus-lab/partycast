@@ -20,7 +20,8 @@ authentication. It is the first request a client makes to a server.
     "softwareVersion": "0.1.0"
   },
   "media": { "features": ["voice", "camera", "screenShare"] },
-  "access": ["invite"]
+  "access": ["invite"],
+  "identity": { "features": ["devices"] }
 }
 ```
 
@@ -34,6 +35,7 @@ authentication. It is the first request a client makes to a server.
 | `media.features`                   | What it offers: `voice`, `camera`, `screenShare`, an open enum. Absent means none: show chat only.                            |
 | `media.livekitUrl`                 | LiveKit URL for clients. When absent, clients use the server's own origin: the server proxies LiveKit signaling under `/rtc`. |
 | `access`                           | Allowed ways to join, an open enum: `invite`, `request`, `password`, `open`. An empty list means the server is closed.        |
+| `identity.features`                | Identity features the server offers, an open enum (below). Absent, like an absent `identity`, means none.                     |
 
 ### Access modes
 
@@ -48,6 +50,17 @@ Every mode a server lists is one it accepts ([`joining.md`](joining.md) §2,
   whatever the configuration says.
 - `open`: joining as a full member without approval. No server offers it
   yet; one configured with it refuses to start.
+
+### Identity features
+
+- `devices`: the server lists a member's keys as devices, which the member
+  renames and revokes with step-up proofs and moderators revoke
+  ([`chat.md`](chat.md) §11, identity §11 and §12).
+
+A server lists only what it implements. A client that finds no `devices`
+says that the server needs an update before this device can manage its
+devices there, and never falls back to copying a seed between devices
+([ADR 0029](../adr/0029-linked-devices-are-separate-keys-on-each-server.md)).
 
 ## Client checks
 

@@ -18,9 +18,13 @@ import type {
   CreateChannel,
   CreatedInvitation,
   CreateInvitation,
+  Device,
   Discovery,
   EditMessage,
+  EnrolledVia,
   ErrorCode,
+  IdentityFeature,
+  IdentityInfo,
   Invitation,
   JoinRequest,
   MarkRead,
@@ -43,6 +47,7 @@ import type {
   SessionRequest,
   SetServerPassword,
   UpdateChannel,
+  UpdateDevice,
   UpdateMember,
   UpdateProfile,
   UpdateServerProfile,
@@ -69,9 +74,13 @@ export interface Protocol {
   CreateChannel: CreateChannel;
   CreatedInvitation: CreatedInvitation;
   CreateInvitation: CreateInvitation;
+  Device: Device;
   Discovery: Discovery;
   EditMessage: EditMessage;
+  EnrolledVia: EnrolledVia;
   ErrorCode: ErrorCode;
+  IdentityFeature: IdentityFeature;
+  IdentityInfo: IdentityInfo;
   Invitation: Invitation;
   JoinRequest: JoinRequest;
   MarkRead: MarkRead;
@@ -94,6 +103,7 @@ export interface Protocol {
   SessionRequest: SessionRequest;
   SetServerPassword: SetServerPassword;
   UpdateChannel: UpdateChannel;
+  UpdateDevice: UpdateDevice;
   UpdateMember: UpdateMember;
   UpdateProfile: UpdateProfile;
   UpdateServerProfile: UpdateServerProfile;

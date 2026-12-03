@@ -25,6 +25,9 @@ struct Claims<'a> {
     exp: u64,
     #[serde(skip_serializing_if = "str::is_empty")]
     name: &'a str,
+    /// The participant's metadata, which it cannot change.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    metadata: &'a str,
     video: Grant<'a>,
 }
 
@@ -72,6 +75,8 @@ pub struct Participant<'a> {
     pub room: &'a str,
     pub identity: &'a str,
     pub name: &'a str,
+    /// Metadata the participant carries and cannot change.
+    pub metadata: &'a str,
     /// What the participant may publish; nothing when empty.
     pub sources: &'a [MediaSource],
     /// Whether it may send data messages: telling sharers it watches them.
@@ -85,6 +90,7 @@ pub fn access_token(api: &Credentials, participant: Participant<'_>, expires_at:
         sub: participant.identity,
         exp: expires_at,
         name: participant.name,
+        metadata: participant.metadata,
         video: Grant {
             room: participant.room,
             room_join: true,
@@ -110,6 +116,7 @@ pub fn api_token(api: &Credentials, room: &str, now: u64) -> String {
         sub: "",
         exp: now + API_TOKEN_TTL,
         name: "",
+        metadata: "",
         video: Grant {
             room,
             room_create: !room.is_empty(),

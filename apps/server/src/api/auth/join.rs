@@ -15,13 +15,22 @@ use super::ApiError;
 use crate::http::AppState;
 use crate::limits::Client;
 use crate::password::{self, Check, Password, store};
-use crate::{audit, bans, invitations, members, nicknames, text};
+use crate::{audit, bans, devices, invitations, members, nicknames, text};
 
 /// A join that passed the checks made before its transaction.
 #[derive(Debug)]
 pub(super) struct Admission {
     nickname: String,
     way: Way,
+    /// The joining device's label, already normalized.
+    label: Option<String>,
+}
+
+impl Admission {
+    /// The same join, naming the device `label`.
+    pub(super) fn labelled(self, label: Option<String>) -> Self {
+        Self { label, ..self }
+    }
 }
 
 #[derive(Debug)]
@@ -64,7 +73,11 @@ pub(super) async fn admit(
     } = join;
     if let Some(code) = invitation {
         let way = Way::Invitation(code);
-        return Ok(Admission { nickname, way });
+        return Ok(Admission {
+            nickname,
+            way,
+            label: None,
+        });
     }
     let before = read_before(state, key.to_owned()).await?;
     let way = if before.member {
@@ -74,7 +87,11 @@ pub(super) async fn admit(
     } else {
         without_invitation(state, client, password, before.stored).await?
     };
-    Ok(Admission { nickname, way })
+    Ok(Admission {
+        nickname,
+        way,
+        label: None,
+    })
 }
 
 async fn read_before(state: &AppState, key: String) -> Result<Before, ApiError> {
@@ -158,6 +175,9 @@ pub(super) fn join_with(
         return Err(ApiError::nickname_taken());
     }
     let member = members::create(connection, &nickname, role, key, now)?;
+    if let Some(label) = &admission.label {
+        devices::label(connection, key, label)?;
+    }
     let change = audit::Change {
         actor: Some(member.id),
         action: AuditAction::MemberJoined,

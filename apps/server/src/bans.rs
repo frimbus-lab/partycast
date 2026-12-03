@@ -9,7 +9,7 @@ const COLUMNS: &str = "id, member_id, nickname, role, banned_by, banned_at";
 /// Bans every key in `keys`, naming `member` as they were. Returns the ban.
 ///
 /// # Errors
-/// Fails on a database error, including a key that is already banned.
+/// Fails on a database error.
 pub fn create(
     connection: &Connection,
     member: &Member,
@@ -31,8 +31,10 @@ pub fn create(
         ],
         from_row,
     )?;
-    let mut insert =
-        connection.prepare("INSERT INTO banned_keys (public_key, ban_id) VALUES (?1, ?2)")?;
+    // A key revoked from this member may already be banned with another
+    // member it joined as later; it stays with that ban.
+    let mut insert = connection
+        .prepare("INSERT OR IGNORE INTO banned_keys (public_key, ban_id) VALUES (?1, ?2)")?;
     for key in keys {
         insert.execute(params![key, ban.id])?;
     }

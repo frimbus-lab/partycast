@@ -1,6 +1,8 @@
 //! `POST /livekit/webhook`: LiveKit reports joins, leaves and tracks
 //! (`docs/spec/voice.md` §4).
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
@@ -55,7 +57,7 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Bytes)
 /// Applies an event about the room of `channel_id`.
 async fn apply(
     state: &AppState,
-    voice: &Voice,
+    voice: &Arc<Voice>,
     channel_id: u64,
     event: WebhookEvent,
 ) -> Vec<Action> {
@@ -74,11 +76,16 @@ async fn apply(
         }
         return Vec::new();
     }
-    participant_event(state, channel_id, event).await
+    participant_event(state, voice, channel_id, event).await
 }
 
 /// Applies a webhook about one participant of the channel's room.
-async fn participant_event(state: &AppState, channel_id: u64, event: WebhookEvent) -> Vec<Action> {
+async fn participant_event(
+    state: &AppState,
+    voice: &Arc<Voice>,
+    channel_id: u64,
+    event: WebhookEvent,
+) -> Vec<Action> {
     let Some(participant) = event.participant else {
         return Vec::new();
     };
@@ -89,7 +96,8 @@ async fn participant_event(state: &AppState, channel_id: u64, event: WebhookEven
     let now = Instant::now();
     match event.event.as_str() {
         "participant_joined" => {
-            join(state, member_id, session(channel_id, &participant), now).await
+            let joining = Joining::of(member_id, channel_id, &participant);
+            join(state, Arc::clone(voice), joining, now).await
         }
         "participant_left" | "participant_connection_aborted" => state
             .hub
@@ -108,14 +116,39 @@ async fn participant_event(state: &AppState, channel_id: u64, event: WebhookEven
     }
 }
 
-/// Admits a member to a voice channel if they may be there, checked under
-/// the database lock so a join cannot follow the channel's deletion.
-/// Anyone else is removed from the room.
-async fn join(state: &AppState, member_id: u64, session: Session, now: Instant) -> Vec<Action> {
+/// A participant that joined: the member, their voice session, and the key
+/// tag their token carried.
+struct Joining {
+    member_id: u64,
+    session: Session,
+    tag: String,
+}
+
+impl Joining {
+    fn of(member_id: u64, channel_id: u64, participant: &Participant) -> Self {
+        Self {
+            member_id,
+            session: session(channel_id, participant),
+            tag: participant.metadata.clone(),
+        }
+    }
+}
+
+/// Admits a member to a voice channel if they may be there and their token's
+/// key is still theirs, checked under the database lock so a join cannot
+/// follow the channel's deletion or the key's revocation. Anyone else is
+/// removed from the room.
+async fn join(state: &AppState, voice: Arc<Voice>, joining: Joining, now: Instant) -> Vec<Action> {
+    let Joining {
+        member_id,
+        session,
+        tag,
+    } = joining;
     let channel_id = session.channel_id;
     let joined = state
         .write(move |connection, hub| {
-            if may_join(connection, member_id, channel_id)?.is_some() {
+            let may = may_join(connection, member_id, channel_id)?.is_some();
+            if may && voice.key_enrolled(connection, member_id, &tag)? {
                 Ok(hub.voice(|voice| voice.join(member_id, session, now)))
             } else {
                 Ok(vec![Action::Remove {

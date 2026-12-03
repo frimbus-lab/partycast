@@ -335,7 +335,7 @@
             }
           },
           "400": {
-            "description": "The body is malformed (`bad_request`), or the nickname breaks the rules (`invalid_nickname`)",
+            "description": "The body is malformed, or the label breaks the nickname rules (`bad_request`), or the nickname breaks the rules (`invalid_nickname`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -355,7 +355,7 @@
             }
           },
           "403": {
-            "description": "The key is not a member (`not_a_member`), the invitation is unknown, expired, revoked or used up, or the join has neither an invitation nor a correct password on a server without `request` (`invitation_invalid`), the server password is wrong (`password_incorrect`), or the key is banned (`banned`)",
+            "description": "The key is not a member (`not_a_member`), the key was revoked from its member and signs in without joining (`device_revoked`), the invitation is unknown, expired, revoked or used up, or the join has neither an invitation nor a correct password on a server without `request` (`invitation_invalid`), the server password is wrong (`password_incorrect`), or the key is banned (`banned`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -619,7 +619,7 @@
         "tags": [
           "community"
         ],
-        "summary": "Removes a member and bans every key they sign in with.",
+        "summary": "Removes a member and bans every key they sign in with, and every key\nrevoked from them.",
         "description": "As kicking, and no invitation lets those keys join again until the ban is\nlifted. Their connections close with `4006`.",
         "operationId": "banMember",
         "requestBody": {
@@ -1631,6 +1631,201 @@
         ]
       }
     },
+    "/api/v1/me/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "The signed-in member's devices, oldest first; `current` marks this\nsession's own.",
+        "operationId": "listMyDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/devices/{id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Revokes one of the signed-in member's devices; revoking this session's\nown signs this device out.",
+        "description": "Needs a step-up proof whose action is `revokeDevice` and whose subject is\nthe device's id. The key's sessions end, its realtime connections close\nwith `4009`, and the member leaves voice.",
+        "operationId": "revokeMyDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The device was revoked"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "It is the member's only device (`last_device`); leave the server instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Renames one of the signed-in member's devices.",
+        "description": "Needs a step-up proof whose action is `renameDevice` and whose subject is\nthe device's id, a line feed, and the label exactly as sent.",
+        "operationId": "renameMyDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The label breaks the nickname rules, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/members": {
       "get": {
         "tags": [
@@ -1756,6 +1951,126 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/members/{id}/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "A member's devices, oldest first.",
+        "description": "Needs moderator, and a role above the member's, as kicking does.",
+        "operationId": "listMemberDevices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/members/{id}/devices/{device}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Revokes one of a member's devices, which may be their last: without a\nkey, they come back with their recovery phrase or a recovery link.",
+        "description": "Needs moderator, and a role above the member's, as kicking does.",
+        "operationId": "revokeMemberDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The member's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "device",
+            "in": "path",
+            "description": "The device's id.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The device was revoked"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2553,7 +2868,8 @@
               "serverUpdated",
               "attachmentDeleted",
               "passwordSet",
-              "passwordRemoved"
+              "passwordRemoved",
+              "deviceRevoked"
             ]
           },
           {
@@ -2852,6 +3168,62 @@
           }
         }
       },
+      "Device": {
+        "type": "object",
+        "description": "One of a member's keys on this server, as `GET /api/v1/me/devices` lists\nit. The public key itself is never listed.",
+        "required": [
+          "id",
+          "enrolledVia",
+          "addedAt",
+          "current"
+        ],
+        "properties": {
+          "addedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds.",
+            "minimum": 0
+          },
+          "addedBy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The id of the key whose device invitation enrolled this one.",
+            "minimum": 1
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether this is the key of the session asking."
+          },
+          "enrolledVia": {
+            "$ref": "#/components/schemas/EnrolledVia"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The key's stable id on this server, the subject of step-up proofs.",
+            "minimum": 1
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the person gave the device. Absent: none, as for keys that\npredate devices."
+          },
+          "lastSeenAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The day of the key's last sign-in: Unix seconds at 00:00 UTC.\nAbsent: it has not signed in since the server started recording it.",
+            "minimum": 0
+          }
+        }
+      },
       "Discovery": {
         "type": "object",
         "description": "`GET /.well-known/partycast`: everything a client needs before signing in.\n\nClients fetch this first, check `server.fingerprint` against the value pinned\nfrom the invitation link, and pick the highest protocol version both support.",
@@ -2867,6 +3239,17 @@
               "$ref": "#/components/schemas/AccessMode"
             },
             "description": "How new members may join. Empty means the server is not accepting anyone."
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdentityInfo",
+                "description": "The identity features the server offers, such as devices. Absent\nfrom servers that predate them, which offer none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "media": {
             "oneOf": [
@@ -2903,6 +3286,25 @@
           }
         }
       },
+      "EnrolledVia": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "join",
+              "device",
+              "recoveryLink",
+              "recoveryPhrase",
+              "unknown"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A value added by a newer server"
+          }
+        ],
+        "description": "How a key became one of the member's. An open enum: a value added by a\nnewer server reads as `unknown`."
+      },
       "ErrorCode": {
         "anyOf": [
           {
@@ -2927,6 +3329,8 @@
               "nickname_taken",
               "banned",
               "last_owner",
+              "device_revoked",
+              "last_device",
               "file_too_large",
               "storage_full",
               "invalid_attachment",
@@ -2939,6 +3343,36 @@
             "description": "A value added by a newer server"
           }
         ]
+      },
+      "IdentityFeature": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "devices"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A value added by a newer server"
+          }
+        ],
+        "description": "An identity feature a server offers (`docs/spec/discovery.md`, identity features)."
+      },
+      "IdentityInfo": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IdentityFeature"
+            },
+            "description": "What the server offers beyond signing in with one key. Absent means\nnone."
+          }
+        }
       },
       "Invitation": {
         "type": "object",
@@ -3548,6 +3982,13 @@
             "type": "string",
             "description": "The member's public key for this server, `ed25519:<base64url>`."
           },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Names the device whose key joins: 1 to 32 characters, under the\nnickname rules. Ignored for keys that are already a member's."
+          },
           "serverNonce": {
             "type": "string"
           },
@@ -3606,6 +4047,19 @@
             "format": "int32",
             "maximum": 65535,
             "minimum": 0
+          }
+        }
+      },
+      "UpdateDevice": {
+        "type": "object",
+        "description": "`PATCH /api/v1/me/devices/{id}`: renames one of the member's devices.",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "1 to 32 characters, under the nickname rules. The step-up proof signs\nit exactly as sent."
           }
         }
       },
@@ -3927,6 +4381,10 @@
     {
       "name": "profile",
       "description": "The signed-in member's nickname and picture"
+    },
+    {
+      "name": "devices",
+      "description": "A member's devices: the keys they sign in with"
     },
     {
       "name": "channels",

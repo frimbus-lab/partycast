@@ -347,6 +347,9 @@ export const en = {
     banned: 'You are banned from this server.',
     last_owner:
       'You are the last owner, so you cannot leave. The host can make another member an owner from the command line first.',
+    device_revoked: 'This device was signed out of this server. Link it again to use it here.',
+    last_device:
+      'This is your only device on this server, so it cannot be signed out. Leave the server instead.',
     forbidden: 'Your role on this server does not allow that.',
     feature_disabled: 'This server does not offer that. Ask its host to turn it on.',
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',

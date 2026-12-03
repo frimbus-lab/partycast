@@ -7,6 +7,7 @@ mod auth;
 mod avatars;
 mod channels;
 mod community;
+mod devices;
 mod error;
 mod json;
 mod messages;
@@ -14,6 +15,7 @@ mod moderation;
 mod profile;
 mod reactions;
 mod server;
+mod step_up;
 mod version;
 mod visibility;
 mod voice;
@@ -60,6 +62,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(server::routes())
         .merge(access::routes())
         .merge(profile::routes())
+        .merge(devices::routes())
         .merge(avatars::routes())
         .merge(attachments::routes())
         .merge(voice::routes())

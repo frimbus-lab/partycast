@@ -44,11 +44,15 @@ MUST be `hello`.
 | `readStateUpdated`                 | `readState`, sent only to its member                          |
 | `voiceJoined`, `voiceUpdated`      | `voiceState` ([`voice.md`](voice.md) §3)                      |
 | `voiceLeft`                        | `memberId`, `channelId`                                       |
+| `devicesUpdated`                   | `devices`, sent only to its member ([`chat.md`](chat.md) §11) |
 | `pong`                             | `nonce`, the answer to a `ping` (§5)                          |
 
 `messageUpdated` carries the whole message after an edit, a reaction
 change or a removed attachment ([`chat.md`](chat.md) §10). Uploads are not
-announced: a file reaches other members with the message that takes it. `ready.voice` lists everyone in a voice channel; it is absent from
+announced: a file reaches other members with the message that takes it.
+`devicesUpdated` follows any change to the member's devices, a rename or a
+revocation, and lists them all; on each connection, `current` marks that
+connection's own key. `ready.voice` lists everyone in a voice channel; it is absent from
 servers without voice.
 
 ## 2. Resuming
@@ -84,13 +88,19 @@ upgrade with HTTP `429 rate_limited` and `Retry-After`.
 | 4006 | The member was banned. Do not reconnect.                              |
 | 4007 | The member left, possibly from another device. Do not reconnect.      |
 | 4008 | What the member may see changed. Reconnect; the stream starts over.   |
+| 4009 | This device's key was revoked from its member. Do not reconnect.      |
 
 4005 to 4007 follow a `memberRemoved` event for the member, on the same
 connection. 4008 follows the event that changed what the member may see
 (chat.md §1): a `memberUpdated` that approves them or makes them a new member,
 or, for a new member, a `serverUpdated` with another welcome channel. The
 server does not resume a stream from before that event, so the client
-refetches.
+refetches. 4009 follows a `devicesUpdated` that no longer lists the
+connection's key; the member's other connections receive the same event and
+stay open. A client that predates 4009 treats it as a network failure,
+reconnects, is closed with 4001 because the key's sessions ended, and is
+refused with `device_revoked` when it signs in again (joining §2): either way
+it ends up signed out.
 
 A new member's connection carries only events about the welcome channel and
 events about no channel (members, presence, the server); never voice events,
@@ -98,7 +108,9 @@ and `ready` lists no `voice`. Their `typing` frames for other channels are
 ignored.
 
 The server pings every 30 seconds and checks the session at the same time,
-so signing out or revocation closes connections within 30 seconds. It drops
+so signing out or revocation closes connections within 30 seconds; a
+connection whose session ended because its key was revoked closes with
+4009, any other with 4001. It drops
 a client it has not heard from, not even a pong, for 75 seconds (noticed at
 the next ping, so within 105), or that stops reading for 10. When the server shuts down it closes connections with 1001. Any other
 closure is a network failure: clients reconnect with backoff and resume.

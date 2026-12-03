@@ -25,6 +25,7 @@ const FRAME_TYPES: Readonly<Record<FrameType, true>> = {
   voiceJoined: true,
   voiceUpdated: true,
   voiceLeft: true,
+  devicesUpdated: true,
 };
 
 /** Frames that are not events, so carry no `seq`. */

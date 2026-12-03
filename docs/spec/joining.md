@@ -91,7 +91,8 @@ Request:
   "key": "ed25519:…",
   "serverNonce": "…",
   "signature": "…",
-  "join": { "invitation": "mfrggzdfmztwq2lk", "nickname": "Ana" }
+  "join": { "invitation": "mfrggzdfmztwq2lk", "nickname": "Ana" },
+  "label": "Laptop"
 }
 ```
 
@@ -135,6 +136,18 @@ that fails:
 So nobody without an invitation or the password can learn which nicknames
 are taken.
 
+`label` is optional and names the device whose key joins (chat.md §11). It
+follows the nickname rules and is trimmed the same way; a label that breaks
+them is refused with `bad_request` before anything else is done with the
+join. It is ignored for a key that already belongs to a member.
+
+A key that was revoked from its member (chat.md §11) and signs in without
+`join` is refused with `device_revoked`, after the ban check: the client says
+that this device was signed out, and offers to link it again. With `join`,
+such a key becomes a new member like any other key; a banned one is still
+refused with `banned`. Every successful sign-in records the day its key was
+last used (`Device.lastSeenAt`).
+
 Response: `{ "token", "expiresAt", "member" }`. The token is opaque and lasts
 24 hours; clients sign in again to get a new one. Joining and the first
 session happen atomically: a failed join does not use the invitation.
@@ -171,16 +184,18 @@ text for developers.
 | 403    | `invitation_invalid`    | The invitation is unusable, or a join has no way in (§2, §4)      |
 | 403    | `password_incorrect`    | The server password is wrong (§4)                                 |
 | 403    | `banned`                | The key is banned from this server (chat.md §9)                   |
+| 403    | `device_revoked`        | The key was revoked from its member; link the device again        |
 | 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)       |
 | 404    | `not_found`             | No such endpoint                                                  |
 | 409    | `nickname_taken`        | Another member's nickname matches this one (chat.md §1)           |
+| 409    | `last_device`           | The member's only key cannot be revoked; leave instead (chat §11) |
 | 405    | `bad_request`           | The endpoint does not support the method                          |
 | 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |
 | 500    | `internal`              | An unexpected server error; details are in the server log         |
 | 503    | `busy`                  | Too many sign-ins or password checks in progress; retry later     |
 
 `authentication_failed` covers every verification failure, as identity §7
-requires.
+requires, and every failure of a step-up proof (identity §12).
 
 Servers rate-limit sign-in and landing pages per client address, and changes
 per member. Joins without an invitation have their own limits (§4). A

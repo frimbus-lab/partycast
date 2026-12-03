@@ -36,6 +36,8 @@ out of what they list and of their realtime events.
 | See the server version and updates          | admin       |                                                    |
 | Change a member's role                      | admin       | The current and new role must rank below one's own |
 | Kick or ban a member, list and lift bans    | moderator   | A role below one's own; owners act on anyone else  |
+| List and revoke a member's devices (§11)    | moderator   | As kicking; never one's own this way               |
+| List, rename and revoke one's own devices   | new member  | Not one's last device (`409 last_device`)          |
 | Change the server's icon                    | admin       |                                                    |
 | Change the welcome channel                  | admin       |                                                    |
 | Set or remove the server password           | admin       | Joining §4                                         |
@@ -69,6 +71,11 @@ space. Members who already share a nickname keep it.
 | `GET /bans`                               | → `Ban[]`, newest first                           |
 | `POST /bans`                              | `CreateBan` → `201 Ban`; bans the member (§9)     |
 | `DELETE /bans/{id}`                       | → `204`; lifts the ban                            |
+| `GET /me/devices`                         | → `Device[]`, oldest first (§11)                  |
+| `PATCH /me/devices/{id}`                  | `UpdateDevice` → `Device`; step-up proof (§11)    |
+| `DELETE /me/devices/{id}`                 | → `204`; step-up proof (§11)                      |
+| `GET /members/{id}/devices`               | → `Device[]`, oldest first (§11)                  |
+| `DELETE /members/{id}/devices/{device}`   | → `204` (§11)                                     |
 | `GET /server`                             | → `ServerProfile` (§8)                            |
 | `PATCH /server`                           | `UpdateServerProfile` → `ServerProfile`           |
 | `DELETE /server/icon`                     | → `ServerProfile`                                 |
@@ -158,8 +165,8 @@ test against it.
 
 Role changes, invitations created or revoked, channels created, changed or
 deleted, members joining, leaving or changing their nickname, members kicked
-or banned and bans lifted, changes to the server's profile, the server
-password set or removed, and moderators
+or banned and bans lifted, devices revoked, changes to the server's profile,
+the server password set or removed, and moderators
 deleting others' messages or removing files from them are recorded with who acted, when, and on what. Entries are
 never edited.
 
@@ -174,7 +181,10 @@ invitation, channel, message or attachment acted on. `detail` is the new role fo
 `memberUnbanned`, whose `targetId` is the ban, and the field that changed
 (`icon` or `welcomeChannel`) for `serverUpdated`, and the role the password
 grants for `passwordSet`. `passwordSet` and `passwordRemoved` have no
-`targetId`, and no entry ever contains the password. `memberLeft`'s actor is
+`targetId`, and no entry ever contains the password. `deviceRevoked`'s
+`targetId` is the member whose device it was and its `detail` the device's
+id; its actor is the member or the moderator who revoked it. No entry ever
+contains a key. `memberLeft`'s actor is
 the member who left.
 
 `actorId` is absent when the host acted from the command line. It stays
@@ -191,6 +201,7 @@ moderator who is gone.
 | 400    | `invalid_message`      | The content breaks the rules in §3                                                                     |
 | 403    | `forbidden`            | The member's role does not allow the action                                                            |
 | 403    | `last_owner`           | The last owner tries to leave (§9)                                                                     |
+| 409    | `last_device`          | A member tries to revoke their only device (§11)                                                       |
 | 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)                |
 | 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
 | 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
@@ -398,8 +409,11 @@ banned (`POST /bans` with `{ "memberId" }`), or leave (`DELETE /me`,
 - A ban records the member's id, nickname and role and bans every key they
   signed in with: those keys get `403 banned` when they sign in or join,
   until a moderator ranked above the role they had lifts the ban with
-  `DELETE /bans/{id}`. A kicked member, or one whose ban was lifted, may join
-  again with an invitation, as a new member.
+  `DELETE /bans/{id}`. It also bans every key revoked from them (§11), so a
+  device signed out of the member cannot join again either
+  ([ADR 0031](../adr/0031-the-device-list-and-revocation.md)). A kicked
+  member, or one whose ban was lifted, may join again with an invitation, as
+  a new member.
 
 ## 10. Attachments
 
@@ -465,3 +479,82 @@ Files sent with messages ([ADR 0025](../adr/0025-file-attachments.md)).
 - **Clients** SHOULD show only images they checked themselves: one of the
   four types, bounded in bytes and pixels, read from the file's own header.
   They MUST NOT open or run a downloaded file on their own.
+
+## 11. Devices
+
+A member signs in with one key per device
+([ADR 0029](../adr/0029-linked-devices-are-separate-keys-on-each-server.md)).
+The server numbers each key with a **device id** (identity §11), stable and
+never reused, and lists the member's keys as devices
+([ADR 0031](../adr/0031-the-device-list-and-revocation.md)). Discovery
+announces this with `identity.features` listing `devices`
+([`discovery.md`](discovery.md)).
+
+`Device` is `{ id, label?, enrolledVia, addedAt, addedBy?, lastSeenAt?, current }`:
+
+- `id`: the device id.
+- `label`: the name the person gave the device, under the nickname rules
+  (joining §2); absent when none was given.
+- `enrolledVia`: how the key became the member's: `join`, `device` (a device
+  invitation), `recoveryLink`, `recoveryPhrase`, or `unknown` for keys that
+  predate devices. An open enum: clients read any other value as `unknown`.
+- `addedAt`: when the key was added.
+- `addedBy`: the device id of the key whose device invitation enrolled this
+  one.
+- `lastSeenAt`: the day of the key's last sign-in, as Unix seconds at 00:00
+  UTC; absent until it signs in after the server starts recording it.
+- `current`: whether this is the key of the session that asked.
+
+The public key is never listed. Devices are listed oldest first.
+
+### The member's own devices
+
+- `GET /me/devices` lists the signed-in member's devices.
+- `PATCH /me/devices/{id}` with `{ label }` renames one. The label follows
+  the nickname rules and is stored trimmed; a label that breaks them is
+  `400 bad_request`.
+- `DELETE /me/devices/{id}` revokes one. Revoking the session's own key
+  signs this device out. A member's only key cannot be revoked by the
+  member: `409 last_device`; leaving the server is the way out.
+
+`PATCH` and `DELETE` carry a step-up proof (identity §12) in
+`PartyCast-Proof`, with the action `renameDevice` (subject: the device id,
+`LF`, and the label exactly as sent, before trimming) or `revokeDevice`
+(subject: the device id). The server takes the proof's challenge before it
+looks at the device, so a proof works once whatever the outcome; any failure
+of the proof is `401 authentication_failed`. A device id that is not one of
+the member's keys is `404 not_found`.
+
+### Moderators
+
+`GET /members/{id}/devices` and `DELETE /members/{id}/devices/{device}` list
+and revoke another member's devices under the rank rules of kicking (§1):
+moderators and above, on members ranked below them, and owners on anyone
+else. Nobody uses them on themselves (`403 forbidden`); members use
+`/me/devices`. They need no step-up proof, and a moderator may revoke a
+member's last key: the member stays, signed out everywhere on this server,
+and comes back with their recovery phrase or a recovery link. `current` is
+false in these lists. An unknown member, or a device that is not theirs, is
+`404 not_found`.
+
+### What revoking does
+
+In one transaction, the key moves from the member's keys to their revoked
+keys, its sessions end, the sibling messages waiting for it or sent by it are
+deleted, and a pending recovery change it asked for is cancelled; the audit
+log records `deviceRevoked` (§4). Then:
+
+- The member's own connections receive `devicesUpdated` with the new list,
+  and the revoked key's connections close with `4009`
+  ([`realtime.md`](realtime.md) §3). A connection still open closes at its
+  next session check.
+- If the member is in voice, their LiveKit participant is removed, since a
+  participant is a member, not a device; another of their devices rejoins
+  ([`voice.md`](voice.md) §2). A voice token issued to the revoked key joins
+  nobody.
+- The revoked key signing in gets `403 device_revoked` (joining §2). Joining
+  with an ordinary invitation makes it a new member, like any other key.
+- Banning the member also bans their revoked keys (§9).
+
+Renaming sends `devicesUpdated` to the member's own connections too. A
+sign-in that only records `lastSeenAt` sends nothing.

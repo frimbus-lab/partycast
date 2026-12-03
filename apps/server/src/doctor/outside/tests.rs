@@ -48,6 +48,7 @@ fn discovery(features: Vec<MediaFeature>) -> Discovery {
             features: Some(features),
         }),
         access: vec![],
+        identity: None,
     }
 }
 

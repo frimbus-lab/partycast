@@ -24,7 +24,8 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::RateLimited;
 use crate::permissions::{self, Permission};
-use crate::{bans, invitations, members, sessions, token};
+use crate::sessions::SessionKey;
+use crate::{bans, devices, invitations, members, sessions, text, token};
 
 /// What the server signs with, and the origin and fingerprint it signs for.
 #[derive(Debug)]
@@ -52,7 +53,7 @@ impl ServerIdentity {
         invitations::link(&self.origin, code, &self.fingerprint)
     }
 
-    fn context(
+    pub(super) fn context(
         &self,
         server_nonce: &str,
         client_nonce: &str,
@@ -121,12 +122,14 @@ async fn challenge(
     request_body = SessionRequest,
     responses(
         (status = 200, body = Session),
-        (status = 400, body = ErrorBody, description = "The body is malformed (`bad_request`), \
-            or the nickname breaks the rules (`invalid_nickname`)"),
+        (status = 400, body = ErrorBody, description = "The body is malformed, or the label \
+            breaks the nickname rules (`bad_request`), or the nickname breaks the rules \
+            (`invalid_nickname`)"),
         (status = 401, body = ErrorBody, description = "The challenge or signature was rejected \
             (`authentication_failed`); request a new challenge"),
         (status = 403, body = ErrorBody, description = "The key is not a member (`not_a_member`), \
-            the invitation is unknown, expired, revoked or used up, or the join has neither \
+            the key was revoked from its member and signs in without joining \
+            (`device_revoked`), the invitation is unknown, expired, revoked or used up, or the join has neither \
             an invitation nor a correct password on a server without `request` \
             (`invitation_invalid`), the server password is wrong (`password_incorrect`), \
             or the key is banned (`banned`)"),
@@ -147,8 +150,13 @@ async fn sign_in(
     let key = verify(&state, &request)
         .ok_or_else(ApiError::authentication_failed)?
         .to_string();
+    let label = request.label.as_deref().map(device_label).transpose()?;
     let admission = match request.join {
-        Some(join) => Some(join::admit(&state, client, &key, join).await?),
+        Some(join) => Some(
+            join::admit(&state, client, &key, join)
+                .await?
+                .labelled(label),
+        ),
         None => None,
     };
     let now = unix_time();
@@ -194,11 +202,12 @@ fn start_session(
 ) -> Result<(Session, bool), ApiError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let existing = members::find_by_key(&transaction, key)?;
-    if existing.is_none() && bans::is_banned(&transaction, key)? {
-        return Err(ApiError::banned());
+    if existing.is_none() {
+        refuse_newcomer(&transaction, key, admission.is_some())?;
     }
     let joined = existing.is_none();
     let member = existing.map_or_else(|| join::join_with(&transaction, key, admission, now), Ok)?;
+    devices::seen(&transaction, key, now)?;
     let (token, expires_at) = sessions::create(&transaction, key, now)?;
     transaction.commit()?;
     let session = Session {
@@ -207,6 +216,25 @@ fn start_session(
         member,
     };
     Ok((session, joined))
+}
+
+/// Refuses a key that is no member's: a banned one, and a revoked one that
+/// signs in without joining. A revoked key that joins becomes a new member,
+/// as any other key would (ADR 0031).
+fn refuse_newcomer(connection: &Connection, key: &str, joining: bool) -> Result<(), ApiError> {
+    if bans::is_banned(connection, key)? {
+        return Err(ApiError::banned());
+    }
+    if !joining && devices::is_revoked(connection, key)? {
+        return Err(ApiError::device_revoked());
+    }
+    Ok(())
+}
+
+/// A device label, normalized: the nickname rules (chat.md §11).
+pub(super) fn device_label(raw: &str) -> Result<String, ApiError> {
+    text::normalize_name(raw)
+        .ok_or_else(|| ApiError::bad_request("labels are 1 to 32 characters, as nicknames are"))
 }
 
 /// Ends the session.
@@ -232,6 +260,8 @@ async fn sign_out(
 #[derive(Debug)]
 pub struct Authenticated {
     pub member: Member,
+    /// The key the session signed in with.
+    pub key: SessionKey,
     token: String,
 }
 
@@ -247,14 +277,18 @@ impl FromRequestParts<AppState> for Authenticated {
             .ok_or_else(ApiError::unauthorized)?
             .to_owned();
         let lookup = token.clone();
-        let member = state
+        let signed = state
             .db
             .call(move |connection| {
                 Ok::<_, ApiError>(sessions::authenticate(connection, &lookup, unix_time())?)
             })
             .await?
             .ok_or_else(ApiError::unauthorized)?;
-        Ok(Self { member, token })
+        Ok(Self {
+            member: signed.member,
+            key: signed.key,
+            token,
+        })
     }
 }
 

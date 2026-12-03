@@ -15,6 +15,7 @@ mod attachments;
 mod auth;
 mod chat;
 mod community;
+mod devices;
 mod discovery;
 pub mod markdown;
 mod profile;
@@ -37,7 +38,11 @@ pub use community::{
     AuditAction, AuditEntry, Ban, CreateBan, CreateInvitation, CreatedInvitation, Invitation,
     UpdateMember,
 };
-pub use discovery::{AccessMode, Discovery, MediaFeature, MediaInfo, ProtocolRange, ServerInfo};
+pub use devices::{Device, EnrolledVia, UpdateDevice};
+pub use discovery::{
+    AccessMode, Discovery, IdentityFeature, IdentityInfo, MediaFeature, MediaInfo, ProtocolRange,
+    ServerInfo,
+};
 pub use profile::{UpdateProfile, UploadedAvatar};
 pub use realtime::{
     ClientFrame, ClientStatus, Cursor, MemberPresence, PresenceStatus, ServerFrame, close,

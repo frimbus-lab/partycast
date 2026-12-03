@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0008_welcome.sql"),
     include_str!("migrations/0009_attachments.sql"),
     include_str!("migrations/0010_server_secrets.sql"),
+    include_str!("migrations/0011_devices.sql"),
 ];
 
 #[derive(Debug, Clone)]
@@ -254,3 +255,5 @@ pub(crate) use test_support::{at_schema, in_memory};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_devices;

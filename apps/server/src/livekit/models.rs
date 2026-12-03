@@ -35,6 +35,9 @@ pub struct Participant {
     pub sid: String,
     #[serde(default)]
     pub identity: String,
+    /// What the access token set; this server's tokens set the key tag.
+    #[serde(default)]
+    pub metadata: String,
     /// `JOINING` (left out, the default), `JOINED`, `ACTIVE` or `DISCONNECTED`.
     #[serde(default)]
     pub state: String,

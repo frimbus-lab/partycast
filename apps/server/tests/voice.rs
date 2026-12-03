@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 mod common;
 
 use common::realtime::{Socket, connect, listen, next, quiet, send};
-use common::voice::{event, track_event};
-use common::{Server, credentials, error, expected, livekit};
+use common::voice::{event, tagged, track_event};
+use common::{Client, Server, credentials, error, expected, livekit};
 
 /// A server whose LiveKit is unreachable: tokens and webhooks work, and the
 /// calls it makes to LiveKit fail quietly.
@@ -122,7 +122,7 @@ async fn livekit_reports_joins_tracks_and_leaves_to_everyone() {
     let (mut watcher, ready) = connect(address, &admin, Value::Null).await;
     assert_eq!(ready["voice"], json!([]));
     let (room, who) = (server.room(channel.id), bia.id.to_string());
-    let joined = event("EV_1", "participant_joined", &room, &who, "PA_1");
+    let joined = server.joined(&bia, channel.id, "EV_1").await;
     assert_eq!(hook(&server, &joined).await, StatusCode::OK);
     let frame = next(&mut watcher).await;
     assert_eq!(
@@ -142,9 +142,8 @@ async fn livekit_reports_joins_tracks_and_leaves_to_everyone() {
 }
 
 /// Joins `member` to `channel_id` through a webhook and waits for the event.
-async fn join(server: &Server, watcher: &mut Socket, member_id: u64, channel_id: u64, id: &str) {
-    let (room, who) = (server.room(channel_id), member_id.to_string());
-    let joined = event(id, "participant_joined", &room, &who, "PA_1");
+async fn join(server: &Server, watcher: &mut Socket, member: &Client, channel_id: u64, id: &str) {
+    let joined = server.joined(member, channel_id, id).await;
     assert_eq!(hook(server, &joined).await, StatusCode::OK);
     voice_state(&next(watcher).await, "voiceJoined");
 }
@@ -161,7 +160,7 @@ async fn switches_reported_by_the_client_reach_everyone_paced() {
     let admin = server.new_member().role(Role::Admin).create().await;
     let channel = server.new_channel(&admin).voice().create().await;
     let (mut socket, _) = connect(address, &admin, Value::Null).await;
-    join(&server, &mut socket, admin.id, channel.id, "EV_1").await;
+    join(&server, &mut socket, &admin, channel.id, "EV_1").await;
     switches(&mut socket, true, true).await;
     let deaf = state(admin.id, channel.id, [true, true, false, false]);
     assert_eq!(voice_state(&next(&mut socket).await, "voiceUpdated"), deaf);
@@ -210,8 +209,7 @@ async fn a_member_made_a_new_member_cannot_rejoin_voice() {
     let admin = server.new_member().role(Role::Admin).create().await;
     let member = server.new_member().create().await;
     let channel = server.new_channel(&admin).voice().create().await;
-    let (status, _) = server.voice_token(&member, channel.id).await;
-    assert_eq!(status, StatusCode::OK);
+    let tag = server.key_tag(&member, channel.id).await;
     let demote = json!({ "role": "newMember" });
     let path = format!("/members/{}", member.id);
     let (status, _) = server.act(&admin, Method::PATCH, &path, demote).await;
@@ -220,7 +218,10 @@ async fn a_member_made_a_new_member_cannot_rejoin_voice() {
     assert_eq!(error(refused), expected(StatusCode::NOT_FOUND, "not_found"));
     let (mut watcher, _) = connect(address, &admin, Value::Null).await;
     let (room, who) = (server.room(channel.id), member.id.to_string());
-    let joined = event("EV_1", "participant_joined", &room, &who, "PA_1");
+    let joined = tagged(
+        event("EV_1", "participant_joined", &room, &who, "PA_1"),
+        &tag,
+    );
     assert_eq!(hook(&server, &joined).await, StatusCode::OK);
     quiet(&mut watcher, Duration::from_millis(300)).await;
 }
@@ -232,7 +233,7 @@ async fn a_replayed_webhook_changes_nothing() {
     let admin = server.new_member().role(Role::Admin).create().await;
     let channel = server.new_channel(&admin).voice().create().await;
     let (mut watcher, _) = connect(address, &admin, Value::Null).await;
-    join(&server, &mut watcher, admin.id, channel.id, "EV_1").await;
+    join(&server, &mut watcher, &admin, channel.id, "EV_1").await;
     let (room, who) = (server.room(channel.id), admin.id.to_string());
     hook(
         &server,
@@ -252,7 +253,7 @@ async fn deleting_a_voice_channel_empties_it_first() {
     let admin = server.new_member().role(Role::Admin).create().await;
     let channel = server.new_channel(&admin).voice().create().await;
     let (mut watcher, _) = connect(address, &admin, Value::Null).await;
-    join(&server, &mut watcher, admin.id, channel.id, "EV_1").await;
+    join(&server, &mut watcher, &admin, channel.id, "EV_1").await;
     let path = format!("/channels/{}", channel.id);
     let (status, _) = server.act(&admin, Method::DELETE, &path, Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -269,7 +270,7 @@ async fn a_resumed_connection_receives_the_voice_changes_it_missed() {
     let (socket, ready) = connect(address, &admin, Value::Null).await;
     drop(socket);
     let (mut watcher, _) = connect(address, &admin, Value::Null).await;
-    join(&server, &mut watcher, admin.id, channel.id, "EV_1").await;
+    join(&server, &mut watcher, &admin, channel.id, "EV_1").await;
     let (mut resumed, ready) = connect(address, &admin, ready["cursor"].clone()).await;
     assert_eq!(ready["resumed"], true);
     // Presence changes from the reconnects come first.

@@ -6,6 +6,7 @@
 pub mod archive;
 pub mod attachments;
 pub mod avatars;
+pub mod devices;
 mod factories;
 pub mod images;
 pub mod media;
