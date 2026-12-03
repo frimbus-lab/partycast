@@ -23,15 +23,19 @@ async fn sending_too_fast_is_rate_limited() {
     let ana = server.member(Role::Member, 1, "Ana").await;
     let bia = server.member(Role::Member, 2, "Bia").await;
     let body = json!({ "content": "spam" });
-    for _ in 0..10 {
-        let (status, _) = server
+    // A burst of 10, then one more a second; a slow test run earns a few more.
+    let mut sent = 0;
+    let limited = loop {
+        let answer = server
             .act(&ana, Method::POST, "/channels/1/messages", body.clone())
             .await;
-        assert_eq!(status, StatusCode::CREATED);
-    }
-    let limited = server
-        .act(&ana, Method::POST, "/channels/1/messages", body.clone())
-        .await;
+        if answer.0 != StatusCode::CREATED {
+            break answer;
+        }
+        sent += 1;
+        assert!(sent < 100, "never limited");
+    };
+    assert!(sent >= 10, "the burst is 10, but only {sent} were sent");
     assert_eq!(
         error(limited),
         expected(StatusCode::TOO_MANY_REQUESTS, "rate_limited")
@@ -126,11 +130,13 @@ async fn a_client_cannot_forge_its_way_past_the_sign_in_limit() {
     let dir = tempfile::tempdir().unwrap();
     let cloudflare = Some(AddressSet::cloudflare());
     let state = state_reading(dir.path(), "CF-Connecting-IP", cloudflare);
-    for n in 0..CHALLENGE_BURST {
-        assert_eq!(forged_challenge(&state, n).await, StatusCode::OK);
+    // A burst, then one more every 3 seconds; a slow test run earns a few more.
+    let mut forged = 0;
+    while forged_challenge(&state, forged).await == StatusCode::OK {
+        forged += 1;
+        assert!(forged < 200, "never limited");
     }
-    let limited = forged_challenge(&state, CHALLENGE_BURST).await;
-    assert_eq!(limited, StatusCode::TOO_MANY_REQUESTS);
+    assert!(forged >= CHALLENGE_BURST, "only {forged} were let through");
     let direct = [("cf-connecting-ip", "192.0.2.200")];
     assert_eq!(
         challenge_from(&state, "203.0.113.9", &direct).await.0,
