@@ -34,6 +34,8 @@ export interface DiscoveredServer {
   readonly key: string;
   /** Its software and protocol versions, for diagnostics. */
   readonly probe: ServerProbe;
+  /** Whether it lists a member's keys as devices (`identity.features`). */
+  readonly devices: boolean;
 }
 
 /** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
@@ -61,7 +63,7 @@ export async function discover(
   if (!discovery) {
     return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
-  const { server, protocol, softwareVersion, media, livekitUrl } = discovery;
+  const { server, protocol, softwareVersion, media, livekitUrl, devices } = discovery;
   if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
     return failure('fingerprint_mismatch');
   }
@@ -70,7 +72,7 @@ export async function discover(
     return { ok: false, reason: 'incompatible', update };
   }
   const probe = { softwareVersion, protocol, media, ...(livekitUrl ? { livekitUrl } : {}) };
-  return success({ name: server.name, key: server.key, probe });
+  return success({ name: server.name, key: server.key, probe, devices });
 }
 
 /** Runs the whole handshake and returns a session; `join` makes a new key a member. */
@@ -109,8 +111,11 @@ export async function authenticate(
   return session ? success({ server, session }) : serverFailure(response.value);
 }
 
-/** Requests a challenge with a fresh client nonce and verifies the server's proof. */
-async function challenge(
+/**
+ * Requests a challenge with a fresh client nonce and verifies the server's proof, for a
+ * sign-in or a step-up proof (identity §12).
+ */
+export async function challenge(
   network: ServerNetwork,
   pin: Pin,
   serverKey: string,

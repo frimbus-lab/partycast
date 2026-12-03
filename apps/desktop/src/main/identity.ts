@@ -1,10 +1,20 @@
 import { randomBytes } from 'node:crypto';
 
-import type { AuthContext } from '@partycast/identity';
+import {
+  type AuthContext,
+  type SiblingPublicKeys,
+  type StepUp,
+  siblingPublicKeys,
+} from '@partycast/identity';
 import { safeStorage } from 'electron';
 
 import type { SeedProtection } from '../shared/api';
-import { type MemberSignature, memberPublicKey, signMemberContext } from './member-keys';
+import {
+  type MemberSignature,
+  memberPublicKey,
+  proveStepUp,
+  signMemberContext,
+} from './member-keys';
 import { readOptionalFile, writePrivateFile } from './private-file';
 import { parseStoredSeed, type StoredSeed } from './seed-file';
 
@@ -15,10 +25,18 @@ const SEED_BYTES = 32;
  * derived from it as described in `docs/spec/identity.md`.
  */
 export class DeviceIdentity {
+  /**
+   * This device's public sibling keys and device id (identity §11), the same on every
+   * server: kept in the main process, and sent to no server outside a sealed payload.
+   */
+  readonly siblings: SiblingPublicKeys;
+
   private constructor(
     private readonly seed: Uint8Array,
     readonly protection: SeedProtection,
-  ) {}
+  ) {
+    this.siblings = siblingPublicKeys(seed);
+  }
 
   /**
    * Loads the seed from `file`, creating it on first run. An existing seed is never
@@ -47,6 +65,14 @@ export class DeviceIdentity {
    */
   signAuth(context: AuthContext): MemberSignature {
     return signMemberContext(this.seed, context);
+  }
+
+  /**
+   * The `PartyCast-Proof` value for `stepUp` on `context`'s challenge. Only the step-up
+   * service calls this, after the person confirmed the action (`devices/step-up.ts`).
+   */
+  proveStepUp(context: AuthContext, stepUp: StepUp): string {
+    return proveStepUp(this.seed, context, stepUp);
   }
 }
 

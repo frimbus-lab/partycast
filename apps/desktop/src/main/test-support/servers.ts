@@ -18,13 +18,22 @@ export const serverKeys = seed.map((bytes) => {
 });
 
 export const serverEntry: fc.Arbitrary<ServerEntry> = fc
-  .record({ origin: serverOrigin, keys: serverKeys, name: fc.string(), addedAt: fc.maxSafeNat() })
-  .map(({ origin, keys, name, addedAt }) => ({
+  .record({
+    origin: serverOrigin,
+    keys: serverKeys,
+    name: fc.string(),
+    addedAt: fc.maxSafeNat(),
+    keyId: fc.option(fc.maxSafeNat(), { nil: undefined }),
+    signedOut: fc.boolean(),
+  })
+  .map(({ origin, keys, name, addedAt, keyId, signedOut }) => ({
     origin,
     fingerprint: keys.fingerprint,
     key: keys.key,
     name,
     addedAt,
+    ...(keyId === undefined ? {} : { keyId }),
+    ...(signedOut ? { signedOut: true as const } : {}),
   }));
 
 /** A new device: the real member-key signer over a random master seed. */

@@ -256,6 +256,15 @@ const api: DesktopApi = {
     status: () => invoke<IdentityStatus>(IpcChannel.identityStatus),
     memberPublicKey: (fingerprint) => invoke<string>(IpcChannel.memberPublicKey, fingerprint),
   },
+  devices: {
+    list: () => invoke(IpcChannel.devicesList),
+    rename: (ref, label) => invoke(IpcChannel.devicesRename, ref, label),
+    revoke: (ref) => invoke(IpcChannel.devicesRevoke, ref),
+    signOut: () => invoke(IpcChannel.devicesSignOut),
+    onChange: signal(IpcChannel.devicesChanged),
+    updated: (origin) => invoke<void>(IpcChannel.devicesUpdated, origin),
+    revoked: (origin) => invoke<boolean>(IpcChannel.devicesRevoked, origin),
+  },
   servers: {
     list: () => invoke(IpcChannel.serversList),
     inspect: (link) => invoke(IpcChannel.serversInspect, link),

@@ -12,6 +12,22 @@ export interface ServerEntry {
   readonly name: string;
   /** Unix seconds when this device first joined. */
   readonly addedAt: number;
+  /**
+   * This device's key id on the server (identity §11, `Device.id`), learned from
+   * `GET /me/devices` at each sign-in; absent until then, or on servers without devices.
+   */
+  readonly keyId?: number;
+  /**
+   * The server revoked this device's key (`4009`, `403 device_revoked`): the app no longer
+   * signs in to it until the device is linked again. Absent: not signed out.
+   */
+  readonly signedOut?: true;
+}
+
+/** What `ServerRegistry.patch` may change in an entry. */
+export interface EntryPatch {
+  readonly keyId?: number | undefined;
+  readonly signedOut?: true | undefined;
 }
 
 /** Where the registry is kept; the production adapter is a private file in `userData`. */
@@ -62,6 +78,17 @@ export class ServerRegistry {
     return this.update((entries) => entries.set(entry.origin, entry));
   }
 
+  /**
+   * Changes the entry for `origin`, once stored; a field set to `undefined` is removed.
+   * Nothing happens if the server is no longer joined.
+   */
+  patch(origin: string, change: EntryPatch): Promise<void> {
+    return this.update((entries) => {
+      const entry = entries.get(origin);
+      return entry ? entries.set(origin, withPatch(entry, change)) : entries;
+    });
+  }
+
   /** Removes the entry for `origin`, once that is stored. */
   remove(origin: string): Promise<void> {
     return this.update((entries) => {
@@ -97,21 +124,29 @@ export function parseRegistry(text: string): ServerEntry[] {
   if (new Set(servers.map((entry) => entry.origin)).size !== servers.length) {
     throw new UnrecognizedRegistryError('Server registry lists an origin twice');
   }
-  return servers.map(({ origin, fingerprint, key, name, addedAt }) => ({
-    origin,
-    fingerprint,
-    key,
-    name,
-    addedAt,
-  }));
+  return servers.map(({ origin, fingerprint, key, name, addedAt, keyId, signedOut }) =>
+    withPatch({ origin, fingerprint, key, name, addedAt }, { keyId, signedOut }),
+  );
+}
+
+/** `entry` with `change` applied, leaving out fields that are `undefined`. */
+function withPatch(entry: ServerEntry, change: EntryPatch): ServerEntry {
+  const { keyId, signedOut, ...rest } = { ...entry, ...change };
+  return {
+    ...rest,
+    ...(keyId === undefined ? {} : { keyId }),
+    ...(signedOut ? { signedOut } : {}),
+  };
 }
 
 function isServerEntry(value: unknown): value is ServerEntry {
   if (!isRecord(value)) {
     return false;
   }
-  const { origin, fingerprint: pinned, key, name, addedAt } = value;
+  const { origin, fingerprint: pinned, key, name, addedAt, keyId, signedOut } = value;
   return (
+    (keyId === undefined || isWireInteger(keyId)) &&
+    (signedOut === undefined || signedOut === true) &&
     typeof origin === 'string' &&
     isOrigin(origin) &&
     typeof pinned === 'string' &&
@@ -119,9 +154,12 @@ function isServerEntry(value: unknown): value is ServerEntry {
     typeof key === 'string' &&
     keyMatches(key, pinned) &&
     typeof name === 'string' &&
-    Number.isSafeInteger(addedAt) &&
-    (addedAt as number) >= 0
+    isWireInteger(addedAt)
   );
+}
+
+function isWireInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
 /** Whether `key` is a well-formed public key whose fingerprint is `pinned`. */

@@ -1,6 +1,8 @@
 // A ServerService on test doubles of its ports: a fake server, storage in memory, a
 // recording allowlist and scripted confirmations.
 
+import { vi } from 'vitest';
+
 import { NetworkAllowlist } from '../servers/allowlist';
 import type {
   Confirmations,
@@ -52,8 +54,12 @@ export async function serviceFor(server: FakeServer, storage = new MemoryStorage
     get: (url) => current.get(url),
     post: (url, body) => current.post(url, body),
     delete: (url, token) => current.delete(url, token),
+    send: (request) => current.send(request),
   };
+  /** Hears each session on a server that lists devices. */
+  const signedIn = vi.fn<(origin: string, token: string) => void>();
   const service = new ServerService({
+    signedIn,
     registry,
     network,
     sign: deviceSigner(),
@@ -71,5 +77,16 @@ export async function serviceFor(server: FakeServer, storage = new MemoryStorage
   const reinstall = (next: FakeServer) => {
     current = next;
   };
-  return { server, storage, registry, allowlist, confirm, opened, service, link, reinstall };
+  return {
+    server,
+    storage,
+    registry,
+    allowlist,
+    confirm,
+    opened,
+    service,
+    link,
+    reinstall,
+    signedIn,
+  };
 }

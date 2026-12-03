@@ -4,9 +4,12 @@
 import {
   type AuthContext,
   deriveMemberSeed,
+  formatProof,
   publicKeyString,
+  type StepUp,
   signingKeyFromSeed,
   signMemberAuth,
+  signStepUp,
 } from '@partycast/identity';
 
 /** A member's answer to a challenge: its public key and its signature. */
@@ -26,4 +29,17 @@ export function memberPublicKey(masterSeed: Uint8Array, fingerprint: string): st
 export function signMemberContext(masterSeed: Uint8Array, context: AuthContext): MemberSignature {
   const key = signingKeyFromSeed(deriveMemberSeed(masterSeed, context.server));
   return { key: publicKeyString(key), signature: signMemberAuth(key, context) };
+}
+
+/**
+ * The `PartyCast-Proof` value for `stepUp` on the challenge in `context` (identity §12),
+ * signed with the key derived for `context.server`. Throws `TypeError` where the spec
+ * cannot encode the step-up, such as a label with a line feed.
+ */
+export function proveStepUp(masterSeed: Uint8Array, context: AuthContext, stepUp: StepUp): string {
+  const key = signingKeyFromSeed(deriveMemberSeed(masterSeed, context.server));
+  return formatProof({
+    serverNonce: context.serverNonce,
+    signature: signStepUp(key, context, stepUp),
+  });
 }

@@ -20,6 +20,8 @@ export interface OpenServersOptions {
   readonly confirm: Confirmations;
   readonly openedByUser: (link: string) => boolean;
   readonly network?: ServerNetwork;
+  /** Hears each session on a server that lists devices; see `ServerServiceOptions`. */
+  readonly signedIn?: (origin: string, token: string) => void;
 }
 
 /** Loads the registry, allows every registered server, and returns the service. */

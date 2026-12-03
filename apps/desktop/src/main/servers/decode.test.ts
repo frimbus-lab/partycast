@@ -28,9 +28,20 @@ describe('decodeDiscovery', () => {
         media: [...new Set(body.media?.features ?? [])].filter((feature) =>
           ['voice', 'camera', 'screenShare'].includes(feature),
         ),
+        devices: (body.identity?.features ?? []).includes('devices'),
       });
     },
   );
+
+  it('reads whether the server lists devices, and an absent identity as none', () => {
+    const body = build('Discovery');
+    const devices = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.devices;
+    expect(devices({ features: ['recovery', 'devices'] })).toBe(true);
+    expect(devices({ features: ['recovery'] })).toBe(false);
+    expect(devices({ features: 'devices' })).toBe(false);
+    expect(devices({})).toBe(false);
+    expect(devices(undefined)).toBe(false);
+  });
 
   it('keeps the media features it knows, once each, and reads none as chat only', () => {
     const body = build('Discovery');

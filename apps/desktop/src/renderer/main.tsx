@@ -42,6 +42,7 @@ import { browserUrls, PictureCache } from './profile/pictures';
 import { ProfileSync } from './profile/sync';
 import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
+import { followDeviceSignals } from './store/device-signals';
 import { ServerConnections } from './store/server-connections';
 import { UpdatesClient } from './updates/updates-client';
 import { livekitRoom } from './voice/livekit-room';
@@ -57,6 +58,7 @@ if (!root) {
 const settings = new SettingsClient(window.partycast.settings);
 const media = browserMedia(navigator.mediaDevices, navigator.permissions);
 const connections = new ServerConnections(browserPorts(window.partycast));
+followDeviceSignals(connections, window.partycast.devices);
 const pendingWork = new PendingWork();
 const testRooms = new TestRooms();
 

@@ -16,6 +16,18 @@ export interface ServerNetwork {
   post(url: string, body: unknown): Promise<JsonResponse>;
   /** `DELETE` with a session token, such as leaving a server (`DELETE /api/v1/me`). */
   delete(url: string, token: string): Promise<JsonResponse>;
+  /** Any request with a session token, a JSON body and a step-up proof, such as devices. */
+  send(request: ApiRequest): Promise<JsonResponse>;
+}
+
+/** A request on a session, for `ServerNetwork.send`. */
+export interface ApiRequest {
+  readonly method: 'GET' | 'PATCH' | 'DELETE';
+  readonly url: string;
+  readonly token: string;
+  readonly body?: unknown;
+  /** The `PartyCast-Proof` header value (identity §12). */
+  readonly proof?: string;
 }
 
 export interface FetchOptions {
@@ -52,7 +64,19 @@ export function fetchNetwork(options: FetchOptions = DEFAULT_FETCH_OPTIONS): Ser
         method: 'DELETE',
         headers: { accept: 'application/json', authorization: `Bearer ${token}` },
       }),
+    send: (request) => send(request.url, apiInit(request)),
   };
+}
+
+/** The `fetch` options of `request`: its method, token, proof and JSON body. */
+export function apiInit({ method, token, body, proof }: ApiRequest): RequestInit {
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    authorization: `Bearer ${token}`,
+    ...(proof === undefined ? {} : { 'partycast-proof': proof }),
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+  };
+  return { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
 }
 
 /** The body as text, or `undefined` once it exceeds `limit` bytes. */

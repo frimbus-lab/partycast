@@ -5,6 +5,7 @@ import type { AppAudioOpened, AppAudioStatus } from './app-audio';
 import type { SaveAttachment } from './attachments';
 import type { PickOptions, PickResult } from './capture';
 import type { CustomFont, FontImport } from './fonts';
+import type { LinkedDevicesApi } from './linked-devices';
 import type { Locale } from './locale';
 import type {
   NotificationRequest,
@@ -26,6 +27,7 @@ import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
 
+export type * from './linked-devices';
 export type * from './servers';
 
 /** How the device master seed is protected at rest. */
@@ -221,6 +223,11 @@ export interface DesktopApi {
     memberPublicKey(fingerprint: string): Promise<string>;
   };
   /**
+   * The person's devices across servers (ADR 0031): listed, renamed and revoked by the
+   * main process, which confirms each change in a native dialog; see `linked-devices.ts`.
+   */
+  readonly devices: LinkedDevicesApi;
+  /**
    * Servers this device has joined. The main process signs in, pins fingerprints and
    * keeps the network allowlist; the renderer gets session tokens to call each server.
    */
@@ -326,6 +333,14 @@ export const IpcChannel = {
   serversForget: 'servers:forget',
   serversLeave: 'servers:leave',
   invitationTake: 'invitation:take',
+  devicesList: 'devices:list',
+  devicesRename: 'devices:rename',
+  devicesRevoke: 'devices:revoke',
+  devicesSignOut: 'devices:sign-out',
+  devicesUpdated: 'devices:updated',
+  devicesRevoked: 'devices:revoked',
+  /** Main to renderer: the device list may have changed. */
+  devicesChanged: 'devices:changed',
   serversCopyInvitation: 'servers:copy-invitation',
   attachmentsSave: 'attachments:save',
   capturePick: 'capture:pick',

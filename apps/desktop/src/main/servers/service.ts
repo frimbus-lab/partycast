@@ -47,6 +47,11 @@ export interface ServerServiceOptions {
   readonly inspectLimit: RateLimit;
   /** Unix seconds. */
   readonly now: () => number;
+  /**
+   * Hears each session this service obtains, on a server that lists devices, so this
+   * device's key id there is learned (`devices/service.ts`).
+   */
+  readonly signedIn?: (origin: string, token: string) => void;
 }
 
 export class ServerService {
@@ -56,6 +61,11 @@ export class ServerService {
   private readonly presented = new Map<string, string>();
 
   constructor(private readonly options: ServerServiceOptions) {}
+
+  /** The joined servers, for the device service, which records key ids and sign-outs. */
+  get registry(): ServerRegistry {
+    return this.options.registry;
+  }
 
   list(): ServerSummary[] {
     return this.options.registry.list().map(summary);
@@ -112,17 +122,27 @@ export class ServerService {
     return signedIn.ok ? this.register(invitation, previous, signedIn.value) : signedIn;
   }
 
-  /** A new session on a server this device has joined. */
+  /**
+   * A new session on a server this device has joined. A server that revoked this device
+   * is not asked again: it stays `device_revoked` until the device is linked again.
+   */
   async signIn(origin: string): Promise<Result<ServerSession>> {
     const entry = this.options.registry.get(origin);
     if (!entry) {
       return failure('not_joined');
     }
+    if (entry.signedOut) {
+      return failure('device_revoked');
+    }
     const signedIn = await signIn(this.options.network, entry, this.options.sign);
     if (!signedIn.ok) {
+      if (signedIn.reason === 'device_revoked') {
+        await this.markSignedOut(origin);
+      }
       return signedIn;
     }
     this.options.allowlist.setMedia(origin, signedIn.value.server.probe.livekitUrl);
+    this.heard(origin, signedIn.value);
     return { ok: true, value: session(entry, signedIn.value) };
   }
 
@@ -169,8 +189,11 @@ export class ServerService {
     return left.ok ? this.remove(origin) : left;
   }
 
-  /** Forgets a joined server and its pin, and blocks it again. */
-  private async remove(origin: string): Promise<Result<null>> {
+  /**
+   * Forgets a joined server and its pin, and blocks it again, without asking: for a
+   * server this device was signed out of, which the person confirmed already.
+   */
+  async remove(origin: string): Promise<Result<null>> {
     try {
       await this.options.registry.remove(origin);
     } catch (error) {
@@ -219,7 +242,22 @@ export class ServerService {
     this.options.allowlist.addServer(entry.origin);
     this.options.allowlist.setMedia(entry.origin, signedIn.server.probe.livekitUrl);
     this.forgotten.delete(entry.origin);
+    this.heard(entry.origin, signedIn);
     return { ok: true, value: session(entry, signedIn) };
+  }
+
+  private heard(origin: string, { server, session }: SignedIn): void {
+    if (server.devices) {
+      this.options.signedIn?.(origin, session.token);
+    }
+  }
+
+  private async markSignedOut(origin: string): Promise<void> {
+    try {
+      await this.options.registry.patch(origin, { signedOut: true });
+    } catch (error) {
+      console.error('Could not save the server registry', error);
+    }
   }
 }
 

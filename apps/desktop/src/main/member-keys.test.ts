@@ -1,8 +1,8 @@
 import { fc, test } from '@fast-check/vitest';
-import { verifyMemberAuth } from '@partycast/identity';
+import { parseProof, verifyMemberAuth, verifyStepUp } from '@partycast/identity';
 import { describe, expect } from 'vitest';
 
-import { memberPublicKey, signMemberContext } from './member-keys';
+import { memberPublicKey, proveStepUp, signMemberContext } from './member-keys';
 import { authContext, fingerprintText, seed } from './test-support/arbitraries';
 
 describe('member keys (identity spec §5)', () => {
@@ -31,4 +31,15 @@ describe('member keys (identity spec §5)', () => {
       TypeError,
     );
   });
+
+  test.prop([seed, authContext, fc.maxSafeNat()])(
+    'prove a step-up with the key derived for the context server',
+    (masterSeed, context, keyId) => {
+      const stepUp = { action: 'revokeDevice', keyId } as const;
+      const proof = parseProof(proveStepUp(masterSeed, context, stepUp));
+      expect(proof?.serverNonce).toBe(context.serverNonce);
+      const key = memberPublicKey(masterSeed, context.server);
+      expect(verifyStepUp(key, context, stepUp, proof?.signature ?? '')).toBe(true);
+    },
+  );
 });
