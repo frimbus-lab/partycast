@@ -12,6 +12,8 @@ minimumReleaseAge: 4320
 catalog:
   "@biomejs/biome": 2.6.8
   "@fast-check/vitest": 0.6.0
+  # ChaCha20-Poly1305 for packages/identity: Electron's BoringSSL has no such cipher in node:crypto.
+  "@noble/ciphers": 2.4.0
   "@stryker-mutator/core": 10.1.1
   "@stryker-mutator/vitest-runner": 10.1.1
   "@types/node": 26.6.11

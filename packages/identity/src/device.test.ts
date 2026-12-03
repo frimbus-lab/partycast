@@ -1,7 +1,7 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { boxPublicKey, isBoxPublicKey } from './box-key';
+import { agree, boxPublicKey, isBoxPublicKey } from './box-key';
 import { deriveMemberSeed } from './derive';
 import {
   deriveSiblingBoxKey,
@@ -56,6 +56,9 @@ describe('device keys (identity §11)', () => {
     expect(() => deriveSiblingBoxKey(new Uint8Array(33))).toThrow(RangeError);
     expect(() => boxPublicKey(new Uint8Array(31))).toThrow(
       new RangeError('An X25519 private key must be exactly 32 bytes'),
+    );
+    expect(() => agree(new Uint8Array(32), 'short')).toThrow(
+      new TypeError('An X25519 public key must be b64u of 32 bytes'),
     );
     expect(() => deviceId('ed25519:abc')).toThrow(
       new TypeError('A device id needs a well-formed sibling signing key'),

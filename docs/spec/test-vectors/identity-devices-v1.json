@@ -238,6 +238,186 @@
     "siblingSignKey": "ed25519:yOb9EK-j4HFcstiCkAyaMNkcgyKkV3Tz03QmP4J7wWc",
     "siblingSignSeedHex": "b695a49c6d05ddfd459485ac7cfa2bff3e49ade699ee09a29efee0f19851d969"
   },
+  "pairing": {
+    "appLink": "partycast://amigos.example.com/link/1T0R7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "guest": {
+      "nonce": "4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8",
+      "privateHex": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "public": "I7e7jJGuAIcR-xKEZ4C83x4GX4Ib3-xJ9X58fc1MSCM"
+    },
+    "handshake": {
+      "commitment": "qWsD85UAHpXjmEyyYmD3HsqLVV_doetqwVXtbO6FZs8",
+      "comparisonCode": "723 661",
+      "guestFirst": {
+        "ciphertextHex": "7e413a04632d8e5d6dcddeb01706fcec313e4ce60679e8cbe819d4311990fa19a576e8bf2dd9f54f48e3489e4ca42d83f8615f95212c165633003c102e7884582d3be4bd7da7d6029e60d63ff063bd1bafbf199ff40d9673bd40a3fe3037af3c46",
+        "plaintext": "{\"t\":\"confirmed\",\"device\":{\"deviceId\":\"QZGKis9Bqdm9WP-PRd2iSQ\",\"label\":\"Laptop\"}}"
+      },
+      "guestToHostHex": "18ac8edf06f7277632ec09fb5b412676938564bcb77870423f2bd9c99b53dbba",
+      "hostFirst": {
+        "ciphertextHex": "7d4d97ef5c019fe7ba15869aff0f4346f4ffd090b9ba15acda3a9350936bb2dc558f6f2a",
+        "plaintext": "{\"t\":\"bundle\",\"v\":1}"
+      },
+      "hostToGuestHex": "13371aa298e62ce38e7af86bc51ab9b506f77f4cbc85201304742130f779a547",
+      "transcriptHex": "302aa6a4cb87b7f84b162635e1c68f100b424ccc01bc95b22dd6a60837e3379a"
+    },
+    "host": {
+      "nonce": "0NHS09TV1tfY2drb3N3e3-Dh4uPk5ebn6Onq6-zt7u8",
+      "privateHex": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf",
+      "public": "Pz5fbYaSbJwSjPhFgVdPloQNmO5atTsew7duK7JblF4"
+    },
+    "invites": {
+      "invalid": [
+        {
+          "reason": "no host",
+          "value": "1T0R7K9M"
+        },
+        {
+          "reason": "the default port",
+          "value": "1T0R7K9M@amigos.example.com:443"
+        },
+        {
+          "reason": "a path",
+          "value": "1T0R7K9M@amigos.example.com/x"
+        },
+        {
+          "reason": "a fingerprint in a short code",
+          "value": "1T0R7K9M@amigos.example.com#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        },
+        {
+          "reason": "user information",
+          "value": "1T0R7K9M@ana@amigos.example.com"
+        },
+        {
+          "reason": "a lowercase slot in an app link",
+          "value": "partycast://amigos.example.com/link/1t0r7k9m#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        },
+        {
+          "reason": "a hyphen in an app link",
+          "value": "partycast://amigos.example.com/link/1T0R-7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        },
+        {
+          "reason": "an app link without a fingerprint",
+          "value": "partycast://amigos.example.com/link/1T0R7K9M"
+        },
+        {
+          "reason": "an uppercase fingerprint",
+          "value": "partycast://amigos.example.com/link/1T0R7K9M#PC1-KZDVVJ2UMNDUYAUF35O36K6KW462MUJV"
+        },
+        {
+          "reason": "another path",
+          "value": "partycast://amigos.example.com/i/1T0R7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        },
+        {
+          "reason": "an uppercase host in an app link",
+          "value": "partycast://Amigos.example.com/link/1T0R7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        }
+      ],
+      "valid": [
+        {
+          "fingerprint": null,
+          "relay": "https://amigos.example.com",
+          "slot": "1T0R7K9M",
+          "value": "1T0R-7K9M@amigos.example.com"
+        },
+        {
+          "fingerprint": null,
+          "relay": "https://amigos.example.com",
+          "slot": "1T0R7K9M",
+          "value": "1t0r7k9m@Amigos.Example.com"
+        },
+        {
+          "fingerprint": null,
+          "relay": "https://amigos.example.com:8443",
+          "slot": "1T0R7K9M",
+          "value": "1T0R-7K9M@amigos.example.com:8443"
+        },
+        {
+          "fingerprint": null,
+          "relay": "http://localhost:8480",
+          "slot": "1T0R7K9M",
+          "value": "1T0R-7K9M@localhost:8480"
+        },
+        {
+          "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+          "relay": "https://amigos.example.com",
+          "slot": "1T0R7K9M",
+          "value": "partycast://amigos.example.com/link/1T0R7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        },
+        {
+          "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+          "relay": "http://[::1]:8480",
+          "slot": "1T0R7K9M",
+          "value": "partycast://[::1]:8480/link/1T0R7K9M#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+        }
+      ]
+    },
+    "rejections": {
+      "mismatchedReveal": {
+        "nonce": "4eLj5OXm5-jp6uvs7e7v8PHy8_T19vf4-fr7_P3-_wA",
+        "public": "I7e7jJGuAIcR-xKEZ4C83x4GX4Ib3-xJ9X58fc1MSCM",
+        "reason": "the nonce differs from the committed one"
+      },
+      "zeroKey": {
+        "public": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "reason": "a low-order key gives an all-zero shared secret"
+      }
+    },
+    "relay": "https://amigos.example.com",
+    "shortCode": "1T0R-7K9M@amigos.example.com",
+    "slot": "1T0R7K9M",
+    "slotBytesHex": "0e8183cd34",
+    "slots": {
+      "decodings": [
+        {
+          "slot": "1T0R7K9M",
+          "typed": "1T0R7K9M"
+        },
+        {
+          "slot": "1T0R7K9M",
+          "typed": "1t0r-7k9m"
+        },
+        {
+          "slot": "1T0R7K9M",
+          "typed": "IT0R 7K9M"
+        },
+        {
+          "slot": "1T0R7K9M",
+          "typed": "ltor7k9m"
+        },
+        {
+          "slot": "1T0R7K9M",
+          "typed": " 1-T 0-R 7 K 9 M "
+        }
+      ],
+      "invalid": [
+        {
+          "reason": "7 characters",
+          "value": "1T0R7K9"
+        },
+        {
+          "reason": "9 characters",
+          "value": "1T0R7K9M0"
+        },
+        {
+          "reason": "U is not in the alphabet",
+          "value": "1T0R7K9U"
+        },
+        {
+          "reason": "punctuation",
+          "value": "1T0R7K9*"
+        },
+        {
+          "reason": "an underscore",
+          "value": "1T0R_7K9M"
+        },
+        {
+          "reason": "empty",
+          "value": ""
+        }
+      ]
+    }
+  },
   "phrase": {
     "decodings": [
       {
@@ -396,7 +576,45 @@
     "recoveryBoxPrivateHex": "ffbfa5ce7c23ad0c85222f7db4c6bcced9a5afa2cec573e0c717e8e612f0af90",
     "recoveryBoxPublic": "BZC-TwpaBcI-1X7mSz7jNpF79BRipECv9IASfGWW3lc",
     "recoveryKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",
-    "recoverySeedHex": "6b2d29c232ba2e0d27bb22eac099174b0d515abd5c0c7fb2312888d094cd80db"
+    "recoverySeedHex": "6b2d29c232ba2e0d27bb22eac099174b0d515abd5c0c7fb2312888d094cd80db",
+    "snapshot": {
+      "ikmEHex": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f",
+      "plaintextLength": 4096,
+      "snapshot": "{\"v\":1,\"writtenAt\":1795000100,\"servers\":[{\"origin\":\"https://amigos.example.com\",\"fingerprint\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"key\":\"ed25519:A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"name\":\"Os Amigos\"}]}",
+      "wire": "kYUpInFk_FrrTsFi6oOHrXg6rUHd-9zv8xoRyi9UTjL7v1bwRspaPqxZJJ-K4yQhd-FZRnvzINOE7THq24aJ_VWaiYcg4dxyyaw_Vum1Dq8Vw51vS0gwbN8UPUv5St6Z9bu0NOdh_dyEKqd0L_oCFcFyKY3WAJ2kLLXTLL9v2_zAYXKAGJkrhj4iSLAQQAmqMti3fTgPibhEH2u-7kPFOI-JrrYy_9fvWOiI-5VEY6vjWNCtaWIJKMCwB-eJ5MCoirE8d1RQppUl-IbBDJBiBFGWN-anyu1e0rC60DmQ6hbfGNZCRfndRjKSdLYY1ucH7Ey4iO7RcaCWelB2Rl5EBDAgFTaTV58PRz4-TLKBxOg8mytRLwJ5rcDSMEmmw1Gr-g8Tgf-4EunlbiCVuqpLqT7yb1QTS5zBWMT57fEfpX-M8mb0yWXV1E6hClfs4FgHkgBoZ8P7DU0k4IcvdGg2Tft2W5OwQjtm_r3gTXJOs47MxrLoJEAhlDEP9dCWeC4HbmM2IyAZi5NHE-u8e-mEC7zAwmwP2gHwCh8vgb5nyrOG7wQjlIQzTAhdOSBVXiwWoAuvak80SxGyc7IZl4K1GWukHW2kLC2CYxwKNR9Lamcjfe9inOMgMiwgS816tkzP4cySg2Qqn-0NZGRmsqdLF4mMOj0SAmloJmAMW8WkabF8GFtkBF8PtpRS-h5cfRh48sSxWff5oD85BWQ1EkAoRs6IRZ8haeQfd300v3ADNK5MYNlwioXxHSWARpx5tQbJfvFj725h6I4jGIX8P2kISVUkiXFbmeEhB0oP7YKPiXz0zoDfcxp_Q8ms5RLOMxgKePfPx0KRzJAChc2VxigvuTB_xsjvO0PB5va9_3ZQgMiZZvl1i31HmAgHABZ-0zE_9lbNGpw0TpDn19RW3O18sLys_uuuBgyXDGqAIdy7RQFa-OUp_YYvOad0lf3oa11vavUhH7Lt9R4qPAiV51p0xh0EDkwmV8HvUiNN2fBJa8JFQPy4EeMm1RaR2MKDrBUpa7AI6sND9MjB0S0XisHGaMhnfMmnaiWhRCMd_SxSBg0rwOiy0fSWLteF4axwBfsOz3QlMIG8m9QinKUUcFs7jKnflLZrzMABtzpuwknV3zHfC0XAdvif3HKtP4kG0HsOoyjshXqTgEuJRd86uTu-c_8srUlofm8hhczmrxtfuaBXhkZ9AgrIYPtpSFqk5J4jrhkbQ4Yo7apScAlUSlEq7KlzatK3nM28EM_GdUSURUGLSypqs324gcKzEdxspfTHlLl6mtG45KZaivFoqozd7b3lYfq31lJFXbu3tzTCJfst3KkMS8Eo5E3WBEE1U36b7XFU22M7zhLJMK4rogincSxzFHOTF_ByzfTl6PCsCGh0ZEL85WOp0f_hxYFwIMYBMDFaYx47AFeSzyG1U_iRaNH8kwJnMPQ9LAzpoNm5gYF3UpIh93N_4FtCmHrFHX-O_nnk8rCy0LVLQZjteJ0wlaTTRoHJu74-KwwZCBN1R1sot8yiWmskBoeoi1QDw6jh8W64JUDYlnlnrDc_Tbc6PEzsJ8Q_TVjKDRZKO4PfqMCkB7gFWSiKVkihuYfmB1sVAlVozxwMYuu-ie0bD-MoI9P2dpkihl0X9Zt-0Wc-l4jTBpQuGiKYe7vGIHgqwA2WGgUja19vTEqIUIMYk766o50kl5mkwNshghyEIAJtBoo9U0sFt6fTWSIIIsitzI4c06EF0FNFH4vF0HWZ95H_iYnY_vK9BPr_XJp01urt_XvXeTaG11a4XpRZ0zcYAU9Be3tPdXeYztBnOKSdPZUEUpdBLCqc680_8H5f-ezF2tbgcfeOcN3rUXKCtBOyAHvALKIc4x2DsS3FtwEJDomUryKpIGYipgVNp8YFGdYWMMyORI3RBRHdmoUjsuguk7ZrS8TmBVq6xExrK2UWS-BVkREwiWsCb86Xj-ue35U1_XgMc9I7kVbXu52x0yLKIqCAIn0ofmQzDz3hLEfgFjh-rHLb5dxRS5hmqlfmCm5k9oRWtsPgzIDDxdwQXqLVOfMc5HNPdRY2nOPqLu0U-2TPE37u6HHWq1HyYsycTrGrFoYtFeLsYvGO_1osPw70Nje5D6Y28R4UrC1BXp_iFjIYVk_YdJM8JMZgs-qpqIR12QEgPdHQsWIyjwma6ME-7E846vql_PDgMCnzHfCLG4ddGHrXIVDgk6I8c6XKBXkyA3uHWELhQyTn2iWls9_M4YVPYwpQWLFBv9e6b9xQjAZZQ5mMzHhC8wqoYH5tIvw7twWFMufM_qmBMV5G8ygezPMPEecl_lXc-EcKkhN46UyZ9RH9IqcREhNtwIs0W9T0tDcvQGOLTe4QGwgiqELl3gjayLDt-EglEIRWTqnziFRXPtZ52_XHBr4vHunJfEqFYWSO_XtbAvTp7Rg258qR5Echbl8WluHx9VUZHxHJAGP4cAGhm4JGJ67jj88vhbSmjROL_arGRbDg3J-JV2qisZmGoiZALe7kOwEZh-WAdG69qmy1ZinsRzxtFUqCJsE2SgJONJfT5D5ZuChjlurdwhpJ1YsKg5Dgaf1KFQaBH6vz0cb7tJmrtqLTXukt7V8LQBKA1b0EnjhhsPtKjY-6zXyOMODsUixxjCmsIFqDZKrR0xK_Tc9DuUHrrwRBoC82VCZKjUBUaD7apZWNRtGdcB-2g3xNmE0hH6RMLKBbIfvs9MdAnanmqQ5QL-QMC_dxFKAg3ryhGQPOOQjktB9AqBasbrQeL0Hs3usiVsLg2tmvAO3YX8SGwnPXFBkn0RU_aInVEScIvoCf5XBXZ4z8Qeq117_AlMFYDAibIYMKMJVo3sO_MknZHrfy9WPaDtohQNNXuyorpMSBYRs_ETMkfQCrvtTcUuNYuN2oWNkCSbxklWlgbHDNSVs2u7hP9XxX2VzCYM4SopM1FVfaA4tLG93eSK7La-CJMCL2tg6-r8fipbwTa28Vo_EfFupDuz3kVxRdQgt_BPZrTAn-UynQwH5oVIPFuQxD62wHC1gEXclcwUeXZdOByBojS3fDZ0vpKzH-EbLelx-Gsn0CBLTaajIqtvG5ol2P2MS6O9ZJRQsvNENAq29648J8K4BeVQA8HCHs3W-RlupZ_dUffZz0RrSKp2mhPa9kXTfwffzrE2kiAj9wUhE2-22TiAlTUkQw-iooEH1KOLlW7h_BC5PmEDp1m5ZGU7DPpIzHDVvjszjvgsjzuTdwXeATXf_kQoeToIEGyMkjNUmLTadGYFuNGi7Yp07n3zTfuD5kYlHsjcDdwHHX1nZfBKHz98JoOKePDEQJXTyN_y5dwB9EpteaM0lFBMJOiCz3NOQxCL9qE9H7KPIgSByhjG0wy2S2X_PzAkq5EYpu-p9Cks4iBlY9LXQs5_N7hnQnvfUxcDD85QBtTSAIEYQfr-_Vmon3WcsJGjBtSSlbncKkcVP6uMc66XYbaEgjWUxI5vCwH8UyLAhhAym5TH7wuz_t3QHF0wsroJZSIycBSlquNwMdAzHpOeGv9Vb3hJ6AFm1AR6hnBMGXxoRjmPK52MXPkPMSuoNO1wjZsqbHmwpzaOG8xsPgx5Fd9t3N476W3T5HXWNI1gmBtjMgWMuI66I-NffsvmLt6EIdsRwSwP-KQ4_tRHfxR5Ae3rOChIm_lQvCnqeblV5ApMxcZ8MyjJqKZLgVTG1UzZoACuGiXDldvBDwmuqh6_qaLt2qAuo1kP9Ey27Hwpfw52oJPZ_d5nrzeVCAMjSIDnpGvtu3A_dsVyfGy_I__mEIbl_YDd6YN1ZHqWEQbARS9-Bar43WcQ35Z8oGN4kl0ceELctrd0t6OeSGGIXiSM2aFeR4QhJ7sAITQJy3ZLslp_8W2Z8QYYgIoz2d0eguWwbhz4Rjxn1hwerU4VQVLNh7BuhKUklTZ2EJrn7BZGE9I1oWR3-gNei0eBw4nBGN964TSyp_qFP-FWzNLjS7IGu8ZatwVDLnUl-qb7TYTSJ0XzTQqiefWMUkEKuMaSRVzjkFhaIJrXXkSKh92vHnN94gIM0ugq3TiQU692Mk-ff6V7rg-vuw6jcxY10Y3JHzEbnBHk-EIAyQQeZTP9hVdwv1kj2EyYTqNFmMLz6CZPi-6BTLwApOtngnFBxnE4X3Q7lEU_VuAC4SpGw6abgZCdNAT0_2QEmLOyn6XOT5jSs9x86fd4VqDpn-4TLImF_qo15BPSMPVor3BUSvKEnQ_G4qgr_VkZDA1gOtMaEV3dyc5MiCIThUFZ0S0uFpRed8_Pm6xOa4M52zSVEw4bg-qTyQkjkljrLKJpr3xd-ZydeCepp1_giwe4IHeqBTEbj_XPvylGsvNeUSNs40wddO9gSSaPcESu-b4Jku0Ky9HrwmaTMZzE_wDMPh_zHChhctnDbnxNx5a_5Jl_R5BUT2_hc0eo43vv6cIsrn-j3jUeU1EELWf40r8FfsjSDziaV1H7nd_hkvJUMFeV2W0BRiBD297zVd6nX5DWD7B3UULeiLu2EE2m6awWeDmDBH0Ax3rHCbS6DgUc3Mps2iOIK9V7sy4skoekJbimxXgaranYOUanbf4no6vER7NJZt9e-nACWrYk254Bilcbnw4yQvJtlaaxNbvGxteKwSud83EFZrmBu4WcOjU_n2BX-KbZcx34sie9VZNnsYaeNVdKY04H_Hg2GsMH8frGYqHxA1jruNWf9ad-UwkZmZwep35inTM2m2AZqWH_1djFDIfca2qRVaGIqm36ZeJtKFDKUhiWyuYINbnOQDs7Gqoz-_rMUxv4816MUmPMLmTUMNI_iBHthkRJ4zcARBFkKuNJsc0VqvxMBWs8saYqg-E0bYRfAGFpKF0GSHGGkrA-l5LpDswo-uUKWrcnD_Cv515wpAH9WdE0GoLOPDHNpOXQ1aH1EUd0EHRybRCtV183aq1S-V6Meonh6uqXZkpIfjZ6P5gzbou2sqEzFWJj1glme-26Xtn6-vjfL9weZP3dcCD1pSp-SAukerYROp0INnwfjS3pMsZpRzC3Gnjc_qQVD5tls5DHPfA7RmxQls1u-OcdmO81EBrdSAi-mCHBDaICuogef76CeKROAaINTz79TSfDs4XpriWqsYNQFj-rTV0uuwVcWlYTozTLLToGXzBXYwdGLzDAeEnVY6QMy8MNpyzfLDX7U6Usk_EoYYJ6jOO_ejpyEJ-xOuVo7LfaAwcgbcjr8tImG7iR1WUGn5Z_Cyci1FtqdVFFe62h4TuCpYm0XXwxqvmlaDr2BHy4wOrTHJRpttR_GI8nRSe3rNZVwylUitCGfgX4VwoTPB8reILg-um3L3Xtm91gJIl2Kfz-Re4zeoCF7XFNROVG6SRZETv7V-QKLzvgvM_8oCcNXIRCNsjZQxYQ-Fcwc7hJKfhk6noFj6AwaN4gwihXwoAorbrEHw7RYtwfTT2AfevtFZbehA52jc6Ln31Xf17x7JL1bTAktHNH6gBM1W3OMSOmNZquuXZue6NswGlCtrCbd1NlmbU_YebMElP1KteqTrKv6N4F2uXA"
+    }
+  },
+  "sibling": {
+    "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "ikmEHex": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f",
+    "payload": "{\"v\":1,\"id\":\"ERITFBUWFxgZGhscHR4fIA\",\"server\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"from\":\"QZGKis9Bqdm9WP-PRd2iSQ\",\"to\":\"-pK-9c7xELegOmaAkRPFkg\",\"sentAt\":1795000100,\"type\":\"deviceKey\",\"body\":{\"fingerprint\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"keyId\":7}}",
+    "recipientDeviceId": "-pK-9c7xELegOmaAkRPFkg",
+    "recipientMasterSeedHex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "rejections": [
+      {
+        "error": "wrongServer",
+        "payload": "{\"v\":1,\"id\":\"ERITFBUWFxgZGhscHR4fIA\",\"server\":\"pc1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"from\":\"QZGKis9Bqdm9WP-PRd2iSQ\",\"to\":\"-pK-9c7xELegOmaAkRPFkg\",\"sentAt\":1795000100,\"type\":\"deviceKey\",\"body\":{\"fingerprint\":\"pc1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"keyId\":7}}",
+        "reason": "a message for another server",
+        "wire": "kYUpInFk_FrrTsFi6oOHrXg6rUHd-9zv8xoRyi9UTjI22qcKH1dy8Dlxa67TqKL0aRxGR-5PjkeNiAI7SpNrWIfXwbAQwtSn7cXQTYTpY1z4bIKtDLUGH0He8Abmpkwcdekn0g5F3QC0ve_3kAGd-JfbCjnzG-I4Nj-aBu85WSjTVwn2U1FFWLXr0z_2YcA7n0U5nO8CdKKcBLjE7O0xEJo4Gdt2ZUW9JH4fntY1AA7QulRvcG3HbhwncfLpodZXjFXF6EGHDM7NoXhmj4eL2rCPAmllbVUV3Ae7th8uVOYLkESBfjFdRsB7bOQdUhvHi7-NofHVp2z_hX9bjL--33vFLgKJX28v-d8xQXZQ2VW8plkHGZDyG1wpaY5vT0d3YbGnxyrMLQsfrDAlazDdeyWMUSFsKhPRT4dYwEU2U1gDqQ_-ch9e9WXTWfZPfAyGKn22FmCwNTCFErEI99P7eOTd2zUOXg_k9lxeO0nLh36QZ61gFy36sBmxFog0UM1zYdpfcPJCMLSaEWRI1JURH9mTCTtXeo9kthy2IKMrTZvKr3sm4d9KbqFQtuVKylJofqT1D4i77WDusdVAXEm9WH1-4VQpkflB4x9Qa7RQyl__wRVw2nReb4HWkMtRtiIHuqLSAmjvjuLUb9nkkqpw0TnWTeZn4GN8gkie"
+      },
+      {
+        "error": "wrongRecipient",
+        "payload": "{\"v\":1,\"id\":\"ERITFBUWFxgZGhscHR4fIA\",\"server\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"from\":\"QZGKis9Bqdm9WP-PRd2iSQ\",\"to\":\"QZGKis9Bqdm9WP-PRd2iSQ\",\"sentAt\":1795000100,\"type\":\"deviceKey\",\"body\":{\"fingerprint\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"keyId\":7}}",
+        "reason": "a message for another device",
+        "wire": "kYUpInFk_FrrTsFi6oOHrXg6rUHd-9zv8xoRyi9UTjI22qcKH1dy8Dlxa67TqKL0aRxGR-5PjkeNiAI7SpNrWIfXwbAQwtSn7cXQTYTpY1z4bIKtDLUGH0He8Abmpkwcdekn0g5F3QC0ve_3kAGd-K-_PDrOIv4hIgaKGtQDTXHvVwmvUGxOAY7G2GXOTNwhomguxvs4A_ukPaTE7O0xEJo4Gdt2ZUW9JH4fntY1AA7QulRvcG3HbhwncfLpodZXjFXF6EGHDM7NoXhmj4eL2qmBMG16C1UF3WGZiBEuMr0JkzSdeiBjfthTWsISeBvHi7-NofHVp2z_hX9bjL--33vFLgKJX28v-d8xQXZQ2VW8plkHGZDyG1wpaY5vT0d3YbGnxyrMLQsfrDAlazDdeyWMUSFsKhPRT4dYwEU2U1gDqQ_-ch9e9V23b_VyRRCfPkSmCluKIWm5ErFR9O7wId_w0G82cxP-y3FJYV3x8CeoXrFgFy36sBmxFog0UM1zYdpfcPJCMLSaEWRI1JURH9mTCTUAbZBXuSW3IJAXZ8jrj2gG59dpFNsV6fk5sjtaDIrtapaZm0--waBCem_BPm091EBQg6NA9TxVZvVL3E3Nu3YtpEF9P4fRuPxV3jQEtKX4YErpkuXEb9lWoMtMpYrNSkEp9lHuJ-j4"
+      },
+      {
+        "error": "unknownSender",
+        "payload": "{\"v\":1,\"id\":\"ERITFBUWFxgZGhscHR4fIA\",\"server\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"from\":\"w6eg2R5PkyDYb7jQ7FnmpA\",\"to\":\"-pK-9c7xELegOmaAkRPFkg\",\"sentAt\":1795000100,\"type\":\"deviceKey\",\"body\":{\"fingerprint\":\"pc1-kzdvvj2umnduyauf35o36k6kw462mujv\",\"keyId\":7}}",
+        "reason": "a sender in no directory",
+        "wire": "kYUpInFk_FrrTsFi6oOHrXg6rUHd-9zv8xoRyi9UTjI22qcKH1dy8Dlxa67TqKL0aRxGR-5PjkeNiAI7SpNrWIfXwbAQwtSn7cXQTYTpY1z4bIKtDLUGH0He8Abmpkwcdekn0g5F3QC0ve_3kAGd-K-_PDrOIv4hIgaKGtQDTXHvVwmvUGxOAY7G2GXOTNwhomguxvs4A_ukPaTE7O0xEJo4Gdt2ZUW9FVI1ut99JifRuVxlT3-lARN8VPfps_h7o1WYy0WHDM7NoXhmj4eL2rCPAmllbVUV3Ae7th8uVOYLkESBfjFdRsB7bOQdUhvHi7-NofHVp2z_hX9bjL--33vFLgKJX28v-d8xQXZQ2VW8plkHGZDyG1wpaY5vT0d3YbGnxyrMLQsfrDAlazDdeyWMUSFsKhPRT4dYwEU2U1gDqQ_-ch9e9V23b_VyRRCfPkSmCluKIWm5ErFR9O7wId_w0G82cxP-y3FJYV3x8CeoXrFgFy36sBmxFog0UM1zYdpfcPJCMLSaEWRI1JURH9mTCTkDYo14yCX2eK0-YKPgyHUsnvBMN7oK1fAyph1WSI6_MZb5yBe_s6t-fWTnJEFBtHo2jtB50H5KT8N6yl3elkt_pX1jR-z6leNL8xUns9HOYHHhrOPyb9lSVRk3NUAiIye6n6qWTneT"
+      }
+    ],
+    "senderDeviceId": "QZGKis9Bqdm9WP-PRd2iSQ",
+    "senderMasterSeedHex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "senderSignKey": "ed25519:yOb9EK-j4HFcstiCkAyaMNkcgyKkV3Tz03QmP4J7wWc",
+    "signed": "{\"payload\":\"eyJ2IjoxLCJpZCI6IkVSSVRGQlVXRnhnWkdoc2NIUjRmSUEiLCJzZXJ2ZXIiOiJwYzEta3pkdnZqMnVtbmR1eWF1ZjM1bzM2azZrdzQ2Mm11anYiLCJmcm9tIjoiUVpHS2lzOUJxZG05V1AtUFJkMmlTUSIsInRvIjoiLXBLLTljN3hFTGVnT21hQWtSUEZrZyIsInNlbnRBdCI6MTc5NTAwMDEwMCwidHlwZSI6ImRldmljZUtleSIsImJvZHkiOnsiZmluZ2VycHJpbnQiOiJwYzEta3pkdnZqMnVtbmR1eWF1ZjM1bzM2azZrdzQ2Mm11anYiLCJrZXlJZCI6N319\",\"signature\":\"LciPXS3fyT7kNls1PQ3wJZ0eTr5x22Qn8bDBBAOmkgsMjMR_LYKPXOygpkKE8qcOXRZ8aDvJLGykKaHRTf_1CA\"}",
+    "wire": "kYUpInFk_FrrTsFi6oOHrXg6rUHd-9zv8xoRyi9UTjI22qcKH1dy8Dlxa67TqKL0aRxGR-5PjkeNiAI7SpNrWIfXwbAQwtSn7cXQTYTpY1z4bIKtDLUGH0He8Abmpkwcdekn0g5F3QC0ve_3kAGd-K-_PDrOIv4hIgaKGtQDTXHvVwmvUGxOAY7G2GXOTNwhomguxvs4A_ukPaTE7O0xEJo4Gdt2ZUW9JH4fntY1AA7QulRvcG3HbhwncfLpodZXjFXF6EGHDM7NoXhmj4eL2rCPAmllbVUV3Ae7th8uVOYLkESBfjFdRsB7bOQdUhvHi7-NofHVp2z_hX9bjL--33vFLgKJX28v-d8xQXZQ2VW8plkHGZDyG1wpaY5vT0d3YbGnxyrMLQsfrDAlazDdeyWMUSFsKhPRT4dYwEU2U1gDqQ_-ch9e9V23b_VyRRCfPkSmCluKIWm5ErFR9O7wId_w0G82cxP-y3FJYV3x8CeoXrFgFy36sBmxFog0UM1zYdpfcPJCMLSaEWRI1JURH9mTCTEFaopk3GCjbb5Kb77eji0-hYJtEKwX49cByxIQCpjhY7CF62WWuY5AWX_GA2pW2npdoMdL6DNcWe523ALqkGlAvGEPb5rFisp__SoLgdzYZlvZ1eLyb9lu_-heM8Xmb2WUgVBxz6-s"
   },
   "stepUp": {
     "cases": [

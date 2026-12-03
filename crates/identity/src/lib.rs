@@ -12,14 +12,19 @@
 mod auth;
 mod box_key;
 mod code;
+mod crockford;
 mod derive;
 mod device;
 mod encoding;
 mod error;
+mod hpke;
 mod keys;
 mod origin;
+mod pairing;
 mod phrase;
 mod recovery;
+mod sibling;
+mod snapshot;
 mod step_up;
 
 pub use auth::{
@@ -35,12 +40,26 @@ pub use device::{
 };
 pub use encoding::{decode_signature, encode_signature};
 pub use error::IdentityError;
+pub use hpke::{HPKE_ENC_BYTES, HPKE_TAG_BYTES, hpke_open, hpke_seal};
 pub use keys::{Fingerprint, PublicKey, SecretSeed};
 pub use origin::Origin;
+pub use pairing::{
+    ComparisonCode, GuestPairing, Handshake, HostPairing, MAX_PAIRING_PLAINTEXT, PairingChannel,
+    PairingContext, PairingError, PairingInvite, PairingRole, PairingSecret, PairingSlot,
+    pairing_commitment,
+};
 pub use phrase::{PhraseError, RecoveryEntropy, RecoveryPhrase, decode_phrase, encode_phrase};
 pub use recovery::{
     PhraseCheck, RECOVERY_BOX_SALT, RECOVERY_SIGN_SALT, RecoveryCommitment, check_phrase,
     derive_recovery_box_key, derive_recovery_key, recover_message, sign_recover, verify_recover,
+};
+pub use sibling::{
+    MAX_SIBLING_SEALED, SiblingError, SiblingPayload, SiblingRecipient, open_sibling_message,
+    seal_sibling_message, signed_json,
+};
+pub use snapshot::{
+    MAX_SNAPSHOT_SEALED, RecoverySnapshot, SNAPSHOT_STEP, SnapshotServer, open_snapshot,
+    seal_snapshot, seal_snapshot_plaintext, snapshot_plaintext,
 };
 pub use step_up::{StepUp, StepUpProof, sign_step_up, step_up_message, verify_step_up};
 

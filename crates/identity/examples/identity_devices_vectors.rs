@@ -17,6 +17,12 @@ use serde_json::{Value, json};
 
 #[path = "identity_devices_vectors/cases.rs"]
 mod cases;
+#[path = "identity_devices_vectors/fixed.rs"]
+mod fixed;
+#[path = "identity_devices_vectors/pairing.rs"]
+mod pairing;
+#[path = "identity_devices_vectors/sealed.rs"]
+mod sealed;
 
 /// The inputs of `identity-v1.json`, so both files describe one person and one server.
 const SERVER_SEED_START: u8 = 0x00;
@@ -41,19 +47,25 @@ fn hex(bytes: &[u8]) -> String {
     HEXLOWER.encode(bytes)
 }
 
+fn b64u(bytes: &[u8]) -> String {
+    data_encoding::BASE64URL_NOPAD.encode(bytes)
+}
+
 fn utf8(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).expect("messages are UTF-8")
 }
 
 struct Setup {
     server: Fingerprint,
+    server_key: PublicKey,
     context: AuthContext,
     member: SecretSeed,
 }
 
 fn setup() -> Setup {
     let server_key = SecretSeed::from_bytes(sequential(SERVER_SEED_START)).signing_key();
-    let server = PublicKey::of(&server_key).fingerprint();
+    let server_public = PublicKey::of(&server_key);
+    let server = server_public.fingerprint();
     let master = SecretSeed::from_bytes(sequential(MASTER_SEED_START));
     let context = AuthContext::new(
         ORIGIN.parse().expect("valid origin"),
@@ -66,6 +78,7 @@ fn setup() -> Setup {
     let member = derive_member_key(&master, &server);
     Setup {
         server,
+        server_key: server_public,
         context,
         member,
     }
@@ -210,6 +223,7 @@ fn recovery_section(setup: &Setup, entropy: &RecoveryEntropy) -> Value {
         "commitment": RecoveryCommitment::of(&setup.server, &public).as_str(),
         "recover": recover_section(setup, &recovery),
         "check": check_cases(phrase.as_str(), &public),
+        "snapshot": sealed::snapshot_section(&setup.server, &setup.server_key, entropy),
     })
 }
 
@@ -225,6 +239,8 @@ fn main() {
         "codes": code_section(&setup),
         "phrase": phrase_section(),
         "recovery": recovery_section(&setup, &entropy),
+        "pairing": pairing::pairing_section(&setup.server),
+        "sibling": sealed::sibling_section(&setup.server),
     });
     println!(
         "{}",
