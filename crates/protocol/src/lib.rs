@@ -8,6 +8,7 @@
 //! New optional fields and new enum variants are allowed; renaming, removing or
 //! changing the meaning of a field requires a new major version.
 
+mod access;
 #[cfg(feature = "arbitrary")]
 pub mod arbitrary;
 mod attachments;
@@ -22,6 +23,7 @@ mod server;
 mod version;
 mod voice;
 
+pub use access::{PasswordAccess, ServerAccess, SetServerPassword};
 pub use attachments::{Attachment, AttachmentLimits};
 pub use auth::{
     ApiError, Challenge, ChallengeRequest, ErrorCode, JoinRequest, Member, Role, Session,

@@ -15,7 +15,7 @@
         "tags": [
           "discovery"
         ],
-        "summary": "The server's identity, protocol versions, media and access modes.",
+        "summary": "The server's identity, protocol versions, media and access modes.\n`access` lists `password` exactly when a password is set.",
         "operationId": "getDiscovery",
         "responses": {
           "200": {
@@ -311,7 +311,7 @@
           "auth"
         ],
         "summary": "Signs in with a signed challenge.",
-        "description": "A key that is not a member yet joins first with `join`.",
+        "description": "A key that is not a member yet joins first with `join`: with an\ninvitation, with the server password, or, when discovery's `access` lists\n`request`, with only a nickname, as a new member who waits for approval.",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -355,7 +355,7 @@
             }
           },
           "403": {
-            "description": "The key is not a member (`not_a_member`), the invitation is unknown, expired, revoked or used up (`invitation_invalid`), or the key is banned (`banned`)",
+            "description": "The key is not a member (`not_a_member`), the invitation is unknown, expired, revoked or used up, or the join has neither an invitation nor a correct password on a server without `request` (`invitation_invalid`), the server password is wrong (`password_incorrect`), or the key is banned (`banned`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -379,6 +379,16 @@
           },
           "500": {
             "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "description": "Two server passwords are being checked already (`busy`); retry after `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
@@ -2158,6 +2168,41 @@
         ]
       }
     },
+    "/api/v1/server/access": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Whether the server has a password, and the role it grants. Needs admin.",
+        "operationId": "getServerAccess",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/server/icon": {
       "delete": {
         "tags": [
@@ -2175,6 +2220,89 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/server/password": {
+      "put": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Sets or changes the server password, and the role people who join with it\nget: `newMember` or `member`. Needs admin.",
+        "operationId": "setServerPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetServerPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is set"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "description": "Two server passwords are being hashed already (`busy`); retry after `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "community"
+        ],
+        "summary": "Removes the server password, so discovery no longer lists `password`.\nNeeds admin.",
+        "operationId": "removeServerPassword",
+        "responses": {
+          "204": {
+            "description": "No password is set"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -2423,7 +2551,9 @@
               "memberLeft",
               "memberUnbanned",
               "serverUpdated",
-              "attachmentDeleted"
+              "attachmentDeleted",
+              "passwordSet",
+              "passwordRemoved"
             ]
           },
           {
@@ -2783,6 +2913,7 @@
               "unauthorized",
               "not_a_member",
               "invitation_invalid",
+              "password_incorrect",
               "invalid_nickname",
               "forbidden",
               "invalid_channel_name",
@@ -2874,17 +3005,27 @@
       },
       "JoinRequest": {
         "type": "object",
+        "description": "How a new key joins: with an invitation, with the server password, or,\nwhen the server's `access` lists `request`, with neither (joining §2).",
         "required": [
-          "invitation",
           "nickname"
         ],
         "properties": {
           "invitation": {
-            "type": "string",
-            "description": "The code from the invitation link."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code from the invitation link. With it, `password` is ignored."
           },
           "nickname": {
             "type": "string"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The server password, when the server's `access` lists `password`."
           }
         }
       },
@@ -3081,6 +3222,33 @@
           }
         }
       },
+      "PasswordAccess": {
+        "type": "object",
+        "description": "Whether the server has a password, never the password itself.",
+        "required": [
+          "set",
+          "role"
+        ],
+        "properties": {
+          "changedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unix seconds of the last time the password was set or removed.",
+            "minimum": 0
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "description": "The role people who join with the password get: `newMember`, who\nwait for approval, or `member`."
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether a password is set, so discovery lists `password`."
+          }
+        }
+      },
       "ProtocolRange": {
         "type": "object",
         "description": "Inclusive range of protocol major versions.",
@@ -3218,6 +3386,18 @@
               "null"
             ],
             "description": "Send without notifications. Absent means false."
+          }
+        }
+      },
+      "ServerAccess": {
+        "type": "object",
+        "description": "`GET /api/v1/server/access`. Needs admin.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "$ref": "#/components/schemas/PasswordAccess"
           }
         }
       },
@@ -3374,6 +3554,37 @@
           "signature": {
             "type": "string",
             "description": "The member's signature over the member message, base64url."
+          }
+        }
+      },
+      "SetServerPassword": {
+        "type": "object",
+        "description": "`PUT /api/v1/server/password`: sets or changes the password. Needs admin.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "8 to 128 characters after Unicode NFC normalization."
+          },
+          "role": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Built-in roles, from most to least privileged.",
+                "enum": [
+                  "owner",
+                  "admin",
+                  "moderator",
+                  "member",
+                  "newMember"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

@@ -97,8 +97,17 @@ Request:
 
 `signature` is the member's signature over the member message. `join` is
 optional: a key that already belongs to a member signs in and `join` is
-ignored; any other key becomes a new member with the role the invitation
-grants. Nicknames are trimmed and MUST be 1 to 32 characters, at least one
+ignored; any other key becomes a new member. `join` takes one of three
+forms (§4):
+
+| Form                           | Accepted when                        | Role                                       |
+| ------------------------------ | ------------------------------------ | ------------------------------------------ |
+| `{ "invitation", "nickname" }` | Always                               | The one the invitation grants              |
+| `{ "password", "nickname" }`   | A server password is set             | The password role: `newMember` or `member` |
+| `{ "nickname" }`               | Discovery's `access` lists `request` | `newMember`                                |
+
+With `invitation`, any `password` is ignored: an invitation never needs the
+password. Nicknames are trimmed and MUST be 1 to 32 characters, at least one
 of them visible, with no control, format or other invisible characters
 (zero-width joiners and variation selectors inside emoji are allowed), nor
 the Braille pattern blank U+2800, which renders as nothing.
@@ -109,10 +118,22 @@ and the desktop client test against it.
 A body that is not valid JSON of this shape is rejected with `bad_request`
 before the challenge is looked up, so it does not use the challenge.
 
-A key that is banned is refused with `banned`, with or without `join`. A
-join whose nickname matches another member's (chat.md §1) is refused with
-`nickname_taken`, and does not use the invitation: the client asks for
-another nickname.
+The server checks a join in this order, and answers with the first check
+that fails:
+
+1. the challenge and signature (`authentication_failed`);
+2. bans: a banned key is refused with `banned`, with or without `join`;
+3. the invitation (`invitation_invalid`) or the password
+   (`password_incorrect`, §4); a join with neither an invitation nor a
+   correct password, on a server whose `access` does not list `request`, is
+   `invitation_invalid`;
+4. the nickname rules (`invalid_nickname`);
+5. nickname uniqueness: a nickname that matches another member's (chat.md
+   §1) is refused with `nickname_taken`, and does not use the invitation;
+   the client asks for another nickname.
+
+So nobody without an invitation or the password can learn which nicknames
+are taken.
 
 Response: `{ "token", "expiresAt", "member" }`. The token is opaque and lasts
 24 hours; clients sign in again to get a new one. Joining and the first
@@ -146,8 +167,9 @@ text for developers.
 | 400    | `invalid_nickname`      | The nickname breaks the rules above                               |
 | 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge  |
 | 401    | `unauthorized`          | The session token is missing, unknown or expired                  |
-| 403    | `not_a_member`          | The key is valid but not a member; join with an invitation        |
-| 403    | `invitation_invalid`    | The invitation is unknown, expired, revoked or used up            |
+| 403    | `not_a_member`          | The key is valid but not a member; join first                     |
+| 403    | `invitation_invalid`    | The invitation is unusable, or a join has no way in (§2, §4)      |
+| 403    | `password_incorrect`    | The server password is wrong (§4)                                 |
 | 403    | `banned`                | The key is banned from this server (chat.md §9)                   |
 | 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)       |
 | 404    | `not_found`             | No such endpoint                                                  |
@@ -155,12 +177,87 @@ text for developers.
 | 405    | `bad_request`           | The endpoint does not support the method                          |
 | 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |
 | 500    | `internal`              | An unexpected server error; details are in the server log         |
-| 503    | `busy`                  | Too many sign-ins in progress; retry later                        |
+| 503    | `busy`                  | Too many sign-ins or password checks in progress; retry later     |
 
 `authentication_failed` covers every verification failure, as identity §7
 requires.
 
 Servers rate-limit sign-in and landing pages per client address, and changes
-per member. A
+per member. Joins without an invitation have their own limits (§4). A
 `429` response carries `Retry-After` in seconds; clients wait at least that
 long before retrying.
+
+## 4. Server password and requests
+
+A server may let people join without an invitation
+([ADR 0035](../adr/0035-the-server-password.md)): with a password its
+admins share, or, when its configuration's `access` lists `request`, with
+only a nickname. Discovery's `access` lists `password` exactly when a
+password is set, and `request` when the server takes requests. Both are
+alternatives to an invitation, which keeps working.
+
+### Password
+
+```text
+normalized = NFC(password)              # 8 to 128 characters after normalizing
+hash       = Argon2id(password = UTF-8(normalized), salt = 16 random bytes,
+                      m = 19456 KiB, t = 2, p = 1, version 0x13, length = 32)
+stored     = PHC string, e.g. "$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>"
+```
+
+- A password is 8 to 128 characters (Unicode scalar values) after Unicode
+  NFC normalization, and is normalized before hashing, so canonically
+  equivalent passwords are the same password.
+- The server stores only the PHC string (RFC 9106 Argon2id), never the
+  password, and never logs it or records it in the audit log.
+- The server verifies with the parameters in the stored string, and, after
+  a correct password, rehashes it with its current parameters when they
+  differ.
+- A wrong password is `403 password_incorrect`. A password that breaks the
+  length rule is wrong.
+- People who join with the password get the server's password role:
+  `newMember` by default, who wait in the welcome channel for approval
+  (chat.md §1), or `member` if the admins chose it.
+- Changing or removing the password affects nobody who already joined.
+
+### Requests
+
+`{ "nickname" }` alone joins as a `newMember`, who waits in the welcome
+channel for approval, when `access` lists `request`. Without `request`, such
+a join is `403 invitation_invalid`. A server never offers `open`, joining
+as a full member without approval: one configured with it refuses to start.
+
+### Limits
+
+Per client address (an IPv4 address, or the /64 network of an IPv6 one,
+found as [ADR 0017](../adr/0017-trusted-proxies-for-client-addresses.md)
+describes), wrong passwords and attempts to join through `request`, refused
+or not, count together:
+
+- after five in 15 minutes, a join without an invitation from that address
+  is `429 rate_limited`, with `Retry-After` until the oldest of the five is
+  15 minutes old, even with the right password;
+- twenty in 24 hours lock the address out of such joins for 24 hours.
+
+There is no limit across addresses, which would let anyone lock everyone
+out. A server computes at most two password hashes at once, outside its
+database lock; beyond that, a join with a password, or setting one, is
+`503 busy` with `Retry-After`. Joins with an invitation are not affected by
+these limits.
+
+### Administration
+
+| Endpoint                         | Who   | Body → response                             |
+| -------------------------------- | ----- | ------------------------------------------- |
+| `GET /api/v1/server/access`      | admin | → `{ password: { set, role, changedAt? } }` |
+| `PUT /api/v1/server/password`    | admin | `{ password, role? }` → `204`               |
+| `DELETE /api/v1/server/password` | admin | → `204`                                     |
+
+`role` is `newMember` or `member`; absent, it stays as it was. A password
+that breaks the rules, or another role, is `400 bad_request`. Removing a
+password when none is set changes nothing. The host may do the same from
+the command line with `partycast-server password set [--role new-member|member]`,
+which reads the password from a prompt or the first line of standard input,
+never from an argument, and `partycast-server password remove`. Each change
+is recorded in the audit log as `passwordSet` (with the role as `detail`) or
+`passwordRemoved` (chat.md §4).

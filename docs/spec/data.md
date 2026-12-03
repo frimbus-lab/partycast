@@ -66,10 +66,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 enforced. Every table is `STRICT`. Timestamps are Unix seconds in UTC.
 Identifiers are positive integers that are never reused unless noted.
 Secrets (session tokens, invitation codes) are stored only as SHA-256
-hashes, so a copy of the database cannot be used to sign in or join.
+hashes, so a copy of the database cannot be used to sign in or join. The
+server password is stored only as an Argon2id hash (`server_secrets`).
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 9.
+applied. This document describes schema version 10.
 
 ### `members`
 
@@ -196,14 +197,14 @@ Administrative changes (chat.md §4), written in the same transaction as the
 change.
 Rows are never updated.
 
-| Column      | Type    | Meaning                                                                                                                                                                                                                                                                   |
-| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                                                |
-| `at`        | INTEGER | When.                                                                                                                                                                                                                                                                     |
-| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                                                   |
-| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned`, `serverUpdated` or `attachmentDeleted`. |
-| `target_id` | INTEGER | The member, invitation, channel, message, attachment or ban acted on; none for `serverUpdated`.                                                                                                                                                                           |
-| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                                              |
+| Column      | Type    | Meaning                                                                                                                                                                                                                                                                                                     |
+| ----------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | INTEGER | Entry id, `AUTOINCREMENT`.                                                                                                                                                                                                                                                                                  |
+| `at`        | INTEGER | When.                                                                                                                                                                                                                                                                                                       |
+| `actor_id`  | INTEGER | Who, kept after they are deleted (not a foreign key); NULL for the host's command line.                                                                                                                                                                                                                     |
+| `action`    | TEXT    | `memberJoined`, `roleChanged`, `invitationCreated`, `invitationRevoked`, `channelCreated`, `channelUpdated`, `channelDeleted`, `messageDeleted`, `memberRenamed`, `memberKicked`, `memberBanned`, `memberLeft`, `memberUnbanned`, `serverUpdated`, `attachmentDeleted`, `passwordSet` or `passwordRemoved`. |
+| `target_id` | INTEGER | The member, invitation, channel, message, attachment or ban acted on; none for `serverUpdated`, `passwordSet` and `passwordRemoved`.                                                                                                                                                                        |
+| `detail`    | TEXT    | Action-specific text, such as the role an invitation grants.                                                                                                                                                                                                                                                |
 
 ### `bans`
 
@@ -235,6 +236,19 @@ The community's own profile (chat.md §8): exactly one row, with `id` 1.
 | `id`                 | INTEGER | Always 1.                                                                                |
 | `icon`               | TEXT    | Digest of the server's icon in `blobs`; NULL: none.                                      |
 | `welcome_channel_id` | INTEGER | From migration 8: the welcome channel; NULL: none. Deleting the channel sets it to NULL. |
+
+### `server_secrets`
+
+From migration 10: the server password (joining §4), exactly one row, with
+`id` 1. Archives carry it like every other table; they are always
+encrypted.
+
+| Column                | Type    | Meaning                                                                                |
+| --------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `id`                  | INTEGER | Always 1.                                                                              |
+| `password_hash`       | TEXT    | The password's Argon2id hash as a PHC string; NULL: no password is set.                |
+| `password_role`       | TEXT    | The role people who join with the password get: `newMember` (the default) or `member`. |
+| `password_changed_at` | INTEGER | When the password was last set or removed; NULL: never.                                |
 
 ### `blobs`
 

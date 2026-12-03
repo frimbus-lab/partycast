@@ -134,7 +134,7 @@ export class FakeServer implements ServerNetwork {
     if (!join) {
       return 'not_a_member';
     }
-    if (!this.invitations.delete(join.invitation)) {
+    if (join.invitation === undefined || !this.invitations.delete(join.invitation)) {
       return 'invitation_invalid';
     }
     this.members.set(key, this.members.size + 1);

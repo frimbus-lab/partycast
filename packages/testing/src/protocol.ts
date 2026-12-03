@@ -29,16 +29,19 @@ import type {
   MediaSource,
   Member,
   Message,
+  PasswordAccess,
   ProtocolRange,
   Reaction,
   ReadState,
   Role,
   SendMessage,
+  ServerAccess,
   ServerInfo,
   ServerProfile,
   ServerVersion,
   Session,
   SessionRequest,
+  SetServerPassword,
   UpdateChannel,
   UpdateMember,
   UpdateProfile,
@@ -77,16 +80,19 @@ export interface Protocol {
   MediaSource: MediaSource;
   Member: Member;
   Message: Message;
+  PasswordAccess: PasswordAccess;
   ProtocolRange: ProtocolRange;
   Reaction: Reaction;
   ReadState: ReadState;
   Role: Role;
   SendMessage: SendMessage;
+  ServerAccess: ServerAccess;
   ServerInfo: ServerInfo;
   ServerProfile: ServerProfile;
   ServerVersion: ServerVersion;
   Session: Session;
   SessionRequest: SessionRequest;
+  SetServerPassword: SetServerPassword;
   UpdateChannel: UpdateChannel;
   UpdateMember: UpdateMember;
   UpdateProfile: UpdateProfile;

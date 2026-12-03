@@ -340,3 +340,23 @@ fn empty_address_lists_are_errors() {
         Ok(())
     });
 }
+
+#[test]
+fn a_server_configured_with_open_refuses_to_start_and_says_why() {
+    Jail::expect_with(|jail| {
+        jail.create_file(
+            "partycast.toml",
+            "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n\
+             access = [\"invite\", \"request\", \"password\"]",
+        )?;
+        let load = || Config::load(Some("partycast.toml".as_ref()));
+        assert_eq!(load().map_err(|e| e.to_string())?.access.len(), 3);
+        jail.set_env("PARTYCAST_ACCESS", "[\"invite\", \"open\"]");
+        let error = format!("{:#}", load().expect_err("open is refused"));
+        assert!(
+            error.contains("`open`") && error.contains("`request`"),
+            "{error}"
+        );
+        Ok(())
+    });
+}

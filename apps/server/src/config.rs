@@ -351,6 +351,12 @@ impl Config {
             tls.validate(&config.origin)?;
         }
         config.attachments.validate()?;
+        anyhow::ensure!(
+            !config.access.contains(&AccessMode::Open),
+            "access lists `open`, which this server does not offer: anyone could join as a full \
+             member with no approval. Use `request`, where people join as new members who wait \
+             for approval in the welcome channel"
+        );
         Ok(config)
     }
 

@@ -1,5 +1,6 @@
 //! PartyCast server library. The `partycast-server` binary is a thin CLI over it.
 
+pub mod access;
 pub mod api;
 pub mod archive;
 pub mod attachments;
@@ -28,6 +29,7 @@ pub mod members;
 pub mod messages;
 pub mod nicknames;
 pub mod openapi;
+pub mod password;
 pub mod permissions;
 pub mod proxy;
 pub mod realtime;
@@ -61,6 +63,7 @@ pub use config::Config;
 pub async fn serve(config: Config) -> anyhow::Result<()> {
     let key = keys::load_or_create(&config.data_dir)?;
     let (_lock, db, passphrase) = open_data(&config)?;
+    access::warn_if_password_unset(access::Configured::new(&config.access), &db).await?;
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("cannot listen on {}", config.listen))?;

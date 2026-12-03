@@ -15,6 +15,8 @@ partycast-protocol = { path = "crates/protocol" }
 
 age = "0.11.5"
 anyhow = "1.0.105"
+# The server password (ADR 0035): Argon2id in PHC string form.
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
 axum = { version = "0.8.9", features = ["macros"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 crc32fast = "1.5.6"
@@ -109,6 +111,9 @@ scrypt.opt-level = 3
 salsa20.opt-level = 3
 pbkdf2.opt-level = 3
 sha2.opt-level = 3
+# The server password's Argon2id (ADR 0035), so tests that join with it stay fast.
+argon2.opt-level = 3
+blake2.opt-level = 3
 
 [profile.release]
 lto = "thin"

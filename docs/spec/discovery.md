@@ -33,7 +33,21 @@ authentication. It is the first request a client makes to a server.
 | `media`                            | Present when the server offers voice ([`voice.md`](voice.md))                                                                 |
 | `media.features`                   | What it offers: `voice`, `camera`, `screenShare`, an open enum. Absent means none: show chat only.                            |
 | `media.livekitUrl`                 | LiveKit URL for clients. When absent, clients use the server's own origin: the server proxies LiveKit signaling under `/rtc`. |
-| `access`                           | Allowed ways to join: `invite`, `request`, `password`, `open`. An empty list means the server is closed.                      |
+| `access`                           | Allowed ways to join, an open enum: `invite`, `request`, `password`, `open`. An empty list means the server is closed.        |
+
+### Access modes
+
+Every mode a server lists is one it accepts ([`joining.md`](joining.md) §2,
+§4); the modes are alternatives, so a client offers each one listed.
+
+- `invite`: an invitation link or code, when the host's configuration lists
+  it. Invitations are accepted whether or not it is listed.
+- `request`: only a nickname; the person joins as a new member who waits
+  for approval. Listed when the host's configuration lists it.
+- `password`: the server password. Listed exactly when a password is set,
+  whatever the configuration says.
+- `open`: joining as a full member without approval. No server offers it
+  yet; one configured with it refuses to start.
 
 ## Client checks
 
