@@ -57,8 +57,9 @@ fn revoking_moves_the_key_and_ends_what_it_held() {
         .execute_batch(
             "INSERT INTO inbox (member_id, to_key, from_key, sealed, created_at, expires_at)
                 VALUES (1, 1, 2, x'00', 1, 9), (1, 2, 1, x'00', 1, 9);
-             INSERT INTO recovery (member_id, pending_action, pending_commitment, pending_by_key)
-                VALUES (1, 'set', x'00', 2);",
+             INSERT INTO recovery
+                    (member_id, pending_action, pending_commitment, pending_at, pending_by_key)
+                VALUES (1, 'set', zeroblob(32), 5, 2);",
         )
         .unwrap();
     let revocation = Revocation {

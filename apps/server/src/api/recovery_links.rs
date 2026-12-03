@@ -173,7 +173,11 @@ async fn revoke(
 ///
 /// # Errors
 /// `forbidden`, or `not_found` for no such member.
-fn may_recover(connection: &Connection, actor_id: u64, member_id: u64) -> Result<(), ApiError> {
+pub(super) fn may_recover(
+    connection: &Connection,
+    actor_id: u64,
+    member_id: u64,
+) -> Result<(), ApiError> {
     let actor = current_role(connection, actor_id)?;
     if !permissions::allows(actor, Permission::RecoverMembers) {
         return Err(ApiError::forbidden());

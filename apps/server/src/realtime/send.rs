@@ -27,7 +27,7 @@ pub async fn forward(
     match event {
         Ok(event) => {
             if access.sees(&event) {
-                send(socket, &access.tailor(&event.frame)).await?;
+                send(socket, &access.tailor(&event)).await?;
             }
             match access.closing(&event) {
                 Some(code) => Err(Some((code, removal_reason(code)))),

@@ -37,6 +37,7 @@ use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
 use crate::updates::Updates;
 use crate::voice::{self, Voice};
+use crate::wall_clock::{SystemWallClock, WallClock};
 
 /// Attachments streaming to disk at once, at most.
 const UPLOADS: usize = 8;
@@ -90,6 +91,9 @@ pub struct AppState {
     pub(crate) joins: Joins,
     /// The pairing relay's open slots.
     pub(crate) relay: Arc<Relay>,
+    /// The time the recovery phrase's seven-day rules read, and the time
+    /// members join and keys are added and revoked at, which they compare.
+    pub(crate) clock: Arc<dyn WallClock>,
 }
 
 impl AppState {
@@ -127,7 +131,20 @@ impl AppState {
             updates: Updates::new(config.update_check),
             joins: Joins::new(&config.access),
             relay: Arc::default(),
+            clock: Arc::new(SystemWallClock),
         }
+    }
+
+    /// The same server, reading the recovery phrase's time from `clock`, so
+    /// tests move time instead of waiting seven days.
+    #[must_use]
+    pub fn with_wall_clock(self, clock: Arc<dyn WallClock>) -> Self {
+        Self { clock, ..self }
+    }
+
+    /// Unix seconds, as the recovery phrase's rules read them.
+    pub(crate) fn now(&self) -> i64 {
+        self.clock.unix_time()
     }
 
     /// The same server, with a pairing relay that reads the time from
@@ -285,6 +302,7 @@ fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures
                 IdentityFeature::Devices,
                 IdentityFeature::Pairing,
                 IdentityFeature::Inbox,
+                IdentityFeature::Recovery,
                 IdentityFeature::RecoveryLinks,
             ]),
         }),

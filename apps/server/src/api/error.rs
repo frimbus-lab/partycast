@@ -129,6 +129,17 @@ impl ApiError {
     }
 
     /// The recipient key has as many sibling messages waiting as allowed.
+    /// This key may not approve the member's pending recovery change
+    /// (ADR 0033).
+    pub fn approval_not_allowed() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::ApprovalNotAllowed,
+            "only another device, linked at least seven days ago, approves a pending \
+             first phrase asked for by a device linked at least seven days ago",
+        )
+    }
+
     pub fn inbox_full() -> Self {
         Self::new(
             StatusCode::CONFLICT,

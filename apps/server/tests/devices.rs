@@ -184,8 +184,8 @@ async fn a_device_of_another_member_is_not_found() {
     assert_eq!(error(renamed), expected(StatusCode::NOT_FOUND, "not_found"));
 }
 
-/// Discovery: `identity.features` lists what the server offers, and
-/// nothing a later release adds: no `recovery` until the phrase is served.
+/// Discovery: `identity.features` lists what the server offers, the
+/// recovery phrase included.
 #[tokio::test]
 async fn discovery_announces_the_device_features() {
     let server = Server::new();
@@ -195,6 +195,6 @@ async fn discovery_announces_the_device_features() {
     let (status, _, body) = server.call_bytes(request).await;
     assert_eq!(status, StatusCode::OK);
     let discovery: Value = serde_json::from_slice(&body).unwrap();
-    let features = json!(["devices", "pairing", "inbox", "recoveryLinks"]);
+    let features = json!(["devices", "pairing", "inbox", "recovery", "recoveryLinks"]);
     assert_eq!(discovery["identity"], json!({ "features": features }));
 }
