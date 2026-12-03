@@ -11,7 +11,7 @@ async function connectedServer() {
   const context = setup();
   const connections = new ServerConnections(context.ports);
   const bridge = fakeBridge();
-  const stop = followDeviceSignals(connections, bridge.devices);
+  const stop = followDeviceSignals(connections, bridge.devices, bridge.recoveryPhrase);
   connections.sync([SERVER]);
   await tick();
   context.sockets.last.open();
@@ -60,7 +60,7 @@ describe('followDeviceSignals', () => {
     signIn.mockResolvedValue({ ok: false, reason: 'device_revoked' });
     const connections = new ServerConnections(ports);
     const bridge = fakeBridge();
-    followDeviceSignals(connections, bridge.devices);
+    followDeviceSignals(connections, bridge.devices, bridge.recoveryPhrase);
     connections.sync([SERVER]);
     await tick();
     expect(bridge.devices.revoked).toHaveBeenCalledWith(SERVER.origin);
@@ -83,5 +83,14 @@ describe('followDeviceSignals', () => {
     stop();
     sockets.last.receive({ type: 'devicesUpdated', seq: 2, devices: [] });
     expect(bridge.devices.updated).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('recoveryUpdated', () => {
+  it('has the main process read the phrase there again, passing only the origin', async () => {
+    const { sockets, bridge } = await connectedServer();
+    const recovery = build('Recovery');
+    sockets.last.receive({ type: 'recoveryUpdated', seq: 1, recovery });
+    expect(bridge.recoveryPhrase.updated.mock.calls).toEqual([[SERVER.origin]]);
   });
 });

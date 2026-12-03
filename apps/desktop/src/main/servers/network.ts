@@ -24,7 +24,7 @@ export interface ServerNetwork {
 
 /** A request on a session, for `ServerNetwork.send`. */
 export interface ApiRequest {
-  readonly method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly url: string;
   readonly token: string;
   readonly body?: unknown;

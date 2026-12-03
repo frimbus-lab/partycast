@@ -28,22 +28,26 @@ export default defineConfig({
     // Sandboxed preload scripts must be CommonJS.
     build: {
       externalizeDeps: false,
-      // The app's bridge, the share picker's (main/capture.ts) and the updater window's.
+      // The app's bridge, the share picker's (main/capture.ts), the updater window's and the
+      // recovery phrase's secure window's (main/phrase/secure-window.ts).
       // A sandboxed preload can require only `electron`, so each must be one file: no
       // module may be loaded by two of them at run time, or it becomes a shared chunk
       // that neither can load, and its bridge is missing.
       rollupOptions: {
-        input: entries('src/preload', ['index', 'picker', 'updater'], '.ts'),
+        input: entries('src/preload', ['index', 'picker', 'updater', 'phrase'], '.ts'),
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
     },
   },
   renderer: {
     plugins: [react(), notices()],
-    // The app, the share picker window (main/capture.ts) and the updater window.
+    // The app, the share picker window (main/capture.ts), the updater window and the
+    // recovery phrase's secure window, served from its own origin and session.
     build: {
       minify: true,
-      rollupOptions: { input: entries('src/renderer', ['index', 'picker', 'updater'], '.html') },
+      rollupOptions: {
+        input: entries('src/renderer', ['index', 'picker', 'updater', 'phrase'], '.html'),
+      },
     },
     // The highlighting worker (markdown/highlight-worker.ts) is an ES module.
     worker: { format: 'es', plugins: () => [notices()] },

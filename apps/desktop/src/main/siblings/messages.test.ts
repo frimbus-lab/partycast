@@ -107,3 +107,21 @@ describe('parseSiblingMessage', () => {
     });
   });
 });
+
+describe('a recovery message’s proof (identity §16.1)', () => {
+  const keys = { key: device.signKey, boxKey: device.boxKey };
+  const proof = randomBytes(64).toString('base64url');
+
+  it('is kept when it is a signature’s length of base64url', () => {
+    expect(parseSiblingMessage('recovery', { recovery: keys, proof })?.body).toEqual({
+      recovery: keys,
+      proof,
+    });
+  });
+
+  it('drops the message when it is anything else', () => {
+    for (const bad of [42, '', randomBytes(32).toString('base64url'), `${proof}=`]) {
+      expect(parseSiblingMessage('recovery', { recovery: keys, proof: bad })).toBeUndefined();
+    }
+  });
+});

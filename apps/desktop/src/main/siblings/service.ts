@@ -19,7 +19,7 @@ import type { SiblingSender } from './sender';
 import { type SharePorts, shareServer } from './share';
 
 export interface SiblingSyncPorts {
-  readonly directory: Pick<DeviceDirectory, 'find' | 'current' | 'setRecovery' | 'revoke'>;
+  readonly directory: Pick<DeviceDirectory, 'find' | 'current' | 'revoke'>;
   readonly registry: Pick<ServerRegistry, 'get'>;
   readonly sender: Pick<SiblingSender, 'send'>;
   readonly receiver: Pick<SiblingReceiver, 'signal'>;
@@ -127,10 +127,14 @@ export class SiblingSync {
     return this.ports.profile.changed(change);
   }
 
-  /** The recovery phrase's keys changed here, or the phrase was removed. */
-  async recoveryChanged(recovery: RecoveryKeys | null): Promise<void> {
-    await this.ports.directory.setRecovery(recovery);
-    await this.ports.sender.send({ type: 'recovery', body: { recovery } });
+  /**
+   * The recovery phrase's keys changed here, or the phrase was removed, and this device
+   * trusts the change (`phrase/trust.ts`): siblings hear of it, with `proof` by the old
+   * phrase when this device had it, so they trust it at once (identity §16.1).
+   */
+  async recoveryChanged(recovery: RecoveryKeys | null, proof?: string): Promise<void> {
+    const body = proof === undefined ? { recovery } : { recovery, proof };
+    await this.ports.sender.send({ type: 'recovery', body });
   }
 
   private labelOf(deviceId: string): string | null {

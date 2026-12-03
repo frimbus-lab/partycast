@@ -13,6 +13,7 @@ import type {
   ServerSummary,
 } from '../../shared/servers';
 import type { Confirmations } from './confirmations';
+import type { DecodedSession } from './decode';
 import { formatInvitation, type Invitation, parseInvitation } from './invitation';
 import { leaveServer } from './leave';
 import type { ServerNetwork } from './network';
@@ -222,6 +223,31 @@ export class ServerService {
     const { network, sign } = this.options;
     const signedIn = await authenticate(network, server, discovered.value, sign, extra);
     return signedIn.ok ? this.register(server, previous, signedIn.value) : signedIn;
+  }
+
+  /**
+   * Recovers a membership on `server` with the recovery phrase (joining §7): pins its
+   * fingerprint, then `recover` signs and posts the recovery, and the server is saved as a
+   * join would. A server without `recovery` is `feature_disabled`, with nothing signed.
+   */
+  async recover(
+    server: Pin,
+    recover: (discovered: DiscoveredServer) => Promise<Result<DecodedSession>>,
+  ): Promise<Result<ServerSession>> {
+    const previous = this.options.registry.get(server.origin);
+    if (previous && previous.fingerprint !== server.fingerprint) {
+      return failure('pin_conflict');
+    }
+    const discovered = await discover(this.options.network, server);
+    if (!discovered.ok) {
+      return discovered;
+    }
+    if (!discovered.value.recovery) {
+      return failure('feature_disabled');
+    }
+    const session = await recover(discovered.value);
+    const signedIn = session.ok ? { server: discovered.value, session: session.value } : undefined;
+    return signedIn ? this.register(server, previous, signedIn) : (session as Result<never>);
   }
 
   /**

@@ -18,6 +18,7 @@ import { DeviceService } from '../devices/service';
 import { DeviceSessions } from '../devices/sessions';
 import { type StepUpQuestion, StepUpService } from '../devices/step-up';
 import { memberPublicKey, proveStepUp, signMemberContext } from '../member-keys';
+import { openTrust } from '../phrase/setup';
 import type { ProfileHandlers } from '../profile/handlers';
 import { NetworkAllowlist } from '../servers/allowlist';
 import { RateLimit } from '../servers/rate-limit';
@@ -174,8 +175,10 @@ export async function siblingDevice(world: readonly FakeServer[], on: readonly F
   const parts = await deviceParts(seed, world, registry);
   const { network, directory, sessions, stepUp, devices, servers, changed, storage } = parts;
   const profile = new FakeProfile();
+  const trust = await openTrust({ profile: '', directory, late: {}, clock, storage });
   const synced = await openSiblings({
     ...{ registry, servers, changed, clock, storage },
+    recovery: trust,
     profile: '',
     keys: new DeviceIdentityKeys(seed),
     devices: { network, directory, sessions, stepUp, service: devices },
@@ -184,7 +187,7 @@ export async function siblingDevice(world: readonly FakeServer[], on: readonly F
     inboxNetwork: network,
   });
   devices.observe(synced.sync);
-  return { ...parts, seed, profile, ...synced };
+  return { ...parts, seed, profile, trust, ...synced };
 }
 
 export type SiblingDevice = Awaited<ReturnType<typeof siblingDevice>>;

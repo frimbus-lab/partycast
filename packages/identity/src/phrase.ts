@@ -51,6 +51,15 @@ function findWord(token: string): number {
   return ENGLISH.findIndex((word) => word === token || (prefix && word.startsWith(token)));
 }
 
+/**
+ * Whether one typed word names a word of the list under rule 3 of §14.1, after ASCII
+ * lowercasing: itself, or the one word it prefixes with four letters or more. For showing
+ * which word of twelve is unknown; `decodePhrase` decides whether the words are a phrase.
+ */
+export function isPhraseWord(typed: string): boolean {
+  return findWord(asciiLowercase(typed)) >= 0;
+}
+
 /** `typed` with ASCII letters lowercased, and nothing else changed. */
 function asciiLowercase(typed: string): string {
   return typed.replace(/[A-Z]/g, (letter) => letter.toLowerCase());

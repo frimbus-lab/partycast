@@ -1,6 +1,7 @@
 /** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
 
 import type { ClientStatus } from '@partycast/protocol';
+import type { ShareAbandoned } from './api-guards';
 import type { AppAudioOpened, AppAudioStatus } from './app-audio';
 import type { SaveAttachment } from './attachments';
 import type { PickOptions, PickResult } from './capture';
@@ -16,6 +17,7 @@ import type {
 } from './notifications';
 import type { PicturePick } from './profile';
 import type { RecoveryApi } from './recovery';
+import type { RecoveryPhraseApi } from './recovery-phrase';
 import type { Result } from './servers';
 import type { ServersApi } from './servers-api';
 import type { ProfileField, Settings, SettingsUpdate } from './settings';
@@ -24,6 +26,7 @@ import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
 
+export * from './api-guards';
 export type * from './device-linking';
 export type * from './linked-devices';
 export type * from './recovery';
@@ -234,6 +237,8 @@ export interface DesktopApi {
    * admin made; see `recovery.ts`. Codes stay in the main process.
    */
   readonly recovery: RecoveryApi;
+  /** The recovery phrase (ADR 0033); see `recovery-phrase.ts`. No word or key comes here. */
+  readonly recoveryPhrase: RecoveryPhraseApi;
   /**
    * Servers this device has joined. The main process signs in, pins fingerprints and
    * keeps the network allowlist; the renderer gets session tokens to call each server.
@@ -349,21 +354,3 @@ export const IpcChannel = {
   /** Main to renderer: an invitation is waiting for `invitationTake`. */
   invitationAvailable: 'invitation:available',
 } as const;
-
-/** Test hooks are allowed only when the main process answers exactly `true`. */
-export const testHooksAllowed = (answer: unknown): boolean => answer === true;
-
-/**
- * Why the main process called off a share that was starting (ADR 0036): the person
- * cancelled it in the picker, or the app did not report in time. Sent to the main window,
- * which stops it.
- */
-export type ShareAbandoned = 'cancelled' | 'timeout';
-
-export const isShareAbandoned = (value: unknown): value is ShareAbandoned =>
-  value === 'cancelled' || value === 'timeout';
-
-/** The statuses a client reports (realtime.md §4); anything else from IPC is dropped. */
-export function isClientStatus(value: unknown): value is ClientStatus {
-  return value === 'online' || value === 'idle';
-}

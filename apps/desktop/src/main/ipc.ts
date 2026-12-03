@@ -4,6 +4,7 @@ import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { type IdentityStatus, IpcChannel } from '../shared/api';
 import { isPickOptions, type PickResult } from '../shared/capture';
 import { isLocale, type Locale } from '../shared/locale';
+import { PhraseChannel } from '../shared/recovery-phrase';
 import { isShareSettled, type ShareSettled } from '../shared/share-progress';
 import { isWindowChrome, type WindowChrome } from '../shared/window-chrome';
 import type { MediaActivityStore } from './activity';
@@ -16,6 +17,7 @@ import type { DeviceIdentity } from './identity';
 import type { LinkingHandlers } from './linking/handlers';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
+import type { PhraseHandlers } from './phrase/handlers';
 import { originOf } from './policy';
 import type { ProfileHandlers } from './profile/handlers';
 import type { RecoveryHandlers } from './recovery/handlers';
@@ -35,6 +37,8 @@ export interface IpcServices {
   readonly siblings: SiblingHandlers;
   /** Recovery links, named by handle; the handlers check every argument. */
   readonly recovery: RecoveryHandlers;
+  /** The recovery phrase; the handlers check every argument. */
+  readonly recoveryPhrase: PhraseHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
@@ -98,6 +102,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerSiblingIpc(handle, services.siblings);
   registerLinkingIpc(handle, services.linking);
   registerRecoveryIpc(handle, services.recovery);
+  registerPhraseIpc(handle, services.recoveryPhrase);
   registerUpdatesIpc(handle, services);
   registerTestIpc(handle, services);
 }
@@ -196,6 +201,21 @@ function registerRecoveryIpc(handle: Handle, recovery: RecoveryHandlers): void {
   handle(IpcChannel.recoveryRedeem, (ref, label) => recovery.redeem(ref, label));
   handle(IpcChannel.recoveryDiscard, (ref) => recovery.discard(ref));
   handle(IpcChannel.recoveryCopyLink, (origin, link) => recovery.copyLink(origin, link));
+}
+
+/** The recovery phrase: flows, changes after a native question, and states. */
+function registerPhraseIpc(handle: Handle, phrase: PhraseHandlers): void {
+  handle(PhraseChannel.status, () => phrase.status());
+  handle(PhraseChannel.create, () => phrase.create());
+  handle(PhraseChannel.recover, () => phrase.recover());
+  handle(PhraseChannel.check, () => phrase.check());
+  handle(PhraseChannel.remove, () => phrase.remove());
+  handle(PhraseChannel.confirmChange, () => phrase.confirmChange());
+  handle(PhraseChannel.declineChange, () => phrase.declineChange());
+  handle(PhraseChannel.approve, () => phrase.approve());
+  handle(PhraseChannel.cancelPending, () => phrase.cancelPending());
+  handle(PhraseChannel.dismissNudge, (nudge) => phrase.dismissNudge(nudge));
+  handle(PhraseChannel.updated, (origin) => phrase.updated(origin));
 }
 
 /** Links from messages, the logs folder, this device's presence, and screen sharing. */

@@ -11,6 +11,7 @@ import type { DeviceService } from '../devices/service';
 import type { DeviceSessions } from '../devices/sessions';
 import { privateStorage } from '../devices/setup';
 import type { StepUpService } from '../devices/step-up';
+import type { RecoveryTrust } from '../phrase/trust';
 import type { ProfileHandlers } from '../profile/handlers';
 import { fetchNetwork, type ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
@@ -54,6 +55,8 @@ export interface OpenSiblingsOptions {
     'setNickname' | 'setPicture' | 'removePicture' | 'picture'
   >;
   readonly changed: () => void;
+  /** Whose recovery keys to trust (identity §16.2). */
+  readonly recovery: Pick<RecoveryTrust, 'received'>;
   readonly clock?: QueueClock;
   /** The network the inbox is read on; it must take a body as large as a full inbox. */
   readonly inboxNetwork?: ServerNetwork;
@@ -128,6 +131,7 @@ async function openReceiving(
   });
   const applier = new SiblingApplier({
     ...{ directory, registry, notices, joiner, outbox, profile, now, changed },
+    recovery: options.recovery,
     checkRevoked: () => checkRevoked(registry, devices.service),
   });
   const receiver = new SiblingReceiver({

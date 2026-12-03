@@ -48,6 +48,7 @@ export class UnrecognizedRegistryError extends Error {
 export class ServerRegistry {
   /** Serializes writes, so the file always holds the latest complete registry. */
   private queue: Promise<void> = Promise.resolve();
+  private readonly listeners = new Set<() => void>();
 
   private constructor(
     private entries: ReadonlyMap<string, ServerEntry>,
@@ -97,12 +98,21 @@ export class ServerRegistry {
     });
   }
 
+  /** Calls `listener` after each change is stored, until the returned function is called. */
+  observe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   /** Stores a changed copy of the entries, then makes it current; writes run in order. */
   private update(change: (entries: Map<string, ServerEntry>) => Map<string, ServerEntry>) {
     const run = this.queue.then(async () => {
       const next = change(new Map(this.entries));
       await this.storage.write(serializeRegistry([...next.values()]));
       this.entries = next;
+      for (const listener of this.listeners) {
+        listener();
+      }
     });
     this.queue = run.catch(() => undefined);
     return run;

@@ -224,13 +224,14 @@ describe('the other message types', () => {
     expect(b.profile.picture).toBeNull();
   });
 
-  it('recovery: kept where the bundle keeps it', async () => {
+  it('recovery: a pending change until this device trusts it (identity §16.2)', async () => {
     const { a, b, amigos } = await pair();
     const keys = siblingPublicKeys(randomBytes(32));
     await a.sync.recoveryChanged({ key: keys.signKey, boxKey: keys.boxKey });
     await settle();
     await receive(b, amigos);
-    expect(b.directory.recovery).toEqual({ key: keys.signKey, boxKey: keys.boxKey });
+    expect(b.trust.pending).toMatchObject({ keys: { key: keys.signKey, boxKey: keys.boxKey } });
+    expect(b.directory.recovery).toBeUndefined();
   });
 });
 

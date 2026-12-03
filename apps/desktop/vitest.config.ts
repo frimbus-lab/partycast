@@ -49,10 +49,12 @@ export default defineConfig({
         'src/main/attachments/electron.ts',
         'src/main/tray/{setup,tray}.ts',
         'src/main/updates/{setup,window}.ts',
+        // The recovery phrase's secure window and its options; phrase.server.spec.ts drives it.
+        'src/main/phrase/{secure-window,window-options}.ts',
         'src/main/test-support/**',
         'src/renderer/test-support/**',
         'src/preload/**',
-        'src/renderer/{main,picker/main,updater/main}.tsx',
+        'src/renderer/{main,picker/main,updater/main,phrase/main}.tsx',
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{activity,room,shares,videos}.ts',

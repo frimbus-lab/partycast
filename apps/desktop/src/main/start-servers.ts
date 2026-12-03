@@ -8,6 +8,7 @@ import { app, BrowserWindow, clipboard } from 'electron';
 import { IpcChannel } from '../shared/api';
 import type { LinkingState } from '../shared/device-linking';
 import type { Locale } from '../shared/locale';
+import { PhraseChannel } from '../shared/recovery-phrase';
 import { attachmentHandlers } from './attachments/electron';
 import { deviceHandlers } from './devices/handlers';
 import type { DeviceService } from './devices/service';
@@ -23,6 +24,11 @@ import {
 import { DeviceIdentity } from './identity';
 import type { PairingLinks } from './linking/links';
 import { openLinking } from './linking/setup';
+import { addressText } from './phrase/address-text';
+import { SecureWindow, type SecureWindowOptions } from './phrase/secure-window';
+import { type LateTrust, openPhrase, openTrust } from './phrase/setup';
+import { phraseText } from './phrase/text';
+import type { RecoveryTrust } from './phrase/trust';
 import type { ProfileHandlers } from './profile/handlers';
 import { recoveryHandlers } from './recovery/handlers';
 import type { RecoveryLinks } from './recovery/links';
@@ -51,6 +57,8 @@ export interface StartServersOptions {
   readonly recoveryLinks: RecoveryLinks;
   readonly settings: Pick<SettingsStore, 'get' | 'changeWith'>;
   readonly profileHandlers: ProfileHandlers;
+  /** The secure window of the recovery phrase: where its page is, and how it looks. */
+  readonly phraseWindow: SecureWindowOptions;
 }
 
 /** The services that hear of servers before they exist: set once they are started. */
@@ -68,8 +76,15 @@ export async function startServers(options: StartServersOptions) {
   const started = await startDevices({ profile, locale, identity, servers });
   late.devices = started.service;
   late.sessions = started.sessions;
-  const synced = await startSiblings(options, { identity, devices: started, servers });
+  const lateTrust: LateTrust = {};
+  const trust = await openTrust({ profile, directory: started.directory, late: lateTrust });
+  const synced = await startSiblings(options, { identity, devices: started, servers, trust });
   late.siblings = synced.sync;
+  const phrase = await startPhrase(options, {
+    ...{ identity, servers, trust, late: lateTrust },
+    devices: started,
+    siblings: synced.sync,
+  });
   const handlers = serverHandlers(servers, inbox, clipboard);
   return {
     identity,
@@ -79,6 +94,7 @@ export async function startServers(options: StartServersOptions) {
     profile: sharedProfileHandlers(options.profileHandlers, synced.sync),
     linking: startLinking(options, { devices: started, servers, siblings: synced.sync }),
     recovery: startRecovery(options, servers),
+    recoveryPhrase: phrase.handlers,
     attachments: attachmentHandlers(() => handlers.list()),
   };
 }
@@ -114,6 +130,7 @@ async function startSiblings(
     identity: DeviceIdentity;
     devices: Awaited<ReturnType<typeof startDevices>>;
     servers: ServerService;
+    trust: RecoveryTrust;
   },
 ) {
   const { identity, devices, servers } = started;
@@ -130,10 +147,51 @@ async function startSiblings(
     settings: options.settings,
     profileHandlers: options.profileHandlers,
     changed: broadcastDevicesChanged,
+    recovery: started.trust,
   });
   devices.service.observe(synced.sync);
   app.on('will-quit', () => synced.outbox.stop());
   return synced;
+}
+
+/** The recovery phrase: its secure window, its native dialogs, its queue running. */
+async function startPhrase(
+  options: StartServersOptions,
+  started: {
+    identity: DeviceIdentity;
+    devices: Awaited<ReturnType<typeof startDevices>>;
+    servers: ServerService;
+    siblings: SiblingSync;
+    trust: RecoveryTrust;
+    late: LateTrust;
+  },
+) {
+  const { locale } = options;
+  const screens = new SecureWindow(options.phraseWindow);
+  const toApp = appWindowsBut(screens);
+  const phrase = await openPhrase({
+    ...{ profile: options.profile, trust: started.trust, late: started.late, screens },
+    sign: started.identity.signAuth.bind(started.identity),
+    devices: started.devices,
+    servers: started.servers,
+    announce: (keys, proof) => started.siblings.recoveryChanged(keys, proof),
+    confirm: (question) => confirmText(phraseText(locale(), question)),
+    confirmAddress: (question) => confirmText(addressText(locale(), question)),
+    changed: () => toApp(PhraseChannel.changed),
+    serversChanged: broadcastDevicesChanged,
+    progress: (progress) => toApp(PhraseChannel.progress, progress),
+  });
+  app.on('will-quit', phrase.stop);
+  return phrase;
+}
+
+/** Sends to every window but the secure window, which hears none of the app's messages. */
+function appWindowsBut(screens: SecureWindow) {
+  return (channel: string, ...payload: unknown[]) => {
+    for (const window of BrowserWindow.getAllWindows().filter((w) => !screens.owns(w))) {
+      window.webContents.send(channel, ...payload);
+    }
+  };
 }
 
 /** `inspect` calls for recovery links: a person opens one link, maybe twice. */

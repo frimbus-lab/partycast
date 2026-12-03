@@ -23,7 +23,7 @@ export interface KeyOnServer {
 }
 
 /** Failures that may pass by themselves, so a revocation waits in the queue for them. */
-const TRANSIENT: ReadonlySet<string> = new Set([
+export const TRANSIENT: ReadonlySet<string> = new Set([
   'unreachable',
   'server_down',
   'not_partycast',

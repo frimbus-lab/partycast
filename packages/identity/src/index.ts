@@ -64,7 +64,13 @@ export {
   parsePairingInvite,
   parsePairingSlot,
 } from './pairing-code';
-export { decodePhrase, encodePhrase, PhraseError, type PhraseErrorReason } from './phrase';
+export {
+  decodePhrase,
+  encodePhrase,
+  isPhraseWord,
+  PhraseError,
+  type PhraseErrorReason,
+} from './phrase';
 export {
   checkPhrase,
   deriveRecoveryBoxKey,

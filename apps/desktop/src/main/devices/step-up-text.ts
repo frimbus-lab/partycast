@@ -2,6 +2,7 @@
 // tested without Electron; `dialogs.ts` shows them.
 
 import type { Locale } from '../../shared/locale';
+import { phraseText } from '../phrase/text';
 import type { DialogText } from '../servers/confirmation-text';
 import type { StepUpQuestion } from './step-up';
 
@@ -64,6 +65,9 @@ const words = {
 
 export function stepUpText(locale: Locale, question: StepUpQuestion): DialogText {
   const w = words[locale];
+  if (question.action === 'recoveryPhrase') {
+    return phraseText(locale, question.question);
+  }
   if (question.action === 'shareServer') {
     return shareText(w, question.server, question.devices);
   }

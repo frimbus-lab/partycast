@@ -16,6 +16,7 @@ import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
 import type { TrayCommand, UpdateStatus } from '../../shared/updates';
+import { type FakeRecoveryPhrase, fakeRecoveryPhrase } from './bridge-phrase';
 import { FakeCapture } from './capture';
 import { HEALTHY_PROBE } from './network';
 import { fakeBackground, fakeUpdates } from './updates';
@@ -59,6 +60,7 @@ export interface FakeBridge extends DesktopApi {
   readonly recovery: { [K in keyof RecoveryPort]: ReturnType<typeof vi.fn<RecoveryPort[K]>> };
   /** Delivers a recovery link's handle to the `recovery.onLink` listeners. */
   deliverRecovery(handle: string): void;
+  readonly recoveryPhrase: FakeRecoveryPhrase;
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   readonly capture: FakeCapture;
@@ -105,6 +107,7 @@ export function fakeBridge(): FakeBridge {
   return {
     recovery: recovery.port,
     deliverRecovery: recovery.deliver,
+    recoveryPhrase: fakeRecoveryPhrase(),
     updates: updates.port,
     changeUpdates: updates.change,
     sendTrayCommand: background.sendTrayCommand,

@@ -25,6 +25,7 @@ import type { Settings } from '../shared/settings';
 import { isTrayCommand, type TrayCommand, type UpdateStatus } from '../shared/updates';
 import { linking } from './linking';
 import { recovery } from './recovery';
+import { recoveryPhrase } from './recovery-phrase';
 
 const invoke = <T>(channel: string, ...args: unknown[]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<T>;
@@ -274,6 +275,7 @@ const api: DesktopApi = {
   },
   linking,
   recovery,
+  recoveryPhrase,
   servers: {
     list: () => invoke(IpcChannel.serversList),
     inspect: (link) => invoke(IpcChannel.serversInspect, link),

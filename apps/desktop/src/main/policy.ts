@@ -84,6 +84,7 @@ export function originOf(url: string): string {
 export function rendererFile(
   root: string,
   requestUrl: string,
+  origin: string = APP_ORIGIN,
 ): { file: string; contentType: string } | undefined {
   const { pathname } = new URL(requestUrl);
   const relative = pathname === '/' ? 'index.html' : decodePath(pathname);
@@ -92,7 +93,7 @@ export function rendererFile(
   }
   const file = resolve(root, `.${sep}${relative}`);
   const contentType = CONTENT_TYPES[extname(file)];
-  if (originOf(requestUrl) !== APP_ORIGIN || !file.startsWith(root + sep) || !contentType) {
+  if (originOf(requestUrl) !== origin || !file.startsWith(root + sep) || !contentType) {
     return undefined;
   }
   return { file, contentType };
