@@ -158,22 +158,25 @@ used, expired or revoked. Deleting the member deletes them.
 
 ### `recovery`
 
-From migration 11, for a later release: a member's recovery phrase (ADR
-0033), at most one row per member. Key ids are `member_keys` ids. Deleting
-the member deletes it; revoking the key that asked for a pending change
-cancels the change.
+From migration 11: a member's recovery phrase (ADR 0033, chat.md §14), at
+most one row per member. Key ids are `member_keys` ids. A pending change
+whose wait is over is in effect whether or not the row was rewritten: the
+server reads `pending_*` over `commitment` once `pending_at` is seven days
+old, and stores the result at the member's next change. Deleting the member
+deletes the row; revoking the key that asked for a pending change cancels
+the change. Commitments are 32 bytes, never the phrase or its keys.
 
 | Column               | Type    | Meaning                                                    |
 | -------------------- | ------- | ---------------------------------------------------------- |
 | `member_id`          | INTEGER | The member, key.                                           |
-| `commitment`         | BLOB    | The phrase's commitment, unique; NULL: no phrase yet.      |
-| `created_at`         | INTEGER | When the phrase was set.                                   |
+| `commitment`         | BLOB    | The phrase's commitment, unique; NULL: no phrase.          |
+| `created_at`         | INTEGER | When the phrase took effect.                               |
 | `created_by_key`     | INTEGER | The key that set it.                                       |
 | `pending_action`     | TEXT    | A change waiting seven days: `set`, `replace` or `remove`. |
 | `pending_commitment` | BLOB    | The commitment it would set.                               |
 | `pending_at`         | INTEGER | When the change was asked for.                             |
 | `pending_by_key`     | INTEGER | The key that asked for it.                                 |
-| `snapshot`           | BLOB    | The member's sealed snapshot.                              |
+| `snapshot`           | BLOB    | The member's sealed snapshot, as a device stored it.       |
 | `snapshot_at`        | INTEGER | When it was stored.                                        |
 
 ### `inbox`

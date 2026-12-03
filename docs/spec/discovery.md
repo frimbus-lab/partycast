@@ -60,15 +60,20 @@ Every mode a server lists is one it accepts ([`joining.md`](joining.md) §2,
   linking of a new device ([`joining.md`](joining.md) §6, identity §15).
 - `inbox`: a member's keys leave sealed messages for each other
   ([`chat.md`](chat.md) §13, identity §16).
+- `recovery`: members commit a recovery phrase, change it under the
+  seven-day rules, store a sealed snapshot of their servers, and recover
+  their membership with it ([`chat.md`](chat.md) §14,
+  [`joining.md`](joining.md) §7, identity §14).
 - `recoveryLinks`: members make device invitations, admins and the host make
   recovery links, and keys sign in with `enroll` to join an existing member
   ([`joining.md`](joining.md) §5, [`chat.md`](chat.md) §11 and §12).
 
 A server lists only what it implements. A client that finds no `devices`
 says that the server needs an update before this device can manage its
-devices there; one that finds no `pairing`, `inbox` or `recoveryLinks` does
-not link devices through it, keep devices up to date through it, or offer
-recovery links there, and never falls back to copying a seed between devices
+devices there; one that finds no `pairing`, `inbox`, `recovery` or
+`recoveryLinks` does not link devices through it, keep devices up to date
+through it, commit or recover a phrase there, or offer recovery links there,
+and never falls back to copying a seed between devices
 ([ADR 0029](../adr/0029-linked-devices-are-separate-keys-on-each-server.md)).
 
 ## Client checks

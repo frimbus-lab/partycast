@@ -166,7 +166,8 @@ test against it.
 Role changes, invitations created or revoked, channels created, changed or
 deleted, members joining, leaving or changing their nickname, members kicked
 or banned and bans lifted, devices added or revoked, recovery links created
-or revoked, members recovered, changes to the server's profile,
+or revoked, members recovered, recovery phrases set, approved, replaced or
+removed and changes to them asked for, changes to the server's profile,
 the server password set or removed, and moderators
 deleting others' messages or removing files from them are recorded with who acted, when, and on what. Entries are
 never edited.
@@ -192,7 +193,14 @@ have the admin as actor, or none for the host, the member as `targetId`, and
 the link's id as `detail`; a link revoked because a newer one was made for
 the same member is recorded as revoked by the newer link's creator.
 `memberRecovered`'s actor and `targetId` are the member, and its `detail` how
-(`link`). No entry ever contains a key or a code. `memberLeft`'s actor is
+(`link` or `phrase`); `deviceAdded`'s `detail` is then `recoveryLink` or
+`recoveryPhrase`. `recoveryChangeRequested`, `recoverySet`,
+`recoveryApproved`, `recoveryReplaced` and `recoveryRemoved` (§14) have the
+member as actor and `targetId`, except an admin's `recoveryRemoved`, whose
+actor is the admin; `recoveryChangeRequested`'s `detail` is the change
+(`set`, `replace` or `remove`), and the others have none. A change that took
+effect when its wait ended is recorded at that time, with the member as
+actor. No entry ever contains a key, a code or a commitment. `memberLeft`'s actor is
 the member who left.
 
 `actorId` is absent when the host acted from the command line. It stays
@@ -211,6 +219,8 @@ moderator who is gone.
 | 403    | `last_owner`           | The last owner tries to leave (§9)                                                                     |
 | 409    | `last_device`          | A member tries to revoke their only device (§11)                                                       |
 | 409    | `inbox_full`           | 200 sibling messages already wait for the recipient key (§13)                                          |
+| 403    | `approval_not_allowed` | Nothing approvable is pending, this key asked for it, or a key is younger than seven days (§14)        |
+| 409    | `key_in_use`           | Another member has this recovery commitment, in effect or pending (§14)                                |
 | 403    | `feature_disabled`     | A voice channel is created on a server that offers no voice ([`voice.md`](voice.md) §6)                |
 | 404    | `not_found`            | The member, channel, message, invitation, ban or picture is missing, or `around` is not in the channel |
 | 409    | `nickname_taken`       | Another member's nickname matches (§1)                                                                 |
@@ -667,3 +677,131 @@ identity feature `inbox`.
   for the session's key is `404 not_found`.
 - Revoking a key deletes the messages waiting for it and those it sent
   (§11).
+
+## 14. Recovery phrase
+
+A member may commit a **recovery phrase** on each server: twelve words that
+give their membership back on a new device when every device is lost
+([ADR 0033](../adr/0033-the-recovery-phrase.md), identity §14). The server
+stores only the phrase's **commitment** (identity §14.3), which differs per
+server, never the phrase, the recovery key or anything they could be derived
+from. Recovering with it is `POST /auth/recover` (joining §7). Discovery
+announces all of this with the identity feature `recovery`.
+
+| Endpoint                             | Who           | Body → result                                                   |
+| ------------------------------------ | ------------- | --------------------------------------------------------------- |
+| `GET /me/recovery`                   | member        | `Recovery`                                                      |
+| `PUT /me/recovery`                   | member, proof | `{ commitment }` → `200 Recovery` at once, `202 Recovery` waits |
+| `DELETE /me/recovery`                | member, proof | `202 Recovery` with `pending`                                   |
+| `POST /me/recovery/pending/approval` | member, proof | `200 Recovery`: a second device approves a pending first phrase |
+| `DELETE /me/recovery/pending`        | member        | `204`: cancels the pending change                               |
+| `PUT /me/recovery/snapshot`          | member        | `{ sealed }` → `204`                                            |
+| `DELETE /members/{id}/recovery`      | admin         | `204`: removes the phrase and any pending change at once        |
+
+`Recovery` is `{ set, createdAt?, createdBy?, pending? }`:
+
+- `set`: whether a phrase is in effect, so that joining §7 accepts it.
+- `createdAt`, `createdBy`: when the phrase in effect took effect, and the
+  device id of the key that set it, which may be revoked since.
+- `pending`: `{ action, effectiveAt, requestedBy, approvable }`, a change
+  waiting. `action` is `set` (a first phrase), `replace` or `remove`, an
+  open enum; `effectiveAt` is when it takes effect, seven days after it was
+  asked for; `requestedBy` the device id of the key that asked;
+  `approvable` whether the session's key may approve it now.
+
+The commitment is never shown, here or anywhere.
+
+### Proofs
+
+`PUT`, `DELETE /me/recovery` and the approval carry a step-up proof (identity
+§12) in `PartyCast-Proof`, checked as for devices (§11): action `recovery`
+with the new commitment as subject, or `-` to remove the phrase; action
+`approveRecovery` with the **pending** commitment as subject. The server
+builds the approval's subject from the commitment pending when it checks
+the proof, in the transaction that approves it, so a proof for a change that
+was replaced meanwhile fails. A device learns that commitment from its
+sibling (identity §16), never from the server, and SHOULD approve only one
+that matches the recovery key its sibling sent. Any failure of a proof is
+`401 authentication_failed`; a session token alone changes nothing here
+except cancelling a pending change and storing a snapshot.
+
+### Which changes wait
+
+A change takes effect at once only in these cases:
+
+- **A first phrase from a member's only device.** No phrase is in effect,
+  and the session's key has been the member's only key, counting the keys
+  revoked from the member, for the last seven days, or since the member
+  joined when that is later: no other current key, none revoked in that
+  time, and the session's key added before it began.
+- **A second device approves a first phrase.** The pending action is `set`,
+  the approving key is not the key that asked, and both keys were added at
+  least seven days before the approval. Anything else, including nothing to
+  approve, is `403 approval_not_allowed`. The phrase takes effect at the
+  approval, recorded as `recoveryApproved`; `createdBy` stays the key that
+  asked.
+- **The old phrase replaces itself** with `newCommitment` when recovering
+  (joining §7).
+- **An admin removes the phrase** (below).
+
+Every other change waits seven days (`202`): a first phrase from a member
+with another device, now or recently revoked; replacing the phrase; removing
+it. Replacing or removing an existing phrase cannot be approved by devices:
+the phrase outranks them. A stolen, unlocked device can therefore neither
+take over the phrase at once, nor by linking a device of its own to approve
+it, nor by revoking the owner's other devices first; each leaves a week in
+which one of the owner's devices, a moderator or a recovery link revokes it.
+
+- `DELETE /me/recovery` with no phrase in effect is `404 not_found`; a
+  pending first phrase is cancelled instead.
+- A new request replaces the member's pending change, and its wait starts
+  again.
+- `PUT` with a commitment that another member has, in effect or pending, is
+  `409 key_in_use`: one phrase recovers one membership. Only someone who
+  holds that phrase, or one of its owner's devices, knows that commitment.
+- A pending commitment proves nothing until it takes effect: joining §7
+  ignores it.
+- **Cancelling:** `DELETE /me/recovery/pending` from any current key of the
+  member cancels the change, without a proof, since cancelling keeps the
+  phrase as it is; with nothing pending it is `404 not_found`. Revoking the
+  key that asked (§11), recovering with the phrase (joining §7) and an
+  admin's removal also cancel it.
+
+**When a change takes effect.** A pending change takes effect when its wait
+ends, at `effectiveAt`, whether or not anything writes it: every read and
+every use of the commitment applies the same rule to what is stored at the
+same instant, so `GET /me/recovery` and joining §7 always agree, with no
+background task. The next write to the member's phrase stores the result,
+and records `recoverySet`, `recoveryReplaced` or `recoveryRemoved` (§4) at
+`effectiveAt`. A removal that takes effect also deletes the snapshot.
+
+### Snapshot
+
+`PUT /me/recovery/snapshot` stores the member's sealed snapshot (identity
+§14.6), replacing the last: base64url without padding of 1 byte to 64 KiB;
+anything else is `400 bad_request`. The server never reads it. No endpoint
+returns it except recovering with the phrase (joining §7): not the member's
+own sessions, nor moderators or admins. Any current key of the member may
+store one, without a proof; a bad snapshot loses only the list of servers,
+which every device rewrites when it changes. An admin's removal deletes it.
+
+### Admins
+
+`DELETE /members/{id}/recovery` removes a member's phrase, any pending
+change and their snapshot at once, under the rank rules of recovery links
+(§12): admins for members ranked below them, owners for anyone else, nobody
+for themselves (`403 forbidden`); an unknown member is `404 not_found`. The
+actor's role is read when the request is handled, so a demoted admin can no
+longer remove. A member with neither a phrase nor a pending change gets
+`204` and no audit entry; otherwise it is recorded as `recoveryRemoved`
+with the admin as actor.
+
+### Limits and events
+
+Every request of this section but `GET` counts against the member's limit
+on changes (`429 rate_limited`). After any change, approval, cancellation or
+recovery, the member's connections receive `recoveryUpdated` with the
+`Recovery` as each connection's own key sees it: `approvable` is true only
+on the connections of keys that may approve ([`realtime.md`](realtime.md)
+§1). A change that takes effect when its wait ends sends nothing; clients
+know `effectiveAt`.
