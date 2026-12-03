@@ -10,8 +10,10 @@ use proptest::prelude::Strategy;
 use proptest::string::string_regex;
 
 /// A character every font draws: a letter, mark, digit, punctuation or
-/// symbol that Unicode does not class as default-ignorable.
-const VISIBLE: &str = r"[\p{L}\p{M}\p{N}\p{P}\p{S}--\p{Default_Ignorable_Code_Point}]";
+/// symbol that Unicode does not class as default-ignorable, and not the
+/// Braille pattern blank, a symbol that draws nothing and that names refuse
+/// (joining §2).
+const VISIBLE: &str = r"[\p{L}\p{M}\p{N}\p{P}\p{S}--[\p{Default_Ignorable_Code_Point}\u{2800}]]";
 
 /// Joining §2: a trimmed nickname of 1 to 32 characters, at least one of
 /// them visible, with no control, format or other invisible characters.
