@@ -153,15 +153,30 @@ async fn a_member_posts_sixty_messages_a_minute() {
     let server = Server::new();
     let ana = server.new_member_with_device(Role::Member).await;
     let phone = server.link_device(&ana).await;
-    let phone_id = server.key_id(&phone.client).await;
-    for _ in 0..60 {
-        let (status, body) = post(&server, &ana, phone_id, b"x").await;
-        assert_eq!(status, StatusCode::CREATED, "{body}");
-    }
-    let limited = post(&server, &phone, server.key_id(&ana.client).await, b"x").await;
+    let ids = (
+        server.key_id(&ana.client).await,
+        server.key_id(&phone.client).await,
+    );
+    // A burst of 60, then one more a second; a slow test run earns a few more.
+    let mut posted = 0;
+    let limited = loop {
+        // From each device in turn: the limit is the member's, not a key's.
+        let (from, to) = [(&ana, ids.1), (&phone, ids.0)][posted % 2];
+        let answer = post(&server, from, to, b"x").await;
+        if answer.0 != StatusCode::CREATED {
+            break answer;
+        }
+        posted += 1;
+        assert!(posted < 150, "never limited");
+    };
+    assert!(
+        posted >= 60,
+        "the burst is 60, but only {posted} were posted"
+    );
     assert_eq!(
         error(limited),
         expected(StatusCode::TOO_MANY_REQUESTS, "rate_limited")
     );
-    assert_eq!(inbox(&server, &phone).await.len(), 60);
+    let waiting = inbox(&server, &ana).await.len() + inbox(&server, &phone).await.len();
+    assert_eq!(waiting, posted);
 }
