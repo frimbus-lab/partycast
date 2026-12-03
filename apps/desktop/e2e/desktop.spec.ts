@@ -43,6 +43,21 @@ test('keeps one device identity across restarts, with a distinct key per server'
   }
 });
 
+test('keeps a device directory, and lists this device without its device id', async () => {
+  const listed = await withApp((page) => page.evaluate(() => window.partycast.devices.list()));
+  expect(listed.devices).toEqual([expect.objectContaining({ current: true, servers: [] })]);
+  const directory = JSON.parse(await readFile(join(userData, 'devices.json'), 'utf8'));
+  expect(directory).toMatchObject({ version: 1, siblings: [] });
+  // The device id and sibling keys are the same on every server: never in the renderer.
+  const shown = JSON.stringify(listed);
+  for (const secret of [directory.self.deviceId, directory.self.signKey, directory.self.boxKey]) {
+    expect(shown).not.toContain(secret);
+  }
+  const again = await withApp((page) => page.evaluate(() => window.partycast.devices.list()));
+  expect(JSON.parse(await readFile(join(userData, 'devices.json'), 'utf8'))).toEqual(directory);
+  expect(again.devices).toHaveLength(1);
+});
+
 test('rejects malformed fingerprints', async () => {
   await withApp(async (page) => {
     await expect(memberKey(page, 'pc1-NOT-A-FINGERPRINT')).rejects.toThrow();

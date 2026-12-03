@@ -1,6 +1,6 @@
 // The realtime WebSocket of one server, exactly as docs/spec/realtime.md specifies: a
 // `hello` with the token and resume cursor, `ready`, ordered events that advance the
-// cursor, the 4001–4007 close codes, pings, and reconnects with backoff and jitter that
+// cursor, the 4001–4009 close codes, pings, and reconnects with backoff and jitter that
 // a wake, focus or the network coming back cut short. `trouble.ts` tells the outage.
 
 import { CLOSE, type Cursor, type ServerFrame } from '@partycast/protocol';

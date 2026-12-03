@@ -34,7 +34,7 @@ describe('ServerService.leave', () => {
 
   it('forgets a server that already removed or banned this key', async () => {
     const { server, service } = await joined();
-    server.members.clear();
+    server.devices.clear();
     expect(await service.leave(ORIGIN)).toEqual({ ok: true, value: null });
     expect(server.received.leave).toEqual([]);
     expect(service.list()).toEqual([]);

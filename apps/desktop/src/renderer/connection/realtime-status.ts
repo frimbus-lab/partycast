@@ -66,7 +66,8 @@ export function realtimeUrl(origin: string): string {
 
 /**
  * The failure a close code stops the client with, or `undefined` for one it reconnects
- * after: the member has too many connections, or is no longer a member (chat.md §9).
+ * after: the member has too many connections, is no longer a member (chat.md §9), or
+ * this device's key was revoked (`4009`, chat.md §11).
  */
 export function closeFailure(code: number): Failure | undefined {
   switch (code) {
@@ -78,6 +79,8 @@ export function closeFailure(code: number): Failure | undefined {
       return { reason: 'banned' };
     case CLOSE.left:
       return { reason: 'left' };
+    case CLOSE.deviceRevoked:
+      return { reason: 'device_revoked' };
     default:
       return undefined;
   }

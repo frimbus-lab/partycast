@@ -36,7 +36,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       // Modules that import Electron, and entry points, run only in the e2e suite.
       exclude: [
-        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,main-window,power,security,sharing}.ts',
+        'src/main/{appearance-electron,capture,deep-links,dialogs,identity,index,ipc,main-window,power,security,sharing,start-servers}.ts',
         // Spawning the capture helper and its channel; the rest of app-audio/ is tested.
         'src/main/app-audio/electron.ts',
         'src/main/notifications/electron.ts',

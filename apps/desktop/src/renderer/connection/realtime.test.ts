@@ -244,6 +244,18 @@ describe('RealtimeClient', () => {
     }
   });
 
+  it('stops for good when this device was revoked (4009), after the devicesUpdated before it', async () => {
+    const { sockets, clock, statuses, frames, session } = await connected();
+    const devices = [build('Device', { current: false })];
+    sockets.last.receive({ type: 'devicesUpdated', seq: 11, devices });
+    sockets.last.closeWith(CLOSE.deviceRevoked);
+    expect(frames.at(-1)).toEqual({ type: 'devicesUpdated', seq: 11, devices });
+    expect(statuses.at(-1)).toEqual({ state: 'failed', failure: { reason: 'device_revoked' } });
+    expect(clock.pending()).toEqual([]);
+    expect(session.refreshes).toBe(0);
+    expect(sockets.opened).toHaveLength(1);
+  });
+
   it('stops on 4004 until the user retries', async () => {
     const { sockets, clock, statuses, client } = await connected();
     sockets.last.closeWith(CLOSE.tooManyConnections);

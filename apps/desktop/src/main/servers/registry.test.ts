@@ -32,6 +32,9 @@ describe('registry file', () => {
       { addedAt: -1 },
       { addedAt: 1.5 },
       { addedAt: '1' },
+      { keyId: -1 },
+      { keyId: '3' },
+      { signedOut: false },
     ),
   ])('refuses an entry that breaks any rule', (entry, otherKeys, change) => {
     const servers = [{ ...entry, ...change }];
@@ -115,6 +118,27 @@ describe('ServerRegistry', () => {
     const reloaded = await ServerRegistry.load(storage);
     expect(reloaded.get(removed?.origin ?? '')).toBeUndefined();
     expect(reloaded.list()).toEqual([...kept].sort((a, b) => a.addedAt - b.addedAt));
+  });
+
+  test.prop([serverEntry, fc.maxSafeNat()])(
+    'records a key id and a sign-out, and clears them',
+    async (entry, keyId) => {
+      const storage = new MemoryStorage();
+      const registry = await ServerRegistry.load(storage);
+      await registry.save(entry);
+      await registry.patch(entry.origin, { keyId, signedOut: true });
+      const reloaded = await ServerRegistry.load(storage);
+      expect(reloaded.get(entry.origin)).toEqual({ ...entry, keyId, signedOut: true });
+      await registry.patch(entry.origin, { keyId: undefined, signedOut: undefined });
+      const { keyId: _, signedOut: __, ...plain } = entry;
+      expect((await ServerRegistry.load(storage)).get(entry.origin)).toEqual(plain);
+    },
+  );
+
+  test.prop([serverEntry])('patches nothing for a server not joined', async (entry) => {
+    const registry = await ServerRegistry.load(new MemoryStorage());
+    await registry.patch(entry.origin, { keyId: 1 });
+    expect(registry.list()).toEqual([]);
   });
 
   it('refuses to load a file it does not recognize', async () => {

@@ -11,6 +11,7 @@ import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import type { AttachmentHandlers } from './attachments/electron';
 import type { ScreenPicker } from './capture/picker';
+import type { DeviceHandlers } from './devices/handlers';
 import type { DeviceIdentity } from './identity';
 import { type LinkPorts, openExternalLink } from './links';
 import type { NotificationHandlers } from './notifications/handlers';
@@ -23,6 +24,8 @@ import type { UpdateController } from './updates/controller';
 export interface IpcServices {
   readonly identity: DeviceIdentity;
   readonly servers: ServerHandlers;
+  /** The person's devices; the handlers check every argument. */
+  readonly devices: DeviceHandlers;
   /** Called with each language the renderer switches to. */
   readonly setLocale: (locale: Locale) => void;
   /** The system browser and the question asked before opening some links. */
@@ -82,6 +85,7 @@ export function registerIpc(services: IpcServices, trustedOrigin: string): void 
   registerProfileIpc(handle, services.profile);
   registerIdentityIpc(handle, services);
   registerServerIpc(handle, services.servers);
+  registerDeviceIpc(handle, services.devices);
   registerUpdatesIpc(handle, services);
   registerTestIpc(handle, services);
 }
@@ -137,6 +141,16 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversCopyInvitation, (origin, link) =>
     servers.copyInvitationLink(origin, link),
   );
+}
+
+/** The person's devices; the handlers check every argument. */
+function registerDeviceIpc(handle: Handle, devices: DeviceHandlers): void {
+  handle(IpcChannel.devicesList, () => devices.list());
+  handle(IpcChannel.devicesRename, (ref, label) => devices.rename(ref, label));
+  handle(IpcChannel.devicesRevoke, (ref) => devices.revoke(ref));
+  handle(IpcChannel.devicesSignOut, () => devices.signOut());
+  handle(IpcChannel.devicesUpdated, (origin) => devices.updated(origin));
+  handle(IpcChannel.devicesRevoked, (origin) => devices.revoked(origin));
 }
 
 /** Links from messages, the logs folder, this device's presence, and screen sharing. */

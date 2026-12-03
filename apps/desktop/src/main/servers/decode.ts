@@ -18,6 +18,8 @@ export interface DiscoveryEssentials {
   readonly media: readonly MediaFeature[];
   /** Where clients reach LiveKit; absent when the server proxies it on its own origin. */
   readonly livekitUrl?: string;
+  /** Whether `identity.features` lists `devices` (discovery.md, identity features). */
+  readonly devices: boolean;
 }
 
 export interface DecodedSession {
@@ -65,7 +67,14 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     server: { name, key, fingerprint },
     softwareVersion: typeof softwareVersion === 'string' ? softwareVersion.slice(0, 64) : '',
     ...decodeMedia(isRecord(body) ? body.media : undefined),
+    devices: offersDevices(isRecord(body) ? body.identity : undefined),
   };
+}
+
+/** Whether `identity.features` lists `devices`; an absent or malformed `identity` offers none. */
+function offersDevices(identity: unknown): boolean {
+  const { features } = isRecord(identity) ? identity : {};
+  return Array.isArray(features) && features.includes('devices');
 }
 
 /**

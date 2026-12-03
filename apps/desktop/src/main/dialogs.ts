@@ -1,6 +1,8 @@
 import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
 
 import type { Locale } from '../shared/locale';
+import type { StepUpQuestion } from './devices/step-up';
+import { stepUpText } from './devices/step-up-text';
 import {
   type DialogText,
   forgetText,
@@ -22,6 +24,11 @@ export function nativeConfirmations(locale: () => Locale): Confirmations {
 /** Asks before opening a link with an internationalized host (`links.ts`). */
 export function confirmLink(locale: Locale, url: URL): Promise<boolean> {
   return confirm(linkText(locale, url));
+}
+
+/** Asks before a step-up proof is signed (`devices/step-up.ts`). */
+export function confirmStepUp(locale: Locale, question: StepUpQuestion): Promise<boolean> {
+  return confirm(stepUpText(locale, question));
 }
 
 /** Asks with `text`; the first button confirms, and Cancel is the default. */

@@ -4,7 +4,6 @@ import { join, resolve } from 'node:path';
 import {
   app,
   BrowserWindow,
-  clipboard,
   dialog,
   Menu,
   powerMonitor,
@@ -20,12 +19,10 @@ import { MediaActivityStore } from './activity';
 import type { AppAudioService } from './app-audio/service';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
-import { attachmentHandlers } from './attachments/electron';
 import { readBounded } from './bounded-file';
 import type { CaptureGate } from './capture/gate';
 import { receiveAppLinks } from './deep-links';
-import { confirmLink, nativeConfirmations } from './dialogs';
-import { DeviceIdentity } from './identity';
+import { confirmLink } from './dialogs';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
 import { OpenThrottle } from './links';
@@ -40,13 +37,12 @@ import { pictureFiles } from './profile/pictures';
 import { QuitCoordinator } from './quit';
 import { hardenSession, hardenWebContents, registerAppScheme, serveRenderer } from './security';
 import { NetworkAllowlist } from './servers/allowlist';
-import { serverHandlers } from './servers/handlers';
 import { carriesAppLink } from './servers/invitation';
 import { InvitationInbox } from './servers/invitation-inbox';
-import { openServers } from './servers/setup';
 import { openSettings } from './settings/setup';
 import type { SettingsStore } from './settings/store';
 import { startSharing } from './sharing';
+import { startServers } from './start-servers';
 import { testHooksFor } from './test-hooks';
 import { startTray } from './tray/setup';
 import type { AppTray } from './tray/tray';
@@ -187,7 +183,7 @@ async function startServices(
   const capture = startSharing(options);
   appAudio = capture.appAudio;
   secureRenderer(appearance.fontFile, capture.gate);
-  const started = await startServers(profile, locale);
+  const started = await startServers({ profile, locale, allowlist, inbox });
   const { servers } = started;
   const idle = startIdleMonitor();
   const notifications = await startNotifications(profile, {
@@ -274,20 +270,6 @@ function leaveVoice(): Promise<void> {
 function secureRenderer(fontFile: (id: string) => string | undefined, capture: CaptureGate): void {
   serveRenderer(join(import.meta.dirname, '../renderer'), { file: fontFile, rendererOrigin });
   hardenSession(session.defaultSession, rendererOrigin, allowlist, capture);
-}
-
-/** The device identity, and the servers it has joined, with their IPC handlers. */
-async function startServers(profile: string, locale: () => Locale) {
-  const identity = await DeviceIdentity.load(join(profile, 'device-seed.json'));
-  const servers = await openServers({
-    profile,
-    sign: identity.signAuth.bind(identity),
-    allowlist,
-    confirm: nativeConfirmations(locale),
-    openedByUser: (link) => inbox.wasOpened(link),
-  });
-  const handlers = serverHandlers(servers, inbox, clipboard);
-  return { identity, servers: handlers, attachments: attachmentHandlers(() => handlers.list()) };
 }
 
 /** This device's settings; every window hears each change. */

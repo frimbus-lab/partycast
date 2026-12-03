@@ -49,6 +49,35 @@ describe('fetchNetwork', () => {
     });
   });
 
+  it('sends requests on a session with their token, proof and body', async () => {
+    const origin = await serve((request, response) => {
+      let body = '';
+      request.on('data', (chunk) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        const { authorization, 'partycast-proof': proof, 'content-type': type } = request.headers;
+        response.end(JSON.stringify({ method: request.method, authorization, proof, type, body }));
+      });
+    });
+    const url = `${origin}/api/v1/me/devices/3`;
+    const patch = { url, token: 't', body: { label: 'Laptop' }, proof: 'n s' };
+    expect(await network.send({ method: 'PATCH', ...patch })).toEqual({
+      status: 200,
+      body: {
+        method: 'PATCH',
+        authorization: 'Bearer t',
+        proof: 'n s',
+        type: 'application/json',
+        body: '{"label":"Laptop"}',
+      },
+    });
+    expect(await network.send({ method: 'GET', url, token: 'u' })).toEqual({
+      status: 200,
+      body: { method: 'GET', authorization: 'Bearer u', body: '' },
+    });
+  });
+
   it('returns redirects without following them', async () => {
     const origin = await serve((_request, response) => {
       response.writeHead(302, { location: 'https://elsewhere.example/' });

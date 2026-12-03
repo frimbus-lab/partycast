@@ -1,0 +1,101 @@
+// Sessions the main process holds for itself, one per server, to manage devices: the
+// renderer's tokens stay the renderer's. Signing in also learns what only a sign-in can:
+// the server's key, for verifying step-up challenges, whether it lists devices, and
+// whether this device was revoked there (`403 device_revoked`), which marks the server
+// signed out in the registry so nothing signs in to it again.
+
+import type { Result } from '../../shared/servers';
+import type { ServerNetwork } from '../servers/network';
+import type { ServerRegistry } from '../servers/registry';
+import { success } from '../servers/result';
+import { type MemberSigner, type Pin, signIn } from '../servers/sign-in';
+
+/** Sign in again this long before a session's stated expiry. */
+const EXPIRY_MARGIN_S = 60;
+
+/** A session the main process holds on one server. */
+export interface DeviceSession {
+  readonly token: string;
+  /** Unix seconds. */
+  readonly expiresAt: number;
+  /** The server's public key, its fingerprint the pinned one. */
+  readonly serverKey: string;
+  /** Whether the server lists devices (`identity.features`). */
+  readonly devices: boolean;
+}
+
+export interface DeviceSessionsOptions {
+  readonly network: ServerNetwork;
+  readonly sign: MemberSigner;
+  readonly registry: Pick<ServerRegistry, 'patch'>;
+  /** Unix seconds. */
+  readonly now: () => number;
+  /** Hears of each server that revoked this device, once marked signed out. */
+  readonly onRevoked: (origin: string) => void;
+}
+
+export class DeviceSessions {
+  private readonly sessions = new Map<string, DeviceSession>();
+
+  constructor(private readonly options: DeviceSessionsOptions) {}
+
+  /** A session on `pin` that has not expired, signing in if there is none. */
+  async session(pin: Pin): Promise<Result<DeviceSession>> {
+    const cached = this.sessions.get(pin.origin);
+    if (cached && cached.expiresAt - EXPIRY_MARGIN_S > this.options.now()) {
+      return success(cached);
+    }
+    return this.signIn(pin);
+  }
+
+  /**
+   * Runs `call` on a session, signing in again once if the server rejected the token
+   * (`401 unauthorized`): it expired early, or the server restarted with fresh sessions.
+   */
+  async run<T>(pin: Pin, call: (session: DeviceSession) => Promise<Result<T>>): Promise<Result<T>> {
+    const session = await this.session(pin);
+    if (!session.ok) {
+      return session;
+    }
+    const result = await call(session.value);
+    if (result.ok || result.reason !== 'unauthorized') {
+      return result;
+    }
+    this.sessions.delete(pin.origin);
+    const fresh = await this.signIn(pin);
+    return fresh.ok ? call(fresh.value) : fresh;
+  }
+
+  /** A new session on `pin`, whatever is cached. */
+  async signIn(pin: Pin): Promise<Result<DeviceSession>> {
+    this.sessions.delete(pin.origin);
+    const signedIn = await signIn(this.options.network, pin, this.options.sign);
+    if (!signedIn.ok) {
+      if (signedIn.reason === 'device_revoked') {
+        await this.signedOut(pin.origin);
+      }
+      return signedIn;
+    }
+    const { server, session } = signedIn.value;
+    const { token, expiresAt } = session;
+    const kept = { token, expiresAt, serverKey: server.key, devices: server.devices };
+    this.sessions.set(pin.origin, kept);
+    return success(kept);
+  }
+
+  /** Forgets the session on `origin`, e.g. once the server is forgotten. */
+  forget(origin: string): void {
+    this.sessions.delete(origin);
+  }
+
+  /** Marks `origin` signed out in the registry, and says so. */
+  async signedOut(origin: string): Promise<void> {
+    this.sessions.delete(origin);
+    try {
+      await this.options.registry.patch(origin, { signedOut: true });
+    } catch (error) {
+      console.error('Could not save the server registry', error);
+    }
+    this.options.onRevoked(origin);
+  }
+}

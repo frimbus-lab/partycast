@@ -4,6 +4,7 @@
 import type { ClientStatus } from '@partycast/protocol';
 import { vi } from 'vitest';
 import type { DesktopApi } from '../../shared/api';
+import type { LinkedDevice } from '../../shared/linked-devices';
 import {
   applyChange,
   emptySettings,
@@ -29,6 +30,7 @@ type ThemesPort = DesktopApi['themes'];
 type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
 type UpdatesPort = DesktopApi['updates'];
+type DevicesPort = DesktopApi['devices'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
 export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
@@ -48,6 +50,9 @@ export interface FakeBridge extends DesktopApi {
     [K in keyof DesktopApi['identity']]: ReturnType<typeof vi.fn<DesktopApi['identity'][K]>>;
   };
   readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
+  readonly devices: { [K in keyof DevicesPort]: ReturnType<typeof vi.fn<DevicesPort[K]>> };
+  /** Tells the `devices.onChange` listeners the list may have changed, as the preload does. */
+  changeDevices(): void;
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   readonly capture: FakeCapture;
@@ -84,6 +89,7 @@ const unused = () => Promise.reject(new Error('not stubbed'));
 export function fakeBridge(): FakeBridge {
   const presence = fakePresence();
   const servers = fakeServers();
+  const devices = fakeDevices();
   const notifications = fakeNotifications();
   const resumeListeners = new Set<() => void>();
   const settings = fakeSettings();
@@ -144,6 +150,8 @@ export function fakeBridge(): FakeBridge {
     },
     servers: servers.port,
     deliver: servers.deliver,
+    devices: devices.port,
+    changeDevices: devices.change,
     changePresence: presence.change,
     clickNotification: notifications.click,
     resume: () => {
@@ -271,6 +279,45 @@ function fakeServers() {
     deliver: (link: string) => {
       for (const listener of listeners) {
         listener(link);
+      }
+    },
+  };
+}
+
+const THIS_DEVICE: LinkedDevice = {
+  ref: 'this-device',
+  current: true,
+  known: true,
+  label: null,
+  linkedAt: null,
+  linkedBy: null,
+  lastActiveAt: null,
+  servers: [],
+};
+
+/**
+ * The devices port: this device alone, on no server; acting on a device is declined, as
+ * if the person said no, until a test stubs another answer.
+ */
+function fakeDevices() {
+  const listeners = new Set<() => void>();
+  const declined = () => Promise.resolve({ outcome: 'declined' } as const);
+  return {
+    port: {
+      list: vi.fn<DevicesPort['list']>(() => Promise.resolve({ devices: [THIS_DEVICE] })),
+      rename: vi.fn<DevicesPort['rename']>(declined),
+      revoke: vi.fn<DevicesPort['revoke']>(declined),
+      signOut: vi.fn<DevicesPort['signOut']>(declined),
+      onChange: vi.fn<DevicesPort['onChange']>((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+      updated: vi.fn<DevicesPort['updated']>(() => Promise.resolve()),
+      revoked: vi.fn<DevicesPort['revoked']>(() => Promise.resolve(true)),
+    },
+    change: () => {
+      for (const listener of listeners) {
+        listener();
       }
     },
   };
