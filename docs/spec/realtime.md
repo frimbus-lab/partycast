@@ -29,30 +29,35 @@ MUST be `hello`.
 **Server to client:** `ready` first, then events. Every event carries `seq`.
 `pong` is not an event: it carries no `seq` and is never replayed.
 
-| `type`                             | Fields                                                        |
-| ---------------------------------- | ------------------------------------------------------------- |
-| `ready`                            | `member`, `online`, `presences`, `cursor`, `resumed`, `voice` |
-| `messageCreated`, `messageUpdated` | `message`                                                     |
-| `messageDeleted`                   | `channelId`, `messageId`                                      |
-| `channelCreated`, `channelUpdated` | `channel`                                                     |
-| `channelDeleted`                   | `channelId`                                                   |
-| `memberJoined`, `memberUpdated`    | `member`; `memberUpdated` follows a role or profile change    |
-| `memberRemoved`                    | `memberId`: kicked, banned or left ([`chat.md`](chat.md) §9)  |
-| `serverUpdated`                    | `server`, the whole `ServerProfile` ([`chat.md`](chat.md) §8) |
-| `presence`                         | `memberId`, `online`, `status`                                |
-| `typing`                           | `channelId`, `memberId`                                       |
-| `readStateUpdated`                 | `readState`, sent only to its member                          |
-| `voiceJoined`, `voiceUpdated`      | `voiceState` ([`voice.md`](voice.md) §3)                      |
-| `voiceLeft`                        | `memberId`, `channelId`                                       |
-| `devicesUpdated`                   | `devices`, sent only to its member ([`chat.md`](chat.md) §11) |
-| `pong`                             | `nonce`, the answer to a `ping` (§5)                          |
+| `type`                             | Fields                                                               |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| `ready`                            | `member`, `online`, `presences`, `cursor`, `resumed`, `voice`        |
+| `messageCreated`, `messageUpdated` | `message`                                                            |
+| `messageDeleted`                   | `channelId`, `messageId`                                             |
+| `channelCreated`, `channelUpdated` | `channel`                                                            |
+| `channelDeleted`                   | `channelId`                                                          |
+| `memberJoined`, `memberUpdated`    | `member`; `memberUpdated` follows a role or profile change           |
+| `memberRemoved`                    | `memberId`: kicked, banned or left ([`chat.md`](chat.md) §9)         |
+| `serverUpdated`                    | `server`, the whole `ServerProfile` ([`chat.md`](chat.md) §8)        |
+| `presence`                         | `memberId`, `online`, `status`                                       |
+| `typing`                           | `channelId`, `memberId`                                              |
+| `readStateUpdated`                 | `readState`, sent only to its member                                 |
+| `voiceJoined`, `voiceUpdated`      | `voiceState` ([`voice.md`](voice.md) §3)                             |
+| `voiceLeft`                        | `memberId`, `channelId`                                              |
+| `devicesUpdated`                   | `devices`, sent only to its member ([`chat.md`](chat.md) §11)        |
+| `inbox`                            | `message`, sent only to the recipient key ([`chat.md`](chat.md) §13) |
+| `pong`                             | `nonce`, the answer to a `ping` (§5)                                 |
 
 `messageUpdated` carries the whole message after an edit, a reaction
 change or a removed attachment ([`chat.md`](chat.md) §10). Uploads are not
 announced: a file reaches other members with the message that takes it.
-`devicesUpdated` follows any change to the member's devices, a rename or a
-revocation, and lists them all; on each connection, `current` marks that
-connection's own key. `ready.voice` lists everyone in a voice channel; it is absent from
+`devicesUpdated` follows any change to the member's devices, a key enrolled,
+renamed or revoked, and lists them all; on each connection, `current` marks that
+connection's own key. `inbox` carries a sibling message,
+`{ id, fromKey, sealed, createdAt }`, to the connections signed in with the
+key it was posted for, and to no other connection of the member; it is
+numbered like every event but never replayed, so after every `ready`,
+resumed or not, a client lists its inbox over HTTP. `ready.voice` lists everyone in a voice channel; it is absent from
 servers without voice.
 
 ## 2. Resuming
@@ -100,7 +105,9 @@ connection's key; the member's other connections receive the same event and
 stay open. A client that predates 4009 treats it as a network failure,
 reconnects, is closed with 4001 because the key's sessions ended, and is
 refused with `device_revoked` when it signs in again (joining §2): either way
-it ends up signed out.
+it ends up signed out. A recovery link that signs out the member's other
+devices (joining §5) sends one `devicesUpdated` listing only the new key,
+then closes every connection of the member with 4009.
 
 A new member's connection carries only events about the welcome channel and
 events about no channel (members, presence, the server); never voice events,

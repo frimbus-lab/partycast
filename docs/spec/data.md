@@ -135,10 +135,11 @@ these keys too. Deleting the member deletes them.
 
 ### `device_invitations`
 
-From migration 11, for a later release: device invitations, a member's own
-codes to enroll another of their devices, and recovery links, an admin's
-codes for another member (ADR 0029, 0034). Codes are stored only as
-SHA-256 hashes and used once. Deleting the member deletes them.
+From migration 11: device invitations, a member's own codes to enroll
+another of their devices, and recovery links, an admin's or the host's codes
+for another member (ADR 0029, 0034, chat.md §11 and §12, joining §5). Codes
+are stored only as SHA-256 hashes and used once. A row stays after it is
+used, expired or revoked. Deleting the member deletes them.
 
 | Column             | Type    | Meaning                                                       |
 | ------------------ | ------- | ------------------------------------------------------------- |
@@ -177,10 +178,10 @@ cancels the change.
 
 ### `inbox`
 
-From migration 11, for a later release: sealed messages between a member's
-devices, waiting for the recipient key (ADR 0032). Deleting the member or
-the recipient key deletes them; revoking a key also deletes the messages it
-sent.
+From migration 11: sealed messages between a member's devices, waiting for
+the recipient key (ADR 0032, chat.md §13). Deleting the member or the
+recipient key deletes them; revoking a key also deletes the messages it
+sent. The server deletes expired rows when a message is posted.
 
 | Column       | Type    | Meaning                                  |
 | ------------ | ------- | ---------------------------------------- |

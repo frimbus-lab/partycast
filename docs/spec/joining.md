@@ -72,6 +72,12 @@ invitation in the app, and links to the app's downloads.
 - The page is in English or Brazilian Portuguese, chosen by
   `Accept-Language`, with `Vary: Accept-Language`.
 
+A recovery link (§5) reaches the server as `GET /r/<code>` and gets a page
+built the same way, under the same rules, whose texts say that it recovers a
+membership. A code there is well-formed when it is a code of identity §13
+(26 base32 characters, in any letter case); any other path under `/r/` gets
+the `404` page.
+
 ## 2. Sign-in
 
 ### `POST /api/v1/auth/challenge`
@@ -98,8 +104,10 @@ Request:
 
 `signature` is the member's signature over the member message. `join` is
 optional: a key that already belongs to a member signs in and `join` is
-ignored; any other key becomes a new member. `join` takes one of three
-forms (§4):
+ignored; any other key becomes a new member. Instead of `join`, a request
+may carry `enroll: { "code" }` to add the key to an existing member (§5); a
+request with both is `400 bad_request`, before the challenge is looked up.
+`join` takes one of three forms (§4):
 
 | Form                           | Accepted when                        | Role                                       |
 | ------------------------------ | ------------------------------------ | ------------------------------------------ |
@@ -136,7 +144,8 @@ that fails:
 So nobody without an invitation or the password can learn which nicknames
 are taken.
 
-`label` is optional and names the device whose key joins (chat.md §11). It
+`label` is optional and names the device whose key joins or enrolls
+(chat.md §11). It
 follows the nickname rules and is trimmed the same way; a label that breaks
 them is refused with `bad_request` before anything else is done with the
 join. It is ignored for a key that already belongs to a member.
@@ -174,25 +183,26 @@ Every error response has the body `{ "error", "message" }`. Clients act on
 `error` and MUST treat unknown codes like `internal`; `message` is English
 text for developers.
 
-| Status | `error`                 | Meaning                                                           |
-| ------ | ----------------------- | ----------------------------------------------------------------- |
-| 400    | `bad_request`           | The body is malformed; `message` says how                         |
-| 400    | `invalid_nickname`      | The nickname breaks the rules above                               |
-| 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge  |
-| 401    | `unauthorized`          | The session token is missing, unknown or expired                  |
-| 403    | `not_a_member`          | The key is valid but not a member; join first                     |
-| 403    | `invitation_invalid`    | The invitation is unusable, or a join has no way in (§2, §4)      |
-| 403    | `password_incorrect`    | The server password is wrong (§4)                                 |
-| 403    | `banned`                | The key is banned from this server (chat.md §9)                   |
-| 403    | `device_revoked`        | The key was revoked from its member; link the device again        |
-| 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)       |
-| 404    | `not_found`             | No such endpoint                                                  |
-| 409    | `nickname_taken`        | Another member's nickname matches this one (chat.md §1)           |
-| 409    | `last_device`           | The member's only key cannot be revoked; leave instead (chat §11) |
-| 405    | `bad_request`           | The endpoint does not support the method                          |
-| 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds |
-| 500    | `internal`              | An unexpected server error; details are in the server log         |
-| 503    | `busy`                  | Too many sign-ins or password checks in progress; retry later     |
+| Status | `error`                 | Meaning                                                                  |
+| ------ | ----------------------- | ------------------------------------------------------------------------ |
+| 400    | `bad_request`           | The body is malformed; `message` says how                                |
+| 400    | `invalid_nickname`      | The nickname breaks the rules above                                      |
+| 401    | `authentication_failed` | The challenge or signature was rejected; request a new challenge         |
+| 401    | `unauthorized`          | The session token is missing, unknown or expired                         |
+| 403    | `not_a_member`          | The key is valid but not a member; join first                            |
+| 403    | `invitation_invalid`    | The invitation or code is unusable, or a join has no way in (§2, §4, §5) |
+| 403    | `password_incorrect`    | The server password is wrong (§4)                                        |
+| 403    | `banned`                | The key is banned from this server (chat.md §9)                          |
+| 403    | `device_revoked`        | The key was revoked from its member; link the device again               |
+| 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)              |
+| 404    | `not_found`             | No such endpoint                                                         |
+| 409    | `nickname_taken`        | Another member's nickname matches this one (chat.md §1)                  |
+| 409    | `key_in_use`            | The key to enroll is, or was, another member's (§5)                      |
+| 409    | `last_device`           | The member's only key cannot be revoked; leave instead (chat §11)        |
+| 405    | `bad_request`           | The endpoint does not support the method                                 |
+| 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds        |
+| 500    | `internal`              | An unexpected server error; details are in the server log                |
+| 503    | `busy`                  | Too many sign-ins or password checks in progress; retry later            |
 
 `authentication_failed` covers every verification failure, as identity §7
 requires, and every failure of a step-up proof (identity §12).
@@ -276,3 +286,148 @@ which reads the password from a prompt or the first line of standard input,
 never from an argument, and `partycast-server password remove`. Each change
 is recorded in the audit log as `passwordSet` (with the role as `detail`) or
 `passwordRemoved` (chat.md §4).
+
+## 5. Enrolling a key for an existing member
+
+A **device invitation** (chat.md §11) and a **recovery link** (chat.md §12)
+carry a code of identity §13, bound to an existing member, used once, and
+stored only as its SHA-256 hash. Redeeming either is a sign-in (§2) whose
+body has `enroll` instead of `join`:
+
+```json
+{
+  "key": "ed25519:…",
+  "serverNonce": "…",
+  "signature": "…",
+  "enroll": { "code": "ucq2fi5euwtkpkfjvkv2zlnov4" },
+  "label": "Laptop"
+}
+```
+
+The server checks, in this order, and answers with the first check that
+fails:
+
+1. the challenge and signature (`401 authentication_failed`);
+2. bans: a banned key is `403 banned`;
+3. the code: an unknown, expired, used or revoked code, and a malformed one,
+   are all `403 invitation_invalid`, with the same body. The lookup is one
+   indexed query, so neither the response nor its timing tells these cases
+   apart;
+4. the key:
+   - a key of the code's member signs in as usual, and the code stays
+     unused;
+   - a key of another member, or a key revoked from another member who still
+     is one, is `409 key_in_use`; the client offers to leave that other
+     membership first ([ADR 0029](../adr/0029-linked-devices-are-separate-keys-on-each-server.md));
+   - any other key, and a key revoked from the code's own member, is added
+     to that member, with a new device id. A revoked key added again is no
+     longer listed among the member's revoked keys.
+
+The response is the `Session` of §2, whose `member` is the existing member:
+same id, nickname, role and history. In one transaction with the session,
+the server:
+
+- records the key with `enrolledVia` `device` or `recoveryLink`, the label,
+  and, for a device invitation, `addedBy`: the device id of the key that made
+  it (chat.md §11);
+- marks the code used by that key, so it works once;
+- records `deviceAdded` in the audit log, and for a recovery link
+  `memberRecovered` with the detail `link` (chat.md §4);
+- for a recovery link made with `signOutDevices`, revokes every other key of
+  the member, each recorded as `deviceRevoked` with the member as actor, as
+  chat.md §11 describes revoking.
+
+Then the member's connections receive `devicesUpdated` (realtime.md §1). A
+recovery link that signed out the member's other keys closes all of the
+member's connections with `4009` and removes the member's voice participant
+(voice.md §2), as revoking does; the new key has no connection yet. A
+refused enrollment changes nothing and spends no code.
+
+Codes are case-insensitive: the server lowercases a code before hashing it.
+A recovery link is shared as `<origin>/r/<code>#<fingerprint>` or
+`partycast://<host>[:<port>]/r/<code>#<fingerprint>` (identity §13), and its
+web form has a landing page (§1). Device invitations are never shown as
+links. Discovery announces both with the identity feature `recoveryLinks`.
+
+## 6. Pairing relay
+
+A server that lists the identity feature `pairing` relays the linking of a
+new device ([ADR 0030](../adr/0030-pairing-through-a-joined-server.md),
+identity §15). The relay forwards frames between two connections and reads
+none of them; it never logs what they carry.
+
+| Endpoint                            | Who    | Result                                      |
+| ----------------------------------- | ------ | ------------------------------------------- |
+| `POST /api/v1/pairing`              | member | `201 { slot, expiresAt }`                   |
+| `GET /api/v1/pairing/{slot}` (`ws`) | anyone | The relay's WebSocket, `wss://` for `https` |
+
+- `POST /pairing` opens a slot for the signed-in member: `slot` is `c32` of
+  5 random bytes (8 uppercase characters, identity §15.1), and `expiresAt`
+  the Unix second at which it ends, 10 minutes after it opened. A member has
+  one open slot: opening another ends the earlier one, whose connections
+  receive `end` with `expired`. It counts against the member's limit on
+  changes.
+- `GET /pairing/{slot}` decodes `slot` as `c32`, so any case, `I`, `L`, `O`
+  and hyphens are accepted. A slot that is unknown, ended or past its
+  10 minutes is `404 not_found`, before the upgrade. Upgrades, found or not,
+  are limited to 10 a minute per client address (found as
+  [ADR 0017](../adr/0017-trusted-proxies-for-client-addresses.md)
+  describes), beyond which they are `429 rate_limited` with `Retry-After`,
+  so the 40 bits of a slot cannot be searched.
+- Slots live in the server's memory: a restart ends them.
+
+Frames are JSON text messages with a `type`:
+
+| From  | `type`  | Fields   | Meaning                                                                |
+| ----- | ------- | -------- | ---------------------------------------------------------------------- |
+| host  | `host`  | `token`  | First frame: a session token of the member who opened the slot         |
+| guest | `guest` |          | First frame                                                            |
+| relay | `peer`  |          | To the host: the guest arrived, before or after the host               |
+| any   | `data`  | `data`   | Base64url bytes without padding, forwarded unchanged to the other side |
+| relay | `end`   | `reason` | `expired`, `peerLeft` or `tooLarge`; the relay then closes with `1000` |
+
+- The first frame, within 10 seconds of the upgrade, says which side the
+  connection is. A `host` frame's token MUST be a live session of the member
+  who opened the slot, from any of their devices.
+- A slot admits one host and one guest. A connection that claims a side
+  already taken is closed, and the slot carries on.
+- Either side may connect first. `data` sent before the other side connects
+  is kept for it, within the limits below.
+- After the first frame, a side sends only `data`. Frames of a type the
+  relay does not know are ignored; `host`, `guest`, `peer` and `end` from a
+  client, binary messages, malformed JSON and `data` that is not base64url
+  close that connection with `4003`.
+- **Limits:** each direction forwards at most 64 frames, each of at most
+  256 KiB of decoded bytes, and both directions together at most 2 MiB of
+  decoded bytes. The frame that would go over any of them is not forwarded:
+  both sides receive `end` with `tooLarge`. A WebSocket message over 3 MiB
+  closes its connection.
+- **Ending:** a slot ends 10 minutes after it opened (`end` with `expired`
+  to both sides), when the member opens another (`expired`), when a frame
+  goes over the limits (`tooLarge`), or when either side disconnects or is
+  closed for breaking the rules after taking its seat: the other side
+  receives `end` with `peerLeft`. An ended slot is `404 not_found`. A
+  connection refused before it took a side ends nothing.
+- The relay pings every 30 seconds, and drops a connection that cannot take
+  a frame for 10 seconds.
+
+Close codes, besides `1000` after `end`:
+
+| Code | Meaning                                                                             |
+| ---- | ----------------------------------------------------------------------------------- |
+| 4001 | The `host` token is invalid or expired, or not a session of the slot's member       |
+| 4003 | The first frame was not `host` or `guest` in time, or a later frame broke the rules |
+| 4004 | The side this connection claimed is taken                                           |
+
+## 7. Security considerations for enrolling and pairing
+
+| Who                                | Can                                                                                                                                                       | Cannot                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hostile server the person joined | See its own member's keys, labels, device count and activity; refuse or delay sibling messages; occupy a pairing slot it relays, and so abort the pairing | Read or forge sibling messages or pairing traffic, which are sealed end to end (identity §15, §16); learn the person's other servers from them |
+| Someone who sees a pairing code    | Occupy the slot, which the comparison of identity §15.2 exposes                                                                                           | Search slots: upgrades are limited to 10 a minute per address (§6), against 2⁴⁰ slots that live 10 minutes                                     |
+| Someone who guesses codes          | Nothing: a code has 128 random bits, and every refusal looks the same (§5)                                                                                | Tell an unknown code from a used, expired or revoked one                                                                                       |
+| A persuasive stranger              | Talk an admin into a recovery link (chat.md §12)                                                                                                          | Do so unseen: the audit log records the link and the recovery, and the member's remaining devices see the new one in their list                |
+| A stolen, unlocked device          | Make device invitations, with the person's confirmation in the app's native dialog that a step-up proof needs (identity §12)                              | Keep them working once the device is revoked: its unused invitations are revoked with it (chat.md §11)                                         |
+
+Codes are bearer secrets: servers store only their hashes, never log them,
+and keep them out of the audit log. The relay logs none of what it forwards.
