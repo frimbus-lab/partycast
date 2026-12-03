@@ -305,6 +305,84 @@
         }
       }
     },
+    "/api/v1/auth/recover": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Recovers a membership with the recovery phrase.",
+        "description": "The recovery key signs the recover message, and the new device's key the\nmember message, over one challenge. The member whose phrase in effect is\nthat recovery key's gets the new key (`enrolledVia: recoveryPhrase`); a\nkey already theirs is kept. Any change waiting is cancelled, the\nmember's other keys are revoked unless `signOutDevices` is `false`, and\n`newCommitment` replaces the phrase at once. Returns a session and the\nsealed snapshot of the member's servers.",
+        "operationId": "recover",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveredSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is malformed, the label breaks the nickname rules, or `newCommitment` is not base64url of 32 bytes (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signature or the challenge was rejected, or no member has this phrase in effect (`authentication_failed`); request a new challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is banned (`banned`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The key belongs to another member, or was revoked from one, or another member has `newCommitment` (`key_in_use`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/api/v1/auth/session": {
       "post": {
         "tags": [
@@ -2053,6 +2131,341 @@
         ]
       }
     },
+    "/api/v1/me/recovery": {
+      "get": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "The signed-in member's recovery phrase: whether one is in effect, and\nany change waiting. A change whose wait is over shows as in effect.",
+        "operationId": "getMyRecovery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Sets or replaces the signed-in member's phrase.",
+        "description": "Needs a step-up proof whose action is `recovery` and whose subject is the\ncommitment. A first phrase takes effect at once (`200`) when this\nsession's key has been the member's only one for seven days, or since\nthey joined, counting revoked keys; any other change waits seven days\n(`202`), replacing a change already waiting. Only a second device's\napproval shortens the wait, and only for a first phrase.",
+        "operationId": "setMyRecovery",
+        "parameters": [
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRecovery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The phrase took effect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The change waits; see `pending`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`commitment` is not base64url of 32 bytes, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another member of this server has this commitment, in effect or waiting (`key_in_use`): one phrase recovers one membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Removes the signed-in member's phrase, after seven days.",
+        "description": "Needs a step-up proof whose action is `recovery` and whose subject is\n`-`. The removal waits seven days (`202`), replacing a change already\nwaiting; recovering with the phrase in that time cancels it.",
+        "operationId": "removeMyRecovery",
+        "parameters": [
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The removal waits; see `pending`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No phrase is in effect (`not_found`); cancel a pending first phrase with `DELETE /me/recovery/pending`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/recovery/pending": {
+      "delete": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Cancels the signed-in member's pending change, from any of their\ndevices. Needs no proof: cancelling only keeps the phrase as it is.",
+        "operationId": "cancelMyRecoveryChange",
+        "responses": {
+          "204": {
+            "description": "The change was cancelled"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/recovery/pending/approval": {
+      "post": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Approves the member's pending first phrase from this second device, so\nit takes effect at once.",
+        "description": "Needs a step-up proof whose action is `approveRecovery` and whose subject\nis the pending commitment, which the device learned from its sibling, not\nfrom this server. This key must not be the one that asked, and both keys\nmust have been the member's for at least seven days.",
+        "operationId": "approveMyRecovery",
+        "parameters": [
+          {
+            "name": "PartyCast-Proof",
+            "in": "header",
+            "description": "A step-up proof (identity §12): `<server_nonce> <signature>`, the\nnonce of a challenge from `POST /auth/challenge` and the session\nkey's signature over the step-up message.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phrase took effect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "The session token is missing, unknown or expired (`unauthorized`), or the step-up proof is missing, malformed, already used, or does not verify for this action, subject and session (`authentication_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Nothing approvable is pending, this key asked for the change, or one of the two keys is younger than seven days (`approval_not_allowed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/recovery/snapshot": {
+      "put": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Stores the signed-in member's sealed snapshot of their servers,\nreplacing the last. The server never reads it; only recovering with the\nphrase returns it.",
+        "operationId": "putMyRecoverySnapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRecoverySnapshot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The snapshot was stored"
+          },
+          "400": {
+            "description": "`sealed` is not base64url of 1 byte to 64 KiB, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/members": {
       "get": {
         "tags": [
@@ -2298,6 +2711,57 @@
         "responses": {
           "204": {
             "description": "The device was revoked"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/members/{id}/recovery": {
+      "delete": {
+        "tags": [
+          "recovery"
+        ],
+        "summary": "Removes a member's recovery phrase, any change waiting and their\nsnapshot, at once.",
+        "description": "Needs admin, and a role above the member's, or owner, as recovery links\ndo. The member's devices learn of it with `recoveryUpdated`.",
+        "operationId": "removeMemberRecovery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The member has no phrase now"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -3421,7 +3885,12 @@
               "deviceAdded",
               "recoveryLinkCreated",
               "recoveryLinkRevoked",
-              "memberRecovered"
+              "memberRecovered",
+              "recoverySet",
+              "recoveryChangeRequested",
+              "recoveryApproved",
+              "recoveryReplaced",
+              "recoveryRemoved"
             ]
           },
           {
@@ -3995,6 +4464,7 @@
               "device_revoked",
               "last_device",
               "key_in_use",
+              "approval_not_allowed",
               "inbox_full",
               "file_too_large",
               "storage_full",
@@ -4017,7 +4487,8 @@
               "devices",
               "pairing",
               "inbox",
-              "recoveryLinks"
+              "recoveryLinks",
+              "recovery"
             ]
           },
           {
@@ -4405,6 +4876,37 @@
           }
         }
       },
+      "PendingRecovery": {
+        "type": "object",
+        "description": "A change to the phrase that waits seven days.",
+        "required": [
+          "action",
+          "effectiveAt",
+          "requestedBy",
+          "approvable"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RecoveryAction"
+          },
+          "approvable": {
+            "type": "boolean",
+            "description": "Whether the key of the session (or realtime connection) receiving\nthis may approve it now with `POST /me/recovery/pending/approval`."
+          },
+          "effectiveAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it takes effect unless cancelled first, in Unix seconds.",
+            "minimum": 0
+          },
+          "requestedBy": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `Device.id` of the key that asked for it.",
+            "minimum": 1
+          }
+        }
+      },
       "PostInboxMessage": {
         "type": "object",
         "description": "`POST /api/v1/me/inbox`: a sealed message for another of the member's keys.",
@@ -4461,6 +4963,21 @@
           }
         }
       },
+      "PutRecoverySnapshot": {
+        "type": "object",
+        "description": "`PUT /api/v1/me/recovery/snapshot`: the member's servers, sealed to the\nphrase.",
+        "required": [
+          "sealed"
+        ],
+        "properties": {
+          "sealed": {
+            "type": "string",
+            "description": "The sealed snapshot (identity §14.6), base64url without padding, 1\nbyte to 64 KiB decoded. The server never reads it.",
+            "maxLength": 87382,
+            "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{4}|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048]|[A-Za-z0-9_-][AQgw])$"
+          }
+        }
+      },
       "Reaction": {
         "type": "object",
         "required": [
@@ -4511,6 +5028,152 @@
             "minimum": 0
           }
         }
+      },
+      "RecoverRequest": {
+        "type": "object",
+        "description": "`POST /api/v1/auth/recover`: enrolls a new device's key with the phrase.",
+        "required": [
+          "serverNonce",
+          "recoveryKey",
+          "recoverySignature",
+          "key",
+          "signature"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The new device's member key for this server."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Names the device: 1 to 32 characters, under the nickname rules."
+          },
+          "newCommitment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new phrase's commitment, which replaces the used one at once.",
+            "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+          },
+          "recoveryKey": {
+            "type": "string",
+            "description": "The phrase's recovery key, `ed25519:<base64url>`. Revealing it to the\nserver is what using the phrase means."
+          },
+          "recoverySignature": {
+            "type": "string",
+            "description": "The recovery key's signature over the recover message, base64url."
+          },
+          "serverNonce": {
+            "type": "string",
+            "description": "From `POST /auth/challenge`, used for both signatures."
+          },
+          "signOutDevices": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Revokes every other key of the member. Absent: `true`."
+          },
+          "signature": {
+            "type": "string",
+            "description": "That key's signature over the member message, base64url."
+          }
+        }
+      },
+      "RecoveredSession": {
+        "type": "object",
+        "description": "The session a recovery opens, with the member's sealed snapshot: a\n`Session` and `snapshot`, spelled out because the OpenAPI document has no\n`allOf`.",
+        "required": [
+          "token",
+          "expiresAt",
+          "member"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds. Sign in again before then.",
+            "minimum": 0
+          },
+          "member": {
+            "$ref": "#/components/schemas/Member",
+            "description": "The recovered member: same id, nickname, role and history."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The snapshot as a device last wrote it, base64url. Absent: none."
+          },
+          "token": {
+            "type": "string",
+            "description": "Opaque bearer token for `Authorization: Bearer <token>`."
+          }
+        }
+      },
+      "Recovery": {
+        "type": "object",
+        "description": "A member's recovery phrase on this server, as `GET /api/v1/me/recovery`\nreports it. The commitment itself is never shown.",
+        "required": [
+          "set"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the phrase in effect took effect, in Unix seconds.",
+            "minimum": 0
+          },
+          "createdBy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The `Device.id` of the key that set it, which may be revoked since:\nfor an approved first phrase, the key that asked for it.",
+            "minimum": 1
+          },
+          "pending": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PendingRecovery",
+                "description": "A change asked for that has not taken effect."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether a phrase is in effect: `POST /auth/recover` accepts it."
+          }
+        }
+      },
+      "RecoveryAction": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "set",
+              "replace",
+              "remove"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "A value added by a newer server"
+          }
+        ],
+        "description": "What a pending change does. An open enum."
       },
       "RecoveryLinkInfo": {
         "type": "object",
@@ -4813,6 +5476,20 @@
           "signature": {
             "type": "string",
             "description": "The member's signature over the member message, base64url."
+          }
+        }
+      },
+      "SetRecovery": {
+        "type": "object",
+        "description": "`PUT /api/v1/me/recovery`: sets or replaces the phrase.",
+        "required": [
+          "commitment"
+        ],
+        "properties": {
+          "commitment": {
+            "type": "string",
+            "description": "The new phrase's commitment on this server (identity §14.3): base64url\nof 32 bytes. The step-up proof's subject.",
+            "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
           }
         }
       },

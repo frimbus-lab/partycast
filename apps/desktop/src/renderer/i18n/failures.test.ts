@@ -45,6 +45,7 @@ const codes: Record<ErrorCode, true> = {
   last_device: true,
   key_in_use: true,
   inbox_full: true,
+  approval_not_allowed: true,
   file_too_large: true,
   storage_full: true,
   invalid_attachment: true,

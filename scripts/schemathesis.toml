@@ -23,6 +23,8 @@
 #   edit's schema cannot see.
 # - A picture or icon may be absent but not `null` (use the DELETE endpoint),
 #   which the generated schema of an optional field cannot say.
+# - A sign-in takes `join` or `enroll`, not both, an alternative the
+#   generated schema of two optional fields cannot state.
 # - A server password is 8 to 128 characters after NFC normalization, which
 #   a length in code points cannot state, and grants `newMember` or `member`
 #   only, of the roles the shared `Role` schema lists.
@@ -94,7 +96,7 @@ parameters = { "body.memberId" = { dictionary = "removable-members", probability
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]
-include-operation-id = "setServerPassword"
+include-operation-id-regex = "^(setServerPassword|signIn)$"
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]

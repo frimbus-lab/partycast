@@ -12,6 +12,7 @@ fn event(frame: ServerFrame) -> Event {
         frame,
         key: None,
         closes: None,
+        approvers: Vec::new(),
     }
 }
 
@@ -160,11 +161,11 @@ fn a_device_list_marks_each_connections_key_and_closes_only_the_revoked_one() {
         },
         key: None,
         closes: Some(super::super::hub::Closes::Key(72, close::DEVICE_REVOKED)),
+        approvers: Vec::new(),
     };
     let on_70 = Access::new((7, 70), Role::Member, None);
     let on_72 = Access::new((7, 72), Role::Member, None);
-    let ServerFrame::DevicesUpdated { devices, .. } = on_70.tailor(&listed.frame).into_owned()
-    else {
+    let ServerFrame::DevicesUpdated { devices, .. } = on_70.tailor(&listed).into_owned() else {
         panic!("still a device list");
     };
     let current: Vec<_> = devices.iter().map(|device| device.current).collect();
@@ -174,7 +175,38 @@ fn a_device_list_marks_each_connections_key_and_closes_only_the_revoked_one() {
     assert!(!Access::new((8, 72), Role::Member, None).sees(&listed));
     let other = event(message(WELCOME));
     assert!(matches!(
-        on_70.tailor(&other.frame),
+        on_70.tailor(&other),
         std::borrow::Cow::Borrowed(_)
     ));
+}
+
+/// Chat §14: each connection learns whether its own key may approve the
+/// member's pending recovery change.
+#[test]
+fn a_recovery_phrase_says_whether_each_connections_key_may_approve() {
+    let recovery = partycast_protocol::Recovery {
+        set: false,
+        created_at: None,
+        created_by: None,
+        pending: Some(partycast_protocol::PendingRecovery {
+            action: partycast_protocol::RecoveryAction::Set,
+            effective_at: 10,
+            requested_by: 70,
+            approvable: false,
+        }),
+    };
+    let updated = Event {
+        audience: Some(7),
+        approvers: vec![71],
+        ..event(ServerFrame::RecoveryUpdated { seq: 1, recovery })
+    };
+    let approvable = |key_id| {
+        let access = Access::new((7, key_id), Role::Member, None);
+        let ServerFrame::RecoveryUpdated { recovery, .. } = access.tailor(&updated).into_owned()
+        else {
+            panic!("still a recovery phrase");
+        };
+        recovery.pending.unwrap().approvable
+    };
+    assert_eq!((approvable(70), approvable(71)), (false, true));
 }

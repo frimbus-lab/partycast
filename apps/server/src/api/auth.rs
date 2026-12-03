@@ -73,6 +73,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(challenge))
         .routes(routes!(sign_in, sign_out))
+        .merge(recover::routes())
 }
 
 /// Starts a sign-in.
@@ -186,7 +187,7 @@ async fn join_session(
     key: String,
     admission: Option<join::Admission>,
 ) -> Result<Session, ApiError> {
-    let now = unix_time();
+    let now = state.now();
     state
         .write(move |connection, hub| {
             let (session, joined) = start_session(connection, &key, admission, now)?;
@@ -239,6 +240,8 @@ fn start_session(
 }
 
 /// A new session for `key`, `member`'s, recording the day it was seen.
+/// Sessions read the system clock even when the server's clock is moved
+/// (`AppState::with_wall_clock`): they expire as `Authenticated` checks.
 fn open_session(
     connection: &Connection,
     key: &str,
@@ -246,7 +249,7 @@ fn open_session(
     now: i64,
 ) -> Result<Session, ApiError> {
     devices::seen(connection, key, now)?;
-    let (token, expires_at) = sessions::create(connection, key, now)?;
+    let (token, expires_at) = sessions::create(connection, key, unix_time())?;
     Ok(Session {
         token,
         expires_at: expires_at.unsigned_abs(),
@@ -353,3 +356,4 @@ mod enroll;
 mod join;
 #[cfg(test)]
 mod properties;
+mod recover;

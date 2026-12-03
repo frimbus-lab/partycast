@@ -208,8 +208,23 @@ pub enum AuditAction {
     /// same member; `targetId` is the member, `detail` the link's id.
     RecoveryLinkRevoked,
     /// A member came back without any of their devices; `targetId` is the
-    /// member, `detail` how (`link`).
+    /// member, `detail` how (`link` or `phrase`).
     MemberRecovered,
+    /// A recovery phrase took effect where none was; `targetId` is the
+    /// member. Never the commitment.
+    RecoverySet,
+    /// A member asked for a change to their phrase that waits seven days;
+    /// `targetId` is the member, `detail` the change (`set`, `replace` or
+    /// `remove`).
+    RecoveryChangeRequested,
+    /// Another device of the member approved their pending first phrase,
+    /// which took effect; `targetId` is the member.
+    RecoveryApproved,
+    /// A member's phrase was replaced; `targetId` is the member.
+    RecoveryReplaced,
+    /// A member's phrase was removed, by a change that waited or by an
+    /// admin; `targetId` is the member.
+    RecoveryRemoved,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -217,7 +232,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 22] = [
+    const NAMED: [Self; 27] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -240,6 +255,11 @@ impl AuditAction {
         Self::RecoveryLinkCreated,
         Self::RecoveryLinkRevoked,
         Self::MemberRecovered,
+        Self::RecoverySet,
+        Self::RecoveryChangeRequested,
+        Self::RecoveryApproved,
+        Self::RecoveryReplaced,
+        Self::RecoveryRemoved,
     ];
 
     /// The name used on the wire and in storage.
@@ -267,6 +287,11 @@ impl AuditAction {
             Self::RecoveryLinkCreated => "recoveryLinkCreated",
             Self::RecoveryLinkRevoked => "recoveryLinkRevoked",
             Self::MemberRecovered => "memberRecovered",
+            Self::RecoverySet => "recoverySet",
+            Self::RecoveryChangeRequested => "recoveryChangeRequested",
+            Self::RecoveryApproved => "recoveryApproved",
+            Self::RecoveryReplaced => "recoveryReplaced",
+            Self::RecoveryRemoved => "recoveryRemoved",
             Self::Unknown => "unknown",
         }
     }

@@ -354,6 +354,8 @@ export const en = {
       'This computer already joined this server separately. Leave that membership to link it, or keep both.',
     inbox_full:
       'Your other device has too many updates waiting on this server. Open PartyCast on it, then try again.',
+    approval_not_allowed:
+      'This device cannot approve that phrase. Only a first phrase can be approved, from another device, and both devices need to have been linked for at least seven days.',
     forbidden: 'Your role on this server does not allow that.',
     feature_disabled: 'This server does not offer that. Ask its host to turn it on.',
     invalid_channel_name: 'Channel names need 1 to 32 visible characters.',

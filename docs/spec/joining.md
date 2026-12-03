@@ -197,7 +197,7 @@ text for developers.
 | 403    | `feature_disabled`      | The host turned off the media feature this needs (voice §6)              |
 | 404    | `not_found`             | No such endpoint                                                         |
 | 409    | `nickname_taken`        | Another member's nickname matches this one (chat.md §1)                  |
-| 409    | `key_in_use`            | The key to enroll is, or was, another member's (§5)                      |
+| 409    | `key_in_use`            | The key to enroll is, or was, another member's (§5, §7)                  |
 | 409    | `last_device`           | The member's only key cannot be revoked; leave instead (chat §11)        |
 | 405    | `bad_request`           | The endpoint does not support the method                                 |
 | 429    | `rate_limited`          | Too many requests; retry after the `Retry-After` header's seconds        |
@@ -422,15 +422,89 @@ Close codes, besides `1000` after `end`:
 | 4003 | The first frame was not `host` or `guest` in time, or a later frame broke the rules |
 | 4004 | The side this connection claimed is taken                                           |
 
-## 7. Security considerations for enrolling and pairing
+## 7. Recovering with the phrase
 
-| Who                                | Can                                                                                                                                                       | Cannot                                                                                                                                         |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| A hostile server the person joined | See its own member's keys, labels, device count and activity; refuse or delay sibling messages; occupy a pairing slot it relays, and so abort the pairing | Read or forge sibling messages or pairing traffic, which are sealed end to end (identity §15, §16); learn the person's other servers from them |
-| Someone who sees a pairing code    | Occupy the slot, which the comparison of identity §15.2 exposes                                                                                           | Search slots: upgrades are limited to 10 a minute per address (§6), against 2⁴⁰ slots that live 10 minutes                                     |
-| Someone who guesses codes          | Nothing: a code has 128 random bits, and every refusal looks the same (§5)                                                                                | Tell an unknown code from a used, expired or revoked one                                                                                       |
-| A persuasive stranger              | Talk an admin into a recovery link (chat.md §12)                                                                                                          | Do so unseen: the audit log records the link and the recovery, and the member's remaining devices see the new one in their list                |
-| A stolen, unlocked device          | Make device invitations, with the person's confirmation in the app's native dialog that a step-up proof needs (identity §12)                              | Keep them working once the device is revoked: its unused invitations are revoked with it (chat.md §11)                                         |
+A member who lost every device recovers with their recovery phrase
+([ADR 0033](../adr/0033-the-recovery-phrase.md), identity §14) and the
+address or an invitation link of any one server they were on. Discovery
+announces it with the identity feature `recovery`.
+
+The client requests a challenge (§2), then signs, over that one challenge,
+the member message (identity §6) with the new device's member key, and the
+recover message (identity §14.4) naming that key with the phrase's recovery
+key. `POST /api/v1/auth/recover`:
+
+```json
+{
+  "serverNonce": "…",
+  "recoveryKey": "ed25519:…",
+  "recoverySignature": "…",
+  "key": "ed25519:…",
+  "signature": "…",
+  "label": "Desktop",
+  "signOutDevices": true,
+  "newCommitment": "…"
+}
+```
+
+`label` follows §2. `signOutDevices` is absent or `true` by default.
+`newCommitment`, optional, is the commitment (identity §14.3) of a new
+phrase. A body that is not valid JSON of this shape is `400 bad_request`
+before the challenge is looked up. The server then checks, in this order,
+and answers with the first check that fails:
+
+1. the challenge and both signatures (`401 authentication_failed`);
+2. the label and `newCommitment`: one that breaks §2's label rules, or a
+   `newCommitment` that is not base64url of 32 bytes, is `400 bad_request`;
+3. bans: a banned key is `403 banned`;
+4. the commitment: the server computes the commitment to `recoveryKey` on
+   itself and looks for the member whose phrase **in effect** has it
+   (chat.md §14). No such member is `401 authentication_failed`, with the
+   same body as a wrong signature. A commitment that is unknown, removed,
+   replaced, or only pending all find nothing: the lookup is one query that
+   reads every row whatever the answer, so neither the response nor its
+   timing tells these cases apart;
+5. the key, as enrolling treats it (§5): a key of that member is kept and
+   signs in; a key of another member, or one revoked from another member,
+   is `409 key_in_use`; any other key, and one revoked from that member, is
+   added with `enrolledVia: recoveryPhrase` and a new device id;
+6. `newCommitment`, if any: one that another member has, in effect or
+   pending, is `409 key_in_use` (chat.md §14).
+
+In one transaction with the session, the server records `deviceAdded` with
+the detail `recoveryPhrase` for a key it added and `memberRecovered` with
+the detail `phrase` (chat.md §4), cancels the member's pending change, if
+any, revokes every other key of the member when `signOutDevices` is true,
+each recorded as `deviceRevoked` with the member as actor, and with
+`newCommitment` replaces the phrase at once, recorded as `recoveryReplaced`:
+the recover message proves the old phrase. A refused recovery changes
+nothing.
+
+Response: the `Session` of §2, whose `member` is the existing member, plus
+`snapshot`, the sealed snapshot (identity §14.6) as a device last stored it,
+base64url, when there is one. The client opens it with the recovery box
+key, then recovers on every server it lists.
+
+Then the member's connections receive `recoveryUpdated` and
+`devicesUpdated` (realtime.md §1). Signing out the other keys closes all of
+the member's connections with `4009` and removes the member's voice
+participant, as a recovery link does (§5).
+
+`POST /auth/recover` shares the sign-in limit per client address (§3). Using
+the phrase reveals the recovery key to this server, so the client offers a
+new phrase at once, sent as `newCommitment` here and set with
+`PUT /me/recovery` on the member's other servers (ADR 0033).
+
+## 8. Security considerations for enrolling, recovering and pairing
+
+| Who                                | Can                                                                                                                                                                                         | Cannot                                                                                                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hostile server the person joined | See its own member's keys, labels, device count and activity; refuse or delay sibling messages; occupy a pairing slot it relays, and so abort the pairing                                   | Read or forge sibling messages or pairing traffic, which are sealed end to end (identity §15, §16); learn the person's other servers from them                                                                                               |
+| Someone who sees a pairing code    | Occupy the slot, which the comparison of identity §15.2 exposes                                                                                                                             | Search slots: upgrades are limited to 10 a minute per address (§6), against 2⁴⁰ slots that live 10 minutes                                                                                                                                   |
+| Someone who guesses codes          | Nothing: a code has 128 random bits, and every refusal looks the same (§5)                                                                                                                  | Tell an unknown code from a used, expired or revoked one                                                                                                                                                                                     |
+| Someone who tries phrases          | Nothing: a recovery key is 128 bits of a phrase away, and every refusal of §7 looks the same                                                                                                | Tell an unknown commitment from a removed, replaced or pending one, or learn whether a member has a phrase                                                                                                                                   |
+| A persuasive stranger              | Talk an admin into a recovery link (chat.md §12)                                                                                                                                            | Do so unseen: the audit log records the link and the recovery, and the member's remaining devices see the new one in their list                                                                                                              |
+| A stolen, unlocked device          | Make device invitations, with the person's confirmation in the app's native dialog that a step-up proof needs (identity §12); ask for a phrase change, which waits seven days (chat.md §14) | Keep them working once the device is revoked: its unused invitations are revoked with it (chat.md §11); set or replace the phrase at once, even by linking a device of its own; outlast a recovery with the phrase, which cancels its change |
 
 Codes are bearer secrets: servers store only their hashes, never log them,
 and keep them out of the audit log. The relay logs none of what it forwards.

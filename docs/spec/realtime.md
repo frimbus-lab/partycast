@@ -45,6 +45,7 @@ MUST be `hello`.
 | `voiceJoined`, `voiceUpdated`      | `voiceState` ([`voice.md`](voice.md) §3)                             |
 | `voiceLeft`                        | `memberId`, `channelId`                                              |
 | `devicesUpdated`                   | `devices`, sent only to its member ([`chat.md`](chat.md) §11)        |
+| `recoveryUpdated`                  | `recovery`, sent only to its member ([`chat.md`](chat.md) §14)       |
 | `inbox`                            | `message`, sent only to the recipient key ([`chat.md`](chat.md) §13) |
 | `pong`                             | `nonce`, the answer to a `ping` (§5)                                 |
 
@@ -53,7 +54,11 @@ change or a removed attachment ([`chat.md`](chat.md) §10). Uploads are not
 announced: a file reaches other members with the message that takes it.
 `devicesUpdated` follows any change to the member's devices, a key enrolled,
 renamed or revoked, and lists them all; on each connection, `current` marks that
-connection's own key. `inbox` carries a sibling message,
+connection's own key. `recoveryUpdated` follows any change to the member's
+recovery phrase, asked for, approved, cancelled, removed, or made by a
+recovery, and carries the whole `Recovery`; on each connection,
+`pending.approvable` says whether that connection's own key may approve it.
+`inbox` carries a sibling message,
 `{ id, fromKey, sealed, createdAt }`, to the connections signed in with the
 key it was posted for, and to no other connection of the member; it is
 numbered like every event but never replayed, so after every `ready`,

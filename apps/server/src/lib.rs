@@ -37,6 +37,7 @@ pub mod password;
 pub mod permissions;
 pub mod proxy;
 pub mod realtime;
+pub mod recovery;
 pub mod server_profile;
 pub mod sessions;
 pub mod setup;
@@ -46,6 +47,7 @@ pub mod tls;
 pub mod token;
 pub mod updates;
 pub mod voice;
+pub mod wall_clock;
 
 use anyhow::Context;
 use std::sync::Arc;

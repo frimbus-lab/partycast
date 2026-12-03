@@ -1,9 +1,9 @@
-//! Events about a member's own devices: their device list and the sibling
-//! messages between them (chat.md §11, §13).
+//! Events about a member's own devices: their device list, the sibling
+//! messages between them and their recovery phrase (chat.md §11, §13, §14).
 
 use std::sync::Arc;
 
-use partycast_protocol::{Device, InboxMessage, ServerFrame, close};
+use partycast_protocol::{Device, InboxMessage, Recovery, ServerFrame, close};
 
 use super::{Closes, Event, Hub};
 
@@ -41,8 +41,27 @@ impl Hub {
             key: Some(key_id),
             frame: ServerFrame::Inbox { seq, message },
             closes: None,
+            approvers: Vec::new(),
         });
         // Fails only when nobody is connected, which is fine.
         let _ = self.sender.send(event);
+    }
+
+    /// Sends a member's recovery phrase to their own connections; those of
+    /// the keys in `approvers` receive `pending.approvable` as `true`, the
+    /// others as `false`.
+    pub fn recovery_updated(&self, member_id: u64, recovery: Recovery, approvers: Vec<u64>) {
+        let mut state = self.lock();
+        state.seq += 1;
+        let seq = state.seq;
+        let event = Event {
+            seq,
+            audience: Some(member_id),
+            key: None,
+            frame: ServerFrame::RecoveryUpdated { seq, recovery },
+            closes: None,
+            approvers,
+        };
+        self.send(&mut state, event, true);
     }
 }

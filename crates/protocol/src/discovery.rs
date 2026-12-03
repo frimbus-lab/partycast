@@ -58,6 +58,9 @@ pub enum IdentityFeature {
     /// Admins create recovery links, and members create device invitations
     /// (`docs/spec/joining.md` §5).
     RecoveryLinks,
+    /// Members commit a recovery phrase and recover their membership with it
+    /// (`docs/spec/chat.md` §14, `docs/spec/joining.md` §7).
+    Recovery,
     /// A feature added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]

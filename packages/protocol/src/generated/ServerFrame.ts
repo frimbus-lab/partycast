@@ -8,6 +8,7 @@ import type { MemberPresence } from "./MemberPresence";
 import type { Message } from "./Message";
 import type { PresenceStatus } from "./PresenceStatus";
 import type { ReadState } from "./ReadState";
+import type { Recovery } from "./Recovery";
 import type { ServerProfile } from "./ServerProfile";
 import type { VoiceState } from "./VoiceState";
 
@@ -38,4 +39,4 @@ voice?: Array<VoiceState>, } | { "type": "messageCreated", seq: number, message:
 /**
  * Absent from servers that predate idle presence.
  */
-status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, } | { "type": "voiceJoined", seq: number, voiceState: VoiceState, } | { "type": "voiceUpdated", seq: number, voiceState: VoiceState, } | { "type": "voiceLeft", seq: number, memberId: number, channelId: number, } | { "type": "devicesUpdated", seq: number, devices: Array<Device>, } | { "type": "inbox", seq: number, message: InboxMessage, };
+status?: PresenceStatus, } | { "type": "typing", seq: number, channelId: number, memberId: number, } | { "type": "readStateUpdated", seq: number, readState: ReadState, } | { "type": "pong", nonce: number, } | { "type": "voiceJoined", seq: number, voiceState: VoiceState, } | { "type": "voiceUpdated", seq: number, voiceState: VoiceState, } | { "type": "voiceLeft", seq: number, memberId: number, channelId: number, } | { "type": "devicesUpdated", seq: number, devices: Array<Device>, } | { "type": "recoveryUpdated", seq: number, recovery: Recovery, } | { "type": "inbox", seq: number, message: InboxMessage, };

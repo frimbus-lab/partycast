@@ -124,6 +124,54 @@ pub fn is_enrolled(connection: &Connection, member_id: u64, key_id: u64) -> rusq
     )
 }
 
+/// The id of `public_key` among member `member_id`'s keys, if it is theirs.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn id_of(
+    connection: &Connection,
+    member_id: u64,
+    public_key: &str,
+) -> rusqlite::Result<Option<u64>> {
+    connection
+        .query_row(
+            "SELECT id FROM member_keys WHERE member_id = ?1 AND public_key = ?2",
+            params![member_id, public_key],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
+/// When member `member_id`'s key `key_id` was added, if it is theirs.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn added_at(
+    connection: &Connection,
+    member_id: u64,
+    key_id: u64,
+) -> rusqlite::Result<Option<i64>> {
+    connection
+        .query_row(
+            "SELECT added_at FROM member_keys WHERE member_id = ?1 AND id = ?2",
+            params![member_id, key_id],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
+/// When each key revoked from member `member_id` was revoked.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn revoked_times(connection: &Connection, member_id: u64) -> rusqlite::Result<Vec<i64>> {
+    let mut statement =
+        connection.prepare("SELECT revoked_at FROM revoked_keys WHERE member_id = ?1")?;
+    statement
+        .query_map([member_id], |row| row.get(0))?
+        .collect()
+}
+
 /// Whether `public_key` was revoked from a member who still is one.
 ///
 /// # Errors
@@ -172,8 +220,8 @@ pub struct Revocation {
 /// Moves the key from `member_keys` to `revoked_keys` (ADR 0031): its
 /// sessions go with it, as do the sibling messages waiting for it or sent by
 /// it; the device invitations it made and did not see used are revoked, and
-/// any recovery change it asked for is cancelled. Call it in the
-/// transaction that records the revocation. Returns whether the key was the
+/// any recovery change it asked for is cancelled, unless its wait is over.
+/// Call it in the transaction that records the revocation. Returns whether the key was the
 /// member's.
 ///
 /// # Errors
@@ -201,12 +249,7 @@ pub fn revoke(connection: &Connection, revocation: Revocation, now: i64) -> rusq
         params![member_id, key_id],
     )?;
     crate::enrollment::revoke_made_by_key(connection, key_id, now)?;
-    connection.execute(
-        "UPDATE recovery SET pending_action = NULL, pending_commitment = NULL, \
-             pending_at = NULL, pending_by_key = NULL \
-         WHERE member_id = ?1 AND pending_by_key = ?2",
-        params![member_id, key_id],
-    )?;
+    crate::recovery::cancel_asked_by(connection, (member_id, key_id), now)?;
     // Its sessions go by their foreign key.
     connection.execute("DELETE FROM member_keys WHERE id = ?1", [key_id])?;
     Ok(true)

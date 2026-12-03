@@ -57,18 +57,31 @@ impl Access {
     }
 
     /// The frame as this connection receives it: a device list marks the
-    /// connection's own key as `current`.
-    pub fn tailor<'a>(&self, frame: &'a ServerFrame) -> Cow<'a, ServerFrame> {
-        let ServerFrame::DevicesUpdated { seq, devices } = frame else {
-            return Cow::Borrowed(frame);
-        };
-        let devices = (devices.iter())
-            .map(|device| Device {
-                current: device.id == self.key_id,
-                ..device.clone()
-            })
-            .collect();
-        Cow::Owned(ServerFrame::DevicesUpdated { seq: *seq, devices })
+    /// connection's own key as `current`, and a recovery phrase says whether
+    /// that key may approve its pending change.
+    pub fn tailor<'a>(&self, event: &'a Event) -> Cow<'a, ServerFrame> {
+        match &event.frame {
+            ServerFrame::DevicesUpdated { seq, devices } => {
+                let devices = (devices.iter())
+                    .map(|device| Device {
+                        current: device.id == self.key_id,
+                        ..device.clone()
+                    })
+                    .collect();
+                Cow::Owned(ServerFrame::DevicesUpdated { seq: *seq, devices })
+            }
+            ServerFrame::RecoveryUpdated { seq, recovery } => {
+                let mut recovery = recovery.clone();
+                if let Some(pending) = &mut recovery.pending {
+                    pending.approvable = event.approvers.contains(&self.key_id);
+                }
+                Cow::Owned(ServerFrame::RecoveryUpdated {
+                    seq: *seq,
+                    recovery,
+                })
+            }
+            frame => Cow::Borrowed(frame),
+        }
     }
 
     /// The close code that ends the connection after `event`, if any.

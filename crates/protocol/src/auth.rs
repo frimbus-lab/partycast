@@ -238,6 +238,10 @@ pub enum ErrorCode {
     /// The key belongs to another member of this server; leave that
     /// membership before enrolling it for this one.
     KeyInUse,
+    /// A second device may not approve this pending recovery change: it is
+    /// not a first phrase, this key asked for it, or one of the two keys was
+    /// added less than seven days ago.
+    ApprovalNotAllowed,
     /// The recipient key already has as many sibling messages waiting as the
     /// server keeps.
     InboxFull,

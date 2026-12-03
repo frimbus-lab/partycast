@@ -12,7 +12,6 @@ use rusqlite::{Connection, TransactionBehavior};
 use tokio::time::Instant;
 
 use super::{ApiError, open_session};
-use crate::db::unix_time;
 use crate::devices::{self, NewKey, Revocation};
 use crate::enrollment::{self, Kind, Usable};
 use crate::http::AppState;
@@ -29,7 +28,7 @@ pub(super) async fn sign_in(
     (key, label): (String, Option<String>),
     code: String,
 ) -> Result<Session, ApiError> {
-    let now = unix_time();
+    let now = state.now();
     let (session, voice) = state
         .write(move |connection, hub| {
             let transaction =
@@ -47,7 +46,7 @@ pub(super) async fn sign_in(
 }
 
 /// Publishes what enrolling changed; returns what LiveKit is to be asked.
-fn announce(hub: &Hub, enrolled: Enrolled) -> Vec<Action> {
+pub(super) fn announce(hub: &Hub, enrolled: Enrolled) -> Vec<Action> {
     let Enrolled::Added {
         member,
         devices,
@@ -181,7 +180,7 @@ fn add_key(
 
 /// Revokes every key of member `member_id` but `kept`, each recorded as the
 /// member's own revocation.
-fn sign_out_others(
+pub(super) fn sign_out_others(
     connection: &Connection,
     (member_id, kept): (u64, u64),
     now: i64,
@@ -208,7 +207,7 @@ fn sign_out_others(
 }
 
 /// Records `action` by member `member_id` on themselves.
-fn record(
+pub(super) fn record(
     connection: &Connection,
     member_id: u64,
     (action, detail): (AuditAction, &str),

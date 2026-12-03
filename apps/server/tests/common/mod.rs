@@ -11,10 +11,11 @@ mod factories;
 pub mod images;
 pub mod media;
 pub mod realtime;
+pub mod recovery;
 pub mod voice;
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
@@ -32,6 +33,7 @@ use partycast_server::http::AppState;
 use partycast_server::invitations::NewInvitation;
 use partycast_server::livekit::{Credentials, LiveKit};
 use partycast_server::media::MediaConfig;
+use partycast_server::wall_clock::ManualWallClock;
 use partycast_server::{Config, http, keys};
 use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
 use serde_json::{Value, json};
@@ -103,6 +105,8 @@ pub struct Server {
     pub state: AppState,
     /// Generates the values factories fill in.
     runner: Mutex<TestRunner>,
+    /// The time the recovery phrase's rules read, which tests move.
+    pub clock: Arc<ManualWallClock>,
 }
 
 impl Server {
@@ -123,8 +127,20 @@ impl Server {
     pub fn with_features(livekit: Option<&LiveKit>, media: MediaConfig) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let state = state_with(dir.path(), livekit, media);
+        Self::assemble(dir, state)
+    }
+
+    /// A server on `dir` serving `state`, on a clock tests move.
+    fn assemble(dir: tempfile::TempDir, state: AppState) -> Self {
+        let clock = Arc::<ManualWallClock>::default();
+        let state = state.with_wall_clock(clock.clone());
         let runner = Mutex::new(factory_runner());
-        Self { dir, state, runner }
+        Self {
+            dir,
+            state,
+            runner,
+            clock,
+        }
     }
 
     /// A chat-only server with these attachment limits.
@@ -137,8 +153,7 @@ impl Server {
             ..config(dir.path())
         };
         let state = http::AppState::new(&config, key, db, None);
-        let runner = Mutex::new(factory_runner());
-        Self { dir, state, runner }
+        Self::assemble(dir, state)
     }
 
     /// A chat-only server whose configuration lists `access`.
@@ -151,20 +166,19 @@ impl Server {
             ..config(dir.path())
         };
         let state = http::AppState::new(&config, key, db, None);
-        let runner = Mutex::new(factory_runner());
-        Self { dir, state, runner }
+        Self::assemble(dir, state)
     }
 
     /// The same server, serving the data in `data_dir`, such as an import
     /// of its archive.
     pub fn moved_to(self, data_dir: &Path) -> Self {
-        let state = state(data_dir, None);
+        let state = state(data_dir, None).with_wall_clock(self.clock.clone());
         Self { state, ..self }
     }
 
     /// The same server restarted on its data with other media settings.
     pub fn restarted(self, livekit: Option<&LiveKit>, media: MediaConfig) -> Self {
-        let state = state_with(self.dir.path(), livekit, media);
+        let state = state_with(self.dir.path(), livekit, media).with_wall_clock(self.clock.clone());
         Self { state, ..self }
     }
 

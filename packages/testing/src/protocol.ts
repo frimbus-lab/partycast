@@ -41,11 +41,17 @@ import type {
   Message,
   PairingSlotInfo,
   PasswordAccess,
+  PendingRecovery,
   PostedInboxMessage,
   PostInboxMessage,
   ProtocolRange,
+  PutRecoverySnapshot,
   Reaction,
   ReadState,
+  RecoveredSession,
+  RecoverRequest,
+  Recovery,
+  RecoveryAction,
   RecoveryLinkInfo,
   Role,
   SendMessage,
@@ -55,6 +61,7 @@ import type {
   ServerVersion,
   Session,
   SessionRequest,
+  SetRecovery,
   SetServerPassword,
   UpdateChannel,
   UpdateDevice,
@@ -107,11 +114,17 @@ export interface Protocol {
   Message: Message;
   PairingSlotInfo: PairingSlotInfo;
   PasswordAccess: PasswordAccess;
+  PendingRecovery: PendingRecovery;
   PostedInboxMessage: PostedInboxMessage;
   PostInboxMessage: PostInboxMessage;
   ProtocolRange: ProtocolRange;
+  PutRecoverySnapshot: PutRecoverySnapshot;
   Reaction: Reaction;
   ReadState: ReadState;
+  RecoveredSession: RecoveredSession;
+  RecoverRequest: RecoverRequest;
+  Recovery: Recovery;
+  RecoveryAction: RecoveryAction;
   RecoveryLinkInfo: RecoveryLinkInfo;
   Role: Role;
   SendMessage: SendMessage;
@@ -121,6 +134,7 @@ export interface Protocol {
   ServerVersion: ServerVersion;
   Session: Session;
   SessionRequest: SessionRequest;
+  SetRecovery: SetRecovery;
   SetServerPassword: SetServerPassword;
   UpdateChannel: UpdateChannel;
   UpdateDevice: UpdateDevice;

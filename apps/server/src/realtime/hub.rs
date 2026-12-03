@@ -31,6 +31,9 @@ pub struct Event {
     pub frame: ServerFrame,
     /// Connections that close once they have passed the event on.
     pub closes: Option<Closes>,
+    /// For `recoveryUpdated`: the key ids whose connections receive
+    /// `pending.approvable` as `true`.
+    pub approvers: Vec<u64>,
 }
 
 /// Whose connections an event closes, and with which close code.
@@ -207,13 +210,20 @@ impl Hub {
     ) {
         state.seq += 1;
         let seq = state.seq;
-        let event = Arc::new(Event {
+        let event = Event {
             seq,
             audience,
             key: None,
             frame: frame(seq),
             closes,
-        });
+            approvers: Vec::new(),
+        };
+        self.send(state, event, replayable);
+    }
+
+    /// Sends a numbered event, keeping it for resuming if `replayable`.
+    fn send(&self, state: &mut State, event: Event, replayable: bool) {
+        let event = Arc::new(event);
         if replayable {
             if state.recent.len() == REPLAY {
                 state.recent.pop_front();
