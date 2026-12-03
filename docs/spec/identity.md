@@ -507,14 +507,22 @@ NOT be the receiver itself.
 
 The bundle's fields:
 
-| Field      | Content                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `from`     | The host's `Device`, with `keys`: a map of server fingerprint to the host's key id there                                                                                             |
-| `devices`  | The host's other siblings, at most 64: each a `Device` with `linkedBy` (a device id or `null`), `linkedAt` (Unix seconds) and `keys` as in `from`                                    |
-| `servers`  | At most 500 `{ origin, fingerprint, key, name, invitation? }`: `origin` valid under §2, `key` whose fingerprint is `fingerprint`, each origin and fingerprint once, `invitation` a code of §13 |
-| `recovery` | Absent, or `{ "key": "ed25519:…", "boxKey": b64u(32) }`: the recovery phrase's public keys (§14)                                                                                      |
-| `profile`  | `{ "nickname", "custom", "picture"? }`: the default nickname or `null`; `custom`, a map of server fingerprint to the profile fields (`nickname`, `picture`) that server keeps its own; `picture`, the size in bytes, at most 1 MiB, of the default picture that follows |
-| `settings` | An object: the app's settings without keys and without what belongs to the computer (audio and video devices, window, imported fonts)                                                |
+- `from`: the host's `Device`, with `keys`, a map of server fingerprint to the
+  host's key id there.
+- `devices`: the host's other siblings, at most 64, each a `Device` with
+  `linkedBy` (a device id or `null`), `linkedAt` (Unix seconds) and `keys` as
+  in `from`.
+- `servers`: at most 500 `{ origin, fingerprint, key, name, invitation? }`,
+  with `origin` valid under §2, `key` a key whose fingerprint is `fingerprint`,
+  each origin and fingerprint listed once, and `invitation` a code of §13.
+- `recovery`: absent, or `{ "key": "ed25519:…", "boxKey": b64u(32) }`, the
+  recovery phrase's public keys (§14).
+- `profile`: `{ "nickname", "custom", "picture"? }`: the default nickname or
+  `null`; `custom`, a map of server fingerprint to the profile fields
+  (`nickname`, `picture`) that server keeps its own; `picture`, the size in
+  bytes, at most 1 MiB, of the default picture that follows.
+- `settings`: an object, the app's settings without keys and without what
+  belongs to the computer (audio and video devices, window, imported fonts).
 
 A server has no `invitation` when the host could not make one there: it was
 unreachable or lacks the `devices` feature. A key id in `keys` is a
