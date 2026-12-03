@@ -24,6 +24,9 @@ const link = (id: number, fields: Partial<RecoveryLinkInfo> = {}) =>
     ...fields,
   });
 
+/** The link as the host's command line made it: nobody is its maker. */
+const hostMade = ({ createdBy: _maker, ...made }: RecoveryLinkInfo): RecoveryLinkInfo => made;
+
 interface RecoveryServer {
   links: RecoveryLinkInfo[];
   devices: Device[];
@@ -197,7 +200,7 @@ describe('recovery links in Server settings → Members', () => {
   });
 
   it('lists the usable links with who made them, and revokes one after asking', async () => {
-    const links = [link(5), link(4, { memberId: 2, createdBy: undefined, signOutDevices: false })];
+    const links = [link(5), hostMade(link(4, { memberId: 2, signOutDevices: false }))];
     const { api } = await connect({ server: { links } });
     const settings = openSettings('Server settings', 'Members');
     await settle();
