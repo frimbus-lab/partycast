@@ -48,15 +48,34 @@ pub struct SessionRequest {
     pub join: Option<JoinRequest>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// How a new key joins: with an invitation, with the server password, or,
+/// when the server's `access` lists `request`, with neither (joining §2).
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct JoinRequest {
-    /// The code from the invitation link.
-    pub invitation: String,
+    /// The code from the invitation link. With it, `password` is ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub invitation: Option<String>,
+    /// The server password, when the server's `access` lists `password`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub password: Option<String>,
     pub nickname: String,
+}
+
+/// Never shows the password.
+impl std::fmt::Debug for JoinRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JoinRequest")
+            .field("invitation", &self.invitation)
+            .field("password", &self.password.as_ref().map(|_| "<redacted>"))
+            .field("nickname", &self.nickname)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -165,10 +184,14 @@ pub enum ErrorCode {
     AuthenticationFailed,
     /// The session token is missing, unknown or expired. Sign in again.
     Unauthorized,
-    /// The key is valid but belongs to no member; join with an invitation.
+    /// The key is valid but belongs to no member; join first.
     NotAMember,
-    /// The invitation is unknown, expired, revoked or used up.
+    /// The invitation is unknown, expired, revoked or used up; or the join
+    /// has neither an invitation nor a correct password, and the server
+    /// takes no requests.
     InvitationInvalid,
+    /// The server password is wrong.
+    PasswordIncorrect,
     /// Nicknames are 1–32 characters, without invisible or text-direction ones.
     InvalidNickname,
     /// The member's role does not allow this.
@@ -240,5 +263,17 @@ mod tests {
         let role: Role = serde_json::from_str(r#""streamer""#).unwrap();
         let code: ErrorCode = serde_json::from_str(r#""slow_down""#).unwrap();
         assert_eq!((role, code), (Role::Unknown, ErrorCode::Unknown));
+    }
+
+    #[test]
+    fn a_join_never_shows_its_password() {
+        let join = JoinRequest {
+            invitation: None,
+            password: Some("correct horse".into()),
+            nickname: "Ana".into(),
+        };
+        assert!(!format!("{join:?}").contains("horse"));
+        let json = serde_json::to_value(&join).unwrap();
+        assert!(json.get("invitation").is_none());
     }
 }

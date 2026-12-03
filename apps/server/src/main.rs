@@ -36,6 +36,10 @@ enum Command {
     /// Manage invitations from the host's shell.
     #[command(subcommand)]
     Invite(InviteCommand),
+    /// Set or remove the server password, with which people join without an
+    /// invitation. Members who already joined are not affected.
+    #[command(subcommand)]
+    Password(PasswordCommand),
     /// Write an encrypted archive of the whole server to FILE, or to standard
     /// output for `-`. Safe while the server runs. The passphrase comes from `PARTYCAST_BACKUP_PASSPHRASE`,
     /// `PARTYCAST_BACKUP_PASSPHRASE_FILE` or a prompt.
@@ -93,6 +97,26 @@ enum InviteCommand {
     Create(InviteArgs),
 }
 
+#[derive(Debug, Subcommand)]
+enum PasswordCommand {
+    /// Set or change the password. It is asked for twice on a terminal, or
+    /// read from the first line of standard input, never from an argument.
+    Set {
+        /// The role of people who join with it [default: unchanged, at first
+        /// new-member, who wait for approval in the welcome channel]
+        #[arg(long, value_enum)]
+        role: Option<PasswordRoleArg>,
+    },
+    /// Remove the password.
+    Remove,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum PasswordRoleArg {
+    NewMember,
+    Member,
+}
+
 #[derive(Debug, Args)]
 struct InviteArgs {
     /// Role of whoever joins with it. An `owner` invitation also lets a host who
@@ -142,6 +166,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{link}");
             Ok(())
         }
+        Command::Password(command) => password(&Storage::load(path)?, command).await,
         Command::Export { file } => export(&Storage::load(path)?, &file),
         Command::Import { file, replace } => import(&Storage::load(path)?, &file, replace),
         Command::Backup => run_backup(&Storage::load(path)?),
@@ -149,6 +174,35 @@ async fn main() -> anyhow::Result<()> {
         Command::SelfUpdate => cli_updates::self_update(&mut io::stdout()).await,
         tool => host_tool(tool, path).await,
     }
+}
+
+async fn password(storage: &Storage, command: PasswordCommand) -> anyhow::Result<()> {
+    use partycast_server::password::host;
+    match command {
+        PasswordCommand::Set { role } => {
+            let role = role.map(|role| match role {
+                PasswordRoleArg::NewMember => Role::NewMember,
+                PasswordRoleArg::Member => Role::Member,
+            });
+            let role = host::set(&storage.data_dir, host::read_new()?, role).await?;
+            println!(
+                "The server password is set; people who join with it get the role {}.",
+                role.as_str()
+            );
+        }
+        PasswordCommand::Remove => {
+            let removed = host::remove(&storage.data_dir).await?;
+            println!(
+                "{}",
+                if removed {
+                    "The server password is removed."
+                } else {
+                    "No server password was set."
+                }
+            );
+        }
+    }
+    Ok(())
 }
 
 /// The commands of the self-hosting toolkit (ADR 0026).

@@ -54,7 +54,7 @@ impl ApiError {
         Self::new(
             StatusCode::FORBIDDEN,
             ErrorCode::NotAMember,
-            "this key is not a member; join with an invitation",
+            "this key is not a member; join first",
         )
     }
 
@@ -63,6 +63,15 @@ impl ApiError {
             StatusCode::FORBIDDEN,
             ErrorCode::InvitationInvalid,
             "the invitation is unknown, expired, revoked or used up",
+        )
+    }
+
+    /// The server password is wrong (ADR 0035).
+    pub fn password_incorrect() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::PasswordIncorrect,
+            "the server password is wrong",
         )
     }
 

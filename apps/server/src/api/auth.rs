@@ -11,8 +11,7 @@ use partycast_identity::{
     encode_signature, sign_server_proof, verify_member_auth,
 };
 use partycast_protocol::{
-    AuditAction, Challenge, ChallengeRequest, JoinRequest, Member, ServerFrame, Session,
-    SessionRequest,
+    Challenge, ChallengeRequest, Member, ServerFrame, Session, SessionRequest,
 };
 use rusqlite::{Connection, TransactionBehavior};
 use utoipa_axum::router::OpenApiRouter;
@@ -25,7 +24,7 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::RateLimited;
 use crate::permissions::{self, Permission};
-use crate::{audit, bans, invitations, members, nicknames, sessions, text, token};
+use crate::{bans, invitations, members, sessions, token};
 
 /// What the server signs with, and the origin and fingerprint it signs for.
 #[derive(Debug)]
@@ -113,7 +112,9 @@ async fn challenge(
 
 /// Signs in with a signed challenge.
 ///
-/// A key that is not a member yet joins first with `join`.
+/// A key that is not a member yet joins first with `join`: with an
+/// invitation, with the server password, or, when discovery's `access` lists
+/// `request`, with only a nickname, as a new member who waits for approval.
 #[utoipa::path(
     post, path = "/auth/session",
     operation_id = "signIn", tag = "auth",
@@ -125,11 +126,15 @@ async fn challenge(
         (status = 401, body = ErrorBody, description = "The challenge or signature was rejected \
             (`authentication_failed`); request a new challenge"),
         (status = 403, body = ErrorBody, description = "The key is not a member (`not_a_member`), \
-            the invitation is unknown, expired, revoked or used up (`invitation_invalid`), \
+            the invitation is unknown, expired, revoked or used up, or the join has neither \
+            an invitation nor a correct password on a server without `request` \
+            (`invitation_invalid`), the server password is wrong (`password_incorrect`), \
             or the key is banned (`banned`)"),
         (status = 409, body = ErrorBody, description = "Another member's nickname matches the \
             one to join with (`nickname_taken`); choose another"),
         (status = 429, response = RateLimited),
+        (status = 503, body = ErrorBody, description = "Two server passwords are being \
+            checked already (`busy`); retry after `Retry-After` seconds"),
     ),
 )]
 async fn sign_in(
@@ -137,13 +142,19 @@ async fn sign_in(
     ClientIp(ip): ClientIp,
     ApiJson(request): ApiJson<SessionRequest>,
 ) -> Result<Json<Session>, ApiError> {
-    state.limit(Limit::SignIn, Client::address(ip))?;
-    let key = verify(&state, &request).ok_or_else(ApiError::authentication_failed)?;
-    let join = request.join;
+    let client = Client::address(ip);
+    state.limit(Limit::SignIn, client)?;
+    let key = verify(&state, &request)
+        .ok_or_else(ApiError::authentication_failed)?
+        .to_string();
+    let admission = match request.join {
+        Some(join) => Some(join::admit(&state, client, &key, join).await?),
+        None => None,
+    };
     let now = unix_time();
     let session = state
         .write(move |connection, hub| {
-            let (session, joined) = start_session(connection, &key.to_string(), join, now)?;
+            let (session, joined) = start_session(connection, &key, admission, now)?;
             if joined {
                 let member = session.member.clone();
                 hub.broadcast(|seq| ServerFrame::MemberJoined { seq, member });
@@ -172,13 +183,13 @@ fn verify(state: &AppState, request: &SessionRequest) -> Option<PublicKey> {
     Some(key)
 }
 
-/// Signs in an existing member, or joins first with the invitation. One
-/// transaction, so a failed join neither spends the invitation nor leaves a
-/// member without a session. Also returns whether the key just joined.
+/// Signs in an existing member, or joins first. One transaction, so a
+/// failed join neither spends the invitation nor leaves a member without a
+/// session. Also returns whether the key just joined.
 fn start_session(
     connection: &mut Connection,
     key: &str,
-    join: Option<JoinRequest>,
+    admission: Option<join::Admission>,
     now: i64,
 ) -> Result<(Session, bool), ApiError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -187,7 +198,7 @@ fn start_session(
         return Err(ApiError::banned());
     }
     let joined = existing.is_none();
-    let member = existing.map_or_else(|| join_with(&transaction, key, join, now), Ok)?;
+    let member = existing.map_or_else(|| join::join_with(&transaction, key, admission, now), Ok)?;
     let (token, expires_at) = sessions::create(&transaction, key, now)?;
     transaction.commit()?;
     let session = Session {
@@ -196,32 +207,6 @@ fn start_session(
         member,
     };
     Ok((session, joined))
-}
-
-fn join_with(
-    connection: &Connection,
-    key: &str,
-    join: Option<JoinRequest>,
-    now: i64,
-) -> Result<Member, ApiError> {
-    let join = join.ok_or_else(ApiError::not_a_member)?;
-    let nickname = text::normalize_name(&join.nickname).ok_or_else(ApiError::invalid_nickname)?;
-    let role = invitations::redeem(connection, &join.invitation, now)?
-        .ok_or_else(ApiError::invitation_invalid)?;
-    // Only after the invitation, so nobody without one can learn members' nicknames.
-    // The transaction rolls back, so a refused join spends no use.
-    if nicknames::is_taken(connection, &nickname, None)? {
-        return Err(ApiError::nickname_taken());
-    }
-    let member = members::create(connection, &nickname, role, key, now)?;
-    let change = audit::Change {
-        actor: Some(member.id),
-        action: AuditAction::MemberJoined,
-        target: Some(member.id),
-        detail: Some(role.as_str()),
-    };
-    audit::record(connection, change, now)?;
-    Ok(member)
 }
 
 /// Ends the session.
@@ -294,5 +279,6 @@ impl Authenticated {
     }
 }
 
+mod join;
 #[cfg(test)]
 mod properties;

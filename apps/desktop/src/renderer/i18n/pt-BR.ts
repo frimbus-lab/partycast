@@ -341,6 +341,7 @@ export const ptBR: Dictionary = {
       'Este dispositivo não é membro deste servidor. Peça um novo convite a quem hospeda.',
     invitation_invalid:
       'Este convite expirou, foi revogado ou já foi usado. Peça um novo a quem hospeda.',
+    password_incorrect: 'Essa senha não está certa.',
     invalid_nickname: 'O servidor não aceitou esse apelido. Escolha outro.',
     kicked:
       'Um moderador removeu você deste servidor. Para voltar, você precisa de um novo convite.',

@@ -339,6 +339,7 @@ export const en = {
     not_a_member: 'This device is not a member of this server. Ask the host for a new invitation.',
     invitation_invalid:
       'This invitation has expired, been revoked or been used up. Ask the host for a new one.',
+    password_incorrect: 'That password is not right.',
     invalid_nickname: 'The server did not accept that nickname. Pick another one.',
     kicked: 'A moderator removed you from this server. To come back, you need a new invitation.',
     left: 'You left this server.',

@@ -10,6 +10,7 @@ const ERROR_CODES: Readonly<Record<ErrorCode, true>> = {
   unauthorized: true,
   not_a_member: true,
   invitation_invalid: true,
+  password_incorrect: true,
   invalid_nickname: true,
   forbidden: true,
   invalid_channel_name: true,

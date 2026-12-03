@@ -23,6 +23,9 @@
 #   edit's schema cannot see.
 # - A picture or icon may be absent but not `null` (use the DELETE endpoint),
 #   which the generated schema of an optional field cannot say.
+# - A server password is 8 to 128 characters after NFC normalization, which
+#   a length in code points cannot state, and grants `newMember` or `member`
+#   only, of the roles the shared `Role` schema lists.
 #
 # Rate limits (`limits.rs`) let a member send 10 messages and 30 reactions at
 # once, then 1 message and 2 reactions a second; requests are paced to match.
@@ -87,6 +90,10 @@ parameters = { "path.id" = { dictionary = "removable-members", probability = 0.9
 [[operations]]
 include-operation-id = "banMember"
 parameters = { "body.memberId" = { dictionary = "removable-members", probability = 0.9 } }
+checks.positive_data_acceptance.enabled = false
+
+[[operations]]
+include-operation-id = "setServerPassword"
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]

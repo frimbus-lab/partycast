@@ -189,6 +189,11 @@ pub enum AuditAction {
     /// A moderator removed a file from someone else's message; `targetId` is
     /// the attachment, `detail` the author's id.
     AttachmentDeleted,
+    /// The server password was set or changed; `detail` is the role people
+    /// who join with it get. Never the password.
+    PasswordSet,
+    /// The server password was removed.
+    PasswordRemoved,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -196,7 +201,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 15] = [
+    const NAMED: [Self; 17] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -212,6 +217,8 @@ impl AuditAction {
         Self::MemberUnbanned,
         Self::ServerUpdated,
         Self::AttachmentDeleted,
+        Self::PasswordSet,
+        Self::PasswordRemoved,
     ];
 
     /// The name used on the wire and in storage.
@@ -232,6 +239,8 @@ impl AuditAction {
             Self::MemberUnbanned => "memberUnbanned",
             Self::ServerUpdated => "serverUpdated",
             Self::AttachmentDeleted => "attachmentDeleted",
+            Self::PasswordSet => "passwordSet",
+            Self::PasswordRemoved => "passwordRemoved",
             Self::Unknown => "unknown",
         }
     }

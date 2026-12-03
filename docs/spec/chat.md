@@ -38,6 +38,7 @@ out of what they list and of their realtime events.
 | Kick or ban a member, list and lift bans    | moderator   | A role below one's own; owners act on anyone else  |
 | Change the server's icon                    | admin       |                                                    |
 | Change the welcome channel                  | admin       |                                                    |
+| Set or remove the server password           | admin       | Joining §4                                         |
 | Join voice                                  | member      |                                                    |
 | Leave the server                            | new member  | Not the last owner (`403 last_owner`)              |
 
@@ -71,6 +72,9 @@ space. Members who already share a nickname keep it.
 | `GET /server`                             | → `ServerProfile` (§8)                            |
 | `PATCH /server`                           | `UpdateServerProfile` → `ServerProfile`           |
 | `DELETE /server/icon`                     | → `ServerProfile`                                 |
+| `GET /server/access`                      | → `ServerAccess` (joining §4)                     |
+| `PUT /server/password`                    | `SetServerPassword` → `204` (joining §4)          |
+| `DELETE /server/password`                 | → `204` (joining §4)                              |
 | `GET /invitations`                        | → usable `Invitation[]`, newest first             |
 | `POST /invitations`                       | `CreateInvitation` → `201 CreatedInvitation`      |
 | `DELETE /invitations/{id}`                | → `204`                                           |
@@ -154,7 +158,8 @@ test against it.
 
 Role changes, invitations created or revoked, channels created, changed or
 deleted, members joining, leaving or changing their nickname, members kicked
-or banned and bans lifted, changes to the server's profile, and moderators
+or banned and bans lifted, changes to the server's profile, the server
+password set or removed, and moderators
 deleting others' messages or removing files from them are recorded with who acted, when, and on what. Entries are
 never edited.
 
@@ -167,7 +172,9 @@ invitation, channel, message or attachment acted on. `detail` is the new role fo
 ([`profiles.md`](profiles.md) §2), the nickname the member had for
 `memberKicked`, `memberBanned` and `memberLeft`, the banned nickname for
 `memberUnbanned`, whose `targetId` is the ban, and the field that changed
-(`icon` or `welcomeChannel`) for `serverUpdated`. `memberLeft`'s actor is
+(`icon` or `welcomeChannel`) for `serverUpdated`, and the role the password
+grants for `passwordSet`. `passwordSet` and `passwordRemoved` have no
+`targetId`, and no entry ever contains the password. `memberLeft`'s actor is
 the member who left.
 
 `actorId` is absent when the host acted from the command line. It stays

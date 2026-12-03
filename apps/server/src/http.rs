@@ -16,6 +16,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::Config;
+use crate::access::Joins;
 use crate::api::{self, ApiError, ServerIdentity};
 use crate::attachments::AttachmentsConfig;
 use crate::blobs::{BlobStore, FsBlobStore};
@@ -27,6 +28,7 @@ use crate::landing::{self, Landing};
 use crate::limits::{Client, Limit, Limiter};
 use crate::livekit::LiveKit;
 use crate::media::MediaFeatures;
+use crate::password::store;
 use crate::proxy::{SIGNALING_PATH, SignalingProxy};
 use crate::realtime::Hub;
 use crate::updates::Updates;
@@ -44,6 +46,14 @@ fn open_blobs(data_dir: &std::path::Path) -> FsBlobStore {
         Err(error) => tracing::warn!(%error, "could not look for unfinished blob writes"),
     }
     store
+}
+
+/// How to find each request's client address.
+///
+/// # Panics
+/// When the settings are invalid, which [`Config::load`] rejects.
+fn client_ip_policy(config: &Config) -> Arc<ClientIpPolicy> {
+    Arc::new(ClientIpPolicy::new(config).expect("Config::load checks the client address settings"))
 }
 
 /// Shared request state.
@@ -72,6 +82,8 @@ pub struct AppState {
     pub(crate) uploads: Decodes,
     /// The newest release the update checks found.
     pub(crate) updates: Updates,
+    /// The access modes, and the limits of joins without an invitation.
+    pub(crate) joins: Joins,
 }
 
 impl AppState {
@@ -101,15 +113,13 @@ impl AppState {
             voice,
             landing: Arc::new(Landing::new(config)),
             limits: Arc::default(),
-            client_ip: Arc::new(
-                ClientIpPolicy::new(config)
-                    .expect("Config::load checks the client address settings"),
-            ),
+            client_ip: client_ip_policy(config),
             blobs: Arc::new(open_blobs(&config.data_dir)),
             decodes: Decodes::default(),
             attachments: config.attachments,
             uploads: Decodes::new(UPLOADS),
             updates: Updates::new(config.update_check),
+            joins: Joins::new(&config.access),
         }
     }
 
@@ -208,13 +218,21 @@ pub(crate) fn discovery_routes() -> OpenApiRouter<AppState> {
 }
 
 /// The server's identity, protocol versions, media and access modes.
+/// `access` lists `password` exactly when a password is set.
 #[utoipa::path(
     get, path = DISCOVERY_PATH,
     operation_id = "getDiscovery", tag = "discovery",
     responses((status = 200, body = Discovery)),
 )]
-async fn discovery(State(state): State<AppState>) -> Json<Discovery> {
-    Json(Discovery::clone(&state.discovery))
+async fn discovery(State(state): State<AppState>) -> Result<Json<Discovery>, ApiError> {
+    let password_set = state
+        .db
+        .call(|connection| Ok::<_, ApiError>(store::is_set(connection)?))
+        .await?;
+    Ok(Json(Discovery {
+        access: state.joins.configured.announced(password_set),
+        ..Discovery::clone(&state.discovery)
+    }))
 }
 
 async fn signaling(State(state): State<AppState>, request: Request) -> Response {
@@ -238,6 +256,7 @@ fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures
             livekit_url: None,
             features: Some(features.list()),
         }),
-        access: config.access.clone(),
+        // Filled in per request: the password can change while the server runs.
+        access: Vec::new(),
     }
 }

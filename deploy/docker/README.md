@@ -223,6 +223,23 @@ This prints a single-use link valid for 7 days (`--expires`, `--uses`).
 Open it in the PartyCast app. `partycast-server fingerprint` prints the
 server's fingerprint.
 
+## Joining without an invitation
+
+A server password lets anyone who knows it join; they wait in the welcome
+channel until a moderator approves them, unless you pass `--role member`.
+The command reads the password from standard input, never from an
+argument, so it stays out of shell history:
+
+```sh
+docker exec -i <container> partycast-server password set < password.txt
+docker exec <container> partycast-server password remove
+```
+
+Admins can do the same in the app. With `access = ["invite", "request"]`
+in the configuration, anyone with the address may join as a new member who
+waits for approval. `open`, joining without approval, is not offered: a
+server configured with it refuses to start.
+
 ## Health
 
 The image's `HEALTHCHECK` runs `partycast-server healthcheck`, which asks

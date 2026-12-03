@@ -140,6 +140,20 @@ impl Server {
         Self { dir, state, runner }
     }
 
+    /// A chat-only server whose configuration lists `access`.
+    pub fn with_access(access: &[AccessMode]) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let key = keys::load_or_create(dir.path()).unwrap();
+        let db = Database::open(dir.path()).unwrap();
+        let config = Config {
+            access: access.to_vec(),
+            ..config(dir.path())
+        };
+        let state = http::AppState::new(&config, key, db, None);
+        let runner = Mutex::new(factory_runner());
+        Self { dir, state, runner }
+    }
+
     /// The same server, serving the data in `data_dir`, such as an import
     /// of its archive.
     pub fn moved_to(self, data_dir: &Path) -> Self {
@@ -313,6 +327,11 @@ impl Device {
 
 pub fn join(code: &str, nickname: &str) -> Value {
     json!({ "invitation": code, "nickname": nickname })
+}
+
+/// A join with the server password instead of an invitation (joining §4).
+pub fn password_join(password: &str, nickname: &str) -> Value {
+    json!({ "password": password, "nickname": nickname })
 }
 
 /// The status and error code of an error response.
