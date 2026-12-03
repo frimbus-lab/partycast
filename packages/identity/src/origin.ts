@@ -42,3 +42,16 @@ function hostKind(host: string): boolean | undefined {
   }
   return host === 'localhost';
 }
+
+/**
+ * The origin an app link's `host[:port]` denotes (joining §1): `http` for a loopback host,
+ * `https` otherwise. `undefined` unless that origin is canonical.
+ */
+export function appLinkOrigin(authority: string): string | undefined {
+  const colon = authority.startsWith('[::1]') ? '[::1]'.length : authority.indexOf(':');
+  // Stryker disable next-line EqualityOperator: an authority starting with `:` has no host either way
+  const host = colon < 0 ? authority : authority.slice(0, colon);
+  const scheme = hostKind(host) === true ? 'http' : 'https';
+  const origin = `${scheme}://${authority}`;
+  return isOrigin(origin) ? origin : undefined;
+}

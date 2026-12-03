@@ -132,7 +132,11 @@ pub fn verify_server_proof(
     verify(server_key, &server_proof_message(context), signature)
 }
 
-fn verify(key: &PublicKey, message: &[u8], signature: &Signature) -> Result<(), IdentityError> {
+pub(crate) fn verify(
+    key: &PublicKey,
+    message: &[u8],
+    signature: &Signature,
+) -> Result<(), IdentityError> {
     key.verifying_key()
         .verify_strict(message, signature)
         .map_err(|_| IdentityError::BadSignature)

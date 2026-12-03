@@ -1,3 +1,7 @@
 # The landing page inlines these files and allows them by hash, so their bytes,
 # line endings included, must not change with the checkout.
 apps/server/web/* text eol=lf
+
+# The identity tests hash the BIP-39 word list as published, one word and an LF per
+# line, so a Windows checkout must not turn its line endings into CRLF.
+crates/identity/src/phrase/english.txt text eol=lf

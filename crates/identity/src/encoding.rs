@@ -15,6 +15,17 @@ pub(crate) static BASE32_LOWER_NOPAD: LazyLock<Encoding> = LazyLock::new(|| {
         .expect("static base32 specification is valid")
 });
 
+/// `msg(a, b, …)` of identity §6: the lines joined with LF, without a trailing LF.
+pub(crate) fn lines(parts: &[&str]) -> Vec<u8> {
+    parts.join("\n").into_bytes()
+}
+
+/// Decodes canonical lowercase base32 of exactly `N` bytes.
+pub(crate) fn decode_base32_lower<const N: usize>(text: &str) -> Option<[u8; N]> {
+    let bytes = BASE32_LOWER_NOPAD.decode(text.as_bytes()).ok()?;
+    bytes.try_into().ok()
+}
+
 pub(crate) fn base64url(bytes: &[u8]) -> String {
     BASE64URL_NOPAD.encode(bytes)
 }
