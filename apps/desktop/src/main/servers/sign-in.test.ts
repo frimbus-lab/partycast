@@ -29,7 +29,7 @@ describe('signIn: happy path', () => {
   it('joins with an invitation, then signs in again without one', async () => {
     const server = new FakeServer(ORIGIN);
     const { sign } = device();
-    const joined = await signIn(server, pinOf(server), sign, JOIN);
+    const joined = await signIn(server, pinOf(server), sign, { join: JOIN });
     expect(joined).toMatchObject({
       ok: true,
       value: {
@@ -44,7 +44,7 @@ describe('signIn: happy path', () => {
   it('sends a fresh 32-byte client nonce with every challenge', async () => {
     const server = new FakeServer(ORIGIN);
     const { sign } = device();
-    await signIn(server, pinOf(server), sign, JOIN);
+    await signIn(server, pinOf(server), sign, { join: JOIN });
     await signIn(server, pinOf(server), sign);
     const nonces = server.received.challenge.map(
       (body) => (body as { clientNonce: string }).clientNonce,
@@ -58,7 +58,7 @@ describe('signIn: happy path', () => {
   it('signs for the pinned origin and fingerprint', async () => {
     const server = new FakeServer(ORIGIN);
     const { sign, signed } = device();
-    await signIn(server, pinOf(server), sign, JOIN);
+    await signIn(server, pinOf(server), sign, { join: JOIN });
     expect(signed).toEqual([
       expect.objectContaining({ origin: ORIGIN, server: server.fingerprint }),
     ]);
@@ -82,7 +82,7 @@ describe('signIn: never signs for a server that fails its pin', () => {
     const server = new FakeServer(ORIGIN);
     const other = new FakeServer(ORIGIN);
     const { sign, signed } = device();
-    const result = await signIn(server, pinOf(other), sign, JOIN);
+    const result = await signIn(server, pinOf(other), sign, { join: JOIN });
     expect(result).toEqual({ ok: false, reason: 'fingerprint_mismatch' });
     expect(signed).toEqual([]);
     expect(server.received.challenge).toEqual([]);
@@ -129,7 +129,7 @@ describe('signIn: never signs for a server that fails its pin', () => {
     const server = new FakeServer(ORIGIN);
     tamper(server);
     const { sign, signed } = device();
-    expect(await signIn(server, pinOf(server), sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), sign, { join: JOIN })).toEqual({
       ok: false,
       reason: 'proof_invalid',
     });
@@ -177,7 +177,7 @@ describe('signIn: failures', () => {
   ])('reports timeouts and network errors as unreachable', async (route, name) => {
     const server = new FakeServer(ORIGIN);
     server.answers[route] = () => Promise.reject(new DOMException('failed', name));
-    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: JOIN })).toEqual({
       ok: false,
       reason: 'unreachable',
     });
@@ -190,7 +190,7 @@ describe('signIn: failures', () => {
   ])('passes on the server error code', async (route, error, status) => {
     const server = new FakeServer(ORIGIN);
     server.answers[route] = async () => ({ status, body: build('ApiError', { error }) });
-    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: JOIN })).toEqual({
       ok: false,
       reason: error,
     });
@@ -199,14 +199,14 @@ describe('signIn: failures', () => {
   test.prop([wire.arbitrary('ApiError')])('reads unknown error codes as internal', async (body) => {
     const server = new FakeServer(ORIGIN);
     server.answers.session = async () => ({ status: 403, body });
-    const result = await signIn(server, pinOf(server), device().sign, JOIN);
+    const result = await signIn(server, pinOf(server), device().sign, { join: JOIN });
     expect(result.ok).toBe(false);
     expect([body.error, 'internal']).toContain(!result.ok && result.reason);
     server.answers.session = async () => ({
       status: 403,
       body: { ...body, error: 'quota_exceeded' },
     });
-    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: JOIN })).toEqual({
       ok: false,
       reason: 'internal',
     });
@@ -219,7 +219,7 @@ describe('signIn: failures', () => {
   ])('reports an answer the protocol does not allow as unexpected: %o', async (answer) => {
     const server = new FakeServer(ORIGIN);
     server.answers.session = async () => answer;
-    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: JOIN })).toEqual({
       ok: false,
       reason: 'unexpected',
     });
@@ -232,7 +232,7 @@ describe('signIn: failures', () => {
     const server = new FakeServer(ORIGIN);
     // A proxy's own error page: HTML, so not JSON.
     server.answers[route] = async () => ({ status, body: undefined });
-    expect(await signIn(server, pinOf(server), device().sign, JOIN)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: JOIN })).toEqual({
       ok: false,
       reason: 'server_down',
     });
@@ -254,7 +254,7 @@ describe('signIn: failures', () => {
       reason: 'not_a_member',
     });
     const bad = { ...JOIN, invitation: 'unknown' };
-    expect(await signIn(server, pinOf(server), device().sign, bad)).toEqual({
+    expect(await signIn(server, pinOf(server), device().sign, { join: bad })).toEqual({
       ok: false,
       reason: 'invitation_invalid',
     });

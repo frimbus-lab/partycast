@@ -4,6 +4,7 @@ import type { ClientStatus } from '@partycast/protocol';
 import type { AppAudioOpened, AppAudioStatus } from './app-audio';
 import type { SaveAttachment } from './attachments';
 import type { PickOptions, PickResult } from './capture';
+import type { DeviceLinkingApi } from './device-linking';
 import type { CustomFont, FontImport } from './fonts';
 import type { LinkedDevicesApi } from './linked-devices';
 import type { Locale } from './locale';
@@ -27,6 +28,7 @@ import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
 import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
 
+export type * from './device-linking';
 export type * from './linked-devices';
 export type * from './servers';
 
@@ -227,6 +229,8 @@ export interface DesktopApi {
    * main process, which confirms each change in a native dialog; see `linked-devices.ts`.
    */
   readonly devices: LinkedDevicesApi;
+  /** Linking a new device through a server's pairing relay (ADR 0030); see `device-linking.ts`. */
+  readonly linking: DeviceLinkingApi;
   /**
    * Servers this device has joined. The main process signs in, pins fingerprints and
    * keeps the network allowlist; the renderer gets session tokens to call each server.
@@ -341,6 +345,16 @@ export const IpcChannel = {
   devicesRevoked: 'devices:revoked',
   /** Main to renderer: the device list may have changed. */
   devicesChanged: 'devices:changed',
+  linkingStart: 'linking:start',
+  linkingJoin: 'linking:join',
+  linkingCancel: 'linking:cancel',
+  linkingState: 'linking:state',
+  linkingRetry: 'linking:retry',
+  linkingTakeLink: 'linking:take-link',
+  /** Main to renderer: the pairing's state changed; carries a `LinkingState`. */
+  linkingChanged: 'linking:changed',
+  /** Main to renderer: a pairing link is waiting for `linkingTakeLink`. */
+  linkingLinkAvailable: 'linking:link-available',
   serversCopyInvitation: 'servers:copy-invitation',
   attachmentsSave: 'attachments:save',
   capturePick: 'capture:pick',

@@ -3,6 +3,8 @@ import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
 import type { Locale } from '../shared/locale';
 import type { StepUpQuestion } from './devices/step-up';
 import { stepUpText } from './devices/step-up-text';
+import type { ComparisonQuestion } from './linking/comparison';
+import { comparisonText, type JoinRelayQuestion, joinRelayText } from './linking/text';
 import {
   type DialogText,
   forgetText,
@@ -31,9 +33,27 @@ export function confirmStepUp(locale: Locale, question: StepUpQuestion): Promise
   return confirm(stepUpText(locale, question));
 }
 
-/** Asks with `text`; the first button confirms, and Cancel is the default. */
-async function confirm(text: DialogText) {
+/** Asks whether both devices show the same digits (`linking/comparison.ts`). */
+export function confirmComparison(
+  locale: Locale,
+  question: ComparisonQuestion,
+  signal: AbortSignal,
+): Promise<boolean> {
+  return confirm(comparisonText(locale, question), signal);
+}
+
+/** Asks before a new device connects to the relay a typed code names (`linking/guest.ts`). */
+export function confirmJoinRelay(locale: Locale, question: JoinRelayQuestion): Promise<boolean> {
+  return confirm(joinRelayText(locale, question));
+}
+
+/**
+ * Asks with `text`; the first button confirms, and Cancel is the default. Aborting
+ * `signal` closes the box, which then answers Cancel.
+ */
+async function confirm(text: DialogText, signal?: AbortSignal) {
   const box: MessageBoxOptions = {
+    ...(signal ? { signal } : {}),
     message: text.message,
     detail: text.detail,
     buttons: [...text.buttons],

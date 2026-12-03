@@ -29,6 +29,7 @@ describe('decodeDiscovery', () => {
           ['voice', 'camera', 'screenShare'].includes(feature),
         ),
         devices: (body.identity?.features ?? []).includes('devices'),
+        pairing: (body.identity?.features ?? []).includes('pairing'),
       });
     },
   );
@@ -41,6 +42,9 @@ describe('decodeDiscovery', () => {
     expect(devices({ features: 'devices' })).toBe(false);
     expect(devices({})).toBe(false);
     expect(devices(undefined)).toBe(false);
+    const pairing = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.pairing;
+    expect(pairing({ features: ['devices', 'pairing'] })).toBe(true);
+    expect(pairing({ features: ['devices'] })).toBe(false);
   });
 
   it('keeps the media features it knows, once each, and reads none as chat only', () => {

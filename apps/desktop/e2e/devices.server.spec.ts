@@ -1,7 +1,7 @@
 // A person's devices against a real partycast-server (chat.md §11, ADR 0031). The owner
 // joins in the app; two more devices of theirs live in the test process (rest-device.ts),
-// their keys added to the owner's member in the server's database, since the server does
-// not yet enroll devices through its API. The app lists all three across the bridge; one
+// linked by the app through the server's pairing relay and enrolled with the device
+// invitations it made (joining §5). The app lists all three across the bridge; one
 // renames itself and the app's list follows its `devicesUpdated`; the app revokes the
 // other after its native dialog; then the remaining one signs the app's device out, and
 // the app stops reconnecting and says so. `mise run test:desktop-server` starts the server.
@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import type { DeviceList } from '../src/shared/linked-devices';
 import { freshAttempt } from './attempt';
-import { enrollDevice } from './rest-device';
+import { linkDevice } from './rest-device';
 import { answerDialogs, askedDialogs, removeProfile, temporaryProfile, withApp } from './support';
 
 const COMMUNITY = 'Desktop end-to-end test';
@@ -58,8 +58,11 @@ test('lists, renames and revokes devices, and a revoked device stops', async () 
       await expect(page.getByRole('heading', { level: 1, name: COMMUNITY })).toBeVisible();
       await expect(page.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
 
-      const phone = enrollDevice(invitation);
-      const tablet = enrollDevice(invitation);
+      // The app's comparison and step-up dialogs are answered yes.
+      await answerDialogs(app, CONFIRM);
+      const phone = await linkDevice(page, 'Old phone');
+      const tablet = await linkDevice(page, 'Tablet');
+      expect((await askedDialogs(app)).join('\n')).toContain(tablet.linked.digits);
       expect((await phone.signIn()).status).toBe(200);
       const before = await list(page);
       expect(before.devices[0]).toMatchObject({ current: true });

@@ -23,6 +23,7 @@ import {
   type DiscoveredServer,
   discover,
   type MemberSigner,
+  type Pin,
   type SignedIn,
   signIn,
 } from './sign-in';
@@ -118,8 +119,32 @@ export class ServerService {
     }
     const join = { invitation: invitation.code, nickname };
     const { network, sign } = this.options;
-    const signedIn = await authenticate(network, invitation, server.value, sign, join);
+    const signedIn = await authenticate(network, invitation, server.value, sign, { join });
     return signedIn.ok ? this.register(invitation, previous, signedIn.value) : signedIn;
+  }
+
+  /**
+   * Redeems a device invitation that linking brought (joining §5) on a server the bundle
+   * names: pins the bundle's fingerprint, signs in with `enroll` and this device's label,
+   * and saves the server. The person confirmed the link on both devices, so nothing more
+   * is asked. A server without the `devices` feature is `feature_disabled`, unasked.
+   */
+  async enroll(server: Pin, code: string, label: string | null): Promise<Result<ServerSession>> {
+    const previous = this.options.registry.get(server.origin);
+    if (previous && previous.fingerprint !== server.fingerprint) {
+      return failure('pin_conflict');
+    }
+    const discovered = await discover(this.options.network, server);
+    if (!discovered.ok) {
+      return discovered;
+    }
+    if (!discovered.value.devices) {
+      return failure('feature_disabled');
+    }
+    const extra = { enroll: { code }, ...(label === null ? {} : { label }) };
+    const { network, sign } = this.options;
+    const signedIn = await authenticate(network, server, discovered.value, sign, extra);
+    return signedIn.ok ? this.register(server, previous, signedIn.value) : signedIn;
   }
 
   /**
@@ -221,7 +246,7 @@ export class ServerService {
 
   /** Saves the server, then opens the allowlist to it, before the renderer gets a token. */
   private async register(
-    invitation: Invitation,
+    invitation: Pin,
     previous: ServerEntry | undefined,
     signedIn: SignedIn,
   ): Promise<Result<ServerSession>> {

@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { type AuthContext, verifyServerProof } from '@partycast/identity';
-import { API_V1, DISCOVERY_PATH, type JoinRequest } from '@partycast/protocol';
+import { API_V1, DISCOVERY_PATH, type SessionRequest } from '@partycast/protocol';
 
 import { isGatewayFailure } from '../../shared/error-code';
 import { CLIENT_PROTOCOL, type Result, type ServerProbe } from '../../shared/servers';
@@ -36,10 +36,15 @@ export interface DiscoveredServer {
   readonly probe: ServerProbe;
   /** Whether it lists a member's keys as devices (`identity.features`). */
   readonly devices: boolean;
+  /** Whether it relays linking (`identity.features` lists `pairing`). */
+  readonly pairing: boolean;
 }
 
 /** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
 export type MemberSigner = (context: AuthContext) => MemberSignature;
+
+/** What a sign-in may carry besides the signature: a `join`, or an `enroll` and a `label`. */
+export type SessionExtra = Pick<SessionRequest, 'join' | 'enroll' | 'label'>;
 
 export interface SignedIn {
   readonly server: DiscoveredServer;
@@ -63,7 +68,7 @@ export async function discover(
   if (!discovery) {
     return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
-  const { server, protocol, softwareVersion, media, livekitUrl, devices } = discovery;
+  const { server, protocol, softwareVersion, media, livekitUrl, devices, pairing } = discovery;
   if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
     return failure('fingerprint_mismatch');
   }
@@ -72,22 +77,23 @@ export async function discover(
     return { ok: false, reason: 'incompatible', update };
   }
   const probe = { softwareVersion, protocol, media, ...(livekitUrl ? { livekitUrl } : {}) };
-  return success({ name: server.name, key: server.key, probe, devices });
+  return success({ name: server.name, key: server.key, probe, devices, pairing });
 }
 
-/** Runs the whole handshake and returns a session; `join` makes a new key a member. */
+/** Runs the whole handshake and returns a session; `extra.join` makes a new key a member. */
 export async function signIn(
   network: ServerNetwork,
   pin: Pin,
   sign: MemberSigner,
-  join?: JoinRequest,
+  extra?: SessionExtra,
 ): Promise<Result<SignedIn>> {
   const server = await discover(network, pin);
-  return server.ok ? authenticate(network, pin, server.value, sign, join) : server;
+  return server.ok ? authenticate(network, pin, server.value, sign, extra) : server;
 }
 
 /**
- * The handshake after `discover` accepted `server`: challenge, proof, signature, session.
+ * The handshake after `discover` accepted `server`: challenge, proof, signature, session,
+ * with `extra` in the session request (joining §2, §5).
  * Callers that must ask the user first run `discover`, ask, then call this.
  */
 export async function authenticate(
@@ -95,14 +101,14 @@ export async function authenticate(
   pin: Pin,
   server: DiscoveredServer,
   sign: MemberSigner,
-  join?: JoinRequest,
+  extra: SessionExtra = {},
 ): Promise<Result<SignedIn>> {
   const context = await challenge(network, pin, server.key);
   if (!context.ok) {
     return context;
   }
   const { key, signature } = sign(context.value);
-  const request = { key, serverNonce: context.value.serverNonce, signature, ...(join && { join }) };
+  const request = { key, serverNonce: context.value.serverNonce, signature, ...extra };
   const response = await reach(() => network.post(`${pin.origin}${API_V1}/auth/session`, request));
   if (!response.ok) {
     return response;

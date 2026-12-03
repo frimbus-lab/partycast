@@ -17,6 +17,8 @@ import { build } from '@partycast/testing';
 
 import type { ApiRequest, JsonResponse, ServerNetwork } from '../servers/network';
 import { apiError, FakeDevices } from './fake-devices';
+import { FakeLinking } from './fake-linking';
+import { FakeRelay } from './fake-relay';
 
 type Route = 'discovery' | 'challenge' | 'session' | 'leave' | 'devices';
 
@@ -36,9 +38,13 @@ export class FakeServer implements ServerNetwork {
   };
   /** Whether discovery lists the `devices` identity feature. */
   devicesFeature = true;
+  /** Whether discovery lists the `pairing` identity feature. */
+  pairingFeature = true;
   /** Member keys as devices: `enroll` adds another key to a member, as linking would. */
   readonly devices = new FakeDevices((nonce) => this.take(nonce));
   readonly invitations = new Set<string>(['welcome']);
+  /** Pairing slots on its own relay, device invitations and enrolling. */
+  readonly linking = new FakeLinking(this.devices, new FakeRelay());
   /** Replaces a route's answer; may also reject, like an unreachable server. */
   readonly answers: Partial<Record<Route, (normal: JsonResponse) => Promise<JsonResponse>>> = {};
   /** The origin the server signs proofs for; another value models a relaying host. */
@@ -77,7 +83,10 @@ export class FakeServer implements ServerNetwork {
   send(request: ApiRequest): Promise<JsonResponse> {
     this.received.devices.push(request);
     const path = request.url.startsWith(this.origin) ? request.url.slice(this.origin.length) : '';
-    const normal = this.devices.answer(request, path) ?? apiError(404, 'not_found');
+    const normal =
+      this.devices.answer(request, path) ??
+      this.linking.answer(request, path) ??
+      apiError(404, 'not_found');
     return this.answers.devices?.(normal) ?? Promise.resolve(normal);
   }
 
@@ -114,7 +123,11 @@ export class FakeServer implements ServerNetwork {
         key: this.key,
         fingerprint: this.fingerprint,
       });
-      const identity = { features: this.devicesFeature ? ['devices' as const] : [] };
+      const features = [
+        ...(this.devicesFeature ? (['devices'] as const) : []),
+        ...(this.pairingFeature ? (['pairing'] as const) : []),
+      ];
+      const identity = { features };
       return json(200, build('Discovery', { protocol: { min: 1, max: 1 }, server, identity }));
     }
     return route === 'challenge'
@@ -137,12 +150,14 @@ export class FakeServer implements ServerNetwork {
     return json(200, build('Challenge', { serverNonce, issuedAt, proof }));
   }
 
-  private session({ key, serverNonce, signature, join }: SessionRequest): JsonResponse {
+  private session({ key, serverNonce, signature, join, enroll }: SessionRequest): JsonResponse {
     const context = this.take(serverNonce);
     if (!context || !verifyMemberAuth(key, context, signature)) {
       return apiError(401, 'authentication_failed');
     }
-    const id = this.devices.member(key) ?? this.join(key, join);
+    const id = enroll
+      ? this.linking.enroll(key, enroll.code)
+      : (this.devices.member(key) ?? this.join(key, join));
     if (typeof id === 'string') {
       return apiError(403, id);
     }

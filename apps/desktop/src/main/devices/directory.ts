@@ -78,6 +78,25 @@ export class DeviceDirectory {
     }));
   }
 
+  /**
+   * Adds a sibling, or replaces the one with its device id, once stored: linking learns
+   * it. A device id that is this device's own is ignored.
+   */
+  addSibling(sibling: SiblingDevice): Promise<void> {
+    return this.change(({ self, siblings }) => ({
+      self,
+      siblings:
+        sibling.deviceId === self.deviceId
+          ? siblings
+          : [...siblings.filter((s) => s.deviceId !== sibling.deviceId), sibling],
+    }));
+  }
+
+  /** Records that this device was linked: its name, the device that linked it, and when. */
+  linked(link: Pick<DirectoryDevice, 'label' | 'linkedBy' | 'linkedAt'>): Promise<void> {
+    return this.change(({ self, siblings }) => ({ self: { ...self, ...link }, siblings }));
+  }
+
   /** Records a sibling's key id on `origin`, or forgets it with `undefined`, once stored. */
   setKeyId(deviceId: string, origin: string, keyId: number | undefined): Promise<void> {
     return this.change(({ self, siblings }) => ({
