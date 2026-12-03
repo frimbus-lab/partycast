@@ -21,18 +21,34 @@ export interface AuthContext {
 
 const encoder = new TextEncoder();
 
-/** Builds a message, throwing `TypeError` if any field would break the spec's format. */
-function message(kind: string, context: AuthContext): Uint8Array {
+/** `msg(…)` of identity §6: the lines joined with LF, without a trailing LF, as UTF-8. */
+export function lines(fields: readonly string[]): Uint8Array {
+  return encoder.encode(fields.join('\n'));
+}
+
+/**
+ * The first line `kind` and the five context lines of a challenge-bound message, throwing
+ * `TypeError` if any field would break the spec's format.
+ */
+export function contextLines(kind: string, context: AuthContext): string[] {
   const { origin, server, serverNonce, clientNonce, issuedAt } = context;
   const nonces = [serverNonce, clientNonce].every((nonce) => decodeBase64url(nonce, 32));
   if (!isOrigin(origin) || !isFingerprint(server) || !nonces) {
     throw new TypeError('Invalid authentication context');
   }
-  if (!Number.isSafeInteger(issuedAt) || issuedAt < 0) {
+  if (!isWireInteger(issuedAt)) {
     throw new TypeError('issuedAt must be a non-negative integer of Unix seconds');
   }
-  const fields = [kind, origin, server, serverNonce, clientNonce, issuedAt];
-  return encoder.encode(fields.join('\n'));
+  return [kind, origin, server, serverNonce, clientNonce, String(issuedAt)];
+}
+
+/** An integer from 0 to 2^53 - 1, which every implementation holds exactly. */
+export function isWireInteger(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function message(kind: string, context: AuthContext): Uint8Array {
+  return lines(contextLines(kind, context));
 }
 
 /**
@@ -78,7 +94,11 @@ export function verifyMemberAuth(
 }
 
 /** Any malformed input is simply `false`: verifiers must not reveal which check failed. */
-function verifySignature(publicKey: string, data: () => Uint8Array, signature: string): boolean {
+export function verifySignature(
+  publicKey: string,
+  data: () => Uint8Array,
+  signature: string,
+): boolean {
   const bytes = decodeBase64url(signature, 64);
   // Node's OpenSSL also rejects these signatures, so only Electron's BoringSSL can tell this
   // check apart (`mise run test:electron-crypto`).

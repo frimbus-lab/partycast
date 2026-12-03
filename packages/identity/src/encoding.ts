@@ -24,6 +24,15 @@ export function isBase32Lower(text: string): boolean {
   return /^[a-z2-7]*$/.test(text);
 }
 
+/** True if `text` is canonical lowercase base32 of exactly `length` bytes. */
+export function isBase32LowerOf(text: string, length: number): boolean {
+  if (!isBase32Lower(text) || text.length !== Math.ceil((length * 8) / 5)) {
+    return false;
+  }
+  const unused = (5 - ((length * 8) % 5)) % 5;
+  return (BASE32_LOWER.indexOf(text.charAt(text.length - 1)) & ((1 << unused) - 1)) === 0;
+}
+
 export function base64url(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64url');
 }

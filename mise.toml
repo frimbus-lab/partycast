@@ -54,6 +54,9 @@ out="$(mktemp)"
 cargo run --locked -q -p partycast-identity --example identity_vectors > "$out"
 mv "$out" docs/spec/test-vectors/identity-v1.json
 out="$(mktemp)"
+cargo run --locked -q -p partycast-identity --example identity_devices_vectors > "$out"
+mv "$out" docs/spec/test-vectors/identity-devices-v1.json
+out="$(mktemp)"
 cargo run --locked -q -p partycast-protocol --example markdown_vectors > "$out"
 mv "$out" docs/spec/test-vectors/markdown-v1.json
 out="$(mktemp)"
@@ -65,6 +68,7 @@ mv "$out" docs/spec/test-vectors/capture-v1.json
 description = "Fail if the committed test vectors differ from the reference implementations"
 run = [
   "cargo run --locked -q -p partycast-identity --example identity_vectors | diff -u docs/spec/test-vectors/identity-v1.json -",
+  "cargo run --locked -q -p partycast-identity --example identity_devices_vectors | diff -u docs/spec/test-vectors/identity-devices-v1.json -",
   "cargo run --locked -q -p partycast-protocol --example markdown_vectors | diff -u docs/spec/test-vectors/markdown-v1.json -",
   "cargo run --locked -q -p partycast-capture --example capture_vectors | diff -u docs/spec/test-vectors/capture-v1.json -",
 ]
@@ -334,7 +338,7 @@ description = "Repeat desktop end-to-end specs pinned to two CPUs and report fla
 run = "scripts/e2e-stress.sh"
 
 [tasks."test:electron-crypto"]
-description = "Run the identity vectors inside Electron's Node.js runtime, which uses BoringSSL"
+description = "Run the identity tests and vectors (Ed25519, X25519, HKDF, SHA-256) inside Electron's Node.js runtime, which uses BoringSSL"
 env = { ELECTRON_RUN_AS_NODE = "1" }
 run = "pnpm --filter @partycast/desktop exec electron ../../packages/identity/node_modules/vitest/vitest.mjs run --root ../../packages/identity"
 

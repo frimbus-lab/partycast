@@ -1,0 +1,501 @@
+{
+  "codes": {
+    "appLink": "partycast://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "bytesHex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+    "codeHashHex": "04ab1f59d817da5fcefc4c22e994094182ff81c69bbf7580539bcda17c99f207",
+    "invalidCodes": [
+      {
+        "reason": "25 characters",
+        "value": "ucq2fi5euwtkpkfjvkv2zlnov"
+      },
+      {
+        "reason": "27 characters",
+        "value": "ucq2fi5euwtkpkfjvkv2zlnov4a"
+      },
+      {
+        "reason": "non-zero trailing bits",
+        "value": "ucq2fi5euwtkpkfjvkv2zlnov5"
+      },
+      {
+        "reason": "a digit outside the base32 alphabet",
+        "value": "ucq1fi5euwtkpkfjvkv2zlnov4"
+      },
+      {
+        "reason": "a digit outside the base32 alphabet",
+        "value": "ucq8fi5euwtkpkfjvkv2zlnov4"
+      },
+      {
+        "reason": "a hyphen",
+        "value": "ucq2fi5euwtkp-kfjvkv2zlnov"
+      },
+      {
+        "reason": "empty",
+        "value": ""
+      }
+    ],
+    "invalidLinks": [
+      {
+        "reason": "an invitation path",
+        "value": "https://amigos.example.com/i/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "no fingerprint",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4"
+      },
+      {
+        "reason": "an uppercase fingerprint",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#PC1-KZDVVJ2UMNDUYAUF35O36K6KW462MUJV"
+      },
+      {
+        "reason": "two fragments",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a trailing slash",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4/#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a query",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4?x=1#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an empty code",
+        "value": "https://amigos.example.com/r/#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a code of 25 characters",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a percent-encoded code",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov%41#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a path before /r/",
+        "value": "https://amigos.example.com/x/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an uppercase host",
+        "value": "https://Amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "the default port",
+        "value": "https://amigos.example.com:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "user information",
+        "value": "https://ana@amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "http for a host that is not loopback",
+        "value": "http://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "the default port on a loopback host",
+        "value": "https://localhost:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "another scheme",
+        "value": "wss://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an app link with the default https port",
+        "value": "partycast://amigos.example.com:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an app link with the default http port",
+        "value": "partycast://localhost:80/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an app link with an uppercase host",
+        "value": "partycast://AMIGOS.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "an app link without a host",
+        "value": "partycast:///r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a leading space",
+        "value": " https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "reason": "a trailing line feed",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv\n"
+      }
+    ],
+    "link": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "validCodes": [
+      {
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "value": "ucq2fi5euwtkpkfjvkv2zlnov4"
+      },
+      {
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "value": "UCQ2FI5EUWTKPKFJVKV2ZLNOV4"
+      },
+      {
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "value": "UcQ2Fi5eUwTkPkFjVkV2ZlNoV4"
+      }
+    ],
+    "validLinks": [
+      {
+        "appLink": "partycast://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://amigos.example.com",
+        "value": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://amigos.example.com",
+        "value": "partycast://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://amigos.example.com/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://amigos.example.com",
+        "value": "https://amigos.example.com/r/UCQ2FI5EUWTKPKFJVKV2ZLNOV4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://amigos.example.com:8443",
+        "value": "https://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://amigos.example.com:8443",
+        "value": "partycast://amigos.example.com:8443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://203.0.113.7/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "https://203.0.113.7/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "https://203.0.113.7",
+        "value": "https://203.0.113.7/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "http://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "http://localhost:8480",
+        "value": "http://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "http://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "http://localhost:8480",
+        "value": "partycast://localhost:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://localhost:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "http://localhost:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "http://localhost:443",
+        "value": "partycast://localhost:443/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://127.0.0.1/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "http://127.0.0.1/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "http://127.0.0.1",
+        "value": "partycast://127.0.0.1/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      },
+      {
+        "appLink": "partycast://[::1]:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "code": "ucq2fi5euwtkpkfjvkv2zlnov4",
+        "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "link": "http://[::1]:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+        "origin": "http://[::1]:8480",
+        "value": "partycast://[::1]:8480/r/ucq2fi5euwtkpkfjvkv2zlnov4#pc1-kzdvvj2umnduyauf35o36k6kw462mujv"
+      }
+    ]
+  },
+  "device": {
+    "deviceId": "QZGKis9Bqdm9WP-PRd2iSQ",
+    "masterSeedHex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "siblingBoxPrivateHex": "102170d8ce854e0b1b97e59211887d6327259a2745b82463b9571808d5b22a27",
+    "siblingBoxPublic": "WIhkCSZxNmlp8TiRvDS1uSs7N6lOZuL7huIyB3kuPHs",
+    "siblingSignKey": "ed25519:yOb9EK-j4HFcstiCkAyaMNkcgyKkV3Tz03QmP4J7wWc",
+    "siblingSignSeedHex": "b695a49c6d05ddfd459485ac7cfa2bff3e49ade699ee09a29efee0f19851d969"
+  },
+  "phrase": {
+    "decodings": [
+      {
+        "entropyHex": "00000000000000000000000000000000",
+        "typed": "ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABANDON ABOUT"
+      },
+      {
+        "entropyHex": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+        "typed": "lega winn than year wave saus wort usef lega winn than yell"
+      },
+      {
+        "entropyHex": "80808080808080808080808080808080",
+        "typed": "lett advic cage absurd amou docto acoustic avoid lett advic cage above"
+      },
+      {
+        "entropyHex": "ffffffffffffffffffffffffffffffff",
+        "typed": "  zoo\tzoo\nzoozoo zoo zoo　zoo zoo\r\nzoo zoo zoo  WRONG "
+      }
+    ],
+    "encodings": [
+      {
+        "entropyHex": "00000000000000000000000000000000",
+        "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+      },
+      {
+        "entropyHex": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+        "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+      },
+      {
+        "entropyHex": "80808080808080808080808080808080",
+        "phrase": "letter advice cage absurd amount doctor acoustic avoid letter advice cage above"
+      },
+      {
+        "entropyHex": "ffffffffffffffffffffffffffffffff",
+        "phrase": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"
+      },
+      {
+        "entropyHex": "9e885d952ad362caeb4efe34a8e91bd2",
+        "phrase": "ozone drill grab fiber curtain grace pudding thank cruise elder eight picnic"
+      },
+      {
+        "entropyHex": "c0ba5a8e914111210f2bd131f3d5e08d",
+        "phrase": "scheme spot photo card baby mountain device kick cradle pact join borrow"
+      },
+      {
+        "entropyHex": "23db8160a31d3e0dca3688ed941adbf3",
+        "phrase": "cat swing flag economy stadium alone churn speed unique patch report train"
+      },
+      {
+        "entropyHex": "f30f8c1da665478f49b001d94c5fc452",
+        "phrase": "vessel ladder alter error federal sibling chat ability sun glass valve picture"
+      }
+    ],
+    "invalid": [
+      {
+        "error": "wrongCount",
+        "reason": "11 words",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon"
+      },
+      {
+        "error": "wrongCount",
+        "reason": "13 words",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+      },
+      {
+        "error": "wrongCount",
+        "reason": "24 words of 256-bit BIP-39",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art"
+      },
+      {
+        "error": "wrongCount",
+        "reason": "no words",
+        "typed": ""
+      },
+      {
+        "error": "wrongCount",
+        "reason": "U+200B is not white space",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon​abandon"
+      },
+      {
+        "error": "wrongCount",
+        "reason": "U+FEFF is not white space",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon﻿about"
+      },
+      {
+        "error": "unknownWord",
+        "reason": "a prefix of three letters",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abo"
+      },
+      {
+        "error": "unknownWord",
+        "reason": "a word with a letter added",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon aboutt"
+      },
+      {
+        "error": "unknownWord",
+        "reason": "a letter that is not ASCII",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abóut"
+      },
+      {
+        "error": "unknownWord",
+        "reason": "punctuation",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about,"
+      },
+      {
+        "error": "unknownWord",
+        "reason": "the Kelvin sign is not the letter k",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon Kite"
+      },
+      {
+        "error": "badChecksum",
+        "reason": "a wrong checksum",
+        "typed": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon"
+      },
+      {
+        "error": "badChecksum",
+        "reason": "a wrong checksum",
+        "typed": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo"
+      }
+    ]
+  },
+  "recovery": {
+    "check": [
+      {
+        "keptKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",
+        "result": "matches",
+        "typed": "letter army path animal flash duck captain course merit good glove bus"
+      },
+      {
+        "keptKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",
+        "result": "matches",
+        "typed": "lett army path anim flas duck capt cour meri good glov bus"
+      },
+      {
+        "keptKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",
+        "result": "doesNotMatch",
+        "typed": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"
+      },
+      {
+        "keptKey": null,
+        "result": "noRecoveryKey",
+        "typed": "letter army path animal flash duck captain course merit good glove bus"
+      }
+    ],
+    "commitment": "qpejpESD7Ub7qKGnBQLNHoKNutqikP7zyHo7fP34cVQ",
+    "entropyHex": "808182838485868788898a8b8c8d8e8f",
+    "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "phrase": "letter army path animal flash duck captain course merit good glove bus",
+    "recover": {
+      "deviceKey": "ed25519:4_QIpczkUcd0Z6G2QjRNapJNsEgSu3xS7nmOuWWVMFs",
+      "memberSignature": "Ic_TX2B_JTBm_gJp43PT3tc0Qn-DVfu-n-iy18y4pyWhTeo5E_nuWUY89jBQBV-mnIlaglTKAkVpBJsZVIz1Aw",
+      "message": "partycast-recover-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\ned25519:4_QIpczkUcd0Z6G2QjRNapJNsEgSu3xS7nmOuWWVMFs",
+      "newMasterSeedHex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+      "recoverySignature": "fqar41D9Yl4RWhetuWHGK53CmwSw6EYbBOwORjBaEcF1iZLV1nuED9HEGV8VnwlEBYTcZhW-2MtJDY55W2bVAA"
+    },
+    "recoveryBoxPrivateHex": "ffbfa5ce7c23ad0c85222f7db4c6bcced9a5afa2cec573e0c717e8e612f0af90",
+    "recoveryBoxPublic": "BZC-TwpaBcI-1X7mSz7jNpF79BRipECv9IASfGWW3lc",
+    "recoveryKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",
+    "recoverySeedHex": "6b2d29c232ba2e0d27bb22eac099174b0d515abd5c0c7fb2312888d094cd80db"
+  },
+  "stepUp": {
+    "cases": [
+      {
+        "action": "deviceInvitation",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\ndeviceInvitation\n",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 bsoSOYtLyKjwrTrTywTyWri4XnCrJqP0nexfnFC3xa9OfjeGWcK3SCWpm5TIXfenk-0ryJLLDxN0rN_D0xKKBA",
+        "signature": "bsoSOYtLyKjwrTrTywTyWri4XnCrJqP0nexfnFC3xa9OfjeGWcK3SCWpm5TIXfenk-0ryJLLDxN0rN_D0xKKBA",
+        "subject": ""
+      },
+      {
+        "action": "revokeDevice",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\nrevokeDevice\n7",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 TmCPXzSzv6wxjWyjeYoit45Ziq9FskJ8gaI_ahtpCgZ9oJTRXy2BBgfzlRZEB2c0b7eEKIuKxeLBSCFAyDcdCg",
+        "signature": "TmCPXzSzv6wxjWyjeYoit45Ziq9FskJ8gaI_ahtpCgZ9oJTRXy2BBgfzlRZEB2c0b7eEKIuKxeLBSCFAyDcdCg",
+        "subject": "7"
+      },
+      {
+        "action": "renameDevice",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\nrenameDevice\n7\nNotebook da Ana ✨",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 wxH0dqH2OMtUwiypitmpeiuCnJtJ7oeQ_sbuhOUYc0YzDYhmmJX-AVDCuWEet9QkFac3H0_Sx7MRw5Mn6NOcBg",
+        "signature": "wxH0dqH2OMtUwiypitmpeiuCnJtJ7oeQ_sbuhOUYc0YzDYhmmJX-AVDCuWEet9QkFac3H0_Sx7MRw5Mn6NOcBg",
+        "subject": "7\nNotebook da Ana ✨"
+      },
+      {
+        "action": "recovery",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\nrecovery\nqpejpESD7Ub7qKGnBQLNHoKNutqikP7zyHo7fP34cVQ",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 okzPB8yZ47PcmFbr_VE80QFfSyGM7gqbhMFpjf1Ns9xF_uJo7K07YSautcxu0vBY-8v86-Q6aRx7EV9FfdhdDA",
+        "signature": "okzPB8yZ47PcmFbr_VE80QFfSyGM7gqbhMFpjf1Ns9xF_uJo7K07YSautcxu0vBY-8v86-Q6aRx7EV9FfdhdDA",
+        "subject": "qpejpESD7Ub7qKGnBQLNHoKNutqikP7zyHo7fP34cVQ"
+      },
+      {
+        "action": "recovery",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\nrecovery\n-",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 u3GupT3C_82xpFketUjPMlO8AZLMt0chrgOoXV32_hoJuP1arcAJ_GUNsx-giMI3JV0r1s572e99tGFadmpYAg",
+        "signature": "u3GupT3C_82xpFketUjPMlO8AZLMt0chrgOoXV32_hoJuP1arcAJ_GUNsx-giMI3JV0r1s572e99tGFadmpYAg",
+        "subject": "-"
+      },
+      {
+        "action": "approveRecovery",
+        "message": "partycast-step-up-v1\nhttps://amigos.example.com\npc1-kzdvvj2umnduyauf35o36k6kw462mujv\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\nICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8\n1795000000\napproveRecovery\nqpejpESD7Ub7qKGnBQLNHoKNutqikP7zyHo7fP34cVQ",
+        "proof": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 u5DdVlMUBqiwc1XO-QqGfpqWpvTtRP_6TL2L57oCg-ZpJPlgyS5viTRwL-g0FIhDpw3AZqPyeh-bjYRQPon5DA",
+        "signature": "u5DdVlMUBqiwc1XO-QqGfpqWpvTtRP_6TL2L57oCg-ZpJPlgyS5viTRwL-g0FIhDpw3AZqPyeh-bjYRQPon5DA",
+        "subject": "qpejpESD7Ub7qKGnBQLNHoKNutqikP7zyHo7fP34cVQ"
+      }
+    ],
+    "clientNonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+    "fingerprint": "pc1-kzdvvj2umnduyauf35o36k6kw462mujv",
+    "invalid": [
+      {
+        "action": "renameDevice",
+        "keyId": 7,
+        "label": "Notebook\nda Ana",
+        "reason": "a label with a line feed"
+      },
+      {
+        "action": "revokeDevice",
+        "keyId": 9007199254740992,
+        "reason": "a key id above 2^53 - 1"
+      }
+    ],
+    "invalidProofs": [
+      {
+        "reason": "two spaces",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "a tab instead of a space",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "a leading space",
+        "value": " AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "a trailing space",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "
+      },
+      {
+        "reason": "no signature",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      {
+        "reason": "a padded nonce",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "a nonce of 31 bytes",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      {
+        "reason": "a short signature",
+        "value": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    ],
+    "issuedAt": 1795000000,
+    "memberKey": "ed25519:nXoIAVBDJYJGwBMz58IJzGkbuIAFHNbV0SKlGbB1TlE",
+    "origin": "https://amigos.example.com",
+    "serverNonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+  },
+  "version": 1
+}

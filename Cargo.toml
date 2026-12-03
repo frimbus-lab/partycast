@@ -92,6 +92,8 @@ windows = { version = "0.62.2", features = [
 ] }
 # `#[implement]` (a COM completion handler) names windows-core directly.
 windows-core = "0.62.2"
+# Sibling and recovery box keys (identity §2, §7.2); the same curve25519-dalek as ed25519-dalek.
+x25519-dalek = { version = "3.0.0", default-features = false, features = ["static_secrets", "zeroize"] }
 zeroize = { version = "1.9.2", features = ["derive"] }
 
 [workspace.lints.rust]

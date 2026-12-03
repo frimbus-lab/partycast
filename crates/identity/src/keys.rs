@@ -30,6 +30,10 @@ impl SecretSeed {
         &self.0
     }
 
+    pub(crate) const fn as_bytes_mut(&mut self) -> &mut [u8; SECRET_KEY_LENGTH] {
+        &mut self.0
+    }
+
     pub fn signing_key(&self) -> SigningKey {
         SigningKey::from_bytes(&self.0)
     }

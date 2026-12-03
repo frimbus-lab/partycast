@@ -31,6 +31,15 @@ schemes. Some colours were adjusted to meet WCAG AA contrast.
 - Solarized Dark and Light, Copyright (c) 2011 Ethan Schoonover, under the MIT
   License below.
 
+The identity libraries in crates/identity and packages/identity, which the
+server and the desktop app include, embed the BIP-39 English word list of the
+recovery phrase (crates/identity/src/phrase/english.txt and
+packages/identity/src/wordlist.ts), from trezor/python-mnemonic, the BIP-39
+reference implementation:
+
+- BIP-39 English word list, Copyright (c) 2013-2016 Pavol Rusnak, under the MIT
+  License below.
+
 The MIT License, for each copyright holder above:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of

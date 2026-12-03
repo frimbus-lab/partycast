@@ -21,4 +21,20 @@ pub enum IdentityError {
     MalformedSignature,
     #[error("signature does not verify")]
     BadSignature,
+    #[error("box key must be 43 base64url characters")]
+    MalformedBoxKey,
+    #[error("device id must be 22 base64url characters")]
+    MalformedDeviceId,
+    #[error("key id must be a decimal integer from 0 to 2^53 - 1")]
+    MalformedKeyId,
+    #[error("device label must not contain a line feed")]
+    MalformedLabel,
+    #[error("recovery commitment must be 43 base64url characters")]
+    MalformedCommitment,
+    #[error("proof must be a nonce, one space and a signature")]
+    MalformedProof,
+    #[error("code must be 26 base32 characters encoding 16 bytes")]
+    MalformedCode,
+    #[error("recovery link must be `<origin>/r/<code>#<fingerprint>` or its app link")]
+    MalformedLink,
 }

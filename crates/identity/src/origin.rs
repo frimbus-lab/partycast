@@ -40,19 +40,51 @@ impl FromStr for Origin {
             "http" => "80",
             _ => return Err(IdentityError::MalformedOrigin),
         };
-        let (host, port) = if authority.starts_with('[') {
-            split_bracketed(authority)
-        } else {
-            authority
-                .split_once(':')
-                .map_or((authority, None), |(host, port)| (host, Some(port)))
-        };
+        let (host, port) = split_authority(authority);
         let loopback = host_kind(host).ok_or(IdentityError::MalformedOrigin)?;
         let port_ok = port.is_none_or(|port| is_port(port) && port != default_port);
         if !port_ok || (scheme == "http" && !loopback) {
             return Err(IdentityError::MalformedOrigin);
         }
         Ok(Self(text.to_owned()))
+    }
+}
+
+impl Origin {
+    /// The origin an app link's `host[:port]` denotes (joining §1): `http` for a
+    /// loopback host, `https` otherwise. Only an authority that yields a canonical
+    /// origin is accepted.
+    pub(crate) fn from_app_authority(authority: &str) -> Result<Self, IdentityError> {
+        let (host, _) = split_authority(authority);
+        let scheme = if host_kind(host) == Some(true) {
+            "http"
+        } else {
+            "https"
+        };
+        format!("{scheme}://{authority}").parse()
+    }
+
+    /// The `host[:port]` part of the origin, after `://`.
+    pub(crate) fn authority(&self) -> &str {
+        self.0
+            .split_once("://")
+            .map_or("", |(_, authority)| authority)
+    }
+
+    /// Whether an app link (`partycast://host[:port]`) names this origin: true
+    /// unless it is an `https` origin on a loopback host, which app links read as `http`.
+    pub(crate) fn has_app_authority(&self) -> bool {
+        Self::from_app_authority(self.authority()).is_ok_and(|origin| origin == *self)
+    }
+}
+
+fn split_authority(authority: &str) -> (&str, Option<&str>) {
+    if authority.starts_with('[') {
+        split_bracketed(authority)
+    } else {
+        authority
+            .split_once(':')
+            .map_or((authority, None), |(host, port)| (host, Some(port)))
     }
 }
 
