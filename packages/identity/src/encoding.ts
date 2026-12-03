@@ -50,3 +50,25 @@ export function decodeBase64url(text: string, length: number): Uint8Array | unde
   }
   return new Uint8Array(bytes);
 }
+
+/** Decodes unpadded base64url of any length, returning `undefined` unless it is canonical. */
+export function decodeBase64urlAny(text: string): Uint8Array | undefined {
+  // Buffer skips characters outside the alphabet, so only canonical text round-trips.
+  const bytes = Buffer.from(text, 'base64url');
+  return base64url(bytes) === text ? new Uint8Array(bytes) : undefined;
+}
+
+/** Parses UTF-8 JSON, returning `undefined` for invalid UTF-8 or JSON. */
+export function parseJson(bytes: Uint8Array): unknown {
+  // An empty catch block returns undefined too.
+  // Stryker disable BlockStatement
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    return undefined;
+  }
+  // Stryker restore BlockStatement
+}
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;

@@ -20,6 +20,7 @@ argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "pa
 axum = { version = "0.8.9", features = ["macros"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 crc32fast = "1.5.6"
+chacha20poly1305 = "0.11.0"
 data-encoding = "2.11.1"
 ed25519-dalek = "3.0.0"
 figment = { version = "0.10.19", features = ["toml", "env"] }
@@ -27,6 +28,9 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 getrandom = "0.4.3"
 hkdf = "0.13.0"
 hmac = "0.13.0"
+# Sealed sibling messages and recovery snapshots (identity §14.6, §16): RFC 9180
+# base mode with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305 only.
+hpke = { version = "0.15.2", default-features = false, features = ["alloc", "chacha", "getrandom", "x25519"] }
 http-body-util = "0.1.5"
 hyper = { version = "1.13.0", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
@@ -52,6 +56,8 @@ qrcodegen = "1.8.0"
 rustix = { version = "1.1.6", features = ["fs", "process"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 proptest = "1.12.0"
+# Only for the fixed ephemeral key of the identity test vectors (feature `test-vectors`).
+rand_core = "0.10.1"
 proptest-derive = "0.9.0"
 regex = "1.13.2"
 rpassword = "7.5.5"

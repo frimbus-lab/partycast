@@ -13,7 +13,7 @@ export {
   verifyMemberAuth,
   verifyServerProof,
 } from './auth';
-export { boxPublicKey, isBoxPublicKey } from './box-key';
+export { agree, boxPublicKey, isBoxPublicKey } from './box-key';
 export {
   enrollmentCode,
   enrollmentCodeHash,
@@ -34,6 +34,7 @@ export {
   type SiblingPublicKeys,
   siblingPublicKeys,
 } from './device';
+export { HPKE_ENC_BYTES, hpkeOpen, hpkeSeal } from './hpke';
 export {
   fingerprint,
   isFingerprint,
@@ -42,6 +43,27 @@ export {
   signingKeyFromSeed,
 } from './keys';
 export { isOrigin } from './origin';
+export {
+  GuestPairing,
+  type Handshake,
+  HostPairing,
+  MAX_PAIRING_PLAINTEXT,
+  type PairingChannel,
+  type PairingContext,
+  PairingError,
+  type PairingErrorReason,
+  type PairingKeyShare,
+  type PairingSecret,
+  pairingCommitment,
+} from './pairing';
+export {
+  formatPairingLink,
+  formatShortCode,
+  type PairingInvite,
+  pairingSlot,
+  parsePairingInvite,
+  parsePairingSlot,
+} from './pairing-code';
 export { decodePhrase, encodePhrase, PhraseError, type PhraseErrorReason } from './phrase';
 export {
   checkPhrase,
@@ -58,6 +80,24 @@ export {
   signRecover,
   verifyRecover,
 } from './recovery';
+export {
+  MAX_SIBLING_SEALED,
+  openSiblingMessage,
+  SiblingError,
+  type SiblingErrorReason,
+  type SiblingPayload,
+  type SiblingRecipient,
+  sealSiblingMessage,
+} from './sibling';
+export {
+  MAX_SNAPSHOT_SEALED,
+  openSnapshot,
+  type RecoverySnapshot,
+  SNAPSHOT_STEP,
+  type SnapshotServer,
+  sealSnapshot,
+  snapshotPlaintext,
+} from './snapshot';
 export {
   formatProof,
   parseProof,

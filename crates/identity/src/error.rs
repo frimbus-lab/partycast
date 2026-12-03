@@ -37,4 +37,14 @@ pub enum IdentityError {
     MalformedCode,
     #[error("recovery link must be `<origin>/r/<code>#<fingerprint>` or its app link")]
     MalformedLink,
+    #[error("pairing slot must be 8 Crockford base32 characters")]
+    MalformedSlot,
+    #[error("pairing code must be `XXXX-XXXX@host[:port]` or its app link")]
+    MalformedPairingCode,
+    #[error("the X25519 shared secret is all zeros")]
+    ZeroSharedSecret,
+    #[error("a sealed payload did not open")]
+    Unsealed,
+    #[error("a payload is too large to seal")]
+    TooLarge,
 }

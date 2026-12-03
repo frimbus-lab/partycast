@@ -2,6 +2,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use x25519_dalek::{PublicKey as X25519Public, StaticSecret};
+use zeroize::Zeroizing;
 
 use crate::encoding::{base64url, decode_base64url};
 use crate::{IdentityError, SecretSeed};
@@ -26,6 +27,19 @@ impl BoxSecret {
 
     pub fn public_key(&self) -> BoxPublicKey {
         BoxPublicKey(X25519Public::from(&self.0).to_bytes())
+    }
+
+    /// `X25519(self, peer)`.
+    ///
+    /// # Errors
+    /// [`IdentityError::ZeroSharedSecret`] when the result is all zeros, as for
+    /// a low-order `peer` (RFC 7748 §6.1).
+    pub fn agree(&self, peer: &BoxPublicKey) -> Result<Zeroizing<[u8; 32]>, IdentityError> {
+        let shared = self.0.diffie_hellman(&X25519Public::from(peer.0));
+        if !shared.was_contributory() {
+            return Err(IdentityError::ZeroSharedSecret);
+        }
+        Ok(Zeroizing::new(shared.to_bytes()))
     }
 }
 

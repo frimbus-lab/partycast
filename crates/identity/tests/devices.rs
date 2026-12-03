@@ -255,11 +255,15 @@ proptest! {
 
     #[test]
     fn recovery_links_round_trip(origin in origin(), bytes in any::<[u8; 16]>()) {
+        // The generated origins are all `https`, so a loopback host has no app form (§13).
+        let loopback = origin.starts_with("https://127.") || origin.starts_with("https://localhost");
         let origin: Origin = origin.parse().unwrap();
         let link = RecoveryLink::new(origin, EnrollmentCode::from_bytes(&bytes), SERVER.parse().unwrap());
         prop_assert_eq!(link.web_link().parse::<RecoveryLink>().unwrap(), link.clone());
-        let app = link.app_link().unwrap();
-        prop_assert_eq!(app.parse::<RecoveryLink>().unwrap(), link);
+        match link.app_link() {
+            Some(app) => prop_assert_eq!(app.parse::<RecoveryLink>().unwrap(), link),
+            None => prop_assert!(loopback, "only a loopback host lacks an app link"),
+        }
     }
 
     #[test]
