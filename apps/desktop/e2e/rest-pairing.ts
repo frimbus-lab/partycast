@@ -76,6 +76,8 @@ export interface LinkedRestDevice {
   readonly origin: string;
   readonly fingerprint: string;
   readonly keyId: number;
+  /** The session its enrolling sign-in opened. */
+  readonly token: string;
   /** The comparison digits it saw. */
   readonly digits: string;
   /** The bundle's settings, as it received them. */
@@ -134,7 +136,7 @@ async function enrollEach(parts: {
   const keyId = devices.find((d) => d.current)?.id ?? -1;
   const { fingerprint, origin } = server;
   relay.sendData(channel.seal(encode({ t: 'enrolled', v: 1, fingerprint, keyId })));
-  return { origin, fingerprint, keyId };
+  return { origin, fingerprint, keyId, token };
 }
 
 /** Signs in with `enroll` and the device invitation; resolves the session token. */

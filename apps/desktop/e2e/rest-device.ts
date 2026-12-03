@@ -56,12 +56,8 @@ type Key = ReturnType<typeof signingKeyFromSeed>;
 function restDevice(linked: LinkedRestDevice): RestDevice {
   const key = signingKeyFromSeed(deriveMemberSeed(linked.seed, linked.fingerprint));
   const signIn = () => signInWith(linked, key);
-  // The server limits sign-ins per address, so one session serves every call.
-  let session: Promise<string> | undefined;
-  const token = () => {
-    session ??= signIn().then((answer) => answer.token ?? '');
-    return session;
-  };
+  // The server limits sign-ins per address, so the session enrolling opened serves every call.
+  const token = () => Promise.resolve(linked.token);
   return {
     keyId: linked.keyId,
     linked,

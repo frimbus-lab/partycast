@@ -63,7 +63,6 @@ test('lists, renames and revokes devices, and a revoked device stops', async () 
       const phone = await linkDevice(page, 'Old phone');
       const tablet = await linkDevice(page, 'Tablet');
       expect((await askedDialogs(app)).join('\n')).toContain(tablet.linked.digits);
-      expect((await phone.signIn()).status).toBe(200);
       const before = await list(page);
       expect(before.devices[0]).toMatchObject({ current: true });
       expect(before.devices[0]?.servers).toEqual([
@@ -71,19 +70,19 @@ test('lists, renames and revokes devices, and a revoked device stops', async () 
       ]);
       expect(others(before)).toHaveLength(2);
 
-      // The phone renames itself: the app hears devicesUpdated and its list follows.
+      // The phone renames itself: the server lists the name, and the app hears
+      // devicesUpdated. A linked device's name in the app comes from this device's
+      // directory, which the phone's own rename reaches with sibling messages (ADR 0032).
       const changes = await countChanges(page);
       expect(
         await phone.change({ action: 'renameDevice', keyId: phone.keyId, label: 'Phone' }),
       ).toBe(200);
       await expect.poll(changes).toBeGreaterThan(0);
-      await expect
-        .poll(async () => others(await list(page)).map((d) => d.label))
-        .toContain('Phone');
+      expect((await phone.devices()).find((d) => d.current)?.label).toBe('Phone');
 
       // The app revokes the tablet after the native dialog; the tablet is refused at once.
       await answerDialogs(app, CONFIRM);
-      const target = others(await list(page)).find((device) => device.label !== 'Phone');
+      const target = others(await list(page)).find((device) => device.label === 'Tablet');
       const revoked = await page.evaluate(
         (ref) => window.partycast.devices.revoke(ref),
         target?.ref ?? '',
@@ -91,7 +90,12 @@ test('lists, renames and revokes devices, and a revoked device stops', async () 
       expect(revoked).toMatchObject({ outcome: 'done', servers: [{ outcome: 'done' }] });
       expect((await askedDialogs(app))[0]).toContain(COMMUNITY);
       expect(await tablet.signIn()).toMatchObject({ status: 403, error: 'device_revoked' });
-      expect(others(await list(page)).map((d) => d.label)).toEqual(['Phone']);
+      // A linked sibling stays in the list, revoked on the server (ADR 0031).
+      const standings = (await list(page)).devices.map((d) => [d.label, d.servers[0]?.standing]);
+      expect(standings.slice(1)).toEqual([
+        ['Old phone', 'enrolled'],
+        ['Tablet', 'revoked'],
+      ]);
 
       // The phone signs the app's device out: 4009, and the app says so and stays put.
       const own = (await phone.devices()).find((device) => !device.current);
@@ -100,7 +104,9 @@ test('lists, renames and revokes devices, and a revoked device stops', async () 
         timeout: 15_000,
       });
       await expect
-        .poll(async () => (await list(page)).devices[0]?.servers[0]?.standing)
+        // Each check signs in, which the server limits per address (20, then one every
+        // 3 seconds); the time allowed covers a refill however fast the test ran.
+        .poll(async () => (await list(page)).devices[0]?.servers[0]?.standing, { timeout: 15_000 })
         .toBe('revoked');
     },
     [appLink],
