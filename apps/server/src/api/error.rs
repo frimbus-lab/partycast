@@ -119,6 +119,24 @@ impl ApiError {
         )
     }
 
+    /// The key to enroll belongs to another member (ADR 0029).
+    pub fn key_in_use() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::KeyInUse,
+            "this key belongs to another member of this server; leave that membership first",
+        )
+    }
+
+    /// The recipient key has as many sibling messages waiting as allowed.
+    pub fn inbox_full() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::InboxFull,
+            "that device has 200 messages waiting; it must take some first",
+        )
+    }
+
     /// The key is banned (ADR 0022).
     pub fn banned() -> Self {
         Self::new(

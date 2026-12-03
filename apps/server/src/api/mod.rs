@@ -9,11 +9,13 @@ mod channels;
 mod community;
 mod devices;
 mod error;
+mod inbox;
 mod json;
 mod messages;
 mod moderation;
 mod profile;
 mod reactions;
+mod recovery_links;
 mod server;
 mod step_up;
 mod version;
@@ -63,6 +65,9 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(access::routes())
         .merge(profile::routes())
         .merge(devices::routes())
+        .merge(inbox::routes())
+        .merge(recovery_links::routes())
+        .merge(crate::pairing::routes())
         .merge(avatars::routes())
         .merge(attachments::routes())
         .merge(voice::routes())

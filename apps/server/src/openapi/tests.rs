@@ -25,7 +25,8 @@ fn operation_ids_are_unique_and_errors_are_api_errors() {
                     RefOr::T(response) => response.content.contains_key(format),
                 };
                 // The upgrade rejections come from axum as plain text.
-                let plain = path.ends_with("/realtime") && code != "429";
+                let upgrade = path.ends_with("/realtime") || path.ends_with("/pairing/{slot}");
+                let plain = upgrade && matches!(code.as_str(), "400" | "426");
                 assert!(code.as_str() < "400" || json || plain, "{path} {code}");
             }
         }

@@ -11,6 +11,7 @@ use partycast_server::invitations::NewInvitation;
 use partycast_server::{Config, backup, db, health, keys};
 use tracing_subscriber::EnvFilter;
 
+mod cli_recovery;
 mod cli_updates;
 
 /// Self-hostable PartyCast community server.
@@ -36,6 +37,9 @@ enum Command {
     /// Manage invitations from the host's shell.
     #[command(subcommand)]
     Invite(InviteCommand),
+    /// Create recovery links for members who lost every device.
+    #[command(subcommand)]
+    RecoveryLink(cli_recovery::RecoveryLinkCommand),
     /// Set or remove the server password, with which people join without an
     /// invitation. Members who already joined are not affected.
     #[command(subcommand)]
@@ -166,6 +170,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{link}");
             Ok(())
         }
+        Command::RecoveryLink(command) => cli_recovery::run(&Config::load(path)?, command).await,
         Command::Password(command) => password(&Storage::load(path)?, command).await,
         Command::Export { file } => export(&Storage::load(path)?, &file),
         Command::Import { file, replace } => import(&Storage::load(path)?, &file, replace),

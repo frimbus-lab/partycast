@@ -120,6 +120,26 @@ const EN: &[(&str, &str)] = &[
         "footer",
         "PartyCast is free and open source. This page loads nothing from other sites.",
     ),
+    ("recovery_invited", "Recover your membership of"),
+    (
+        "recovery_lede",
+        "An admin of this community made this link so you can use it again on this \
+         computer, as the member you were.",
+    ),
+    (
+        "recovery_broken",
+        "This link is incomplete: the part after # is missing or changed. \
+         Ask the admin who made it to send the whole link again.",
+    ),
+    (
+        "recovery_get_app_hint",
+        "Install the app, then come back here and open the link.",
+    ),
+    (
+        "recovery_paste",
+        "Paste this link into PartyCast to recover your membership.",
+    ),
+    ("recovery_link_label", "Recovery link"),
     ("not_found_title", "This isn’t an invitation link"),
     (
         "not_found_body",
@@ -164,6 +184,26 @@ const PT_BR: &[(&str, &str)] = &[
         "footer",
         "O PartyCast é livre e de código aberto. Esta página não carrega nada de outros sites.",
     ),
+    ("recovery_invited", "Recupere sua participação em"),
+    (
+        "recovery_lede",
+        "Um administrador desta comunidade criou este link para você voltar a \
+         usá-la neste computador, como o membro que você era.",
+    ),
+    (
+        "recovery_broken",
+        "Este link está incompleto: a parte depois do # está faltando ou foi \
+         alterada. Peça ao administrador que o criou para enviar o link inteiro de novo.",
+    ),
+    (
+        "recovery_get_app_hint",
+        "Instale o app e depois volte aqui para abrir o link.",
+    ),
+    (
+        "recovery_paste",
+        "Cole este link no PartyCast para recuperar sua participação.",
+    ),
+    ("recovery_link_label", "Link de recuperação"),
     ("not_found_title", "Este não é um link de convite"),
     (
         "not_found_body",

@@ -51,7 +51,9 @@ impl Access {
 
     /// Whether the connection receives `event`.
     pub fn sees(&self, event: &Event) -> bool {
-        event.is_for(self.member_id) && (!self.new_member || self.sees_frame(&event.frame))
+        event.is_for(self.member_id)
+            && event.key.is_none_or(|key_id| key_id == self.key_id)
+            && (!self.new_member || self.sees_frame(&event.frame))
     }
 
     /// The frame as this connection receives it: a device list marks the

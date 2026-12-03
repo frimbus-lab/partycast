@@ -10,6 +10,7 @@ fn event(frame: ServerFrame) -> Event {
         seq: 1,
         audience: None,
         frame,
+        key: None,
         closes: None,
     }
 }
@@ -157,6 +158,7 @@ fn a_device_list_marks_each_connections_key_and_closes_only_the_revoked_one() {
             seq: 4,
             devices: vec![device(70), device(71)],
         },
+        key: None,
         closes: Some(super::super::hub::Closes::Key(72, close::DEVICE_REVOKED)),
     };
     let on_70 = Access::new((7, 70), Role::Member, None);

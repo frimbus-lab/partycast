@@ -2,7 +2,7 @@
 //! renaming and revoking them, and the keys revoked from members.
 
 use partycast_protocol::{Device, EnrolledVia};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 /// Seconds in a day: `lastSeenAt` is kept to the day.
 const DAY: i64 = 24 * 60 * 60;
@@ -171,7 +171,8 @@ pub struct Revocation {
 
 /// Moves the key from `member_keys` to `revoked_keys` (ADR 0031): its
 /// sessions go with it, as do the sibling messages waiting for it or sent by
-/// it, and any recovery change it asked for is cancelled. Call it in the
+/// it; the device invitations it made and did not see used are revoked, and
+/// any recovery change it asked for is cancelled. Call it in the
 /// transaction that records the revocation. Returns whether the key was the
 /// member's.
 ///
@@ -199,6 +200,7 @@ pub fn revoke(connection: &Connection, revocation: Revocation, now: i64) -> rusq
         "DELETE FROM inbox WHERE member_id = ?1 AND (to_key = ?2 OR from_key = ?2)",
         params![member_id, key_id],
     )?;
+    crate::enrollment::revoke_made_by_key(connection, key_id, now)?;
     connection.execute(
         "UPDATE recovery SET pending_action = NULL, pending_commitment = NULL, \
              pending_at = NULL, pending_by_key = NULL \
@@ -208,6 +210,57 @@ pub fn revoke(connection: &Connection, revocation: Revocation, now: i64) -> rusq
     // Its sessions go by their foreign key.
     connection.execute("DELETE FROM member_keys WHERE id = ?1", [key_id])?;
     Ok(true)
+}
+
+/// A key to add to an existing member, through a device invitation or a
+/// recovery link.
+#[derive(Debug, Clone, Copy)]
+pub struct NewKey<'a> {
+    pub public_key: &'a str,
+    pub member_id: u64,
+    pub label: Option<&'a str>,
+    pub enrolled_via: EnrolledVia,
+    /// The key whose device invitation enrolled this one.
+    pub added_by: Option<u64>,
+}
+
+/// Adds the key and returns its device id, a new one even for a key revoked
+/// from the member before: that record goes, since the key is theirs again.
+///
+/// # Errors
+/// Fails on a database error, including when the key is a member's already.
+pub fn add(connection: &Connection, key: NewKey<'_>, now: i64) -> rusqlite::Result<u64> {
+    connection.execute(
+        "DELETE FROM revoked_keys WHERE public_key = ?1 AND member_id = ?2",
+        params![key.public_key, key.member_id],
+    )?;
+    connection.query_row(
+        "INSERT INTO member_keys (public_key, member_id, added_at, label, enrolled_via, added_by) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+        params![
+            key.public_key,
+            key.member_id,
+            now,
+            key.label,
+            key.enrolled_via.as_str(),
+            key.added_by,
+        ],
+        |row| Ok(row.get::<_, i64>(0)?.unsigned_abs()),
+    )
+}
+
+/// The member `public_key` was revoked from, if it was.
+///
+/// # Errors
+/// Fails on a database error.
+pub fn revoked_from(connection: &Connection, public_key: &str) -> rusqlite::Result<Option<u64>> {
+    connection
+        .query_row(
+            "SELECT member_id FROM revoked_keys WHERE public_key = ?1",
+            [public_key],
+            |row| row.get(0),
+        )
+        .optional()
 }
 
 #[cfg(test)]
