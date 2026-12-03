@@ -15,6 +15,9 @@ export default defineConfig({
           name: 'main',
           environment: 'node',
           include: ['src/main/**/*.test.ts', 'src/shared/**/*.test.ts', 'scripts/**/*.test.ts'],
+          // The device and linking property tests derive keys in every generated case:
+          // pure CPU work, up to 3.4 s for one property on a busy machine with coverage.
+          testTimeout: 15_000,
         },
       },
       {
