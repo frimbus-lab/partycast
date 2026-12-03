@@ -50,8 +50,10 @@ pub use pairing::{
 };
 pub use phrase::{PhraseError, RecoveryEntropy, RecoveryPhrase, decode_phrase, encode_phrase};
 pub use recovery::{
-    PhraseCheck, RECOVERY_BOX_SALT, RECOVERY_SIGN_SALT, RecoveryCommitment, check_phrase,
-    derive_recovery_box_key, derive_recovery_key, recover_message, sign_recover, verify_recover,
+    PhraseCheck, RECOVERY_BOX_SALT, RECOVERY_SIGN_SALT, RecoveryCommitment, RecoveryKeys,
+    check_phrase, derive_recovery_box_key, derive_recovery_key, recover_message,
+    recovery_change_message, sign_recover, sign_recovery_change, verify_recover,
+    verify_recovery_change,
 };
 pub use sibling::{
     MAX_SIBLING_SEALED, SiblingError, SiblingPayload, SiblingRecipient, open_sibling_message,

@@ -594,7 +594,7 @@ nicknames those of joining §2, `Device` that of §15.4.
 | `deviceRevoked` | `{ deviceId, revokedAt }`                                                    |
 | `profile`       | `{ nickname, picture? }`, `nickname` a string or `null`                      |
 | `picturePart`   | `{ digest, size, offset, data }`                                             |
-| `recovery`      | `{ recovery }`: `{ key, boxKey }` as the bundle's, or `null`                 |
+| `recovery`      | `{ recovery, proof? }`: `{ key, boxKey }` as the bundle's, or `null`         |
 
 - **`serverJoined`**: the sender joined the server `origin`, with the key
   `key` whose fingerprint is `fingerprint`, and made there a device invitation
@@ -630,9 +630,53 @@ nicknames those of joining §2, `Device` that of §15.4.
   that has every byte of a picture, and whose SHA-256 is `digest`, applies it
   as `profile` says.
 - **`recovery`**: the recovery phrase's public keys (§14.2) changed, or the
-  phrase was removed (`null`). The recipient keeps them as it keeps the
-  bundle's `recovery`.
+  phrase was removed (`null`). `proof`, when present, is `b64u` of the
+  Ed25519 signature, by the recovery key the sender trusted before the
+  change, of
+
+  ```text
+  recovery change = msg("partycast-recovery-change-v1", current_key,
+                        new_key, new_box_key)
+  ```
+
+  where `current_key` is that recovery key in its wire form, and `new_key`
+  and `new_box_key` are the new keys in their wire forms, each `-` for a
+  removal. Only a device that holds the old phrase can make one: a device
+  replacing the phrase with the old one typed in, or one that just recovered
+  with it. The recipient applies the change under §16.2.
 
 A device sends a message to each sibling it has not revoked, on every server
 where both have a key id, with the same `id` on each, so it arrives through
 whichever the recipient reaches first.
+
+### 16.2 Trusting recovery keys
+
+A device commits the recovery key it trusts on servers it joins later and
+seals snapshots to the recovery box key it trusts (§14.6), without the phrase.
+A stolen, unlocked device could therefore send its siblings keys of an
+attacker's phrase, which would then be committed at once on every server the
+person joins afterwards. A device MUST trust recovery keys under these rules:
+
+1. Keys a device derives itself from a phrase (made, typed to replace the
+   phrase, or used to recover) are trusted at once, as are the bundle's
+   `recovery` on the device it links (§15.4), and `null` when the person
+   removes the phrase on this device.
+2. A `recovery` message whose `proof` verifies with the recovery key this
+   device trusts is applied at once. A message whose keys are the ones it
+   trusts changes nothing.
+3. Any other `recovery` message is a **pending change**: the device keeps
+   trusting what it trusted, keeps committing and sealing to it (or to
+   nothing), and tells the person. It keeps one pending change, with the
+   sender's device id, the `sentAt` and the time it arrived; a message with a
+   newer `sentAt` replaces it, and an older one is ignored.
+4. A pending change is applied when the person confirms it on this device, or
+   once it has waited seven days since it arrived, unless the sender was
+   revoked (§16.1, `deviceRevoked`, or the person on this device) before the
+   seven days ended. It is dropped when the sender is revoked before that,
+   when the person declines it, or when another change is applied.
+5. A device MUST keep its pending change across restarts, and MUST NOT approve
+   a pending first phrase on a server (chat.md §14) for keys it does not
+   trust, except at the moment the person confirms that change.
+
+Seven days match the wait of the servers (ADR 0033): within them the person
+can revoke the stolen device, which drops its change on every sibling.

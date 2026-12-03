@@ -89,6 +89,42 @@ export function verifyRecover(
   return verifySignature(recoveryKey, () => recoverMessage(context, deviceKey), signature);
 }
 
+/**
+ * Bytes the current recovery key signs to replace itself with `next`, or to remove the phrase
+ * with `null` (identity §16.1): `msg("partycast-recovery-change-v1", current, key | "-",
+ * boxKey | "-")`.
+ */
+export function recoveryChangeMessage(
+  current: string,
+  next: RecoveryPublicKeys | null,
+): Uint8Array {
+  if (!publicKeyBytes(current) || (next !== null && !publicKeyBytes(next.key))) {
+    throw new TypeError('A recovery change names ed25519 recovery keys');
+  }
+  return lines(['partycast-recovery-change-v1', current, next?.key ?? '-', next?.boxKey ?? '-']);
+}
+
+/**
+ * Signs the change to `next` with the recovery key derived from `entropy`, the phrase being
+ * replaced, whose private key is erased afterwards.
+ */
+export function signRecoveryChange(entropy: Uint8Array, next: RecoveryPublicKeys | null): string {
+  const seed = deriveRecoverySeed(entropy);
+  const key = signingKeyFromSeed(seed);
+  // Stryker disable next-line CallExpression: erasing a secret no caller can see is unobservable
+  seed.fill(0);
+  return base64url(sign(null, recoveryChangeMessage(publicKeyString(key), next), key));
+}
+
+/** Whether the holder of the recovery key `current` signed the change to `next`. */
+export function verifyRecoveryChange(
+  current: string,
+  next: RecoveryPublicKeys | null,
+  signature: string,
+): boolean {
+  return verifySignature(current, () => recoveryChangeMessage(current, next), signature);
+}
+
 export type PhraseCheck = 'matches' | 'doesNotMatch' | 'noRecoveryKey';
 
 /**

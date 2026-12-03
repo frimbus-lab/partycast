@@ -10,8 +10,9 @@ use partycast_identity::{
     AuthContext, EnrollmentCode, Fingerprint, PhraseCheck, PublicKey, RecoveryCommitment,
     RecoveryEntropy, RecoveryLink, SecretSeed, StepUp, StepUpProof, check_phrase, decode_phrase,
     derive_member_key, derive_recovery_box_key, derive_recovery_key, derive_sibling_box_key,
-    derive_sibling_signing_key, encode_phrase, encode_signature, recover_message, sign_member_auth,
-    sign_recover, sign_step_up, step_up_message,
+    derive_sibling_signing_key, encode_phrase, encode_signature, recover_message,
+    recovery_change_message, sign_member_auth, sign_recover, sign_recovery_change, sign_step_up,
+    step_up_message,
 };
 use serde_json::{Value, json};
 
@@ -35,6 +36,8 @@ const CLIENT_NONCE: &str = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8";
 const ISSUED_AT: u64 = 1_795_000_000;
 const CODE_START: u8 = 0xa0;
 const ENTROPY_START: u8 = 0x80;
+/// The entropy of the phrase that replaces it in a recovery change.
+const NEXT_ENTROPY_START: u8 = 0x90;
 const KEY_ID: u64 = 7;
 const LABEL: &str = "Notebook da Ana ✨";
 
@@ -184,6 +187,25 @@ fn recover_section(setup: &Setup, recovery: &SecretSeed) -> Value {
     })
 }
 
+/// A change from the phrase `recovery` to the one of `NEXT_ENTROPY_START`, and a removal.
+fn change_section(recovery: &SecretSeed) -> Value {
+    let current = recovery.signing_key();
+    let next = RecoveryEntropy::from_bytes(sequential(NEXT_ENTROPY_START));
+    let key = PublicKey::of(&derive_recovery_key(&next).signing_key());
+    let box_key = derive_recovery_box_key(&next).public_key();
+    let current_key = PublicKey::of(&current);
+    let keys = Some((&key, &box_key));
+    json!({
+        "nextEntropyHex": hex(next.as_bytes()),
+        "nextKey": key.to_string(),
+        "nextBoxPublic": box_key.to_string(),
+        "message": utf8(recovery_change_message(&current_key, keys)),
+        "signature": encode_signature(&sign_recovery_change(&current, keys)),
+        "removalMessage": utf8(recovery_change_message(&current_key, None)),
+        "removalSignature": encode_signature(&sign_recovery_change(&current, None)),
+    })
+}
+
 fn check_cases(phrase: &str, kept: &PublicKey) -> Value {
     let other = encode_phrase(&RecoveryEntropy::from_bytes([0xff; 16]));
     let abbreviated: Vec<String> = phrase
@@ -222,6 +244,7 @@ fn recovery_section(setup: &Setup, entropy: &RecoveryEntropy) -> Value {
         "fingerprint": setup.server.as_str(),
         "commitment": RecoveryCommitment::of(&setup.server, &public).as_str(),
         "recover": recover_section(setup, &recovery),
+        "change": change_section(&recovery),
         "check": check_cases(phrase.as_str(), &public),
         "snapshot": sealed::snapshot_section(&setup.server, &setup.server_key, entropy),
     })

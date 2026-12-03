@@ -8,8 +8,8 @@ use crate::auth::{AuthContext, verify};
 use crate::derive::hkdf32;
 use crate::encoding::{base64url, decode_base64url, lines};
 use crate::{
-    BoxSecret, Fingerprint, IdentityError, PhraseError, PublicKey, RecoveryEntropy, SecretSeed,
-    decode_phrase,
+    BoxPublicKey, BoxSecret, Fingerprint, IdentityError, PhraseError, PublicKey, RecoveryEntropy,
+    SecretSeed, decode_phrase,
 };
 
 /// HKDF salt of the recovery key (identity §14.2).
@@ -18,6 +18,7 @@ pub const RECOVERY_SIGN_SALT: &[u8] = b"partycast/v1/recovery-sign";
 pub const RECOVERY_BOX_SALT: &[u8] = b"partycast/v1/recovery-box";
 const COMMITMENT_CONTEXT: &str = "partycast-recovery-commitment-v1";
 const RECOVER_CONTEXT: &str = "partycast-recover-v1";
+const CHANGE_CONTEXT: &str = "partycast-recovery-change-v1";
 
 /// The Ed25519 seed of the recovery key behind a phrase.
 pub fn derive_recovery_key(entropy: &RecoveryEntropy) -> SecretSeed {
@@ -108,6 +109,38 @@ pub fn verify_recover(
         &recover_message(context, device_key),
         signature,
     )
+}
+
+/// The public keys a recovery change names (identity §16.1): the new
+/// recovery key and recovery box key, or `None` when the phrase is removed.
+pub type RecoveryKeys<'a> = Option<(&'a PublicKey, &'a BoxPublicKey)>;
+
+/// Bytes the current recovery key signs to replace itself with `next`
+/// (identity §16.1): `msg("partycast-recovery-change-v1", current key,
+/// new key or "-", new box key or "-")`.
+pub fn recovery_change_message(current: &PublicKey, next: RecoveryKeys<'_>) -> Vec<u8> {
+    let (key, box_key) = next.map_or_else(
+        || ("-".to_owned(), "-".to_owned()),
+        |(key, box_key)| (key.to_string(), box_key.to_string()),
+    );
+    lines(&[CHANGE_CONTEXT, &current.to_string(), &key, &box_key])
+}
+
+/// Signs a recovery change with `current`, the recovery key being replaced.
+pub fn sign_recovery_change(current: &SigningKey, next: RecoveryKeys<'_>) -> Signature {
+    current.sign(&recovery_change_message(&PublicKey::of(current), next))
+}
+
+/// Verifies that the holder of `current` signed the change to `next`.
+///
+/// # Errors
+/// Returns [`IdentityError::BadSignature`] if the signature does not verify.
+pub fn verify_recovery_change(
+    current: &PublicKey,
+    next: RecoveryKeys<'_>,
+    signature: &Signature,
+) -> Result<(), IdentityError> {
+    verify(current, &recovery_change_message(current, next), signature)
 }
 
 /// The outcome of checking typed words against the phrase a device knows (identity §14.5).

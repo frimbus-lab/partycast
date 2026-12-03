@@ -7,8 +7,8 @@ use partycast_identity::{
     AuthContext, DeviceId, EnrollmentCode, PhraseCheck, PhraseError, PublicKey, RecoveryCommitment,
     RecoveryEntropy, RecoveryLink, SecretSeed, StepUp, StepUpProof, check_phrase, decode_phrase,
     decode_signature, derive_recovery_box_key, derive_recovery_key, derive_sibling_box_key,
-    derive_sibling_signing_key, encode_phrase, recover_message, step_up_message,
-    verify_member_auth, verify_recover, verify_step_up,
+    derive_sibling_signing_key, encode_phrase, recover_message, recovery_change_message,
+    step_up_message, verify_member_auth, verify_recover, verify_recovery_change, verify_step_up,
 };
 use serde_json::Value;
 
@@ -275,4 +275,33 @@ fn phrase_checks_match_vectors() {
             Ok(expected)
         );
     }
+}
+
+#[test]
+fn recovery_changes_match_vectors() {
+    let recovery = &load()["recovery"];
+    let change = &recovery["change"];
+    let current = key(&recovery["recoveryKey"]);
+    let next = entropy(&change["nextEntropyHex"]);
+    let next_key = PublicKey::of(&derive_recovery_key(&next).signing_key());
+    let next_box = derive_recovery_box_key(&next).public_key();
+    assert_eq!(next_key.to_string(), text(&change["nextKey"]));
+    assert_eq!(next_box.to_string(), text(&change["nextBoxPublic"]));
+    let keys = Some((&next_key, &next_box));
+    let message = recovery_change_message(&current, keys);
+    assert_eq!(
+        String::from_utf8(message).unwrap(),
+        text(&change["message"])
+    );
+    let signature = decode_signature(text(&change["signature"])).unwrap();
+    verify_recovery_change(&current, keys, &signature).unwrap();
+    assert!(verify_recovery_change(&current, None, &signature).is_err());
+    assert!(verify_recovery_change(&next_key, keys, &signature).is_err());
+    let removal = recovery_change_message(&current, None);
+    assert_eq!(
+        String::from_utf8(removal).unwrap(),
+        text(&change["removalMessage"])
+    );
+    let removal_signature = decode_signature(text(&change["removalSignature"])).unwrap();
+    verify_recovery_change(&current, None, &removal_signature).unwrap();
 }
