@@ -57,6 +57,22 @@ describe('DeviceSessions', () => {
     expect(server.received.session).toHaveLength(2);
   });
 
+  it('uses a session obtained elsewhere without signing in again', async () => {
+    const { server, sessions } = await setUp();
+    const own = await sessions.signIn(server);
+    const token = own.ok ? own.value.token : '';
+    sessions.forget(server.origin);
+    const { key, name } = server;
+    const features = { devices: true, pairing: false, inbox: true };
+    const probe = { softwareVersion: '0.0.0', protocol: { min: 1, max: 1 }, media: false };
+    const discovered = { name, key, probe, ...features };
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    sessions.adopt(server.origin, { server: discovered, session: { token, expiresAt } } as never);
+    const used = await sessions.run(server, async (session) => ({ ok: true, value: session }));
+    expect(used).toMatchObject({ ok: true, value: { token, serverKey: key, inbox: true } });
+    expect(server.received.session).toHaveLength(1);
+  });
+
   it('signs in again once when the server rejects the token', async () => {
     const { server, sessions } = await setUp();
     await sessions.session(server);

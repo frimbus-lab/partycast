@@ -53,6 +53,11 @@ export interface ServerServiceOptions {
    * device's key id there is learned (`devices/service.ts`).
    */
   readonly signedIn?: (origin: string, token: string) => void;
+  /**
+   * Hears every session this service obtains, so the main process's own device calls
+   * reuse it and do not sign in again (`devices/sessions.ts`).
+   */
+  readonly obtained?: (origin: string, signedIn: SignedIn) => void;
   /** Hears each server this device became a member of with an invitation link (ADR 0032). */
   readonly joined?: (origin: string) => void;
   /** Hears each server this device left, once it is forgotten (ADR 0032). */
@@ -285,9 +290,10 @@ export class ServerService {
     return { ok: true, value: session(entry, signedIn) };
   }
 
-  private heard(origin: string, { server, session }: SignedIn): void {
-    if (server.devices) {
-      this.options.signedIn?.(origin, session.token);
+  private heard(origin: string, signedIn: SignedIn): void {
+    this.options.obtained?.(origin, signedIn);
+    if (signedIn.server.devices) {
+      this.options.signedIn?.(origin, signedIn.session.token);
     }
   }
 

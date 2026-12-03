@@ -11,6 +11,7 @@ import type { Locale } from '../shared/locale';
 import { attachmentHandlers } from './attachments/electron';
 import { deviceHandlers } from './devices/handlers';
 import type { DeviceService } from './devices/service';
+import type { DeviceSessions } from './devices/sessions';
 import { openDevices } from './devices/setup';
 import { confirmComparison, confirmJoinRelay, confirmStepUp, nativeConfirmations } from './dialogs';
 import { DeviceIdentity } from './identity';
@@ -23,6 +24,7 @@ import type { InvitationInbox } from './servers/invitation-inbox';
 import type { ServerEntry } from './servers/registry';
 import type { ServerService } from './servers/service';
 import { openServers } from './servers/setup';
+import type { SignedIn } from './servers/sign-in';
 import type { SettingsStore } from './settings/store';
 import { siblingHandlers } from './siblings/handlers';
 import { sharedProfileHandlers } from './siblings/profile';
@@ -42,6 +44,7 @@ export interface StartServersOptions {
 /** The services that hear of servers before they exist: set once they are started. */
 interface Late {
   devices?: DeviceService;
+  sessions?: DeviceSessions;
   siblings?: SiblingSync;
 }
 
@@ -52,6 +55,7 @@ export async function startServers(options: StartServersOptions) {
   const servers = await openServers(serverOptions(options, identity, late));
   const started = await startDevices({ profile, locale, identity, servers });
   late.devices = started.service;
+  late.sessions = started.sessions;
   const synced = await startSiblings(options, { identity, devices: started, servers });
   late.siblings = synced.sync;
   const handlers = serverHandlers(servers, inbox, clipboard);
@@ -75,6 +79,9 @@ function serverOptions(options: StartServersOptions, identity: DeviceIdentity, l
     allowlist: options.allowlist,
     confirm: nativeConfirmations(options.locale),
     openedByUser: (link: string) => options.inbox.wasOpened(link),
+    obtained: (origin: string, signedIn: SignedIn) => {
+      late.sessions?.adopt(origin, signedIn);
+    },
     signedIn: (origin: string, token: string) => {
       late.devices?.learnKeyId(origin, token).catch(warn(`learn the key id on ${origin}`));
     },
