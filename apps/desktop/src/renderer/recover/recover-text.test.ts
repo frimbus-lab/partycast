@@ -29,6 +29,12 @@ describe('refusal', () => {
     expect(said).toMatchObject({ retry: false, leave: false });
   });
 
+  it('still says why before the community is known', () => {
+    expect(refusal(t, { reason: 'pin_conflict' }).text).toContain('with a different fingerprint');
+    expect(refusal(t, { reason: 'key_in_use' })).toMatchObject({ leave: false, retry: false });
+    expect(refusal(t, { reason: 'banned' }).text).toContain('This device is banned');
+  });
+
   it('offers to leave the other membership only when this device is signed in there', () => {
     expect(refusal(t, { reason: 'key_in_use' }, { ...preview, joined: true })).toMatchObject({
       leave: true,

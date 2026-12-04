@@ -57,6 +57,8 @@ describe('describeEntry (chat.md §4)', () => {
     [{ action: 'memberUnbanned', detail: 'Caio' }, 'Ana lifted the ban on Caio'],
     [{ action: 'memberLeft', actorId: 2, detail: 'Caio' }, 'Caio left the server'],
     [{ action: 'serverUpdated', detail: 'welcomeChannel' }, 'Ana changed the welcome channel'],
+    [{ action: 'serverUpdated', detail: 'icon' }, 'Ana changed the server\u2019s icon'],
+    [{ action: 'channelDeleted', detail: undefined }, 'Ana deleted #'],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });
