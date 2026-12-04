@@ -65,10 +65,11 @@ test('links a new profile through User Settings and the first-run screen', async
 
         const guestList = await devices(guest);
         await expect(guestList.locator(':scope > li')).toHaveCount(2);
-        await expect(guestList.getByText('Laptop', { exact: true })).toBeVisible();
-        await expect(guestList.getByText('(this device)')).toBeVisible();
+        await expect(guestList.locator(':scope > li').first()).toContainText(
+          'Laptop (this device)',
+        );
         await expect(hostList.locator(':scope > li')).toHaveCount(2, { timeout: 15_000 });
-        await expect(hostList.getByText('Laptop', { exact: true })).toBeVisible();
+        await expect(hostList.locator(':scope > li').nth(1)).toContainText('Laptop');
       });
     },
     [appLink],
