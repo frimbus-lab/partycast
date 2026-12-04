@@ -8,7 +8,7 @@ import type { Result } from '../../shared/servers';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
 import { success } from '../servers/result';
-import { type MemberSigner, type Pin, signIn } from '../servers/sign-in';
+import { type MemberSigner, type Pin, type SignedIn, signIn } from '../servers/sign-in';
 
 /** Sign in again this long before a session's stated expiry. */
 const EXPIRY_MARGIN_S = 60;
@@ -24,6 +24,8 @@ export interface DeviceSession {
   readonly devices: boolean;
   /** Whether the server relays linking (`identity.features` lists `pairing`). */
   readonly pairing: boolean;
+  /** Whether the server carries sibling messages (`identity.features` lists `inbox`). */
+  readonly inbox: boolean;
 }
 
 export interface DeviceSessionsOptions {
@@ -78,12 +80,21 @@ export class DeviceSessions {
       }
       return signedIn;
     }
-    const { server, session } = signedIn.value;
+    return success(this.adopt(pin.origin, signedIn.value));
+  }
+
+  /**
+   * Keeps a session this device just obtained on `origin`, such as the one the server
+   * service signs in for the window, so that device calls do not sign in a second time:
+   * servers limit sign-ins per address, and every sign-in here would spend that budget
+   * twice.
+   */
+  adopt(origin: string, { server, session }: SignedIn): DeviceSession {
     const { token, expiresAt } = session;
-    const { key: serverKey, devices, pairing } = server;
-    const kept = { token, expiresAt, serverKey, devices, pairing };
-    this.sessions.set(pin.origin, kept);
-    return success(kept);
+    const { key: serverKey, devices, pairing, inbox } = server;
+    const kept = { token, expiresAt, serverKey, devices, pairing, inbox };
+    this.sessions.set(origin, kept);
+    return kept;
   }
 
   /** Forgets the session on `origin`, e.g. once the server is forgotten. */

@@ -265,6 +265,11 @@ const api: DesktopApi = {
     onChange: signal(IpcChannel.devicesChanged),
     updated: (origin) => invoke<void>(IpcChannel.devicesUpdated, origin),
     revoked: (origin) => invoke<boolean>(IpcChannel.devicesRevoked, origin),
+    inbox: (origin) => invoke<void>(IpcChannel.devicesInbox, origin),
+    notices: () => invoke(IpcChannel.devicesNotices),
+    retryNotice: (ref) => invoke(IpcChannel.devicesRetryNotice, ref),
+    dismissNotice: (ref) => invoke(IpcChannel.devicesDismissNotice, ref),
+    shareServer: (origin) => invoke(IpcChannel.devicesShareServer, origin),
   },
   linking,
   servers: {

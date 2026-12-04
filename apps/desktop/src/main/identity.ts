@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import {
   type AuthContext,
+  type SiblingPayload,
   type SiblingPublicKeys,
   type StepUp,
   siblingPublicKeys,
@@ -17,6 +18,7 @@ import {
 } from './member-keys';
 import { readOptionalFile, writePrivateFile } from './private-file';
 import { parseStoredSeed, type StoredSeed } from './seed-file';
+import { openFromSelf, openSibling, type SiblingChecks, sealSibling } from './sibling-keys';
 
 const SEED_BYTES = 32;
 
@@ -73,6 +75,21 @@ export class DeviceIdentity {
    */
   proveStepUp(context: AuthContext, stepUp: StepUp): string {
     return proveStepUp(this.seed, context, stepUp);
+  }
+
+  /** Signs and seals a sibling message (identity §16); see `siblings/sender.ts`. */
+  sealSibling(message: { recipient: string; server: string; payload: Uint8Array }): string {
+    return sealSibling(this.seed, message);
+  }
+
+  /** Opens a sibling message and runs the recipient's checks; throws `SiblingError`. */
+  openSibling(wire: string, checks: SiblingChecks): SiblingPayload {
+    return openSibling(this.seed, wire, checks);
+  }
+
+  /** Opens what was sealed to this device's own sibling box key for `purpose`. */
+  openFromSelf(purpose: string, sealed: string): Uint8Array | undefined {
+    return openFromSelf(this.seed, purpose, sealed);
   }
 }
 

@@ -40,7 +40,7 @@ export interface GuestPorts {
   readonly compare: ConfirmComparison;
   /** Asks before connecting to the relay a code or a link named. */
   readonly confirmJoin: (question: JoinRelayQuestion) => Promise<boolean>;
-  readonly directory: Pick<DeviceDirectory, 'self' | 'addSibling' | 'linked'>;
+  readonly directory: Pick<DeviceDirectory, 'self' | 'addSibling' | 'linked' | 'setRecovery'>;
   readonly servers: Pick<ServerService, 'enroll'>;
   /** Applies the bundle's profile and settings, once the relay is left. */
   readonly apply: (bundle: Bundle, picture: Uint8Array | undefined) => Promise<void>;
@@ -192,6 +192,9 @@ async function keepSiblings(ports: GuestPorts, bundle: Bundle, label: string | n
     await directory.addSibling({ ...sibling, keyIds: keyIds(device.keys) });
   }
   await directory.linked({ label, linkedBy: from.deviceId, linkedAt: now() });
+  if (bundle.recovery) {
+    await directory.setRecovery(bundle.recovery);
+  }
   ports.changed();
 }
 

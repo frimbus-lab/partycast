@@ -29,6 +29,8 @@ export interface DiscoveryEssentials {
   readonly devices: boolean;
   /** Whether `identity.features` lists `pairing`: the server relays linking (joining §6). */
   readonly pairing: boolean;
+  /** Whether `identity.features` lists `inbox`: it carries sibling messages (chat.md §13). */
+  readonly inbox: boolean;
 }
 
 export interface DecodedSession {
@@ -78,6 +80,7 @@ export function decodeDiscovery(body: unknown): DiscoveryEssentials | undefined 
     ...decodeMedia(isRecord(body) ? body.media : undefined),
     devices: offers(isRecord(body) ? body.identity : undefined, 'devices'),
     pairing: offers(isRecord(body) ? body.identity : undefined, 'pairing'),
+    inbox: offers(isRecord(body) ? body.identity : undefined, 'inbox'),
   };
 }
 

@@ -55,6 +55,11 @@ function useServerList() {
     setServers(list);
     return list;
   }, [bridge, connections]);
+  // A linked device may have had this one join a server, or a revocation forget one.
+  useEffect(
+    () => bridge.devices.onChange(() => void load().catch(reportLoadFailure)),
+    [bridge, load],
+  );
   return { servers, load };
 }
 

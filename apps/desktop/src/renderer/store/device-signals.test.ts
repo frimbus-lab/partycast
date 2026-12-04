@@ -25,6 +25,14 @@ async function connectedServer() {
 }
 
 describe('followDeviceSignals', () => {
+  it('has the main process read the inbox after ready and on inbox, passing no content', async () => {
+    const { sockets, bridge } = await connectedServer();
+    expect(bridge.devices.inbox).toHaveBeenCalledWith(SERVER.origin);
+    bridge.devices.inbox.mockClear();
+    sockets.last.receive({ type: 'inbox', seq: 1, message: build('InboxMessage') });
+    expect(bridge.devices.inbox.mock.calls).toEqual([[SERVER.origin]]);
+  });
+
   it('refreshes the device list when devicesUpdated arrives', async () => {
     const { sockets, bridge } = await connectedServer();
     sockets.last.receive({ type: 'devicesUpdated', seq: 1, devices: [build('Device')] });

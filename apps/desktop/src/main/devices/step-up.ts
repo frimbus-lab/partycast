@@ -43,6 +43,17 @@ export type StepUpQuestion =
       /** The new device's name, as it sent it over the pairing; `null` when it has none. */
       readonly device: string | null;
       readonly servers: readonly string[];
+    }
+  | {
+      /**
+       * A server this device just joined: a device invitation there for each sibling,
+       * sent to it sealed, so it joins too (ADR 0032).
+       */
+      readonly action: 'shareServer';
+      /** The community's name. */
+      readonly server: string;
+      /** The siblings' names; `null` for one without. */
+      readonly devices: readonly (string | null)[];
     };
 
 /** Asks the person in a native dialog; resolves whether they confirmed. */

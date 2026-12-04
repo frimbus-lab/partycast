@@ -10,12 +10,12 @@ import type { LinkingInvite } from '../../shared/device-linking';
 import type { DeviceDirectory } from '../devices/directory';
 import type { ServerEntry, ServerRegistry } from '../servers/registry';
 import { success } from '../servers/result';
-import { bundleMessage, PICTURE_CHUNK } from './bundle';
+import { type BundleDevice, bundleMessage, PICTURE_CHUNK } from './bundle';
 import { hostHandshake, SecureChannel } from './channel';
 import { type ConfirmComparison, compareDigits } from './comparison';
 import { hostBundle } from './host-bundle';
 import { type InvitationPorts, type Invited, inviteEverywhere } from './invitations';
-import { parseConfirmed, parseReport } from './messages';
+import { deviceFields, parseConfirmed, parseReport } from './messages';
 import { type LinkProgress, statusOfError } from './progress';
 import { PairingEnded, RelayClient, relayUrl, type Timers } from './relay';
 import type { ConnectRelay } from './relay-socket';
@@ -27,7 +27,10 @@ export const RELAY_GRACE_MS = 30_000;
 
 export interface HostPorts extends InvitationPorts {
   readonly registry: Pick<ServerRegistry, 'list'>;
-  readonly directory: Pick<DeviceDirectory, 'self' | 'siblings' | 'addSibling' | 'setKeyId'>;
+  readonly directory: Pick<
+    DeviceDirectory,
+    'self' | 'siblings' | 'addSibling' | 'setKeyId' | 'find' | 'recovery'
+  >;
   readonly connect: ConnectRelay;
   readonly timers: Timers;
   /** Unix seconds. */
@@ -37,6 +40,8 @@ export interface HostPorts extends InvitationPorts {
   readonly share: () => Promise<SharedProfile>;
   /** Tells every window the device list changed. */
   readonly changed: () => void;
+  /** Tells this device's other siblings of the device it linked (ADR 0032). */
+  readonly announce?: (device: BundleDevice) => Promise<void>;
 }
 
 /** A slot open on a server, with the session token the host connects with. */
@@ -120,13 +125,7 @@ async function share(ports: HostPorts, channel: SecureChannel, progress: LinkPro
   if (!invited) {
     throw new PairingEnded('declined');
   }
-  progress.servers(
-    invited.map(({ entry, status, reason }) => ({
-      ...named(entry),
-      status,
-      ...(reason ? { reason } : {}),
-    })),
-  );
+  progress.servers(invited.map(serverProgress));
   const shared = await ports.share();
   channel.send(bundleMessage(hostBundle(ports, { guest, invited, shared })));
   sendPicture(channel, shared.picture);
@@ -134,11 +133,42 @@ async function share(ports: HostPorts, channel: SecureChannel, progress: LinkPro
   await ports.directory.addSibling({ ...guest, linkedBy, linkedAt: ports.now(), keyIds: {} });
   ports.changed();
   progress.phase('enrolling');
-  await followReports(ports, { channel, invited, guest: guest.deviceId, progress });
+  try {
+    await followReports(ports, { channel, invited, guest: guest.deviceId, progress });
+  } finally {
+    await announce(ports, invited, guest.deviceId);
+  }
   progress.phase('done');
 }
 
+/** The new device as the other siblings learn it: with its key ids, by fingerprint. */
+async function announce(ports: HostPorts, invited: readonly Invited[], deviceId: string) {
+  const known = ports.directory.find(deviceId);
+  if (!(ports.announce && known && 'keyIds' in known)) {
+    return;
+  }
+  const fingerprints = new Map(invited.map(({ entry }) => [entry.origin, entry.fingerprint]));
+  const keys = Object.fromEntries(
+    Object.entries(known.keyIds).flatMap(([origin, id]) => {
+      const fingerprint = fingerprints.get(origin);
+      return fingerprint ? [[fingerprint, id]] : [];
+    }),
+  );
+  const { linkedBy, linkedAt } = known;
+  try {
+    await ports.announce({ ...deviceFields(known), linkedBy, linkedAt, keys });
+  } catch (error) {
+    console.warn('Could not tell the other devices of the one linked', error);
+  }
+}
+
 const named = ({ origin, name }: ServerEntry) => ({ origin, name });
+
+const serverProgress = ({ entry, status, reason }: Invited) => ({
+  ...named(entry),
+  status,
+  ...(reason ? { reason } : {}),
+});
 
 function sendPicture(channel: SecureChannel, picture: Uint8Array | undefined): void {
   for (let start = 0; picture && start < picture.length; start += PICTURE_CHUNK) {

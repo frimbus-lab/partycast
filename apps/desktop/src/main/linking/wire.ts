@@ -50,17 +50,36 @@ export async function createDeviceInvitation(
   network: ServerNetwork,
   request: OnSession & { readonly proof: string },
 ): Promise<Result<string>> {
-  const { origin, token, proof } = request;
+  const made = await makeDeviceInvitation(network, {
+    ...request,
+    expiresIn: INVITATION_LIFETIME_S,
+  });
+  return made.ok ? success(made.value.code) : made;
+}
+
+/** A device invitation's code, and when it expires (Unix seconds). */
+export interface MadeInvitation {
+  readonly code: string;
+  readonly expiresAt: number;
+}
+
+/** `POST /me/device-invitations` living `expiresIn` seconds, with a step-up proof. */
+export async function makeDeviceInvitation(
+  network: ServerNetwork,
+  request: OnSession & { readonly proof: string; readonly expiresIn: number },
+): Promise<Result<MadeInvitation>> {
+  const { origin, token, proof, expiresIn } = request;
   const url = `${origin}${API_V1}/me/device-invitations`;
-  const body = { expiresIn: INVITATION_LIFETIME_S };
+  const body = { expiresIn };
   const response = await reach(() => network.send({ method: 'POST', url, token, body, proof }));
   if (!response.ok) {
     return response;
   }
   const { status, body: answer } = response.value;
-  const code = isRecord(answer) ? answer.code : undefined;
-  return status === 201 && typeof code === 'string' && CODE_TEXT.test(code)
-    ? success(code)
+  const { code, expiresAt } = isRecord(answer) ? answer : {};
+  const valid = status === 201 && typeof code === 'string' && CODE_TEXT.test(code);
+  return valid && isWireInteger(expiresAt)
+    ? success({ code, expiresAt })
     : serverFailure(response.value);
 }
 

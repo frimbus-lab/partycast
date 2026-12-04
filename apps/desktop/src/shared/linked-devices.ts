@@ -5,6 +5,7 @@
 // that could read it could link the person's memberships (identity §11).
 
 import type { ServerFailure } from './servers';
+import type { NoticeRetry, ShareOutcome, SiblingNotice } from './sibling-sync';
 
 /** An opaque handle on a device, valid while the app runs. */
 export type DeviceRef = string;
@@ -115,6 +116,22 @@ export interface LinkedDevicesApi {
    * it no longer signs in to it. Resolves whether it was.
    */
   revoked(origin: string): Promise<boolean>;
+  /**
+   * The renderer received `inbox` or `ready` from `origin` (ADR 0032). The main process
+   * reads this device's inbox there over its own session; the renderer passes no content.
+   */
+  inbox(origin: string): Promise<void>;
+  /** What linked devices keeping each other up to date needs the person to see. */
+  notices(): Promise<readonly SiblingNotice[]>;
+  /** Tries again to join with an invitation a sibling sent. */
+  retryNotice(ref: string): Promise<NoticeRetry>;
+  /** Forgets a notice the person has seen. */
+  dismissNotice(ref: string): Promise<boolean>;
+  /**
+   * Invites the linked devices not on `origin` yet to join it, after the person confirms
+   * in a native dialog: a server that could not be reached when they were linked.
+   */
+  shareServer(origin: string): Promise<ShareOutcome>;
 }
 
 /** Labels follow the nickname rules on the server; the client refuses longer ones unsent. */

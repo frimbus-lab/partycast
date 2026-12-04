@@ -31,6 +31,7 @@ import type { WindowChrome } from './window-chrome';
 export type * from './device-linking';
 export type * from './linked-devices';
 export type * from './servers';
+export type * from './sibling-sync';
 
 /** How the device master seed is protected at rest. */
 export type SeedProtection = 'os' | 'none';
@@ -343,6 +344,11 @@ export const IpcChannel = {
   devicesSignOut: 'devices:sign-out',
   devicesUpdated: 'devices:updated',
   devicesRevoked: 'devices:revoked',
+  devicesInbox: 'devices:inbox',
+  devicesNotices: 'devices:notices',
+  devicesRetryNotice: 'devices:retry-notice',
+  devicesDismissNotice: 'devices:dismiss-notice',
+  devicesShareServer: 'devices:share-server',
   /** Main to renderer: the device list may have changed. */
   devicesChanged: 'devices:changed',
   linkingStart: 'linking:start',

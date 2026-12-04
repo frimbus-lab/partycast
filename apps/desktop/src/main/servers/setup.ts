@@ -5,9 +5,14 @@ import { readOptionalFile, writePrivateFile } from '../private-file';
 import type { Confirmations } from './confirmations';
 import { fetchNetwork, type ServerNetwork } from './network';
 import { RateLimit } from './rate-limit';
-import { type RegistryStorage, ServerRegistry, UnrecognizedRegistryError } from './registry';
+import {
+  type RegistryStorage,
+  type ServerEntry,
+  ServerRegistry,
+  UnrecognizedRegistryError,
+} from './registry';
 import { type ServerAllowlist, ServerService } from './service';
-import type { MemberSigner } from './sign-in';
+import type { MemberSigner, SignedIn } from './sign-in';
 
 /** `inspect` calls the renderer may make: a person pastes a few links, not dozens. */
 const INSPECT_LIMIT = { calls: 10, windowMs: 60_000 };
@@ -22,6 +27,11 @@ export interface OpenServersOptions {
   readonly network?: ServerNetwork;
   /** Hears each session on a server that lists devices; see `ServerServiceOptions`. */
   readonly signedIn?: (origin: string, token: string) => void;
+  /** Hears every session obtained; see `ServerServiceOptions`. */
+  readonly obtained?: (origin: string, signedIn: SignedIn) => void;
+  /** Hears each server joined and left; see `ServerServiceOptions`. */
+  readonly joined?: (origin: string) => void;
+  readonly left?: (entry: ServerEntry) => void;
 }
 
 /** Loads the registry, allows every registered server, and returns the service. */

@@ -36,6 +36,12 @@ export interface DeviceServiceOptions {
   readonly changed: () => void;
 }
 
+/** What siblings hear of a change made here (ADR 0032); see `siblings/service.ts`. */
+export interface DeviceHooks {
+  renamed(deviceId: string, label: string | null): Promise<void>;
+  revoked(deviceId: string): Promise<void>;
+}
+
 /** One server an action reaches, with the key it acts on and its name for the dialog. */
 interface Reach extends KeyOnServer {
   readonly entry: ServerEntry;
@@ -49,8 +55,14 @@ interface Plan {
 
 export class DeviceService {
   private readonly refs = new RefTable();
+  private hooks: DeviceHooks | undefined;
 
   constructor(private readonly options: DeviceServiceOptions) {}
+
+  /** Tells `hooks` of each device renamed or revoked from now on. */
+  observe(hooks: DeviceHooks): void {
+    this.hooks = hooks;
+  }
 
   async list(): Promise<DeviceList> {
     const servers = await this.listings();
@@ -95,6 +107,9 @@ export class DeviceService {
     const deviceId = target.kind === 'sibling' ? target.deviceId : null;
     const how = { grant, deviceId, label: plan.label, self: false };
     const servers = await Promise.all(plan.reaches.map((reach) => this.revokeOne(reach, how)));
+    if (deviceId !== null && servers.some(isUnderway)) {
+      await this.tell((hooks) => hooks.revoked(deviceId));
+    }
     this.options.changed();
     return { outcome: 'done', servers };
   }
@@ -261,13 +276,21 @@ export class DeviceService {
     );
     if (target.kind !== 'server') {
       const { directory } = this.options;
-      await directory.rename(
-        target.kind === 'self' ? directory.self.deviceId : target.deviceId,
-        label,
-      );
+      const deviceId = target.kind === 'self' ? directory.self.deviceId : target.deviceId;
+      await directory.rename(deviceId, label);
+      await this.tell((hooks) => hooks.renamed(deviceId, label));
     }
     this.options.changed();
     return { outcome: 'done', servers };
+  }
+
+  /** Tells the hooks; siblings missing a change is no reason to fail the action. */
+  private async tell(call: (hooks: DeviceHooks) => Promise<void>): Promise<void> {
+    try {
+      await (this.hooks && call(this.hooks));
+    } catch (error) {
+      console.warn('Could not tell the linked devices', error);
+    }
   }
 
   private async forget(origin: string): Promise<void> {
@@ -277,6 +300,9 @@ export class DeviceService {
 }
 
 const DECLINED: DeviceAction = { outcome: 'declined' };
+
+/** Whether a server processed a revocation, or will from the queue. */
+const isUnderway = ({ outcome }: ServerOutcome) => outcome === 'done' || outcome === 'pending';
 
 /** Whether an action can try `keyId` on `server`: listed there, or the server is unreachable. */
 function reachable({ entry, listing }: ServerListing, keyId: number): boolean {

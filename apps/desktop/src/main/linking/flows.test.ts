@@ -59,6 +59,42 @@ describe('linking a device', () => {
     });
   });
 
+  it('tells the host’s other devices of the new one, with its key ids by fingerprint', async () => {
+    const fakes = servers();
+    const { host, guest } = await link(fakes);
+    const keyIds = host.directory.siblings[0]?.keyIds ?? {};
+    expect(host.announce).toHaveBeenCalledWith({
+      deviceId: guest.self.deviceId,
+      label: 'Laptop',
+      signKey: guest.self.signKey,
+      boxKey: guest.self.boxKey,
+      linkedBy: host.directory.self.deviceId,
+      linkedAt: expect.any(Number),
+      keys: Object.fromEntries(fakes.map((s) => [s.fingerprint, keyIds[s.origin]])),
+    });
+  });
+
+  it('carries the recovery phrase’s keys, which the new device keeps', async () => {
+    const fakes = servers();
+    const host = await hostDevice(fakes);
+    const { signKey: key, boxKey } = host.directory.self;
+    const recovery = { key, boxKey };
+    await host.directory.setRecovery(recovery);
+    const guest = await guestDevice(fakes);
+    const { slot, target } = await openPairing(host);
+    const signal = new AbortController().signal;
+    await Promise.allSettled([
+      runHost(host.ports, { slot, progress: recordedProgress('host').progress, signal }),
+      runGuest(guest.ports, {
+        target,
+        label: null,
+        progress: recordedProgress('guest').progress,
+        signal,
+      }),
+    ]);
+    expect(guest.directory.recovery).toEqual(recovery);
+  });
+
   it('applies the profile and settings the host shared', async () => {
     const { guest } = await link(servers());
     const [bundle, picture] = guest.apply.mock.calls[0] ?? [];

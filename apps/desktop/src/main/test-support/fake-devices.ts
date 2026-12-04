@@ -57,6 +57,22 @@ export class FakeDevices {
     return token;
   }
 
+  /** The key id and member of a live token's key. */
+  session(token: string): { readonly id: number; readonly member: number } | undefined {
+    const key = this.holder(token);
+    return key === undefined ? undefined : this.keys.get(key);
+  }
+
+  /** The member whose current key has the id `id`. */
+  memberOfId(id: number): number | undefined {
+    return [...this.keys.values()].find((key) => key.id === id)?.member;
+  }
+
+  /** The key id of a current key. */
+  idOf(key: string): number | undefined {
+    return this.keys.get(key)?.id;
+  }
+
   /** The key a live token belongs to. */
   holder(token: string): string | undefined {
     const key = this.tokens.get(token);

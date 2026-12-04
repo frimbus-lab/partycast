@@ -91,6 +91,7 @@ export async function hostDevice(servers: readonly FakeServer[]) {
   const timers = new ManualTimers();
   const compare = comparisonDialog();
   const share = vi.fn(() => Promise.resolve(SHARED));
+  const announce = vi.fn<NonNullable<HostPorts['announce']>>(() => Promise.resolve());
   const ports: HostPorts = {
     ...base,
     connect: relaysOf(servers),
@@ -98,8 +99,9 @@ export async function hostDevice(servers: readonly FakeServer[]) {
     now: nowSeconds,
     compare,
     share,
+    announce,
   };
-  return { ...base, ports, timers, compare, share };
+  return { ...base, ports, timers, compare, share, announce };
 }
 
 /** The server service of a device with `seed`, whose confirmations all answer yes. */

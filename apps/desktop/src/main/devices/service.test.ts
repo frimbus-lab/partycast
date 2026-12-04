@@ -257,6 +257,35 @@ describe('DeviceService and siblings', () => {
     expect(sent(servers[1], 'PATCH')).toEqual([]);
     expect(changed).toHaveBeenCalled();
   });
+
+  it('tells the siblings of a device renamed or revoked here, and survives failing to', async () => {
+    const { service, laptop } = await withLaptop();
+    const hooks = {
+      renamed: vi.fn(() => Promise.resolve()),
+      revoked: vi.fn(() => Promise.resolve()),
+    };
+    service.observe(hooks);
+    const sibling = (await service.list()).devices[1];
+    await service.rename(sibling?.ref ?? '', 'Old laptop');
+    expect(hooks.renamed).toHaveBeenCalledWith(laptop?.deviceId, 'Old laptop');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    hooks.revoked.mockRejectedValue(new Error('offline'));
+    expect(await service.revoke(sibling?.ref ?? '')).toMatchObject({ outcome: 'done' });
+    expect(hooks.revoked).toHaveBeenCalledWith(laptop?.deviceId);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('tells nobody of a revocation no server took', async () => {
+    const { servers, service } = await withLaptop();
+    const hooks = { renamed: vi.fn(), revoked: vi.fn(() => Promise.resolve()) };
+    service.observe(hooks);
+    servers[0].answers.devices = async (normal) =>
+      normal.status === 204 ? { status: 403, body: { error: 'forbidden', message: '' } } : normal;
+    const sibling = (await service.list()).devices[1];
+    await service.revoke(sibling?.ref ?? '');
+    expect(hooks.revoked).not.toHaveBeenCalled();
+  });
 });
 
 describe('DeviceService, more outcomes', () => {
@@ -277,7 +306,10 @@ describe('DeviceService, more outcomes', () => {
     const renamed = (await service.list()).devices[1];
     expect(renamed?.label).toBe('Phone');
     await service.revoke(renamed?.ref ?? '');
-    expect(asked.map((question) => question.device)).toEqual([null, 'Phone']);
+    expect(asked.map((question) => ('device' in question ? question.device : undefined))).toEqual([
+      null,
+      'Phone',
+    ]);
     expect(directory.self.label).toBeNull();
   });
 

@@ -38,6 +38,8 @@ export interface DiscoveredServer {
   readonly devices: boolean;
   /** Whether it relays linking (`identity.features` lists `pairing`). */
   readonly pairing: boolean;
+  /** Whether it carries sibling messages (`identity.features` lists `inbox`). */
+  readonly inbox: boolean;
 }
 
 /** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
@@ -68,7 +70,8 @@ export async function discover(
   if (!discovery) {
     return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
-  const { server, protocol, softwareVersion, media, livekitUrl, devices, pairing } = discovery;
+  const { server, protocol, softwareVersion, media, livekitUrl, devices, pairing, inbox } =
+    discovery;
   if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
     return failure('fingerprint_mismatch');
   }
@@ -77,7 +80,7 @@ export async function discover(
     return { ok: false, reason: 'incompatible', update };
   }
   const probe = { softwareVersion, protocol, media, ...(livekitUrl ? { livekitUrl } : {}) };
-  return success({ name: server.name, key: server.key, probe, devices, pairing });
+  return success({ name: server.name, key: server.key, probe, devices, pairing, inbox });
 }
 
 /** Runs the whole handshake and returns a session; `extra.join` makes a new key a member. */
