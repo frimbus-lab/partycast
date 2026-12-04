@@ -12,7 +12,13 @@ import {
   signServerProof,
   verifyMemberAuth,
 } from '@partycast/identity';
-import type { ErrorCode, JoinRequest, RecoverRequest, SessionRequest } from '@partycast/protocol';
+import type {
+  ErrorCode,
+  JoinRequest,
+  RecoverRequest,
+  Role,
+  SessionRequest,
+} from '@partycast/protocol';
 import { build } from '@partycast/testing';
 
 import type { ApiRequest, JsonResponse, ServerNetwork } from '../servers/network';
@@ -52,6 +58,8 @@ export class FakeServer implements ServerNetwork {
   requests = false;
   /** Whether discovery lists the `recovery` identity feature: the recovery phrase. */
   recoveryFeature = true;
+  /** The role its sessions say the member has; a test about roles sets it. */
+  role: Role = 'member';
   /** Member keys as devices: `enroll` adds another key to a member, as linking would. */
   readonly devices = new FakeDevices((nonce) => this.take(nonce));
   readonly invitations = new Set<string>(['welcome']);
@@ -197,7 +205,7 @@ export class FakeServer implements ServerNetwork {
     if (typeof id === 'string') {
       return apiError(403, id);
     }
-    const member = build('Member', { id, nickname: join?.nickname ?? 'Member' });
+    const member = build('Member', { id, nickname: join?.nickname ?? 'Member', role: this.role });
     const expiresAt = Math.floor(Date.now() / 1000) + 86_400;
     return json(200, build('Session', { member, token: this.devices.issue(key), expiresAt }));
   }

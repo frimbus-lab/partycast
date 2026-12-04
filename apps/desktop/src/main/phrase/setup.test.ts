@@ -33,7 +33,6 @@ async function opened() {
     servers: device.serverService,
     announce: vi.fn(() => Promise.resolve()),
     confirm: () => Promise.resolve(true),
-    confirmAddress: () => Promise.resolve(true),
     serversChanged: vi.fn(),
     progress: vi.fn(),
     storage: device.storage,

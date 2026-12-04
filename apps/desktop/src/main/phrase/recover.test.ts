@@ -61,7 +61,10 @@ describe('recovering with the phrase', () => {
     fresh.screens.respond = recovering(words, 'amigos.example.com');
     expect(await fresh.flows.recover()).toBe('done');
     expect(fresh.addresses).toEqual([
-      { name: amigos.name, origin: amigos.origin, fingerprint: amigos.fingerprint },
+      {
+        ...{ name: amigos.name, origin: amigos.origin, fingerprint: amigos.fingerprint },
+        ...{ given: false, repin: false },
+      },
     ]);
     expect(fresh.registry.list().map((e) => e.origin)).toEqual([amigos.origin, games.origin]);
     for (const at of [amigos, games]) {

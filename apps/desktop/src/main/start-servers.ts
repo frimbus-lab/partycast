@@ -24,7 +24,6 @@ import {
 import { DeviceIdentity } from './identity';
 import type { PairingLinks } from './linking/links';
 import { openLinking } from './linking/setup';
-import { addressText } from './phrase/address-text';
 import { SecureWindow, type SecureWindowOptions } from './phrase/secure-window';
 import { type LateTrust, openPhrase, openTrust } from './phrase/setup';
 import { phraseText } from './phrase/text';
@@ -176,7 +175,6 @@ async function startPhrase(
     servers: started.servers,
     announce: (keys, proof) => started.siblings.recoveryChanged(keys, proof),
     confirm: (question) => confirmText(phraseText(locale(), question)),
-    confirmAddress: (question) => confirmText(addressText(locale(), question)),
     changed: () => toApp(PhraseChannel.changed),
     serversChanged: broadcastDevicesChanged,
     progress: (progress) => toApp(PhraseChannel.progress, progress),

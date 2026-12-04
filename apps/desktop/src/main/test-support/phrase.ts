@@ -13,7 +13,7 @@ import { DeviceDirectory } from '../devices/directory';
 import { DeviceSessions } from '../devices/sessions';
 import { type StepUpQuestion, StepUpService } from '../devices/step-up';
 import { memberPublicKey, proveStepUp, signMemberContext } from '../member-keys';
-import { type AddressQuestion, pinAddress } from '../phrase/address';
+import { pinAddress } from '../phrase/address';
 import { phraseFlows } from '../phrase/flows';
 import { PhraseQueue } from '../phrase/queue';
 import { PhraseSecret } from '../phrase/secret';
@@ -197,15 +197,14 @@ async function phraseServers(parts: Parts, storage: (name: string) => MemoryFile
 async function phraseParts(parts: Parts, storage: (name: string) => MemoryFile) {
   const { registry, network, sign, stepUp, trust } = parts;
   const { queue, servers } = await phraseServers(parts, storage);
+  const confirm = new ScriptedConfirmations();
   const serverService = new ServerService({
     ...{ registry, network, sign, now },
     allowlist: new NetworkAllowlist([]),
-    confirm: new ScriptedConfirmations(),
+    confirm,
     openedByUser: () => true,
     inspectLimit: new RateLimit(10, 60_000),
   });
-  const addresses: AddressQuestion[] = [];
-  const confirm = (question: AddressQuestion) => Promise.resolve(addresses.push(question) > 0);
   const ports = {
     screens: new FakeScreens(),
     announce: vi.fn((_keys: unknown, _proof?: string) => Promise.resolve()),
@@ -215,11 +214,12 @@ async function phraseParts(parts: Parts, storage: (name: string) => MemoryFile) 
   const flows = phraseFlows({
     ...{ ...ports, trust, servers, serverService, sign },
     devices: { network, stepUp },
-    pinAddress: pinAddress({ network, registry, confirm }),
+    pinAddress: pinAddress({ reach: (text) => serverService.pinByAddress(text) }),
     randomInt: (bound) => randomInt(bound),
     newSecret: () => PhraseSecret.generate(),
   });
-  return { queue, servers, serverService, ...ports, flows, addresses };
+  /** `addresses`: each native question asked before trusting a server by its address. */
+  return { queue, servers, serverService, ...ports, flows, addresses: confirm.asked };
 }
 
 export type PhraseDevice = Awaited<ReturnType<typeof phraseDevice>>;

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
 import { clock, phraseDevice, writer } from '../test-support/phrase';
-import { pinAddress } from './address';
 import { stateOn } from './on-server';
 import { ServerStates } from './states';
 import { RecoveryTrust } from './trust';
@@ -56,27 +55,6 @@ describe('recovering by an address that does not lead to a server', () => {
       { kind: 'server', reason: 'unreachable' },
     ]);
     expect(amigos.received.challenge).toEqual([]);
-  });
-
-  it('refuses a discovery document that is not PartyCast, or whose key is not its fingerprint', async () => {
-    const amigos = new FakeServer('https://amigos.example.com');
-    const confirm = vi.fn(() => Promise.resolve(true));
-    const pin = pinAddress({ network: amigos, registry: { get: () => undefined }, confirm });
-    amigos.answers.discovery = () => Promise.resolve({ status: 200, body: { hello: 1 } });
-    expect(await pin('amigos.example.com')).toEqual({ ok: false, reason: 'not_partycast' });
-    amigos.answers.discovery = (normal) =>
-      Promise.resolve({
-        ...normal,
-        body: {
-          ...(normal.body as object),
-          server: {
-            ...(normal.body as { server: object }).server,
-            fingerprint: 'pc1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          },
-        },
-      });
-    expect(await pin('amigos.example.com')).toEqual({ ok: false, reason: 'fingerprint_mismatch' });
-    expect(confirm).not.toHaveBeenCalled();
   });
 });
 

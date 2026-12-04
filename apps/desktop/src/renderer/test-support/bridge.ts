@@ -17,6 +17,7 @@ import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
 import type { TrayCommand, UpdateStatus } from '../../shared/updates';
 import { type FakeRecoveryPhrase, fakeRecoveryPhrase } from './bridge-phrase';
+import { fakeRecovery, type RecoveryPort } from './bridge-recovery';
 import { FakeCapture } from './capture';
 import { HEALTHY_PROBE } from './network';
 import { fakeBackground, fakeUpdates } from './updates';
@@ -33,7 +34,6 @@ type FontsPort = DesktopApi['fonts'];
 type UpdatesPort = DesktopApi['updates'];
 type DevicesPort = DesktopApi['devices'];
 type LinkingPort = DesktopApi['linking'];
-type RecoveryPort = DesktopApi['recovery'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
 export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
@@ -376,27 +376,4 @@ function fakeCapture(): FakeCapture {
   const capture = new FakeCapture();
   capture.pick.mockResolvedValue({ ok: true, audio: 'none', quality: 'standard' });
   return capture;
-}
-
-/** Recovery: nothing waiting, no link opened, every redemption to be stubbed by the test. */
-function fakeRecovery() {
-  const listeners = new Set<(handle: string) => void>();
-  const port = {
-    open: vi.fn<RecoveryPort['open']>(() => Promise.resolve(null)),
-    take: vi.fn<RecoveryPort['take']>(() => Promise.resolve(null)),
-    onLink: vi.fn<RecoveryPort['onLink']>((listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }),
-    inspect: vi.fn<RecoveryPort['inspect']>(unused),
-    redeem: vi.fn<RecoveryPort['redeem']>(unused),
-    discard: vi.fn<RecoveryPort['discard']>(() => Promise.resolve()),
-    copyLink: vi.fn<RecoveryPort['copyLink']>(() => Promise.resolve({ ok: true, value: null })),
-  };
-  const deliver = (handle: string) => {
-    for (const listener of listeners) {
-      listener(handle);
-    }
-  };
-  return { port, deliver };
 }

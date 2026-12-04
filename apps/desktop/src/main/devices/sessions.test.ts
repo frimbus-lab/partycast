@@ -63,11 +63,14 @@ describe('DeviceSessions', () => {
     const token = own.ok ? own.value.token : '';
     sessions.forget(server.origin);
     const { key, name } = server;
-    const features = { devices: true, pairing: false, inbox: true };
+    const features = { devices: true, pairing: false, inbox: true, recovery: false };
     const probe = { softwareVersion: '0.0.0', protocol: { min: 1, max: 1 }, media: false };
     const discovered = { name, key, probe, ...features };
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-    sessions.adopt(server.origin, { server: discovered, session: { token, expiresAt } } as never);
+    sessions.adopt(server.origin, {
+      server: discovered,
+      session: { token, expiresAt, member: { role: 'member' } },
+    } as never);
     const used = await sessions.run(server, async (session) => ({ ok: true, value: session }));
     expect(used).toMatchObject({ ok: true, value: { token, serverKey: key, inbox: true } });
     expect(server.received.session).toHaveLength(1);

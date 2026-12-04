@@ -75,17 +75,30 @@ async function askPhrase(ports: RecoverPorts) {
       problem = secret;
       continue;
     }
-    const pin = await ports.pinAddress(reply.address);
+    const pin = await pinFor(ports, secret, reply.address);
     if (pin.ok) {
       return { secret, pin: pin.value, signOut: reply.signOut };
     }
-    secret.erase();
     problem = addressProblem(pin.reason);
   }
 }
 
+/** The pin for what was typed; the secret is erased when there is none, or reaching throws. */
+async function pinFor(ports: RecoverPorts, secret: PhraseSecret, address: string) {
+  try {
+    const pin = await ports.pinAddress(address);
+    if (!pin.ok) {
+      secret.erase();
+    }
+    return pin;
+  } catch (error) {
+    secret.erase();
+    throw error;
+  }
+}
+
 function addressProblem(reason: string): EnterProblem {
-  if (reason === 'invalid_link') {
+  if (reason === 'invalid_address') {
     return { kind: 'address' };
   }
   if (reason === 'cancelled') {

@@ -17,7 +17,7 @@ import type { StepUpService } from '../devices/step-up';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerService } from '../servers/service';
 import type { MemberSigner } from '../servers/sign-in';
-import { type AddressQuestion, pinAddress } from './address';
+import { pinAddress } from './address';
 import { phraseFlows } from './flows';
 import { phraseHandlers } from './handlers';
 import { PhraseNudges } from './nudges';
@@ -73,11 +73,10 @@ export interface OpenPhraseOptions {
     readonly directory: DeviceDirectory;
     readonly stepUp: StepUpService;
   };
-  readonly servers: Pick<ServerService, 'registry' | 'recover'>;
+  readonly servers: Pick<ServerService, 'registry' | 'recover' | 'pinByAddress'>;
   readonly announce: (keys: RecoveryKeys | null, proof?: string) => Promise<void>;
   readonly screens: PhraseScreens;
   readonly confirm: (question: PhraseQuestion) => Promise<boolean>;
-  readonly confirmAddress: (question: AddressQuestion) => Promise<boolean>;
   readonly changed: () => void;
   /** The server list changed: the main window reloads it. */
   readonly serversChanged: () => void;
@@ -158,11 +157,7 @@ async function phraseService(options: OpenPhraseOptions, opened: Opened) {
 }
 
 function flowsOf(options: OpenPhraseOptions, servers: PhraseServers) {
-  const address = pinAddress({
-    network: options.devices.network,
-    registry: options.servers.registry,
-    confirm: options.confirmAddress,
-  });
+  const address = pinAddress({ reach: (text) => options.servers.pinByAddress(text) });
   return phraseFlows({
     ...options,
     servers,
