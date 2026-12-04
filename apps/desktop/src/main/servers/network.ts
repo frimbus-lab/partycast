@@ -4,6 +4,8 @@
 export interface JsonResponse {
   readonly status: number;
   readonly body: unknown;
+  /** `Retry-After` in seconds, when the server sent it as a number (joining §3). */
+  readonly retryAfter?: number;
 }
 
 /**
@@ -49,7 +51,9 @@ export function fetchNetwork(options: FetchOptions = DEFAULT_FETCH_OPTIONS): Ser
       signal: AbortSignal.timeout(options.timeoutMs),
     });
     const text = await readText(response, options.maxBodyBytes);
-    return { status: response.status, body: text === undefined ? undefined : parseJson(text) };
+    const body = text === undefined ? undefined : parseJson(text);
+    const retryAfter = retryAfterSeconds(response.headers.get('retry-after'));
+    return { status: response.status, body, ...(retryAfter === undefined ? {} : { retryAfter }) };
   };
   return {
     get: (url) => send(url, { headers: { accept: 'application/json' } }),
@@ -66,6 +70,12 @@ export function fetchNetwork(options: FetchOptions = DEFAULT_FETCH_OPTIONS): Ser
       }),
     send: (request) => send(request.url, apiInit(request)),
   };
+}
+
+/** `Retry-After` as whole seconds; PartyCast servers never send it as a date. */
+export function retryAfterSeconds(header: string | null): number | undefined {
+  const seconds = header?.trim() ?? '';
+  return /^\d{1,6}$/.test(seconds) ? Number(seconds) : undefined;
 }
 
 /** The `fetch` options of `request`: its method, token, proof and JSON body. */

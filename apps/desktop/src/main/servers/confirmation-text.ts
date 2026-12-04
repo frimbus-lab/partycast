@@ -7,6 +7,7 @@ import type {
   JoinRequestDetails,
   LeaveRequestDetails,
 } from './confirmations';
+import type { ReachConfirmation } from './reach';
 
 export interface DialogText {
   readonly message: string;
@@ -43,6 +44,12 @@ const words = {
     linkAdvice:
       'This address uses international characters, which can make one site look like another. Open it only if you expected this site.',
     openButton: 'Open',
+    reach: (name: string) => `Trust ${name}?`,
+    reachGiven:
+      'The server presented the fingerprint you entered. PartyCast will remember this server’s identity from now on, and refuse a server at this address that does not match it.',
+    reachNew:
+      'PartyCast will remember this server’s identity from now on, and refuse a server at this address that does not match it. If an admin gave you a fingerprint, it must be exactly this one; if it is not, cancel: someone else may control the address.',
+    reachButton: 'Trust and continue',
   },
   'pt-BR': {
     join: (name: string) => `Entrar em ${name}?`,
@@ -71,6 +78,12 @@ const words = {
     linkAdvice:
       'Este endereço usa caracteres internacionais, que podem fazer um site parecer outro. Abra só se você esperava este site.',
     openButton: 'Abrir',
+    reach: (name: string) => `Confiar em ${name}?`,
+    reachGiven:
+      'O servidor apresentou a impressão digital que você digitou. O PartyCast vai lembrar a identidade deste servidor a partir de agora, e recusar um servidor neste endereço que não corresponda a ela.',
+    reachNew:
+      'O PartyCast vai lembrar a identidade deste servidor a partir de agora, e recusar um servidor neste endereço que não corresponda a ela. Se um administrador te deu uma impressão digital, ela precisa ser exatamente esta; se não for, não continue: outra pessoa pode controlar o endereço.',
+    reachButton: 'Confiar e continuar',
   },
 } satisfies Record<Locale, Record<string, unknown>>;
 
@@ -128,4 +141,24 @@ export function linkText(locale: Locale, url: URL): DialogText {
     w.linkAdvice,
   ];
   return { message: w.link, detail: lines.join('\n'), buttons: [w.openButton, w.cancel] };
+}
+
+/**
+ * Before trusting a server reached by its address (reach.ts): the community, its origin
+ * and fingerprint, and that this fingerprint is the one an admin may have given.
+ */
+export function reachText(locale: Locale, details: ReachConfirmation): DialogText {
+  const w = words[locale];
+  const lines = [
+    `${w.server}: ${details.origin}`,
+    `${w.fingerprint}: ${details.fingerprint}`,
+    '',
+    ...(details.repin ? [w.repin, ''] : []),
+    details.given ? w.reachGiven : w.reachNew,
+  ];
+  return {
+    message: w.reach(details.name),
+    detail: lines.join('\n'),
+    buttons: [w.reachButton, w.cancel],
+  };
 }

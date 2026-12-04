@@ -11,6 +11,8 @@ export interface AddServerOptions {
   /** No server joined yet: welcome the user instead of offering a way back. */
   readonly firstRun: boolean;
   readonly submit: (link: string) => void;
+  /** Joins with the server's address instead, without an invitation (joining.md §4). */
+  readonly byAddress: () => void;
   readonly back: () => void;
 }
 
@@ -32,8 +34,22 @@ export function AddServerScreen({ options }: { options: AddServerOptions }) {
             </button>
           )}
         </div>
+        <ByAddress open={options.byAddress} />
       </form>
     </div>
+  );
+}
+
+/** For people without an invitation: a community's address is enough if it takes others. */
+function ByAddress({ open }: { open(): void }) {
+  const { t } = useI18n();
+  return (
+    <p className="field-hint">
+      {t('joinAddress.offerHint')}{' '}
+      <button type="button" className="text-button" onClick={open}>
+        {t('joinAddress.offer')}
+      </button>
+    </p>
   );
 }
 

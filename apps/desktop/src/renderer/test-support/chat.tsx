@@ -23,6 +23,7 @@ import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { useBadge, useNotifications } from '../notifications/useNotifications';
 import { ServerView } from '../shell/ServerView';
 import { ServerConnections } from '../store/server-connections';
+import type { Offered } from '../store/server-offers';
 import { useVoiceFollowsServers } from '../voice/hooks';
 import {
   ORIGIN,
@@ -52,6 +53,8 @@ export interface ChatFixture {
   readonly media?: MediaFeature[];
   /** Whether the server takes recovery links (chat.md §12); not unless a test needs them. */
   readonly recoveryLinks?: boolean;
+  /** The identity features and ways to join beyond recovery links that the server offers. */
+  readonly offered?: Pick<Offered, 'devices' | 'recovery' | 'access'>;
   /** Who `ready` says is in voice. */
   readonly voice?: VoiceState[];
   /** Answers requests before the fixture does, from the first one on. */
@@ -73,7 +76,10 @@ export type Answer = { status: number; body?: unknown };
 export type Override = (request: Request) => Answer | Promise<Answer> | undefined;
 
 type Fixture = Required<
-  Omit<ChatFixture, 'locale' | 'online' | 'answer' | 'me' | 'media' | 'voice' | 'recoveryLinks'>
+  Omit<
+    ChatFixture,
+    'locale' | 'online' | 'answer' | 'me' | 'media' | 'voice' | 'recoveryLinks' | 'offered'
+  >
 >;
 
 /** Answers requests from `fixture`; `override` answers first when it returns something. */
@@ -188,7 +194,15 @@ export async function connectChat(fixture: ChatFixture = {}) {
   const member = fixture.me ?? ME;
   const media = fixture.media ?? [];
   const recoveryLinks = fixture.recoveryLinks === true;
-  const session = { server, token: 't', expiresAt: 2 ** 40, member, media, recoveryLinks };
+  const session = {
+    ...fixture.offered,
+    server,
+    token: 't',
+    expiresAt: 2 ** 40,
+    member,
+    media,
+    recoveryLinks,
+  };
   const connection = services.connections.add(session);
   const ui = (
     <>

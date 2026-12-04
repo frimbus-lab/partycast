@@ -32,6 +32,13 @@ export interface RestDevice {
   devices(): Promise<Device[]>;
   /** Renames or revokes a device with a step-up proof; resolves the HTTP status. */
   change(stepUp: Extract<StepUp, { action: 'renameDevice' | 'revokeDevice' }>): Promise<number>;
+  /**
+   * Commits a recovery phrase with a step-up proof (chat.md §14): a random commitment,
+   * since no test recovers with it. Resolves the HTTP status: 200 at once, 202 waiting.
+   */
+  setRecovery(): Promise<number>;
+  /** The member's recovery as this device sees it (`GET /me/recovery`). */
+  recovery(): Promise<{ set: boolean; pending?: unknown }>;
 }
 
 /**
@@ -68,6 +75,12 @@ function restDevice(linked: LinkedRestDevice): RestDevice {
       return (await response.json()) as Device[];
     },
     change: async (stepUp) => changeDevice({ linked, key, token: await token(), stepUp }),
+    setRecovery: async () => setRecovery({ linked, key, token: await token() }),
+    recovery: async () => {
+      const headers = { authorization: `Bearer ${await token()}` };
+      const response = await fetch(`${linked.origin}/api/v1/me/recovery`, { headers });
+      return (await response.json()) as { set: boolean; pending?: unknown };
+    },
   };
 }
 
@@ -114,6 +127,25 @@ async function changeDevice(request: {
       ? { method: 'PATCH', headers, body: JSON.stringify({ label: stepUp.label }) }
       : { method: 'DELETE', headers };
   return (await fetch(url, init)).status;
+}
+
+async function setRecovery(request: { linked: LinkedRestDevice; key: Key; token: string }) {
+  const { linked, key, token } = request;
+  const commitment = randomBytes(32).toString('base64url');
+  const context = await challenge(linked);
+  const signature = signStepUp(key, context, { action: 'recovery', commitment });
+  const headers = {
+    authorization: `Bearer ${token}`,
+    'partycast-proof': formatProof({ serverNonce: context.serverNonce, signature }),
+    'content-type': 'application/json',
+  };
+  const body = JSON.stringify({ commitment });
+  const response = await fetch(`${linked.origin}/api/v1/me/recovery`, {
+    method: 'PUT',
+    headers,
+    body,
+  });
+  return response.status;
 }
 
 function post(url: string, body: unknown): Promise<Response> {

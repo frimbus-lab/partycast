@@ -59,6 +59,39 @@ describe('describeEntry (chat.md §4)', () => {
     [{ action: 'serverUpdated', detail: 'welcomeChannel' }, 'Ana changed the welcome channel'],
     [{ action: 'serverUpdated', detail: 'icon' }, 'Ana changed the server\u2019s icon'],
     [{ action: 'channelDeleted', detail: undefined }, 'Ana deleted #'],
+    [{ action: 'attachmentDeleted', detail: '2' }, 'Ana removed a file from a message by Bruno'],
+    [
+      { action: 'passwordSet', detail: 'newMember' },
+      'Ana set the server password; people who join with it become New member',
+    ],
+    [{ action: 'passwordRemoved' }, 'Ana removed the server password'],
+    [
+      { action: 'recoveryChangeRequested', actorId: 2, targetId: 2, detail: 'set' },
+      'Bruno asked to set a recovery phrase',
+    ],
+    [
+      { action: 'recoveryChangeRequested', actorId: 2, targetId: 2, detail: 'replace' },
+      'Bruno asked to replace their recovery phrase',
+    ],
+    [
+      { action: 'recoveryChangeRequested', actorId: 2, targetId: 2, detail: 'remove' },
+      'Bruno asked to remove their recovery phrase',
+    ],
+    [
+      { action: 'recoveryChangeRequested', actorId: 2, targetId: 2, detail: 'constructor' },
+      'Bruno asked to set a recovery phrase',
+    ],
+    [{ action: 'recoverySet', actorId: 2, targetId: 2 }, 'Bruno set a recovery phrase'],
+    [
+      { action: 'recoveryApproved', actorId: 2, targetId: 2 },
+      'Bruno approved their new recovery phrase from another device',
+    ],
+    [
+      { action: 'recoveryReplaced', actorId: 2, targetId: 2 },
+      'Bruno replaced their recovery phrase',
+    ],
+    [{ action: 'recoveryRemoved', actorId: 2, targetId: 2 }, 'Bruno removed their recovery phrase'],
+    [{ action: 'recoveryRemoved', targetId: 2 }, 'Ana removed Bruno’s recovery phrase'],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });

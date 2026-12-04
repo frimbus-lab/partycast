@@ -5,13 +5,14 @@
 import { randomBytes } from 'node:crypto';
 
 import { type AuthContext, verifyServerProof } from '@partycast/identity';
-import { API_V1, DISCOVERY_PATH, type SessionRequest } from '@partycast/protocol';
+import { type AccessMode, API_V1, DISCOVERY_PATH, type SessionRequest } from '@partycast/protocol';
 
 import { isGatewayFailure } from '../../shared/error-code';
 import { CLIENT_PROTOCOL, type Result, type ServerProbe } from '../../shared/servers';
 import type { MemberSignature } from '../member-keys';
 import {
   type DecodedSession,
+  type DiscoveryEssentials,
   decodeChallenge,
   decodeDiscovery,
   decodeErrorCode,
@@ -42,6 +43,10 @@ export interface DiscoveredServer {
   readonly inbox: boolean;
   /** Whether it takes recovery links (`identity.features` lists `recoveryLinks`). */
   readonly recoveryLinks: boolean;
+  /** Whether members commit recovery phrases there (`identity.features` lists `recovery`). */
+  readonly recovery: boolean;
+  /** The ways to join it announces (discovery's `access`). */
+  readonly access: readonly AccessMode[];
 }
 
 /** Signs a member message with the key for `context.server`; see `DeviceIdentity`. */
@@ -63,7 +68,33 @@ export async function discover(
   network: ServerNetwork,
   pin: Pin,
 ): Promise<Result<DiscoveredServer>> {
-  const response = await reach(() => network.get(`${pin.origin}${DISCOVERY_PATH}`));
+  const discovery = await fetchDiscovery(network, pin.origin);
+  return discovery.ok ? checkDiscovery(discovery.value, pin.fingerprint) : discovery;
+}
+
+/**
+ * The server at `origin` as its discovery document presents it, for an origin this device
+ * has no fingerprint for: the document's own key must match its own fingerprint, which the
+ * caller shows the person before trusting it. Signs nothing.
+ */
+export async function discoverUnpinned(
+  network: ServerNetwork,
+  origin: string,
+): Promise<Result<{ readonly pin: Pin; readonly server: DiscoveredServer }>> {
+  const discovery = await fetchDiscovery(network, origin);
+  if (!discovery.ok) {
+    return discovery;
+  }
+  const { fingerprint } = discovery.value.server;
+  const server = checkDiscovery(discovery.value, fingerprint);
+  return server.ok ? success({ pin: { origin, fingerprint }, server: server.value }) : server;
+}
+
+async function fetchDiscovery(
+  network: ServerNetwork,
+  origin: string,
+): Promise<Result<DiscoveryEssentials>> {
+  const response = await reach(() => network.get(`${origin}${DISCOVERY_PATH}`));
   if (!response.ok) {
     return response;
   }
@@ -72,8 +103,16 @@ export async function discover(
   if (!discovery) {
     return failure(isGatewayFailure(status) ? 'server_down' : 'not_partycast');
   }
+  return success(discovery);
+}
+
+/** `discovery` if its key has `fingerprint` and it speaks this client's protocol. */
+function checkDiscovery(
+  discovery: DiscoveryEssentials,
+  fingerprint: string,
+): Result<DiscoveredServer> {
   const { server, protocol, softwareVersion, media, livekitUrl } = discovery;
-  if (server.fingerprint !== pin.fingerprint || !keyMatches(server.key, pin.fingerprint)) {
+  if (server.fingerprint !== fingerprint || !keyMatches(server.key, fingerprint)) {
     return failure('fingerprint_mismatch');
   }
   if (protocol.min > CLIENT_PROTOCOL || protocol.max < CLIENT_PROTOCOL) {
@@ -81,8 +120,8 @@ export async function discover(
     return { ok: false, reason: 'incompatible', update };
   }
   const probe = { softwareVersion, protocol, media, ...(livekitUrl ? { livekitUrl } : {}) };
-  const { devices, pairing, inbox, recoveryLinks } = discovery;
-  const features = { devices, pairing, inbox, recoveryLinks };
+  const { devices, pairing, inbox, recoveryLinks, recovery, access } = discovery;
+  const features = { devices, pairing, inbox, recoveryLinks, recovery, access };
   return success({ name: server.name, key: server.key, probe, ...features });
 }
 
@@ -169,5 +208,7 @@ export async function reach(request: () => Promise<JsonResponse>): Promise<Resul
  */
 export function serverFailure(response: JsonResponse): Result<never> {
   const code = response.status >= 400 ? decodeErrorCode(response.body) : undefined;
-  return failure(code ?? (isGatewayFailure(response.status) ? 'server_down' : 'unexpected'));
+  const reason = code ?? (isGatewayFailure(response.status) ? 'server_down' : 'unexpected');
+  const { retryAfter } = response;
+  return retryAfter === undefined ? failure(reason) : { ...failure(reason), retryAfter };
 }

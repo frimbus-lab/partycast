@@ -42,7 +42,8 @@ async function showForm(defaults: Defaults = {}) {
   await services.settings.load();
   services.bridge.servers.join.mockResolvedValue({ ok: true, value: session });
   const on = { joined: vi.fn(), conflict: vi.fn() };
-  renderWith(<JoinForm link={LINK} preview={preview()} on={on} />, 'en', services);
+  const way = { kind: 'invitation', link: LINK } as const;
+  renderWith(<JoinForm way={way} face={preview()} on={on} />, 'en', services);
   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Join server' }));
   return { services, on, submit, nickname: screen.getByLabelText('Your nickname') };
 }

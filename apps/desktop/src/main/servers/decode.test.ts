@@ -32,6 +32,10 @@ describe('decodeDiscovery', () => {
         pairing: (body.identity?.features ?? []).includes('pairing'),
         inbox: (body.identity?.features ?? []).includes('inbox'),
         recoveryLinks: (body.identity?.features ?? []).includes('recoveryLinks'),
+        recovery: (body.identity?.features ?? []).includes('recovery'),
+        access: [...new Set(body.access)].filter((mode) =>
+          ['invite', 'request', 'password', 'open'].includes(mode),
+        ),
       });
     },
   );
@@ -54,6 +58,17 @@ describe('decodeDiscovery', () => {
       decodeDiscovery({ ...body, identity: value })?.recoveryLinks;
     expect(recovery({ features: ['recoveryLinks'] })).toBe(true);
     expect(recovery({ features: ['devices'] })).toBe(false);
+    const phrase = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.recovery;
+    expect(phrase({ features: ['recoveryLinks', 'recovery'] })).toBe(true);
+    expect(phrase({ features: ['recoveryLinks'] })).toBe(false);
+  });
+
+  it('keeps the access modes it knows, once each, and reads anything else as none', () => {
+    const body = build('Discovery');
+    const access = (value: unknown) => decodeDiscovery({ ...body, access: value })?.access;
+    expect(access(['invite', 'ticket', 'password', 'invite', 3])).toEqual(['invite', 'password']);
+    expect(access('request')).toEqual([]);
+    expect(access(undefined)).toEqual([]);
   });
 
   it('keeps the media features it knows, once each, and reads none as chat only', () => {

@@ -4,7 +4,8 @@ import { build } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
 import { eventStream, ready, voiceState } from '../test-support/frames';
-import { applyFrame, applySnapshot, initialState, offersVoice, withMedia } from './server-state';
+import { offersVoice, withMedia } from './server-offers';
+import { applyFrame, applySnapshot, initialState } from './server-state';
 import { decodeVoiceState, inChannel, voiceFromReady, withoutVoiceState } from './voice-state';
 
 const NOW = 1_800_000_000_000;

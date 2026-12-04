@@ -14,6 +14,8 @@ export type View =
   | { readonly kind: 'starting' }
   | { readonly kind: 'loadFailed' }
   | { readonly kind: 'add' }
+  /** Joining with a server's address, without an invitation link (joining.md §4). */
+  | { readonly kind: 'address' }
   | { readonly kind: 'join'; readonly link: string }
   /** `handle` names the link in the main process; `null` for a pasted one that did not parse. */
   | { readonly kind: 'recover'; readonly handle: string | null }
@@ -22,6 +24,8 @@ export type View =
 export interface AppActions {
   openServer(origin: string): void;
   addServer(): void;
+  /** Joins with a server's address instead of an invitation link. */
+  joinByAddress(): void;
   /** Opens a pasted link: an invitation, or a recovery link, which the main process keeps. */
   openLink(link: string): void;
   joined(session: ServerSession, choices: JoinChoices): void;
@@ -81,6 +85,7 @@ function useActions({ servers, load, setView }: ActionContext): AppActions {
     () => ({
       openServer: (origin) => setView({ kind: 'server', origin }),
       addServer: () => setView({ kind: 'add' }),
+      joinByAddress: () => setView({ kind: 'address' }),
       openLink: (link) => openLink(bridge, link, setView),
       // The server's profile is recorded before it connects, so the default never
       // replaces what the person chose for it (ADR 0016).

@@ -1,6 +1,7 @@
 // English messages: the source of every key (see types.ts). Failures follow roadmap
 // principle 5: say what happened, then what to do, including what to ask the host.
 
+import { accessEn } from './access-en';
 import { attachmentsEn } from './attachments-en';
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
@@ -26,6 +27,7 @@ export const en = {
   },
   ...enSettings,
   ...recoveryEn,
+  ...accessEn,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',
@@ -329,6 +331,10 @@ export const en = {
     pin_conflict:
       'This device knows a different identity for this server. Forget the server, then join again.',
     cancelled: 'Cancelled. Nothing was changed.',
+    invalid_address:
+      'That is not a server address. Type it as the admin wrote it, such as amigos.example.com, without a path.',
+    invalid_fingerprint:
+      'That is not a fingerprint. Fingerprints start with pc1-; copy it again from the admin, or leave it empty.',
     incompatibleApp:
       'This server needs a newer version of PartyCast. Update the app, then try again.',
     incompatibleServer:

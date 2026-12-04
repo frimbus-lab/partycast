@@ -2,6 +2,7 @@
 // the renderer cannot draw or dismiss (ADR 0008). `dialogs.ts` is the Electron adapter.
 
 import type { ServerSummary } from '../../shared/servers';
+import type { ReachConfirmation } from './reach';
 
 /** What the user is asked to trust before joining with a link the renderer supplied. */
 export interface JoinRequestDetails {
@@ -34,4 +35,6 @@ export interface Confirmations {
   forget(details: ForgetRequestDetails): Promise<boolean>;
   /** Whether the user wants to leave this community. */
   leave(details: LeaveRequestDetails): Promise<boolean>;
+  /** Whether the user trusts the server they reached by its address (reach.ts). */
+  reach(details: ReachConfirmation): Promise<boolean>;
 }

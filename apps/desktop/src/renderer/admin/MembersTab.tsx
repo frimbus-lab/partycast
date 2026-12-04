@@ -1,8 +1,10 @@
 // Every member with their role, highest first: a choice of role for each member the
-// signed-in admin ranks above (chat.md §1), and Kick and Ban in the row's menu for each
-// member a moderator or above ranks above (§9). Where the server takes recovery links,
-// admins also find "Create a recovery link" there, and the usable links below (§12). The list is the store's, so changes from
-// anyone show at once through `memberUpdated` and `memberRemoved`.
+// signed-in admin ranks above (chat.md §1), and in the row's menu, for each member a
+// moderator or above ranks above, Kick and Ban (§9) and their devices (§11). Admins also
+// find there "Create a recovery link", with the usable links below (§12), and removing
+// the member's recovery phrase (§14), where the server offers them (MemberTools). The
+// list is the store's, so changes from anyone show at once through `memberUpdated` and
+// `memberRemoved`.
 
 import type { Member, Role } from '@partycast/protocol';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
@@ -11,7 +13,7 @@ import { rank } from '../chat/actions/permissions';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { Avatar } from '../shell/Avatar';
-import { MemberActions } from '../shell/MemberActions';
+import { MemberActions, type MemberActionsOptions } from '../shell/MemberActions';
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf } from '../store/server-state';
@@ -19,9 +21,9 @@ import { Select } from '../ui/controls';
 import { changeRole } from './api';
 import { FailureNote } from './Feedback';
 import { selectedSection } from './MemberRemoval';
+import { MemberTools, useMemberTools } from './MemberTools';
 import { NewMembers } from './NewMembers';
-import { RecoveryAdmin } from './RecoveryLinks';
-import { adminRoleLabel, assignableRoles, canMakeRecoveryLink, canManageServer } from './roles';
+import { adminRoleLabel, assignableRoles, canManageServer } from './roles';
 import type { TabProps } from './server';
 import { useRequest } from './useRequest';
 
@@ -31,28 +33,22 @@ export function MembersTab({ server }: TabProps) {
   const waiting = all.filter((member) => member.role === 'newMember');
   const members = useSteadyOrder(all.filter((member) => member.role !== 'newMember'));
   const hint = canManageServer(server.state.me) ? 'fixedHint' : 'removeHint';
-  const [recovering, setRecovering] = useState<Member>();
-  const recovery = canManageServer(server.state.me) && server.state.recoveryLinks;
-  const recoverFor = (member: Member) =>
-    recovery && canMakeRecoveryLink(server.state.me, member)
-      ? () => setRecovering(member)
-      : undefined;
+  const tools = useMemberTools(server);
   return (
     <>
       <NewMembers server={server} members={waiting} />
       <p className="field-hint">{t(`admin.members.${hint}`)}</p>
       <ul className="admin-list">
         {members.map((member) => (
-          <MemberRow key={member.id} server={server} member={member} recover={recoverFor(member)} />
+          <MemberRow
+            key={member.id}
+            server={server}
+            member={member}
+            tools={tools.options(member)}
+          />
         ))}
       </ul>
-      {recovery ? (
-        <RecoveryAdmin
-          server={server}
-          recovering={recovering}
-          close={() => setRecovering(undefined)}
-        />
-      ) : null}
+      <MemberTools server={server} tools={tools} />
     </>
   );
 }
@@ -77,11 +73,11 @@ function useSteadyOrder(members: readonly Member[]): Member[] {
 
 interface MemberRowProps extends TabProps {
   readonly member: Member;
-  /** Opens the recovery link dialog for the member, where the admin may make one. */
-  readonly recover: (() => void) | undefined;
+  /** What the row's menu opens beyond kicking and banning, where the viewer may use it. */
+  readonly tools: MemberActionsOptions;
 }
 
-function MemberRow({ server, member, recover }: MemberRowProps) {
+function MemberRow({ server, member, tools }: MemberRowProps) {
   const { t } = useI18n();
   const { state } = server;
   const me = state.me?.id === member.id;
@@ -106,7 +102,7 @@ function MemberRow({ server, member, recover }: MemberRowProps) {
         <MemberActions
           server={server}
           member={member}
-          options={{ focusAfter: selectedSection, ...(recover ? { recover } : {}) }}
+          options={{ focusAfter: selectedSection, ...tools }}
         />
       </div>
       <FailureNote text={role.refused} />

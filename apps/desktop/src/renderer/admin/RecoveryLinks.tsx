@@ -12,6 +12,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState } from '../ui/placeholders';
+import { ConfirmButtons } from './ConfirmButtons';
 import { FailureNote, Loading } from './Feedback';
 import { RecoveryLinkDialog } from './RecoveryLinkDialog';
 import { revokeRecoveryLink } from './recovery-api';
@@ -138,33 +139,12 @@ function RevokeDialog({ revoke: { server, link, name }, on }: RevokeProps) {
       <h2 className="dialog__title">{title}</h2>
       <p>{t('recoveryLinks.revokeBody')}</p>
       <FailureNote text={refused} />
-      <RevokeButtons pending={request.pending} on={{ cancel: on.close, confirm }} />
+      <ConfirmButtons
+        pending={request.pending}
+        words={{ act: t('recoveryLinks.revoke'), acting: t('recoveryLinks.revoking') }}
+        on={{ cancel: on.close, confirm }}
+      />
     </Dialog>
-  );
-}
-
-interface RevokeButtonsProps {
-  readonly pending: boolean;
-  readonly on: { cancel(): void; confirm(): void };
-}
-
-/** Cancel, which has focus first, and Revoke, disabled while the revoke is sent. */
-function RevokeButtons({ pending, on }: RevokeButtonsProps) {
-  const { t } = useI18n();
-  return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" data-autofocus onClick={on.cancel}>
-        {t('admin.cancel')}
-      </button>
-      <button
-        type="button"
-        className="button button--danger"
-        disabled={pending}
-        onClick={on.confirm}
-      >
-        {t(pending ? 'recoveryLinks.revoking' : 'recoveryLinks.revoke')}
-      </button>
-    </div>
   );
 }
 

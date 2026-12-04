@@ -11,6 +11,7 @@ import {
   joinText,
   leaveText,
   linkText,
+  reachText,
 } from './servers/confirmation-text';
 import type { Confirmations } from './servers/confirmations';
 
@@ -20,6 +21,7 @@ export function nativeConfirmations(locale: () => Locale): Confirmations {
     join: (details) => confirm(joinText(locale(), details)),
     forget: (details) => confirm(forgetText(locale(), details)),
     leave: (details) => confirm(leaveText(locale(), details)),
+    reach: (details) => confirm(reachText(locale(), details)),
   };
 }
 

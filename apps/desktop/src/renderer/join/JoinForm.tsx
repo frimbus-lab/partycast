@@ -1,54 +1,87 @@
 // What a person gives to join: a nickname and a picture for this server, each optional
-// when there is a default to use instead (ADR 0016), on the invitation's ticket. A
+// when there is a default to use instead (ADR 0016), on the invitation's ticket; and, for
+// a server reached by its address, the server password or a request (WayIn). A
 // default that was lost, and not kept since, is not offered: it is paused.
 
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
 import { MAX_NICKNAME_LENGTH } from '../../shared/nickname';
-import type { InvitationPreview } from '../../shared/servers';
 import { isConfirmed } from '../../shared/settings';
 import { useServices } from '../app/services';
 import { TextField, useAutoFocus } from '../app/TextField';
 import { useI18n } from '../i18n/context';
-import { failureMessage } from '../i18n/failures';
 import { usableNickname } from '../profile/custom';
 import { useSettings } from '../store/hooks';
 import { JoinPicture } from './JoinPicture';
-import { Ticket } from './Ticket';
+import { type JoinWay, joinFailureMessage } from './join-failure';
+import { Ticket, type TicketFace } from './Ticket';
 import { type JoinEvents, type Outcome, useJoin } from './useJoin';
+import { WayIn } from './WayIn';
 
 export interface JoinFormProps {
-  readonly link: string;
-  readonly preview: InvitationPreview;
+  readonly way: JoinWay;
+  /** The server, as the ticket shows it. */
+  readonly face: TicketFace;
   readonly on: JoinEvents;
 }
 
 /** Left as it is, the form joins with the default profile: joining can be one click. */
-export function JoinForm({ link, preview, on }: JoinFormProps) {
-  const [nickname, setNickname] = useState('');
-  const [picture, setPicture] = useState<Uint8Array>();
-  const [makeDefault, setMakeDefault] = useState(false);
-  const input = useAutoFocus();
-  const { fieldError, outcome, submit } = useJoin(link, on, input);
-  const joining = outcome.kind === 'joining';
-  const form = { nickname, picture, makeDefault };
+export function JoinForm({ way, face, on }: JoinFormProps) {
+  const { t } = useI18n();
+  const form = useJoinForm(way, on);
+  const { values, set, joining } = form;
+  const eyebrow = way.kind === 'address' ? t('joinAddress.eyebrow') : undefined;
   return (
-    <Ticket face={preview}>
-      <form className="join-form" onSubmit={(event) => submit(event, form)} noValidate>
+    <Ticket face={face} eyebrow={eyebrow}>
+      <form className="join-form" onSubmit={form.submit} noValidate>
         <NicknameField
-          field={{ value: nickname, error: fieldError, disabled: joining, input }}
-          onChange={(event) => setNickname(event.target.value)}
+          field={{
+            value: values.nickname,
+            error: form.fieldError,
+            disabled: joining,
+            input: form.fields.nickname,
+          }}
+          onChange={(event) => set.nickname(event.target.value)}
         />
-        <MakeDefault checked={makeDefault} onChange={setMakeDefault} disabled={joining} />
+        <MakeDefault checked={values.makeDefault} onChange={set.makeDefault} disabled={joining} />
         <JoinPicture
-          choice={{ picture, onChange: setPicture }}
-          nickname={nickname}
+          choice={{ picture: values.picture, onChange: set.picture }}
+          nickname={values.nickname}
           disabled={joining}
         />
-        <JoinButton joining={joining} />
-        <OutcomeNote outcome={outcome} />
+        <WayIn
+          way={way}
+          field={{
+            value: values.password,
+            error: form.passwordError,
+            disabled: joining,
+            input: form.fields.password,
+          }}
+          change={set.password}
+        />
+        <JoinButton joining={joining} password={way.kind === 'address' && way.password} />
+        <OutcomeNote outcome={form.outcome} way={way} />
       </form>
     </Ticket>
   );
+}
+
+/** What the form holds, and joining with it; the password is cleared once sent. */
+function useJoinForm(way: JoinWay, on: JoinEvents) {
+  const [nickname, setNickname] = useState('');
+  const [password, setPassword] = useState('');
+  const [picture, setPicture] = useState<Uint8Array>();
+  const [makeDefault, setMakeDefault] = useState(false);
+  const fields = { nickname: useAutoFocus(), password: useRef<HTMLInputElement>(null) };
+  const join = useJoin(way, on, fields);
+  const values = { nickname, picture, makeDefault, password };
+  const set = {
+    nickname: setNickname,
+    password: setPassword,
+    picture: setPicture,
+    makeDefault: setMakeDefault,
+  };
+  const submit = (event: FormEvent) => join.submit(event, values, () => setPassword(''));
+  return { ...join, values, set, fields, submit, joining: join.outcome.kind === 'joining' };
 }
 
 interface NicknameFieldProps {
@@ -114,19 +147,20 @@ function MakeDefault({ checked, disabled, onChange }: MakeDefaultProps) {
   );
 }
 
-function JoinButton({ joining }: { joining: boolean }) {
+/** Join, and, unless the server asks for its password, that no account is needed. */
+function JoinButton({ joining, password }: { joining: boolean; password: boolean }) {
   const { t } = useI18n();
   return (
     <>
       <button type="submit" className="button button--primary button--wide" disabled={joining}>
         {joining ? t('join.joining') : t('join.submit')}
       </button>
-      <p className="fine-print">{t('join.noAccount')}</p>
+      {password ? null : <p className="fine-print">{t('join.noAccount')}</p>}
     </>
   );
 }
 
-function OutcomeNote({ outcome }: { outcome: Outcome }) {
+function OutcomeNote({ outcome, way }: { outcome: Outcome; way: JoinWay }) {
   const { t } = useI18n();
   if (outcome.kind === 'cancelled') {
     return (
@@ -138,7 +172,7 @@ function OutcomeNote({ outcome }: { outcome: Outcome }) {
   if (outcome.kind === 'failed') {
     return (
       <p className="note note--error" role="alert">
-        {failureMessage(t, outcome.failure)}
+        {joinFailureMessage(t, outcome.failure, way)}
       </p>
     );
   }

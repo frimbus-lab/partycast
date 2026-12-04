@@ -297,6 +297,8 @@ export const IpcChannel = {
   serversList: 'servers:list',
   serversInspect: 'servers:inspect',
   serversJoin: 'servers:join',
+  serversReach: 'servers:reach',
+  serversJoinByAddress: 'servers:join-by-address',
   serversSignIn: 'servers:sign-in',
   serversProbe: 'servers:probe',
   serversForget: 'servers:forget',

@@ -1,5 +1,6 @@
 // Brazilian Portuguese messages. Typed `Dictionary`, so every English key must be here.
 
+import { accessPtBR } from './access-pt-BR';
 import { attachmentsPtBR } from './attachments-pt-BR';
 import { connectionPtBR } from './connection-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
@@ -27,6 +28,7 @@ export const ptBR: Dictionary = {
   },
   ...ptBRSettings,
   ...recoveryPtBR,
+  ...accessPtBR,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',
@@ -330,6 +332,10 @@ export const ptBR: Dictionary = {
     pin_conflict:
       'Este dispositivo conhece outra identidade para este servidor. Esqueça o servidor e entre de novo.',
     cancelled: 'Cancelado. Nada foi alterado.',
+    invalid_address:
+      'Isso não é um endereço de servidor. Digite como o administrador escreveu, por exemplo amigos.example.com, sem caminho.',
+    invalid_fingerprint:
+      'Isso não é uma impressão digital. Impressões digitais começam com pc1-; copie de novo do administrador, ou deixe em branco.',
     incompatibleApp:
       'Este servidor precisa de uma versão mais nova do PartyCast. Atualize o app e tente de novo.',
     incompatibleServer:

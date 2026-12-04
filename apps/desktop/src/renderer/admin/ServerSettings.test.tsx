@@ -22,7 +22,14 @@ describe('server settings', () => {
   });
 
   it('offers moderators the overview, the members and the bans', () => {
-    expect(SERVER_SECTIONS).toEqual(['overview', 'members', 'bans', 'invitations', 'audit']);
+    expect(SERVER_SECTIONS).toEqual([
+      'overview',
+      'members',
+      'bans',
+      'invitations',
+      'access',
+      'audit',
+    ]);
     expect(serverSections(build('Member', { role: 'admin' }))).toBe(SERVER_SECTIONS);
     const moderator = serverSections(build('Member', { role: 'moderator' }));
     expect(moderator).toEqual(['overview', 'members', 'bans']);

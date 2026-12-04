@@ -3,7 +3,7 @@
 // every answer is shape-checked, and a created link is shown only if it names this server
 // with its pinned fingerprint.
 
-import type { Device, RecoveryLinkInfo } from '@partycast/protocol';
+import type { Device, EnrolledVia, RecoveryLinkInfo } from '@partycast/protocol';
 
 import type { ServerSummary } from '../../shared/servers';
 import { isOptionalTime, isTime } from '../chat/api';
@@ -42,7 +42,21 @@ const isDevice = (value: unknown): value is Device =>
   isRecord(value) &&
   isId(value.id) &&
   (value.label === undefined || value.label === null || typeof value.label === 'string') &&
+  typeof value.enrolledVia === 'string' &&
+  typeof value.addedAt === 'number' &&
   isOptionalTime(value.lastSeenAt);
+
+const ENROLLED_VIA: ReadonlySet<string> = new Set<EnrolledVia>([
+  'join',
+  'device',
+  'recoveryLink',
+  'recoveryPhrase',
+  'unknown',
+]);
+
+/** `device` with an `enrolledVia` a newer server adds read as `unknown` (an open enum). */
+const knownVia = (device: Device): Device =>
+  ENROLLED_VIA.has(device.enrolledVia) ? device : { ...device, enrolledVia: 'unknown' };
 
 /** `value` without the `null` a newer server may send for an absent field. */
 function withoutNulls<T extends object>(value: T): T {
@@ -65,7 +79,8 @@ export async function listMemberDevices(
   rest: RestClient,
   member: number,
 ): Promise<RestResult<Device[]>> {
-  return checkedList(await rest.get(`/members/${member}/devices`), isDevice);
+  const devices = checkedList(await rest.get(`/members/${member}/devices`), isDevice);
+  return devices.ok ? { ok: true, value: devices.value.map(knownVia) } : devices;
 }
 
 /** The recovery links that can still be used, newest first. */

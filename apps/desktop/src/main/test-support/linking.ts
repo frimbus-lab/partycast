@@ -114,7 +114,7 @@ async function serversOf(seed: Uint8Array, network: ServerNetwork) {
     network,
     sign: (context) => signMemberContext(seed, context),
     allowlist,
-    confirm: { join: ask, forget: ask, leave: ask },
+    confirm: { join: ask, forget: ask, leave: ask, reach: ask },
     openedByUser: () => false,
     inspectLimit: new RateLimit(10, 60_000),
     now: nowSeconds,

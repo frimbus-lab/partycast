@@ -36,6 +36,27 @@ describe('serverHandlers: argument validation', () => {
     expect(server.received.discovery).toEqual([]);
   });
 
+  test.prop([notText.filter((value) => value !== null)])(
+    'refuses a reach or a join by address with arguments that are not strings',
+    async (value) => {
+      const { handlers, server } = await setUp();
+      expect(await handlers.reach(value, '')).toEqual(INVALID);
+      expect(await handlers.reach('amigos.example.com', value)).toEqual(INVALID);
+      expect(await handlers.joinByAddress(value, 'Ana', null)).toEqual(INVALID);
+      expect(await handlers.joinByAddress(ORIGIN, value, null)).toEqual(INVALID);
+      expect(await handlers.joinByAddress(ORIGIN, 'Ana', value)).toEqual(INVALID);
+      expect(server.received.discovery).toEqual([]);
+    },
+  );
+
+  it('refuses an oversized address, fingerprint or password unread', async () => {
+    const { handlers, server } = await setUp();
+    expect(await handlers.reach('a'.repeat(301), '')).toEqual(INVALID);
+    expect(await handlers.reach(ORIGIN, 'a'.repeat(129))).toEqual(INVALID);
+    expect(await handlers.joinByAddress(ORIGIN, 'Ana', 'a'.repeat(1025))).toEqual(INVALID);
+    expect(server.received.discovery).toEqual([]);
+  });
+
   it('refuses oversized strings unread', async () => {
     const { handlers, link } = await setUp();
     expect(await handlers.inspect(`${link}${'a'.repeat(2048)}`)).toEqual(INVALID);

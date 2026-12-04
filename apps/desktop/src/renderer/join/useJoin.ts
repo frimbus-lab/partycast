@@ -1,5 +1,7 @@
 // Joining with a nickname: checked locally first, then sent through the main process,
-// which asks the user natively when the link was pasted. Each profile field left empty
+// which asks the user natively when the link was pasted. A server reached by its address
+// takes the server password or a request instead of an invitation (joining.md §4); the
+// password is dropped from the form as it is sent. Each profile field left empty
 // uses the default (ADR 0016); a field filled in is this server's own.
 
 import { type FormEvent, type RefObject, useState } from 'react';
@@ -12,6 +14,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { type JoinChoices, usableNickname } from '../profile/custom';
 import { useFocusLater } from '../ui/useFocusLater';
+import type { JoinWay } from './join-failure';
 
 export interface JoinEvents {
   joined(session: ServerSession, choices: JoinChoices): void;
@@ -32,39 +35,81 @@ export interface JoinInput {
   readonly picture: Uint8Array | undefined;
   /** Keep a nickname typed without a default as the default too. */
   readonly makeDefault: boolean;
+  /** The server password, for a server reached by address that takes one. */
+  readonly password: string;
 }
 
-export function useJoin(link: string, on: JoinEvents, input: RefObject<HTMLInputElement | null>) {
+/** The form's fields that take the focus back with their error. */
+export interface JoinFields {
+  readonly nickname: RefObject<HTMLInputElement | null>;
+  readonly password: RefObject<HTMLInputElement | null>;
+}
+
+export function useJoin(way: JoinWay, on: JoinEvents, fields: JoinFields) {
   const { t } = useI18n();
-  const { bridge, settings } = useServices();
-  const [fieldError, setFieldError] = useState<string>();
+  const send = useSend(way);
+  const check = useCheck(way, fields);
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const focusLater = useFocusLater();
-
-  const submit = async (event: FormEvent, form: JoinInput) => {
+  const submit = async (event: FormEvent, form: JoinInput, forgetPassword: () => void) => {
     event.preventDefault();
-    const resolved = resolveNickname(form.nickname, usableNickname(settings.get().profile));
-    setFieldError(resolved.ok ? undefined : resolved.message(t));
-    if (!resolved.ok) {
-      input.current?.focus();
+    const resolved = check.run(form);
+    if (!resolved) {
       return;
     }
     setOutcome({ kind: 'joining' });
-    const result = await settle(bridge.servers.join(link, resolved.nickname), 'join the server');
+    const password = form.password;
+    forgetPassword();
+    const result = await send(resolved.nickname, password);
     if (result.ok) {
       on.joined(result.value, choicesFor(form, resolved));
-    } else {
-      const next = afterFailure(result, on);
-      setOutcome(next.outcome);
-      setFieldError(next.fieldError ? failureMessage(t, result) : undefined);
-      if (next.fieldError) {
-        // The field was disabled while joining, which took focus from it; it takes the
-        // focus back once enabled, where its error is announced.
-        focusLater(() => input.current);
-      }
+      return;
     }
+    const next = afterFailure(result, on);
+    setOutcome(next.outcome);
+    check.setFieldError(next.field === 'nickname' ? failureMessage(t, result) : undefined);
+    // The field was disabled while joining, which took focus from it; it takes the focus
+    // back once enabled, where its error is announced.
+    const field = next.field && fields[next.field];
+    return field && focusLater(() => field.current);
   };
-  return { fieldError, outcome, submit };
+  const { fieldError, passwordError } = check;
+  return { fieldError, passwordError, outcome, submit };
+}
+
+/**
+ * The checks before sending: a nickname, typed or the default, and the password where the
+ * server takes no request instead. A failed check focuses its field and sends nothing.
+ */
+function useCheck(way: JoinWay, fields: JoinFields) {
+  const { t } = useI18n();
+  const { settings } = useServices();
+  const [fieldError, setFieldError] = useState<string>();
+  const [passwordError, setPasswordError] = useState<string>();
+  const run = (form: JoinInput): (Resolved & { ok: true }) | undefined => {
+    const resolved = resolveNickname(form.nickname, usableNickname(settings.get().profile));
+    const missing = way.kind === 'address' && way.password && !way.request && form.password === '';
+    setFieldError(resolved.ok ? undefined : resolved.message(t));
+    setPasswordError(missing ? t('joinAddress.passwordNeeded') : undefined);
+    if (!resolved.ok || missing) {
+      (resolved.ok ? fields.password : fields.nickname).current?.focus();
+      return undefined;
+    }
+    return resolved;
+  };
+  return { run, fieldError, passwordError, setFieldError };
+}
+
+/** Sends the join the way it gets in; an empty password asks to join as a request. */
+function useSend(way: JoinWay) {
+  const { bridge } = useServices();
+  return (nickname: string, password: string) =>
+    settle(
+      way.kind === 'invitation'
+        ? bridge.servers.join(way.link, nickname)
+        : bridge.servers.joinByAddress(way.origin, nickname, password === '' ? null : password),
+      'join the server',
+    );
 }
 
 type Resolved =
@@ -95,22 +140,24 @@ function choicesFor(form: JoinInput, resolved: Resolved & { ok: true }): JoinCho
   };
 }
 
-/** What the form shows after a failed join; a pin conflict hands over to the conflict view. */
+/** What the form shows after a failed join, and which field takes the focus back. */
 function afterFailure(
   failure: ServerFailure,
   on: JoinEvents,
-): { outcome: Outcome; fieldError: boolean } {
+): { outcome: Outcome; field?: keyof JoinFields } {
   switch (failure.reason) {
     case 'pin_conflict':
       on.conflict();
-      return { outcome: { kind: 'idle' }, fieldError: false };
+      return { outcome: { kind: 'idle' } };
     case 'invalid_nickname':
     case 'nickname_taken':
-      return { outcome: { kind: 'idle' }, fieldError: true };
+      return { outcome: { kind: 'idle' }, field: 'nickname' };
+    case 'password_incorrect':
+      return { outcome: { kind: 'failed', failure }, field: 'password' };
     case 'cancelled':
-      return { outcome: { kind: 'cancelled' }, fieldError: false };
+      return { outcome: { kind: 'cancelled' } };
     default:
-      return { outcome: { kind: 'failed', failure }, fieldError: false };
+      return { outcome: { kind: 'failed', failure } };
   }
 }
 
