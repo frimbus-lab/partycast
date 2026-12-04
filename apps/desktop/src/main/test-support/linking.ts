@@ -146,7 +146,8 @@ export async function guestDevice(servers: readonly FakeServer[]) {
     apply,
     changed,
   };
-  return { seed, self, registry, service, directory, ports, timers, compare, confirmJoin, apply };
+  const parts = { seed, self, registry, service, directory, ports, timers };
+  return { ...parts, compare, confirmJoin, apply, changed };
 }
 
 /** A progress that records each state. */

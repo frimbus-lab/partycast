@@ -10,10 +10,13 @@ const servers = (): [FakeServer, FakeServer] => [
   new FakeServer('https://b.example'),
 ];
 
+type Guest = Awaited<ReturnType<typeof guestDevice>>;
+
 /** Links a guest to a host across the fake servers' relays; both runs settled. */
-async function link(fakes: FakeServer[]) {
+async function link(fakes: FakeServer[], prepare?: (guest: Guest) => void) {
   const host = await hostDevice(fakes);
   const guest = await guestDevice(fakes);
+  prepare?.(guest);
   const { slot, target } = await openPairing(host);
   const hostSide = recordedProgress('host');
   const guestSide = recordedProgress('guest');
@@ -40,6 +43,17 @@ describe('linking a device', () => {
     expect(hostSide.progress.state.servers.map((s) => s.status)).toEqual(['joined', 'joined']);
     expect(guestSide.progress.state).toMatchObject({ phase: 'done', peer: null });
     expect(guest.registry.list().map((entry) => entry.origin)).toEqual(fakes.map((s) => s.origin));
+  });
+
+  it('tells the window of each server the new device joined, once it is listed', async () => {
+    const fakes = servers();
+    const listed: number[] = [];
+    await link(fakes, (guest) =>
+      guest.changed.mockImplementation(() => listed.push(guest.registry.list().length)),
+    );
+    // First its siblings, with no server yet; the last notice comes with every server.
+    expect(listed[0]).toBe(0);
+    expect(listed.at(-1)).toBe(fakes.length);
   });
 
   it('records each device in the other one’s directory, with its key ids', async () => {
