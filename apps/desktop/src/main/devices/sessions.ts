@@ -46,11 +46,31 @@ export interface DeviceSessionsOptions {
 
 export class DeviceSessions {
   private readonly sessions = new Map<string, DeviceSession>();
+  /** Sign-ins the server service has under way, by origin, settled whatever they came to. */
+  private readonly expected = new Map<string, Promise<void>>();
 
   constructor(private readonly options: DeviceSessionsOptions) {}
 
-  /** A session on `pin` that has not expired, signing in if there is none. */
+  /**
+   * The server service started `signingIn` on `origin`, for the window: `session` waits
+   * for it, then uses the session it obtained (`adopt`), so one launch signs in once.
+   */
+  expect(origin: string, signingIn: Promise<unknown>): void {
+    const settled = signingIn.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.expected.set(origin, settled);
+    void settled.then(() => {
+      if (this.expected.get(origin) === settled) {
+        this.expected.delete(origin);
+      }
+    });
+  }
+
+  /** A session on `pin` that has not expired, signing in if there is none on its way. */
   async session(pin: Pin): Promise<Result<DeviceSession>> {
+    await this.expected.get(pin.origin);
     const cached = this.sessions.get(pin.origin);
     if (cached && cached.expiresAt - EXPIRY_MARGIN_S > this.options.now()) {
       return success(cached);

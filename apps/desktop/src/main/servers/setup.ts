@@ -29,6 +29,8 @@ export interface OpenServersOptions {
   readonly signedIn?: (origin: string, token: string) => void;
   /** Hears every session obtained; see `ServerServiceOptions`. */
   readonly obtained?: (origin: string, signedIn: SignedIn) => void;
+  /** Hears each sign-in on a joined server as it starts; see `ServerServiceOptions`. */
+  readonly obtaining?: (origin: string, signingIn: Promise<unknown>) => void;
   /** Hears each server joined and left; see `ServerServiceOptions`. */
   readonly joined?: (origin: string) => void;
   readonly left?: (entry: ServerEntry) => void;

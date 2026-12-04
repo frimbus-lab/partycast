@@ -40,6 +40,12 @@ export interface ServerServiceOptions {
    * reuse it and do not sign in again (`devices/sessions.ts`).
    */
   readonly obtained?: (origin: string, signedIn: SignedIn) => void;
+  /**
+   * Hears when this service starts signing in on a joined server, with the sign-in, so
+   * the main process's own calls wait for that session and do not sign in as well
+   * (`devices/sessions.ts`).
+   */
+  readonly obtaining?: (origin: string, signingIn: Promise<unknown>) => void;
   /** Hears each server this device became a member of with an invitation link (ADR 0032). */
   readonly joined?: (origin: string) => void;
   /** Hears each server this device left, once it is forgotten (ADR 0032). */

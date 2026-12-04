@@ -110,6 +110,9 @@ function serverOptions(options: StartServersOptions, identity: DeviceIdentity, l
     obtained: (origin: string, signedIn: SignedIn) => {
       late.sessions?.adopt(origin, signedIn);
     },
+    obtaining: (origin: string, signingIn: Promise<unknown>) => {
+      late.sessions?.expect(origin, signingIn);
+    },
     signedIn: (origin: string, token: string) => {
       late.devices?.learnKeyId(origin, token).catch(warn(`learn the key id on ${origin}`));
     },
