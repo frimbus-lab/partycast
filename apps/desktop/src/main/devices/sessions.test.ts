@@ -76,6 +76,41 @@ describe('DeviceSessions', () => {
     expect(server.received.session).toHaveLength(1);
   });
 
+  /** What the server service's sign-in hands over: the server as discovered, and a session. */
+  function obtained(server: FakeServer, token: string) {
+    const { key, name } = server;
+    const features = { devices: true, pairing: false, inbox: true, recovery: false };
+    const probe = { softwareVersion: '0.0.0', protocol: { min: 1, max: 1 }, media: false };
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const session = { token, expiresAt, member: { role: 'member' } };
+    return { server: { name, key, probe, ...features }, session } as never;
+  }
+
+  it('waits for a sign-in the server service started, and uses its session', async () => {
+    const { server, sessions } = await setUp();
+    let finish: () => void = () => undefined;
+    const signingIn = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    sessions.expect(server.origin, signingIn);
+    const asked = sessions.session(server);
+    sessions.adopt(server.origin, obtained(server, 'from-the-window'));
+    finish();
+    expect(await asked).toMatchObject({ ok: true, value: { token: 'from-the-window' } });
+    expect(server.received.session).toHaveLength(0);
+  });
+
+  it('signs in itself when the sign-in it waited for failed', async () => {
+    const { server, sessions } = await setUp();
+    sessions.expect(server.origin, Promise.reject(new Error('offline')));
+    expect((await sessions.session(server)).ok).toBe(true);
+    expect(server.received.session).toHaveLength(1);
+    // Nothing is expected any more: the next call does not wait.
+    sessions.forget(server.origin);
+    expect((await sessions.session(server)).ok).toBe(true);
+    expect(server.received.session).toHaveLength(2);
+  });
+
   it('signs in again once when the server rejects the token', async () => {
     const { server, sessions } = await setUp();
     await sessions.session(server);

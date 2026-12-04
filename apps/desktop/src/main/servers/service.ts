@@ -221,7 +221,13 @@ export class ServerService {
    * A new session on a server this device has joined. A server that revoked this device
    * is not asked again: it stays `device_revoked` until the device is linked again.
    */
-  async signIn(origin: string): Promise<Result<ServerSession>> {
+  signIn(origin: string): Promise<Result<ServerSession>> {
+    const signingIn = this.newSession(origin);
+    this.options.obtaining?.(origin, signingIn);
+    return signingIn;
+  }
+
+  private async newSession(origin: string): Promise<Result<ServerSession>> {
     const entry = this.options.registry.get(origin);
     if (!entry) {
       return failure('not_joined');
