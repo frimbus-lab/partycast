@@ -39,6 +39,8 @@ describe('recoveryLink', () => {
 });
 
 const ok = <T>(value: T): RestResult<T> => ({ ok: true, value });
+/** How and when a device was added, which every listed device says. */
+const ADDED = { enrolledVia: 'join', addedAt: 1_699_000_000 };
 const refused: RestResult<never> = { ok: false, reason: 'forbidden' };
 
 /** A REST client that answers every request with `result`, and records the requests. */
@@ -54,15 +56,17 @@ function fakeRest(result: RestResult<unknown>) {
 
 describe('a member\u2019s devices and the recovery links (chat.md \u00a711, \u00a712)', () => {
   it('lists devices without the nulls a newer server sends for absent fields', async () => {
+    const added = ADDED;
     const devices = [
-      { id: 4, label: null, lastSeenAt: 1_700_000_000 },
-      { id: 5, label: 'Phone' },
+      { id: 4, label: null, lastSeenAt: 1_700_000_000, ...added },
+      { id: 5, label: 'Phone', ...added, enrolledVia: 'hologram' },
     ];
     const { rest, calls } = fakeRest(ok(devices));
     expect(await listMemberDevices(rest, 3)).toEqual(
       ok([
-        { id: 4, lastSeenAt: 1_700_000_000 },
-        { id: 5, label: 'Phone' },
+        { id: 4, lastSeenAt: 1_700_000_000, ...added },
+        // A way of enrolling a newer server adds reads as unknown.
+        { id: 5, label: 'Phone', ...added, enrolledVia: 'unknown' },
       ]),
     );
     expect(calls).toEqual([['GET', '/members/3/devices']]);
@@ -70,9 +74,11 @@ describe('a member\u2019s devices and the recovery links (chat.md \u00a711, \u00
 
   it.each([
     ['not a list', { id: 4 }],
-    ['a device without an id', [{ label: 'Phone' }]],
-    ['a label that is no text', [{ id: 4, label: 7 }]],
-    ['a time that is no number', [{ id: 4, lastSeenAt: 'today' }]],
+    ['a device without an id', [{ label: 'Phone', ...ADDED }]],
+    ['a label that is no text', [{ id: 4, label: 7, ...ADDED }]],
+    ['a time that is no number', [{ id: 4, lastSeenAt: 'today', ...ADDED }]],
+    ['a device without how it was added', [{ id: 4, addedAt: 1_699_000_000 }]],
+    ['a device without when it was added', [{ id: 4, enrolledVia: 'join' }]],
   ])('reads %s as an unexpected answer', async (_case, answer) => {
     expect(await listMemberDevices(fakeRest(ok(answer)).rest, 3)).toEqual({
       ok: false,
