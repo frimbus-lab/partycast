@@ -1,6 +1,8 @@
 // The secure window's policy: its own origin, only its page and assets, no request but to
 // itself, and a content security policy that allows no connection.
 
+import { join, resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,11 +12,12 @@ import {
   phraseFile,
 } from './window-policy';
 
-const ROOT = '/app/out/renderer';
+// Resolved, so the root is absolute on Windows too, as the app's own is.
+const ROOT = resolve('/app/out/renderer');
 
 describe('the secure window', () => {
   it('is served its page and assets only, from its own origin', () => {
-    expect(phraseFile(ROOT, `${PHRASE_ORIGIN}/phrase.html`)?.file).toBe(`${ROOT}/phrase.html`);
+    expect(phraseFile(ROOT, `${PHRASE_ORIGIN}/phrase.html`)?.file).toBe(join(ROOT, 'phrase.html'));
     expect(phraseFile(ROOT, `${PHRASE_ORIGIN}/assets/phrase-1.js`)?.contentType).toContain(
       'javascript',
     );
