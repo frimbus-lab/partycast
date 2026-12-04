@@ -4,6 +4,7 @@
 import type { ClientStatus } from '@partycast/protocol';
 import { vi } from 'vitest';
 import type { DesktopApi } from '../../shared/api';
+import type { LinkingState } from '../../shared/device-linking';
 import type { LinkedDevice } from '../../shared/linked-devices';
 import {
   applyChange,
@@ -11,11 +12,13 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '../../shared/notifications';
+import type { PhraseProgress } from '../../shared/recovery-phrase';
 import { DEFAULT_SETTINGS, type ProfileField, type Settings } from '../../shared/settings';
 import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
 import type { TrayCommand, UpdateStatus } from '../../shared/updates';
+import { type FakeLinking, fakeLinking } from './bridge-linking';
 import { type FakeRecoveryPhrase, fakeRecoveryPhrase } from './bridge-phrase';
 import { fakeRecovery, type RecoveryPort } from './bridge-recovery';
 import { FakeCapture } from './capture';
@@ -33,7 +36,6 @@ type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
 type UpdatesPort = DesktopApi['updates'];
 type DevicesPort = DesktopApi['devices'];
-type LinkingPort = DesktopApi['linking'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
 export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_IN_FILES).map(
@@ -56,11 +58,19 @@ export interface FakeBridge extends DesktopApi {
   readonly devices: { [K in keyof DevicesPort]: ReturnType<typeof vi.fn<DevicesPort[K]>> };
   /** Tells the `devices.onChange` listeners the list may have changed, as the preload does. */
   changeDevices(): void;
-  readonly linking: { [K in keyof LinkingPort]: ReturnType<typeof vi.fn<LinkingPort[K]>> };
+  readonly linking: FakeLinking;
+  /** Reports a pairing's new state to the `linking.onChange` listeners. */
+  changeLinking(state: LinkingState): void;
+  /** Delivers an opened pairing link to the `linking.onLink` listeners. */
+  deliverPairingLink(link: string): void;
   readonly recovery: { [K in keyof RecoveryPort]: ReturnType<typeof vi.fn<RecoveryPort[K]>> };
   /** Delivers a recovery link's handle to the `recovery.onLink` listeners. */
   deliverRecovery(handle: string): void;
   readonly recoveryPhrase: FakeRecoveryPhrase;
+  /** Tells the `recoveryPhrase.onChange` listeners the status may have changed. */
+  changePhrase(): void;
+  /** Reports the secure window's progress to the `recoveryPhrase.onProgress` listeners. */
+  progressPhrase(progress: PhraseProgress): void;
   readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
   readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
   readonly capture: FakeCapture;
@@ -104,10 +114,17 @@ export function fakeBridge(): FakeBridge {
   const updates = fakeUpdates();
   const background = fakeBackground();
   const recovery = fakeRecovery();
+  const phrase = fakeRecoveryPhrase();
+  const linking = fakeLinking();
   return {
     recovery: recovery.port,
     deliverRecovery: recovery.deliver,
-    recoveryPhrase: fakeRecoveryPhrase(),
+    recoveryPhrase: phrase.port,
+    changePhrase: phrase.change,
+    progressPhrase: phrase.progress,
+    linking: linking.port,
+    changeLinking: linking.change,
+    deliverPairingLink: linking.deliver,
     updates: updates.port,
     changeUpdates: updates.change,
     sendTrayCommand: background.sendTrayCommand,
@@ -164,16 +181,6 @@ export function fakeBridge(): FakeBridge {
     deliver: servers.deliver,
     devices: devices.port,
     changeDevices: devices.change,
-    linking: {
-      start: vi.fn<LinkingPort['start']>(unused),
-      join: vi.fn<LinkingPort['join']>(unused),
-      cancel: vi.fn<LinkingPort['cancel']>(() => Promise.resolve()),
-      state: vi.fn<LinkingPort['state']>(() => Promise.resolve(null)),
-      onChange: vi.fn<LinkingPort['onChange']>(() => () => undefined),
-      retry: vi.fn<LinkingPort['retry']>(unused),
-      takeLink: vi.fn<LinkingPort['takeLink']>(() => Promise.resolve(null)),
-      onLink: vi.fn<LinkingPort['onLink']>(() => () => undefined),
-    },
     changePresence: presence.change,
     clickNotification: notifications.click,
     resume: () => {

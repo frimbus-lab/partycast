@@ -13,6 +13,8 @@ import { useI18n } from '../i18n/context';
 import { isLocaleChoice, systemLocale } from '../i18n/locale';
 import { LOCALES } from '../i18n/translate';
 import { ShortcutList } from '../keyboard/ShortcutList';
+import { DevicesSection } from '../my-devices/DevicesSection';
+import { PhraseGroup } from '../my-phrase/PhraseGroup';
 import { Select } from '../ui/controls';
 import { useUpdateStatus } from '../updates/background';
 import { UpdatesSection } from '../updates/UpdatesSection';
@@ -26,6 +28,8 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
   switch (section) {
     case 'profile':
       return <ProfileSection />;
+    case 'devices':
+      return <DevicesSection />;
     case 'appearance':
       return <AppearanceSection />;
     case 'voice':
@@ -113,6 +117,7 @@ function IdentityGroup() {
       <p className={key === 'identityProtected' ? 'field-hint' : 'note note--warning'}>
         {t(`settings.advanced.${key}`)}
       </p>
+      <PhraseGroup />
     </section>
   );
 }

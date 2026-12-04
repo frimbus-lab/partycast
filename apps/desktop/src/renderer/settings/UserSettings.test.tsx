@@ -90,16 +90,25 @@ describe('the User Settings', () => {
     expect(label?.textContent).toBe('App Settings');
     expect(label?.getAttribute('aria-hidden')).toBe('true');
     expect(label?.nextElementSibling).toBe(tab('Appearance'));
-    expect(within(tabs).getAllByRole('tab')).toHaveLength(9);
+    expect(within(tabs).getAllByRole('tab')).toHaveLength(10);
+    expect(tab('My Profile').nextElementSibling).toBe(tab('Devices'));
     expect(tab('My Profile').querySelector('svg')).not.toBeNull();
+  });
+
+  it('show the Window and Updates sections', async () => {
+    await openSettings();
+    fireEvent.click(tab('Window'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Window').id);
+    fireEvent.click(tab('Updates'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Updates').id);
   });
 
   it('move between sections with the arrows, Home and End', async () => {
     await openSettings();
     const tabs = screen.getByRole('tablist');
     fireEvent.keyDown(tabs, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(tab('Appearance'));
-    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Appearance').id);
+    expect(document.activeElement).toBe(tab('Devices'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Devices').id);
     fireEvent.keyDown(tabs, { key: 'End' });
     expect(tab('Advanced').getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(tabs, { key: 'ArrowDown' });

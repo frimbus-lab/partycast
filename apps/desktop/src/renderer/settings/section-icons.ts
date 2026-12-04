@@ -8,6 +8,7 @@ import {
   Languages,
   type LucideIcon,
   Mic,
+  MonitorSmartphone,
   Palette,
   RefreshCw,
   Wrench,
@@ -17,6 +18,7 @@ import type { SettingsSection } from '../app/overlays';
 
 export const SECTION_ICONS: Readonly<Record<SettingsSection, LucideIcon>> = {
   profile: CircleUserRound,
+  devices: MonitorSmartphone,
   appearance: Palette,
   voice: Mic,
   notifications: Bell,
