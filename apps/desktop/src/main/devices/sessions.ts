@@ -4,6 +4,8 @@
 // whether this device was revoked there (`403 device_revoked`), which marks the server
 // signed out in the registry so nothing signs in to it again.
 
+import type { Role } from '@partycast/protocol';
+
 import type { Result } from '../../shared/servers';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
@@ -26,6 +28,10 @@ export interface DeviceSession {
   readonly pairing: boolean;
   /** Whether the server carries sibling messages (`identity.features` lists `inbox`). */
   readonly inbox: boolean;
+  /** Whether the server takes the recovery phrase (`identity.features` lists `recovery`). */
+  readonly recovery: boolean;
+  /** The member's role there when the session began. */
+  readonly role: Role;
 }
 
 export interface DeviceSessionsOptions {
@@ -91,8 +97,9 @@ export class DeviceSessions {
    */
   adopt(origin: string, { server, session }: SignedIn): DeviceSession {
     const { token, expiresAt } = session;
-    const { key: serverKey, devices, pairing, inbox } = server;
-    const kept = { token, expiresAt, serverKey, devices, pairing, inbox };
+    const { key: serverKey, devices, pairing, inbox, recovery } = server;
+    const { role } = session.member;
+    const kept = { token, expiresAt, serverKey, devices, pairing, inbox, recovery, role };
     this.sessions.set(origin, kept);
     return kept;
   }

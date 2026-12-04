@@ -1,0 +1,120 @@
+/* The recovery phrase's secure window (ADR 0033): one column, in the app's theme. The
+   words cannot be selected, so nothing invites copying them. */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.phrase {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.phrase__screen {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.phrase__screen h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.phrase__screen p {
+  margin: 0;
+}
+
+.phrase__warning {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-surface);
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
+}
+
+.phrase__words {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  user-select: none;
+}
+
+.phrase__word {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+}
+
+.phrase__number {
+  min-width: 1.5em;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.phrase__text {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.phrase__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.phrase__field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.phrase__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.phrase__check-hint {
+  display: block;
+}
+
+.phrase__outcomes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phrase__outcomes li {
+  display: grid;
+  gap: var(--space-half);
+}
+
+.phrase__server {
+  font-weight: var(--weight-semibold);
+}
+
+@media (width < 520px) {
+  .phrase__words,
+  .phrase__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

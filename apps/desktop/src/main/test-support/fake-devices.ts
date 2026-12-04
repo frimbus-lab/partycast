@@ -36,6 +36,20 @@ export class FakeDevices {
     return id;
   }
 
+  /** The current keys of `member`. */
+  keysOf(member: number): string[] {
+    return [...this.keys].flatMap(([key, k]) => (k.member === member ? [key] : []));
+  }
+
+  /** Revokes every key of `member` but `keep`, as a recovery that signs out the others does. */
+  revokeOthers(member: number, keep: string): void {
+    for (const [key, device] of [...this.keys].filter(
+      ([k, d]) => d.member === member && k !== keep,
+    )) {
+      this.revoke([key, device]);
+    }
+  }
+
   /** Removes one key, as its member leaving the server would. */
   remove(key: string): void {
     this.keys.delete(key);

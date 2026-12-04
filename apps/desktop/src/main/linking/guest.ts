@@ -220,6 +220,9 @@ async function enrollAndReport(
         : { t: 'enrolled', fingerprint, keyId },
     );
     progress.server(origin, 'joined');
+    // The window lists its servers when told of a change: without this it would list them
+    // once, before this device joined any, and never connect to the ones it joined.
+    ports.changed();
     return undefined;
   }
   channel.send({ t: 'failed', fingerprint, error: outcome.error });

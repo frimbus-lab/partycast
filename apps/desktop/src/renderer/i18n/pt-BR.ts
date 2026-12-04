@@ -3,6 +3,7 @@
 import { accessPtBR } from './access-pt-BR';
 import { attachmentsPtBR } from './attachments-pt-BR';
 import { connectionPtBR } from './connection-pt-BR';
+import { phrasePtBR } from './phrase-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import { ptBRSettings } from './pt-BR-settings';
 import { recoveryPtBR } from './recovery-pt-BR';
@@ -29,6 +30,7 @@ export const ptBR: Dictionary = {
   ...ptBRSettings,
   ...recoveryPtBR,
   ...accessPtBR,
+  ...phrasePtBR,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',

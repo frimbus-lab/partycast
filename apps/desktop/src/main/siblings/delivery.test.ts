@@ -75,10 +75,10 @@ describe('sending a sibling message', () => {
     expect(waiting(games, b)).toHaveLength(1);
     expect(amigos.inbox.posted[0]?.fromKey).toBe(keyId(a, amigos));
     await receive(b, amigos);
-    expect(b.directory.recovery).toEqual(RECOVERY);
-    await b.directory.setRecovery(null);
+    expect(b.trust.pending?.keys).toEqual(RECOVERY);
+    await b.trust.decline();
     await receive(b, games);
-    expect(b.directory.recovery).toBeUndefined();
+    expect(b.trust.pending).toBeNull();
     expect(waiting(amigos, b)).toEqual([]);
     expect(waiting(games, b)).toEqual([]);
   });
@@ -157,7 +157,8 @@ describe('receiving a sibling message', () => {
     server.inbox.inject(keyId(b, server), { sealed });
     await receive(b, server);
     expect(waiting(server, b)).toEqual([]);
-    return b.directory.recovery;
+    // A sibling's recovery keys wait to be trusted (identity §16.2): what arrived is pending.
+    return b.trust.pending?.keys ?? undefined;
   }
 
   it('acts on a message that passes every check', async () => {
@@ -204,7 +205,7 @@ describe('receiving a sibling message', () => {
     const bytes = payload(a, b, amigos);
     const once = sealedBy(a.seed, b, amigos, bytes);
     await applied(b, amigos, once);
-    await b.directory.setRecovery(null);
+    await b.trust.decline();
     expect(await applied(b, amigos, once)).toBeUndefined();
     const { id } = JSON.parse(new TextDecoder().decode(bytes)) as { id: string };
     const reopened = await SeenIds.open(b.files.get('sibling-seen.json') ?? new MemoryFile());
@@ -250,7 +251,7 @@ describe('a hostile server', () => {
     );
     amigos.inbox.inject(keyId(b, amigos), { sealed: randomBytes(300).toString('base64url') });
     await receive(b, amigos);
-    expect(b.directory.recovery).toEqual(RECOVERY);
+    expect(b.trust.pending?.keys).toEqual(RECOVERY);
     expect(waiting(amigos, b)).toEqual([]);
   });
 

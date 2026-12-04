@@ -12,65 +12,24 @@ import type {
   ServerSession,
   ServerSummary,
 } from '../../shared/servers';
-import type { Confirmations } from './confirmations';
+import type { DecodedSession } from './decode';
 import { formatInvitation, type Invitation, parseInvitation } from './invitation';
 import { leaveServer } from './leave';
 import type { ServerNetwork } from './network';
-import type { RateLimit } from './rate-limit';
 import { type ReachPorts, reachServer } from './reach';
 import type { ServerEntry, ServerRegistry } from './registry';
 import { failure, success } from './result';
+import type { EnrollFeature, ServerServiceOptions } from './service-options';
 import {
   authenticate,
   type DiscoveredServer,
   discover,
-  type MemberSigner,
   type Pin,
   type SignedIn,
   signIn,
 } from './sign-in';
 
-/** The part of the network allowlist the service changes. */
-export interface ServerAllowlist {
-  addServer(origin: string): void;
-  removeServer(origin: string): void;
-  /** Allows the LiveKit URL a joined server gives, or withdraws it. */
-  setMedia(origin: string, livekitUrl: string | undefined): void;
-}
-
-export interface ServerServiceOptions {
-  readonly registry: ServerRegistry;
-  readonly network: ServerNetwork;
-  readonly sign: MemberSigner;
-  readonly allowlist: ServerAllowlist;
-  readonly confirm: Confirmations;
-  /** Whether the operating system delivered this web link to the app (a deep link). */
-  readonly openedByUser: (link: string) => boolean;
-  /**
-   * Limits `inspect` and `reach`, which make the main process contact any origin the
-   * renderer names.
-   */
-  readonly inspectLimit: RateLimit;
-  /** Unix seconds. */
-  readonly now: () => number;
-  /**
-   * Hears each session this service obtains, on a server that lists devices, so this
-   * device's key id there is learned (`devices/service.ts`).
-   */
-  readonly signedIn?: (origin: string, token: string) => void;
-  /**
-   * Hears every session this service obtains, so the main process's own device calls
-   * reuse it and do not sign in again (`devices/sessions.ts`).
-   */
-  readonly obtained?: (origin: string, signedIn: SignedIn) => void;
-  /** Hears each server this device became a member of with an invitation link (ADR 0032). */
-  readonly joined?: (origin: string) => void;
-  /** Hears each server this device left, once it is forgotten (ADR 0032). */
-  readonly left?: (entry: ServerEntry) => void;
-}
-
-/** The identity feature a code needs: `devices` for a device invitation. */
-export type EnrollFeature = 'devices' | 'recoveryLinks';
+export type { EnrollFeature, ServerAllowlist, ServerServiceOptions } from './service-options';
 
 export class ServerService {
   /** Origins forgotten since the app started; joining one again always asks the user. */
@@ -170,6 +129,15 @@ export class ServerService {
   }
 
   /**
+   * The pin of a server the person names by its address alone, to recover there with the
+   * recovery phrase: the same contact, limit and native question as `reach`.
+   */
+  async pinByAddress(address: string): Promise<Result<Pin>> {
+    const reached = await reachServer(this.reachPorts(), { address, fingerprint: '' });
+    return reached.ok ? success(reached.value.pin) : reached;
+  }
+
+  /**
    * Joins a server the person reached and trusted by its address, with the server
    * password, or with a nickname alone where the server takes requests (joining §4).
    */
@@ -222,6 +190,31 @@ export class ServerService {
     const { network, sign } = this.options;
     const signedIn = await authenticate(network, server, discovered.value, sign, extra);
     return signedIn.ok ? this.register(server, previous, signedIn.value) : signedIn;
+  }
+
+  /**
+   * Recovers a membership on `server` with the recovery phrase (joining §7): pins its
+   * fingerprint, then `recover` signs and posts the recovery, and the server is saved as a
+   * join would. A server without `recovery` is `feature_disabled`, with nothing signed.
+   */
+  async recover(
+    server: Pin,
+    recover: (discovered: DiscoveredServer) => Promise<Result<DecodedSession>>,
+  ): Promise<Result<ServerSession>> {
+    const previous = this.options.registry.get(server.origin);
+    if (previous && previous.fingerprint !== server.fingerprint) {
+      return failure('pin_conflict');
+    }
+    const discovered = await discover(this.options.network, server);
+    if (!discovered.ok) {
+      return discovered;
+    }
+    if (!discovered.value.recovery) {
+      return failure('feature_disabled');
+    }
+    const session = await recover(discovered.value);
+    const signedIn = session.ok ? { server: discovered.value, session: session.value } : undefined;
+    return signedIn ? this.register(server, previous, signedIn) : (session as Result<never>);
   }
 
   /**

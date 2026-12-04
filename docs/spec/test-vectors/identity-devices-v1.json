@@ -540,6 +540,15 @@
     ]
   },
   "recovery": {
+    "change": {
+      "message": "partycast-recovery-change-v1\ned25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM\ned25519:Bgxw_mUcjcdjtCMi5WAzztHdLvU5ugUcehVXyU2uHX4\n2MrZJ2N5ZMJy_C5ROQKGCKAhDWqHMvwAb-gGQVGJWnU",
+      "nextBoxPublic": "2MrZJ2N5ZMJy_C5ROQKGCKAhDWqHMvwAb-gGQVGJWnU",
+      "nextEntropyHex": "909192939495969798999a9b9c9d9e9f",
+      "nextKey": "ed25519:Bgxw_mUcjcdjtCMi5WAzztHdLvU5ugUcehVXyU2uHX4",
+      "removalMessage": "partycast-recovery-change-v1\ned25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM\n-\n-",
+      "removalSignature": "RbrHr-CNRYhVuU1ko1AEqheX14ko-0fLNmXgFJb7G-YFaTx6rmRThKy5UnENqYLixLPpy7kycJnLAwqU4yHoBQ",
+      "signature": "pHmd-oB93W2M44tPjDLDdtw_XPzCI-ZV5WQdjvs1BMjD4J7A1Iu2LIHL1hzusI64AvtjzQhiwzUnE4CanINpAQ"
+    },
     "check": [
       {
         "keptKey": "ed25519:99mwjZKGhsX4NXsk3aCRzaWTFL4rN4wQLf7NhI9XOkM",

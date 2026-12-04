@@ -14,6 +14,7 @@
 import type { AuthContext, StepUp } from '@partycast/identity';
 
 import type { Result } from '../../shared/servers';
+import type { PhraseQuestion } from '../phrase/text';
 import type { ServerNetwork } from '../servers/network';
 import { success } from '../servers/result';
 import { challenge, type Pin } from '../servers/sign-in';
@@ -54,6 +55,11 @@ export type StepUpQuestion =
       readonly server: string;
       /** The siblings' names; `null` for one without. */
       readonly devices: readonly (string | null)[];
+    }
+  | {
+      /** The recovery phrase: registering, removing or approving it (ADR 0033). */
+      readonly action: 'recoveryPhrase';
+      readonly question: PhraseQuestion;
     };
 
 /** Asks the person in a native dialog; resolves whether they confirmed. */

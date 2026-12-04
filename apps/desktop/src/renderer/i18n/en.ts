@@ -6,6 +6,7 @@ import { attachmentsEn } from './attachments-en';
 import { connectionEn } from './connection-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
+import { phraseEn } from './phrase-en';
 import { recoveryEn } from './recovery-en';
 import { updatesEn } from './updates-en';
 import { voiceEn } from './voice-en';
@@ -28,6 +29,7 @@ export const en = {
   ...enSettings,
   ...recoveryEn,
   ...accessEn,
+  ...phraseEn,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',

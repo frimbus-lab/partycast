@@ -1,6 +1,7 @@
 // What a sibling message that passed every check does on this device (identity §16.1).
 // Each type changes only what it names: the directory, a server's key ids, a notice, the
-// default profile through the profile's own validation, or the recovery keys. A server
+// default profile through the profile's own validation, or the recovery keys, which only
+// the trust rule of identity §16.2 may adopt (`phrase/trust.ts`). A server
 // is named by fingerprint and found in this device's registry; one this device has not
 // joined is ignored. Orders a hostile server could swap are guarded: a device revoked
 // stays revoked unless a later link names it, and an older profile or name never
@@ -9,6 +10,7 @@
 import type { DeviceDirectory } from '../devices/directory';
 import type { SiblingDevice } from '../devices/directory-file';
 import type { BundleDevice } from '../linking/bundle';
+import type { RecoveryTrust } from '../phrase/trust';
 import type { ServerEntry, ServerRegistry } from '../servers/registry';
 import type { SiblingJoiner } from './joiner';
 import type { SiblingMessage } from './messages';
@@ -26,8 +28,10 @@ export interface Received {
 export interface ApplyPorts {
   readonly directory: Pick<
     DeviceDirectory,
-    'self' | 'find' | 'addSibling' | 'rename' | 'setKeyId' | 'revoke' | 'setRecovery'
+    'self' | 'find' | 'addSibling' | 'rename' | 'setKeyId' | 'revoke'
   >;
+  /** Decides whether to trust the recovery keys a sibling sent (identity §16.2). */
+  readonly recovery: Pick<RecoveryTrust, 'received'>;
   readonly registry: Pick<ServerRegistry, 'list'>;
   readonly notices: Pick<SiblingNotices, 'addLeft'>;
   readonly joiner: Pick<SiblingJoiner, 'received'>;
@@ -66,7 +70,7 @@ export class SiblingApplier {
       case 'picturePart':
         return this.ports.profile.part(message.body, received.sentAt);
       case 'recovery':
-        await this.ports.directory.setRecovery(message.body.recovery);
+        await this.ports.recovery.received(message.body, received.from, received.sentAt);
         return this.ports.changed();
     }
   }

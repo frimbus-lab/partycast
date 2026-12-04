@@ -31,6 +31,7 @@ import { MAIN_LOG, teeToLog } from './log-file';
 import { appIconPath, MainWindow } from './main-window';
 import { setBadge, systemNotifications } from './notifications/electron';
 import { openNotifications } from './notifications/setup';
+import { phraseWindowOptions } from './phrase/window-options';
 import { APP_ORIGIN, originOf } from './policy';
 import { onSystemResume, systemIdleSource } from './power';
 import { profileHandlers, tidyPictures } from './profile/handlers';
@@ -192,6 +193,7 @@ async function startServices(
     recoveryLinks,
     settings,
     profileHandlers: window.profile,
+    phraseWindow: phraseWindowOptions({ settings, appearance, locale, devServer: devServerUrl }),
   });
   const { servers } = started;
   const idle = startIdleMonitor();

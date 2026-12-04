@@ -64,7 +64,13 @@ export {
   parsePairingInvite,
   parsePairingSlot,
 } from './pairing-code';
-export { decodePhrase, encodePhrase, PhraseError, type PhraseErrorReason } from './phrase';
+export {
+  decodePhrase,
+  encodePhrase,
+  isPhraseWord,
+  PhraseError,
+  type PhraseErrorReason,
+} from './phrase';
 export {
   checkPhrase,
   deriveRecoveryBoxKey,
@@ -75,10 +81,13 @@ export {
   RECOVERY_SIGN_SALT,
   type RecoveryPublicKeys,
   recoverMessage,
+  recoveryChangeMessage,
   recoveryCommitment,
   recoveryPublicKeys,
   signRecover,
+  signRecoveryChange,
   verifyRecover,
+  verifyRecoveryChange,
 } from './recovery';
 export {
   MAX_SIBLING_SEALED,

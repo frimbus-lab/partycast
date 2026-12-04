@@ -86,6 +86,15 @@ export interface Vectors {
       readonly recoverySignature: string;
       readonly memberSignature: string;
     };
+    readonly change: {
+      readonly nextEntropyHex: string;
+      readonly nextKey: string;
+      readonly nextBoxPublic: string;
+      readonly message: string;
+      readonly signature: string;
+      readonly removalMessage: string;
+      readonly removalSignature: string;
+    };
     readonly check: readonly {
       readonly typed: string;
       readonly keptKey: string | null;

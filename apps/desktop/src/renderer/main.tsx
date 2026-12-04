@@ -59,7 +59,7 @@ if (!root) {
 const settings = new SettingsClient(window.partycast.settings);
 const media = browserMedia(navigator.mediaDevices, navigator.permissions);
 const connections = new ServerConnections(browserPorts(window.partycast));
-followDeviceSignals(connections, window.partycast.devices);
+followDeviceSignals(connections, window.partycast.devices, window.partycast.recoveryPhrase);
 const pendingWork = new PendingWork();
 const testRooms = new TestRooms();
 

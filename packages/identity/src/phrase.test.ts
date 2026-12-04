@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { decodePhrase, encodePhrase, PhraseError } from './phrase';
+import { decodePhrase, encodePhrase, isPhraseWord, PhraseError } from './phrase';
 import { bytes } from './test-support/arbitraries';
 import { ENGLISH } from './wordlist';
 
@@ -92,5 +92,22 @@ describe('recovery phrases (identity §14.1)', () => {
     expect(() => encodePhrase(new Uint8Array(32))).toThrow(
       new RangeError('Recovery entropy must be exactly 16 bytes'),
     );
+  });
+});
+
+describe('isPhraseWord', () => {
+  it('names a list word, or the one word four letters or more begin', () => {
+    expect(isPhraseWord('abandon')).toBe(true);
+    expect(isPhraseWord('ABAN')).toBe(true);
+    expect(isPhraseWord('aban')).toBe(true);
+    expect(isPhraseWord('zoo')).toBe(true);
+  });
+
+  it('names nothing for a short prefix, a misspelling, spaces or an empty field', () => {
+    expect(isPhraseWord('aba')).toBe(false);
+    expect(isPhraseWord('abandonx')).toBe(false);
+    expect(isPhraseWord('qqqq')).toBe(false);
+    expect(isPhraseWord(' abandon')).toBe(false);
+    expect(isPhraseWord('')).toBe(false);
   });
 });

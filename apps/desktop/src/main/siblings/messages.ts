@@ -67,7 +67,11 @@ export type SiblingMessage =
       readonly type: 'picturePart';
       readonly body: PicturePart;
     }
-  | { readonly type: 'recovery'; readonly body: { readonly recovery: RecoveryKeys | null } };
+  | {
+      readonly type: 'recovery';
+      /** `proof`: the old phrase's signature of the change (identity §16.1), if the sender had it. */
+      readonly body: { readonly recovery: RecoveryKeys | null; readonly proof?: string };
+    };
 
 export type SiblingMessageType = SiblingMessage['type'];
 
@@ -88,8 +92,7 @@ const PARSERS: Readonly<Record<SiblingMessageType, Parser>> = {
     isDeviceIdText(deviceId) && isWireInteger(revokedAt) ? { deviceId, revokedAt } : undefined,
   profile: parseProfile,
   picturePart: parsePicturePart,
-  recovery: ({ recovery }) =>
-    recovery === null || isRecovery(recovery) ? { recovery: pickRecovery(recovery) } : undefined,
+  recovery: parseRecovery,
 };
 
 /** The message of `type` with `body`, or `undefined` for an unknown type or a bad body. */
@@ -161,6 +164,18 @@ function parsePicturePart(body: Record<string, unknown>): PicturePart | undefine
   return isDigest(digest) && placed && sized
     ? { digest, size: size as number, offset: offset as number, data: data as string }
     : undefined;
+}
+
+/** The keys, and a proof that is `b64u` of 64 bytes; a malformed proof drops the message. */
+function parseRecovery({ recovery, proof }: Record<string, unknown>) {
+  const keys = recovery === null || isRecovery(recovery);
+  const signature = typeof proof === 'string' ? decodeBase64url(proof) : undefined;
+  const proven = proof === undefined || signature?.length === 64;
+  if (!(keys && proven)) {
+    return undefined;
+  }
+  const picked = pickRecovery(recovery as RecoveryKeys | null);
+  return proof === undefined ? { recovery: picked } : { recovery: picked, proof: proof as string };
 }
 
 function pickRecovery(recovery: RecoveryKeys | null): RecoveryKeys | null {
