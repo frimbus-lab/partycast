@@ -1,12 +1,13 @@
 // What the settings tabs load over HTTP: the usable invitations and the bans, which have
 // no realtime events, and the audit log, a page at a time (docs/spec/chat.md §4).
 
-import type { AuditEntry, Ban, Invitation } from '@partycast/protocol';
+import type { AuditEntry, Ban, Invitation, RecoveryLinkInfo } from '@partycast/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { RestClient, RestResult } from '../connection/rest';
 import type { Failure } from '../i18n/failures';
 import { AUDIT_PAGE_SIZE, fetchAuditLog, listBans, listInvitations } from './api';
+import { listRecoveryLinks } from './recovery-api';
 import type { RequestState } from './useRequest';
 
 export type Loaded<T> =
@@ -40,6 +41,11 @@ export function useInvitations(rest: RestClient) {
 /** The bans, newest first; they have no realtime events either. */
 export function useBans(rest: RestClient) {
   return useList<Ban>(rest, listBans);
+}
+
+/** The recovery links that can still be used; they have no realtime events either. */
+export function useRecoveryLinks(rest: RestClient) {
+  return useList<RecoveryLinkInfo>(rest, listRecoveryLinks);
 }
 
 export interface AuditLog {

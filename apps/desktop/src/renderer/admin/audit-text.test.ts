@@ -31,6 +31,34 @@ describe('describeEntry (chat.md §4)', () => {
     [{ action: 'channelDeleted', detail: 'old' }, 'Ana deleted #old'],
     [{ action: 'messageDeleted', detail: '2' }, 'Ana deleted a message by Bruno'],
     [{ action: 'memberRenamed', detail: 'Aninha' }, 'Ana changed their nickname from Aninha'],
+    [
+      { action: 'recoveryLinkCreated', targetId: 2, detail: '3' },
+      'Ana created a recovery link for Bruno',
+    ],
+    [
+      { action: 'recoveryLinkRevoked', targetId: 2, detail: '3' },
+      'Ana revoked a recovery link for Bruno',
+    ],
+    [
+      { action: 'memberRecovered', actorId: 2, targetId: 2, detail: 'link' },
+      'Bruno recovered their membership with a recovery link',
+    ],
+    [
+      { action: 'memberRecovered', actorId: 2, targetId: 2, detail: 'phrase' },
+      'Bruno recovered their membership with their recovery phrase',
+    ],
+    [
+      { action: 'deviceAdded', actorId: 2, targetId: 2, detail: 'recoveryLink' },
+      'Bruno added a device',
+    ],
+    [{ action: 'deviceRevoked', targetId: 2, detail: '4' }, 'Ana signed out a device of Bruno'],
+    [{ action: 'memberKicked', detail: 'Caio' }, 'Ana kicked Caio'],
+    [{ action: 'memberBanned', detail: 'Caio' }, 'Ana banned Caio'],
+    [{ action: 'memberUnbanned', detail: 'Caio' }, 'Ana lifted the ban on Caio'],
+    [{ action: 'memberLeft', actorId: 2, detail: 'Caio' }, 'Caio left the server'],
+    [{ action: 'serverUpdated', detail: 'welcomeChannel' }, 'Ana changed the welcome channel'],
+    [{ action: 'serverUpdated', detail: 'icon' }, 'Ana changed the server\u2019s icon'],
+    [{ action: 'channelDeleted', detail: undefined }, 'Ana deleted #'],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });

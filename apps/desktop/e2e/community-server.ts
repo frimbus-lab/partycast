@@ -9,6 +9,7 @@ import type { Duplex } from 'node:stream';
 import { adminRoutes } from './community-admin';
 import { LIMITS, matchAttachmentRoute } from './community-attachments';
 import { historyPage } from './community-messages';
+import { recoveryRoutes } from './community-recovery';
 import {
   PROXY_DOWN_PAGE,
   type Route,
@@ -71,6 +72,8 @@ export interface CommunityOptions {
   readonly seed?: Uint8Array;
   /** Takes files (ADR 0025); without it, the composer offers none, as before. */
   readonly attachments?: boolean;
+  /** Takes recovery links (chat.md §12), with a usable one for Carla; without it, none. */
+  readonly recoveryLinks?: boolean;
 }
 
 /** Starts the community; the same port with another seed models a reinstalled server. */
@@ -86,8 +89,10 @@ export async function startCommunityServer(
     name: COMMUNITY.name,
     member: COMMUNITY.me,
     ...options,
+    ...(options.recoveryLinks ? { features: ['recoveryLinks'] } : {}),
     routes: {
       ...adminRoutes(() => server.link('watchparty')),
+      ...(options.recoveryLinks ? recoveryRoutes(() => server) : {}),
       ...(options.attachments
         ? { '/api/v1/server': json({ welcomeChannelId: 1, attachments: LIMITS }) }
         : {}),

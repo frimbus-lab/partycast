@@ -27,6 +27,7 @@ import {
   pruneTyping,
   type ServerState,
   withMedia,
+  withSignIn,
   withStatus,
 } from './server-state';
 import { fetchCounts, fetchSnapshot } from './snapshot';
@@ -68,15 +69,15 @@ export class ServerConnection {
   constructor(
     readonly server: ServerSummary,
     private readonly ports: ConnectionPorts,
-    token?: Token & Partial<Pick<ServerSession, 'media' | 'livekitUrl'>>,
+    token?: Token & Partial<Pick<ServerSession, 'media' | 'livekitUrl' | 'recoveryLinks'>>,
     gate?: AttemptGate,
   ) {
     const { clock } = ports;
-    this.state = withMedia(this.state, token?.media ?? []);
+    this.state = withSignIn(this.state, token);
     this.livekitUrl = token?.livekitUrl;
     const session = new SessionKeeper(server.origin, ports.signIn, clock, token, (signedIn) => {
       this.livekitUrl = signedIn.livekitUrl;
-      this.update(withMedia(this.state, signedIn.media));
+      this.update(withSignIn(this.state, signedIn));
     });
     this.rest = new RestClient({
       origin: server.origin,

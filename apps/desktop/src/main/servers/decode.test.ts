@@ -31,6 +31,7 @@ describe('decodeDiscovery', () => {
         devices: (body.identity?.features ?? []).includes('devices'),
         pairing: (body.identity?.features ?? []).includes('pairing'),
         inbox: (body.identity?.features ?? []).includes('inbox'),
+        recoveryLinks: (body.identity?.features ?? []).includes('recoveryLinks'),
       });
     },
   );
@@ -49,6 +50,10 @@ describe('decodeDiscovery', () => {
     const inbox = (value: unknown) => decodeDiscovery({ ...body, identity: value })?.inbox;
     expect(inbox({ features: ['devices', 'inbox'] })).toBe(true);
     expect(inbox({ features: ['devices'] })).toBe(false);
+    const recovery = (value: unknown) =>
+      decodeDiscovery({ ...body, identity: value })?.recoveryLinks;
+    expect(recovery({ features: ['recoveryLinks'] })).toBe(true);
+    expect(recovery({ features: ['devices'] })).toBe(false);
   });
 
   it('keeps the media features it knows, once each, and reads none as chat only', () => {

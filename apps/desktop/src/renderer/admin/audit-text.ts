@@ -1,8 +1,8 @@
 // One audit entry as a sentence (docs/spec/chat.md §4): who did what, to whom or to
 // which channel. `detail` is the new role, the invitation's role, the channel's name, a
-// deleted message's author id, the nickname a renamed, removed or banned member had, or the
-// server field changed; an action a newer
-// server adds reads as unknown.
+// deleted message's author id, the nickname a renamed, removed or banned member had, the
+// server field changed, a device's id, or how a member recovered (`link` or `phrase`); an
+// action a newer server adds reads as unknown.
 
 import type { AuditEntry } from '@partycast/protocol';
 
@@ -49,6 +49,20 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
   memberUnbanned: ({ t, actor, detail }) =>
     t('admin.audit.action.memberUnbanned', { actor, previous: detail }),
   memberLeft: ({ t, detail }) => t('admin.audit.action.memberLeft', { previous: detail }),
+  deviceAdded: ({ t, actor }) => t('admin.audit.action.deviceAdded', { actor }),
+  deviceRevoked: ({ t, actor, name, targetId }) =>
+    t('admin.audit.action.deviceRevoked', { actor, target: name(targetId) }),
+  recoveryLinkCreated: ({ t, actor, name, targetId }) =>
+    t('admin.audit.action.recoveryLinkCreated', { actor, target: name(targetId) }),
+  recoveryLinkRevoked: ({ t, actor, name, targetId }) =>
+    t('admin.audit.action.recoveryLinkRevoked', { actor, target: name(targetId) }),
+  memberRecovered: ({ t, detail, name, targetId }) =>
+    t(
+      detail === 'phrase'
+        ? 'admin.audit.action.memberRecoveredPhrase'
+        : 'admin.audit.action.memberRecovered',
+      { target: name(targetId) },
+    ),
   serverUpdated: ({ t, actor, detail }) =>
     t(
       detail === 'welcomeChannel'

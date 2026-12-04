@@ -7,6 +7,7 @@ import { rank } from '../chat/actions/permissions';
 import {
   assignableRoles,
   canApprove,
+  canMakeRecoveryLink,
   canManageChannels,
   canManageServer,
   canRemove,
@@ -85,5 +86,30 @@ describe('admin permissions (chat.md §1)', () => {
     expect(canRemove(owner, { ...as('owner'), id: 2 })).toBe(true);
     expect(canRemove(owner, owner)).toBe(false);
     expect(canRemove({ ...as('admin'), id: 3 }, owner)).toBe(false);
+  });
+
+  test.prop([arbitrary('Member'), arbitrary('Member')])(
+    'lets admins make recovery links for members ranked below them, owners for anyone else (chat.md §12)',
+    (me, member) => {
+      const other = me.id !== member.id;
+      const allowed =
+        other &&
+        rank(me.role) >= rank('admin') &&
+        (me.role === 'owner' || rank(member.role) < rank(me.role));
+      expect(canMakeRecoveryLink(me, member)).toBe(allowed);
+    },
+  );
+
+  it('lets an owner make one for another owner, and nobody for themselves', () => {
+    const owner = { ...as('owner'), id: 1 };
+    const admin = { ...as('admin'), id: 3 };
+    expect(canMakeRecoveryLink(owner, { ...as('owner'), id: 2 })).toBe(true);
+    expect(canMakeRecoveryLink(owner, owner)).toBe(false);
+    expect(canMakeRecoveryLink(admin, { ...as('admin'), id: 4 })).toBe(false);
+    expect(canMakeRecoveryLink(admin, { ...as('moderator'), id: 4 })).toBe(true);
+    expect(canMakeRecoveryLink({ ...as('moderator'), id: 5 }, { ...as('member'), id: 6 })).toBe(
+      false,
+    );
+    expect(canMakeRecoveryLink(undefined, owner)).toBe(false);
   });
 });

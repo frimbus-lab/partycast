@@ -38,6 +38,8 @@ export interface TestServerOptions {
   readonly port?: number;
   /** The server key's 32-byte seed; random by default. A fixed one fixes the fingerprint. */
   readonly seed?: Uint8Array;
+  /** The identity features discovery announces, such as `recoveryLinks`; none by default. */
+  readonly features?: readonly string[];
 }
 
 export interface TestServer {
@@ -110,7 +112,9 @@ function signInRoutes(identity: Identity, options: TestServerOptions): Record<st
     '/.well-known/partycast': (_url, _request, response) => {
       const { key, fingerprint } = identity;
       const server = { name: options.name, key, fingerprint, softwareVersion: '0' };
-      reply(response, 200, { protocol: { min: 1, max: 1 }, server, access: ['invite'] });
+      const features = { features: options.features ?? [] };
+      const access = ['invite'];
+      reply(response, 200, { protocol: { min: 1, max: 1 }, server, access, identity: features });
     },
     '/api/v1/auth/challenge': challengeRoute(identity, challenges),
     '/api/v1/auth/session': sessionRoute(challenges, options.member),

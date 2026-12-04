@@ -8,6 +8,7 @@ import { AddServerScreen } from '../join/AddServerScreen';
 import { JoinFlow } from '../join/JoinFlow';
 import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { isMac } from '../keyboard/shortcuts';
+import { RecoverFlow } from '../recover/RecoverFlow';
 import { SettingsButton } from '../settings/SettingsButton';
 import { UserSettings } from '../settings/UserSettings';
 import { ServerRail } from '../shell/ServerRail';
@@ -76,6 +77,9 @@ function Screen({ model: { view, servers, actions } }: { model: AppModel }) {
       </Corner>
     );
   }
+  if (view.kind === 'recover') {
+    return <Corner>{recoverFlow(view.handle, actions)}</Corner>;
+  }
   if (view.kind === 'add') {
     const options = {
       firstRun: servers.length === 0,
@@ -89,6 +93,11 @@ function Screen({ model: { view, servers, actions } }: { model: AppModel }) {
     );
   }
   return <Starting failed={view.kind === 'loadFailed'} />;
+}
+
+/** The screen of a recovery link, new for each link. */
+function recoverFlow(handle: string | null, actions: AppModel['actions']) {
+  return <RecoverFlow key={handle ?? ''} handle={handle} on={actions} />;
 }
 
 function Starting({ failed }: { failed: boolean }) {

@@ -47,6 +47,11 @@ export function confirmJoinRelay(locale: Locale, question: JoinRelayQuestion): P
   return confirm(joinRelayText(locale, question));
 }
 
+/** Asks with `text`, worded elsewhere (e.g. `recovery/text.ts`); the first button confirms. */
+export function confirmText(text: DialogText): Promise<boolean> {
+  return confirm(text);
+}
+
 /**
  * Asks with `text`; the first button confirms, and Cancel is the default. Aborting
  * `signal` closes the box, which then answers Cancel.

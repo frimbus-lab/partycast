@@ -57,7 +57,7 @@ function NewMemberRow({ server, member }: RowProps) {
         {canApprove(server.state.me, member) ? (
           <ApproveButton name={member.nickname} approval={approval} />
         ) : null}
-        <MemberActions server={server} member={member} focusAfter={selectedSection} />
+        <MemberActions server={server} member={member} options={{ focusAfter: selectedSection }} />
       </div>
       <FailureNote text={approval.refused} />
     </li>

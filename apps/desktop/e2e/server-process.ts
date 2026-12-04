@@ -96,6 +96,19 @@ export function invite(role: 'owner' | 'admin' | 'member', uses?: number): strin
   return output.trim().split('\n').at(-1) ?? '';
 }
 
+/**
+ * A recovery link for member `member`, made by the host with the server's command line
+ * (chat.md §12): the web link it prints.
+ */
+export function hostRecoveryLink(member: number): string {
+  const args = ['recovery-link', 'create', '--member', String(member)];
+  const output = execFileSync(env.PARTYCAST_E2E_SERVER_BIN ?? '', args, {
+    env: serverEnv(),
+    encoding: 'utf8',
+  });
+  return output.trim().split('\n').at(-1) ?? '';
+}
+
 async function healthy(): Promise<boolean> {
   try {
     return (await fetch(`${env.PARTYCAST_ORIGIN}/healthz`)).ok;

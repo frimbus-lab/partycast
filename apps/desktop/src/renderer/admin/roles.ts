@@ -82,3 +82,17 @@ export function assignableRoles(me: Member | undefined, member: Member): Role[] 
 export function adminRoleLabel(t: Translate, role: string): string {
   return (ROLES as readonly string[]).includes(role) ? roleLabel(t, role) : t('admin.unknownRole');
 }
+
+/**
+ * Create or revoke a recovery link for `member` (chat.md §12): admins for members ranked
+ * below them, owners for anyone else; nobody for themselves.
+ */
+export function canMakeRecoveryLink(
+  me: Member | undefined,
+  member: Pick<Member, 'id' | 'role'>,
+): boolean {
+  if (me === undefined || me.id === member.id || rank(me.role) < ADMIN) {
+    return false;
+  }
+  return me.role === 'owner' || rank(member.role) < rank(me.role);
+}

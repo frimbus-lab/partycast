@@ -41,6 +41,13 @@ export class FakeLinking {
     return path === '/api/v1/me/device-invitations' ? this.invite(request) : undefined;
   }
 
+  /** A recovery link's code for `member`: redeemed like a device invitation (joining §5). */
+  recoveryCode(member: number): string {
+    const code = enrollmentCode(randomBytes(16));
+    this.invitations.set(code, { member, used: false });
+    return code;
+  }
+
   /** Redeems `code` for `key`: the member it joins, or the error the server answers. */
   enroll(key: string, code: string): number | ErrorCode {
     const invitation = this.invitations.get(code.toLowerCase());

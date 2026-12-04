@@ -43,6 +43,8 @@ export class FakeServer implements ServerNetwork {
   pairingFeature = true;
   /** Whether discovery lists the `inbox` identity feature. */
   inboxFeature = true;
+  /** Whether discovery lists the `recoveryLinks` identity feature. */
+  recoveryLinksFeature = true;
   /** Member keys as devices: `enroll` adds another key to a member, as linking would. */
   readonly devices = new FakeDevices((nonce) => this.take(nonce));
   readonly invitations = new Set<string>(['welcome']);
@@ -133,6 +135,7 @@ export class FakeServer implements ServerNetwork {
         ...(this.devicesFeature ? (['devices'] as const) : []),
         ...(this.pairingFeature ? (['pairing'] as const) : []),
         ...(this.inboxFeature ? (['inbox'] as const) : []),
+        ...(this.recoveryLinksFeature ? (['recoveryLinks'] as const) : []),
       ];
       const identity = { features };
       return json(200, build('Discovery', { protocol: { min: 1, max: 1 }, server, identity }));

@@ -43,6 +43,8 @@ export interface ServerSession {
   readonly media: readonly MediaFeature[];
   /** Where voice connects to LiveKit; the server's own origin when absent. */
   readonly livekitUrl?: string;
+  /** Whether the server takes recovery links (`identity.features`); absent reads as not. */
+  readonly recoveryLinks?: boolean;
 }
 
 /** The protocol major version this client implements. */
