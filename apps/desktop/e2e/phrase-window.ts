@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { type ElectronApplication, expect, type Page } from '@playwright/test';
+import { type ElectronApplication, expect, type Locator, type Page } from '@playwright/test';
 
 import { crash, restart } from './server-process';
 
@@ -18,6 +18,13 @@ export async function openPhraseWindow(
   const opened = app.waitForEvent('window', { predicate: (p) => p.url().endsWith('/phrase.html') });
   const outcome = page.evaluate((name) => window.partycast.recoveryPhrase[name](), flow);
   return { secure: await opened, outcome };
+}
+
+/** Clicks `button`, a screen's way into a flow, and resolves the secure window it opens. */
+export async function phraseWindowFrom(app: ElectronApplication, button: Locator): Promise<Page> {
+  const opened = app.waitForEvent('window', { predicate: (p) => p.url().endsWith('/phrase.html') });
+  await button.click();
+  return opened;
 }
 
 /** Reads the twelve words shown, then types back the three the window asks for. */

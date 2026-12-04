@@ -1,7 +1,8 @@
 // The recovery phrase against real servers (ADR 0033, chat.md §14, joining §7). A device
-// on two servers makes a phrase; its profile is lost; a fresh profile recovers with the
-// twelve words and the first server's address alone, lands on both servers as the same
-// member with the old device signed out, and replaces the phrase at once. Then a first
+// on two servers makes a phrase in User Settings → Advanced; its profile is lost; a fresh
+// profile recovers from the first-run screen with the twelve words and the first server's
+// address alone, lands on both servers as the same member with the old device signed out,
+// and replaces the phrase at once. Then a first
 // phrase made while a second device exists waits, and that device approves it.
 // `mise run test:desktop-server` starts the first server and builds the second's binary.
 
@@ -13,6 +14,7 @@ import {
   makePhrase,
   openPhraseWindow,
   phraseStates,
+  phraseWindowFrom,
   typeToRecover,
   writeDown,
 } from './phrase-window';
@@ -77,11 +79,15 @@ test('a lost device’s member comes back on both servers from twelve words and 
         secondLink,
       );
       expect(joined.ok).toBe(true);
-      const { secure, outcome } = await openPhraseWindow(app, page, 'create');
+      // User Settings → Advanced → Identity → Recovery phrase.
+      await page.getByRole('button', { name: 'User Settings' }).click();
+      await page.getByRole('tab', { name: 'Advanced' }).click();
+      const create = page.getByRole('button', { name: 'Create a recovery phrase' });
+      const secure = await phraseWindowFrom(app, create);
       const made = await makePhrase(secure);
       await expect(secure.getByText('In effect')).toHaveCount(2);
       await finish(secure);
-      expect(await outcome).toBe('done');
+      await expect(page.getByText('Your recovery phrase is made.')).toBeVisible();
       expect((await askedDialogs(app)).join('\n')).toContain('Make this your recovery phrase?');
       await expect
         .poll(() => phraseStates(page))
@@ -96,7 +102,9 @@ test('a lost device’s member comes back on both servers from twelve words and 
 
   await withApp(await profile(), async (page, app) => {
     await answerDialogs(app, CONFIRM);
-    const { secure, outcome } = await openPhraseWindow(app, page, 'recover');
+    // The first-run screen's way in.
+    const recover = page.getByRole('button', { name: 'Recover with my recovery phrase' });
+    const secure = await phraseWindowFrom(app, recover);
     expect(await page.evaluate(() => typeof (window as { phrase?: unknown }).phrase)).toBe(
       'undefined',
     );
@@ -116,12 +124,10 @@ test('a lost device’s member comes back on both servers from twelve words and 
     });
     expect(replacement).not.toEqual(words);
     await finish(secure);
-    expect(await outcome).toBe('done');
-    await expect
-      .poll(() =>
-        page.evaluate(async () => (await window.partycast.servers.list()).map((s) => s.name)),
-      )
-      .toEqual([COMMUNITY, SECOND]);
+    // The app opens with every server it recovered.
+    const rail = page.getByRole('navigation', { name: 'Servers' });
+    await expect(rail.getByRole('button', { name: COMMUNITY, exact: true })).toBeVisible();
+    await expect(rail.getByRole('button', { name: SECOND, exact: true })).toBeVisible();
     expect(await memberIds(page)).toEqual(members);
   });
 

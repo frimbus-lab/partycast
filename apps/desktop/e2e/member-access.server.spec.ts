@@ -4,7 +4,9 @@
 // moderator, revokes Bia's played device, which is then refused; Ana, the owner, removes
 // the phrase that device asked for. Then Ana sets a server password, a fresh profile joins
 // with the server's address and that password after a wrong one, and once Ana removes it
-// the address alone no longer gets anyone in. `mise run test:desktop-server` starts it.
+// the address alone no longer gets anyone in. Wrong passwords tried again and again are
+// refused for a while, however many the server allows first.
+// `mise run test:desktop-server` starts it.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -172,6 +174,34 @@ test('a fresh profile joins with the server password, which stops working once r
         await reachByAddress(page, origin);
         await expect(page.getByText(/takes only invitations/)).toBeVisible();
         await expect(page.getByLabel('Server password')).toHaveCount(0);
+      });
+    },
+    [appLink(owner)],
+  );
+});
+
+test('wrong passwords from one address are refused for minutes once there were too many', async () => {
+  test.setTimeout(240_000);
+  const { owner } = await freshAttempt();
+  await withApp(
+    await profile(),
+    async (anaPage) => {
+      await join(anaPage, 'Ana');
+      await setPassword(anaPage, 'correct horse battery');
+      await withApp(await profile(), async (page, app) => {
+        await answerDialogs(app, CONFIRM);
+        await reachByAddress(page, new URL(owner).origin);
+        await page.getByLabel('Your nickname').fill('Caio');
+        // The password limit makes an address wait minutes; the sign-in limit, which a
+        // quick run may meet first, only seconds, and the loop goes on through it.
+        const limited = page.getByRole('alert').filter({
+          hasText: /Too many attempts to join from your network\. Try again in \d+ minutes?\./,
+        });
+        await expect(async () => {
+          await page.getByLabel('Server password').fill('wrong horse battery');
+          await page.getByRole('button', { name: 'Join server' }).click();
+          await expect(limited).toBeVisible({ timeout: 3_000 });
+        }).toPass({ timeout: 180_000 });
       });
     },
     [appLink(owner)],
