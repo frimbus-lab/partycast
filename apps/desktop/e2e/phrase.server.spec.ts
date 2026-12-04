@@ -107,7 +107,7 @@ test('a lost device’s member comes back on both servers from twelve words and 
     // The window's text, without the fields' values: what it says if recovering stalls.
     const shown = async () => (await secure.locator('main').textContent()) ?? '';
     await expect.poll(shown, { timeout: 60_000 }).toMatch(/Recovered[\s\S]*Recovered/);
-    expect((await askedDialogs(app)).join('\n')).toContain(`Connect to “${COMMUNITY}”?`);
+    expect((await askedDialogs(app)).join('\n')).toContain(`Trust ${COMMUNITY}?`);
     await secure.getByRole('button', { name: 'Continue' }).click();
     await secure.getByRole('button', { name: 'Make a new phrase' }).click();
     const replacement = await writeDown(secure);
