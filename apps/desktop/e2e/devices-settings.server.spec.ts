@@ -44,7 +44,7 @@ test('links a new profile through User Settings and the first-run screen', async
       await expect(host.getByRole('status').first()).toHaveText('Connected', { timeout: 15_000 });
       await answerDialogs(hostApp, CONFIRM);
       const hostList = await devices(host);
-      await expect(hostList.getByRole('listitem')).toHaveCount(1);
+      await expect(hostList.locator(':scope > li')).toHaveCount(1);
       await host.getByRole('button', { name: 'Link a device' }).click();
       await expect(host.getByRole('img', { name: 'QR code of the linking link' })).toBeVisible();
       const code = (await host.locator('.link-invite__code dd').textContent()) ?? '';
@@ -64,10 +64,10 @@ test('links a new profile through User Settings and the first-run screen', async
         await expect(guest.getByRole('heading', { name: COMMUNITY, level: 1 })).toBeVisible();
 
         const guestList = await devices(guest);
-        await expect(guestList.getByRole('listitem')).toHaveCount(2);
+        await expect(guestList.locator(':scope > li')).toHaveCount(2);
         await expect(guestList.getByText('Laptop', { exact: true })).toBeVisible();
         await expect(guestList.getByText('(this device)')).toBeVisible();
-        await expect(hostList.getByRole('listitem')).toHaveCount(2, { timeout: 15_000 });
+        await expect(hostList.locator(':scope > li')).toHaveCount(2, { timeout: 15_000 });
         await expect(hostList.getByText('Laptop', { exact: true })).toBeVisible();
       });
     },

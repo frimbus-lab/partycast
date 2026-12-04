@@ -35,33 +35,39 @@ const devices = [
   },
 ];
 
-const ownDevices = [
-  {
-    id: 1,
-    label: null,
-    enrolledVia: 'join',
-    addedAt: NOON - 60 * DAY,
-    lastSeenAt: NOON,
-    current: true,
-  },
-  {
-    id: 2,
-    label: 'Laptop',
-    enrolledVia: 'device',
-    addedAt: NOON - 20 * DAY,
-    addedBy: 1,
-    lastSeenAt: NOON - 3 * DAY,
-    current: false,
-  },
-];
+/**
+ * Ana's own devices: this one, and a laptop she linked. The app links this device on the
+ * day the suite runs, so their last activity counts from that day too, not from NOON.
+ */
+function ownDevices() {
+  const today = Math.floor(Date.now() / 1000 / DAY) * DAY;
+  return [
+    {
+      id: 1,
+      label: null,
+      enrolledVia: 'join',
+      addedAt: NOON - 60 * DAY,
+      lastSeenAt: today,
+      current: true,
+    },
+    {
+      id: 2,
+      label: 'Laptop',
+      enrolledVia: 'device',
+      addedAt: NOON - 20 * DAY,
+      addedBy: 1,
+      lastSeenAt: today - 3 * DAY,
+      current: false,
+    },
+  ];
+}
 
 export function accessRoutes(): Record<string, Route> {
   return {
     '/api/v1/server/access': (_url, _request, response) =>
       reply(response, 200, { password: { set: true, role: 'newMember', changedAt: NOON } }),
     '/api/v1/members/3/devices': (_url, _request, response) => reply(response, 200, devices),
-    // Ana's own devices (User Settings → Devices): this one, and a laptop she linked.
-    '/api/v1/me/devices': (_url, _request, response) => reply(response, 200, ownDevices),
+    '/api/v1/me/devices': (_url, _request, response) => reply(response, 200, ownDevices()),
     '/api/v1/me/recovery': (_url, _request, response) => reply(response, 200, { set: false }),
     '/api/v1/server/password': (_url, _request, response) => replyEmpty(response),
   };

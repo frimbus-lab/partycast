@@ -114,8 +114,9 @@ async function join(page: Page, ui: Labels): Promise<void> {
 async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.getByRole('button', { name: ui.settings }).click();
   await page.getByRole('tab', { name: ui.devices }).click();
-  await expect(page.getByRole('list', { name: ui.devices }).getByRole('listitem')).toHaveCount(2);
-  await shot('user-settings-devices');
+  await expect(page.getByRole('list', { name: ui.devices }).locator(':scope > li')).toHaveCount(2);
+  // When this device was linked, and the days since each was active, follow today's date.
+  await shot('user-settings-devices', { mask: ['.member-devices__facts'] });
   await page.getByRole('tab', { name: ui.advanced }).click();
   await expect(page.getByRole('region', { name: ui.phrase })).toBeVisible();
   await shot('user-settings-phrase');
