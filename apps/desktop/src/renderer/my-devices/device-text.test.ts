@@ -110,4 +110,14 @@ describe('actionText', () => {
     expect(text).toContain(`D: ${t('failure.incompatibleServer')}`);
     expect(text).toContain(`E: ${t('failure.rate_limited')}`);
   });
+
+  it('names only the refusals when nothing is pending or kept', () => {
+    const result = done([
+      { ...AMIGOS, outcome: 'done' },
+      { ...GUILDA, outcome: 'failed', reason: 'banned' },
+    ]);
+    expect(actionText(t, laptop, result)).toBe(
+      `Done on 1 of 2 servers. A Guilda: ${t('failure.banned')}`,
+    );
+  });
 });

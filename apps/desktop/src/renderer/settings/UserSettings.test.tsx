@@ -95,6 +95,14 @@ describe('the User Settings', () => {
     expect(tab('My Profile').querySelector('svg')).not.toBeNull();
   });
 
+  it('show the Window and Updates sections', async () => {
+    await openSettings();
+    fireEvent.click(tab('Window'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Window').id);
+    fireEvent.click(tab('Updates'));
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Updates').id);
+  });
+
   it('move between sections with the arrows, Home and End', async () => {
     await openSettings();
     const tabs = screen.getByRole('tablist');

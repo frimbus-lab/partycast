@@ -176,4 +176,10 @@ describe('DevicesSection', () => {
     invite();
     await waitFor(() => expect(said()).toBe('That did not work. Try again.'));
   });
+
+  it('starts the rename of an unnamed device from an empty field', async () => {
+    await show([THIS, { ...LAPTOP, label: null }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Unnamed device' }));
+    expect((screen.getByLabelText('Device name') as HTMLInputElement).value).toBe('');
+  });
 });
