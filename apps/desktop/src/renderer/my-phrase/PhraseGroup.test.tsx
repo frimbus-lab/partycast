@@ -13,6 +13,9 @@ async function show(status: PhraseStatus, locale: 'en' | 'pt-BR' = 'en') {
   await screen.findByRole('region', {
     name: locale === 'en' ? 'Recovery phrase' : 'Frase de recuperação',
   });
+  // The progress line subscribes in an effect after the section first renders, which can
+  // run after the section shows: a test playing progress before then would go unheard.
+  await waitFor(() => expect(services.bridge.recoveryPhrase.onProgress).toHaveBeenCalled());
   return services.bridge;
 }
 
