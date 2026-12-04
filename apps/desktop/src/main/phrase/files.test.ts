@@ -28,6 +28,9 @@ describe('recovery-trust.json', () => {
     for (const text of [
       '{',
       '{"version":2,"pending":null}',
+      '[]',
+      'null',
+      JSON.stringify({ version: 1, pending: 'soon' }),
       JSON.stringify({ version: 1, pending: { keys, from: 'x', sentAt: 1, arrivedAt: 2 } }),
       JSON.stringify({ version: 1, pending: { keys, from, sentAt: -1, arrivedAt: 2 } }),
     ]) {
@@ -53,6 +56,7 @@ describe('recovery-queue.json', () => {
     for (const tasks of [
       [{ kind: 'snapshot', ...task, keys }],
       [{ kind: 'other', ...task }],
+      [task.origin],
       [{ kind: 'commit', ...task, keys, origin: 'nope' }],
       [{ kind: 'commit', ...task, keys, attempts: 1.5 }],
     ]) {
@@ -64,5 +68,6 @@ describe('recovery-queue.json', () => {
       parsePhraseQueue(JSON.stringify({ version: 1, tasks: [], snapshot: 'short' })),
     ).toThrow();
     expect(() => parsePhraseQueue('not json')).toThrow();
+    expect(() => parsePhraseQueue('[]')).toThrow();
   });
 });

@@ -219,7 +219,9 @@ async function phraseParts(parts: Parts, storage: (name: string) => MemoryFile) 
     newSecret: () => PhraseSecret.generate(),
   });
   /** `addresses`: each native question asked before trusting a server by its address. */
-  return { queue, servers, serverService, ...ports, flows, addresses: confirm.asked };
+  /** `confirmations.answer`: the person's answer to each of them. */
+  const addresses = confirm.asked;
+  return { queue, servers, serverService, ...ports, flows, addresses, confirmations: confirm };
 }
 
 export type PhraseDevice = Awaited<ReturnType<typeof phraseDevice>>;

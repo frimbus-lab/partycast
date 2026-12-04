@@ -1,21 +1,24 @@
 // The rest of the phrase's decisions: every native question declined, a removal another
 // device made, a dismissed suggestion, a server that refuses a challenge, a task dropped
-// or forgotten, and a window closed while words are checked.
+// or forgotten or replaced while it was delivered, a refusal that will not pass, and a
+// window closed while words are shown or checked.
 
 import { recoveryPublicKeys, siblingPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FIRST_DELAY_MS } from '../devices/queue';
+import { failure } from '../servers/result';
 import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
 import { clock, type PhraseDevice, phraseDevice, writer } from '../test-support/phrase';
 import { settle } from '../test-support/siblings';
 import { PhraseNudges } from './nudges';
-import { approveOn, commitOn, stateOn } from './on-server';
+import { approveOn, commitOn, commitOutcome, deliveryOf, stateOn } from './on-server';
 import { PhraseQueue } from './queue';
 import { PhraseSecret } from './secret';
 import { RecoveryPhraseService } from './service';
 import { ServerStates } from './states';
-import { writeDown } from './steps';
+import { enterWords, writeDown } from './steps';
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -143,7 +146,51 @@ describe('the retry queue', () => {
   });
 });
 
+describe('a task replaced while it was delivered', () => {
+  it('leaves the newer task alone in the queue, though the older one is to be retried', async () => {
+    const task = {
+      origin: 'https://amigos.example.com',
+      fingerprint: 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv',
+      name: 'A',
+    };
+    let queue: PhraseQueue | undefined;
+    const deliver = vi.fn(async () => {
+      await queue?.add({ kind: 'commit', ...task, keys: null });
+      return 'retry' as const;
+    });
+    queue = await PhraseQueue.open({
+      storage: new MemoryFile(),
+      clock,
+      deliver,
+      onChange: vi.fn(),
+    });
+    await queue.add({ kind: 'commit', ...task, keys: KEYS });
+    queue.start();
+    await settle(FIRST_DELAY_MS);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(queue.list()).toMatchObject([{ kind: 'commit', keys: null, attempts: 1 }]);
+    queue.stop();
+  });
+});
+
+describe('a refusal that will not pass', () => {
+  it('fails the commitment, and drops its task', () => {
+    expect(commitOutcome(failure('banned'))).toBe('failed');
+    expect(deliveryOf(failure('banned'))).toBe('drop');
+  });
+});
+
 describe('writing a phrase down', () => {
+  it('stops when the window is closed while the words are shown', async () => {
+    const device = await phraseDevice([], []);
+    device.screens.respond = () => ({ action: 'cancel' });
+    const secret = PhraseSecret.generate();
+    let next = 0;
+    expect(await writeDown(device.screens, secret, (bound) => next++ % bound)).toBe(false);
+    expect(device.screens.screens).toEqual(['words']);
+    secret.erase();
+  });
+
   it('stops when the window is closed while words are checked', async () => {
     const device = await phraseDevice([], []);
     device.screens.respond = writer({ confirm: () => ({ action: 'cancel' }) });
@@ -151,5 +198,19 @@ describe('writing a phrase down', () => {
     let next = 0;
     expect(await writeDown(device.screens, secret, (bound) => next++ % bound)).toBe(false);
     secret.erase();
+  });
+});
+
+describe('typing words that are no phrase', () => {
+  it('names the words, and asks again until the person stops', async () => {
+    const device = await phraseDevice([], []);
+    const replies = [{ action: 'words', words: ['abandon', 'nope'] } as const];
+    device.screens.respond = () => replies.shift() ?? { action: 'cancel' };
+    expect(await enterWords(device.screens, 'check')).toBeUndefined();
+    const problems = device.screens.views.flatMap((v) => (v.screen === 'enter' ? [v.problem] : []));
+    expect(problems).toEqual([
+      null,
+      { kind: 'unknownWords', words: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    ]);
   });
 });

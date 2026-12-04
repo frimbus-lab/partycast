@@ -1,5 +1,6 @@
 // The phrase's edges: no server yet, servers that cannot be reached or are not PartyCast,
-// a phrase only pending where it is replaced, a damaged file, a state that cannot be read.
+// a phrase only pending where it is replaced, a damaged file, a state that cannot be read,
+// and a server too old for the phrase.
 
 import { recoveryPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -96,6 +97,23 @@ describe('a server whose state cannot be read', () => {
     expect((await states.list(entries))[0]?.phrase).toEqual({ state: 'unknown' });
     queued = true;
     expect((await states.list(entries))[0]?.phrase).toEqual({ state: 'queued' });
+    expect(states.roles()).toEqual([]);
+  });
+});
+
+describe('a server without the recovery phrase', () => {
+  it('reads as unsupported, and tells no role', async () => {
+    const amigos = new FakeServer('https://amigos.example.com');
+    amigos.recoveryFeature = false;
+    amigos.role = 'owner';
+    const device = await phraseDevice([amigos], [amigos]);
+    const states = new ServerStates({
+      read: (entry) => stateOn(device, entry),
+      clock,
+      queued: () => true,
+    });
+    const entries = device.registry.list();
+    expect((await states.list(entries))[0]?.phrase).toEqual({ state: 'unsupported' });
     expect(states.roles()).toEqual([]);
   });
 });

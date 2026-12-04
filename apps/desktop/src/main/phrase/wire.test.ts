@@ -1,10 +1,11 @@
 // A server's `Recovery` is untrusted: only a well-formed one decodes, and an action this
-// client does not know reads as `unknown`.
+// client does not know reads as `unknown`. A server that does not answer is `unreachable`.
 
 import { build } from '@partycast/testing';
 import { describe, expect, it } from 'vitest';
 
-import { decodePhrase } from './wire';
+import type { ServerNetwork } from '../servers/network';
+import { approvePhrase, changePhrase, decodePhrase, getPhrase, postRecover } from './wire';
 
 describe('decodePhrase', () => {
   it('reads a phrase in effect, none, and a pending change', () => {
@@ -30,5 +31,22 @@ describe('decodePhrase', () => {
     ]) {
       expect(decodePhrase(body)).toBeUndefined();
     }
+  });
+});
+
+describe('a server that does not answer', () => {
+  const offline = () => Promise.reject(new Error('offline'));
+  const network: ServerNetwork = { get: offline, post: offline, delete: offline, send: offline };
+  const on = { origin: 'https://amigos.example.com', token: 'token' };
+  const unreachable = { ok: false, reason: 'unreachable' };
+
+  it('is unreachable for every phrase request, and for recovering', async () => {
+    expect(await getPhrase(network, on)).toEqual(unreachable);
+    expect(await changePhrase(network, { ...on, commitment: null, proof: 'p' })).toEqual(
+      unreachable,
+    );
+    expect(await approvePhrase(network, { ...on, proof: 'p' })).toEqual(unreachable);
+    const request = build('RecoverRequest');
+    expect(await postRecover(network, on.origin, request)).toEqual(unreachable);
   });
 });

@@ -165,6 +165,36 @@ describe('what a flow came to', () => {
   });
 });
 
+describe('the plainer variants of a screen', () => {
+  it('offers no current phrase when there is none to replace', () => {
+    const { replies } = show({ screen: 'intro', replacing: false });
+    expect(screen.queryByText(/You already have a phrase/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I have my current phrase' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(replies).toEqual([{ action: 'cancel' }]);
+  });
+
+  it('replies the words alone for the current phrase, a cleared field left empty', () => {
+    const { replies } = show({ screen: 'enter', purpose: 'current', problem: null });
+    expect(screen.queryByLabelText(/Address or invitation link/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: WORDS.join(' ') } });
+    fireEvent.change(screen.getByLabelText('Word 12'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(replies).toEqual([{ action: 'words', words: [...WORDS.slice(0, 11), ''] }]);
+  });
+
+  it('offers no second try when every server answered', () => {
+    const { replies } = show({
+      screen: 'recovered',
+      servers: [{ name: 'Os Amigos', outcome: 'recovered' }],
+      retry: false,
+    });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(replies).toEqual([{ action: 'continue' }]);
+  });
+});
+
 describe('spread', () => {
   it('fills the next fields from a field with spaces in it, and keeps a word being typed', () => {
     const empty = Array(12).fill('');
