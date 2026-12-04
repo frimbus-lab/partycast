@@ -9,6 +9,8 @@ import { AddServerScreen } from '../join/AddServerScreen';
 import { JoinFlow } from '../join/JoinFlow';
 import { GlobalShortcuts } from '../keyboard/GlobalShortcuts';
 import { isMac } from '../keyboard/shortcuts';
+import { LinkToDeviceFlow } from '../linking/LinkToDeviceFlow';
+import { PhraseBanner } from '../my-phrase/PhraseBanner';
 import { RecoverFlow } from '../recover/RecoverFlow';
 import { SettingsButton } from '../settings/SettingsButton';
 import { UserSettings } from '../settings/UserSettings';
@@ -48,6 +50,7 @@ function Body({ inert }: { inert: boolean }) {
         {t('app.skipToContent')}
       </a>
       <IdentityNotice />
+      <PhraseBanner />
       <div ref={body} className={servers.length > 0 ? 'app__body app__body--rail' : 'app__body'}>
         {servers.length > 0 ? (
           <ServerRail
@@ -89,11 +92,24 @@ function Screen({ model: { view, servers, actions } }: { model: AppModel }) {
   if (view.kind === 'recover') {
     return <Corner>{recoverFlow(view.handle, actions)}</Corner>;
   }
+  if (view.kind === 'link') {
+    return (
+      <Corner>
+        <LinkToDeviceFlow
+          key={view.code ?? ''}
+          code={view.code}
+          on={{ done: actions.home, back: actions.leave }}
+        />
+      </Corner>
+    );
+  }
   if (view.kind === 'add') {
     const options = {
       firstRun: servers.length === 0,
       submit: actions.openLink,
       byAddress: actions.joinByAddress,
+      linkDevice: actions.linkDevice,
+      recovered: actions.home,
       back: actions.leave,
     };
     return (

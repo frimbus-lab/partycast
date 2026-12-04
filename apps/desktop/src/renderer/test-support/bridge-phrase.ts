@@ -1,17 +1,20 @@
 // The fake bridge's `recoveryPhrase` (shared/recovery-phrase.ts): every call a mock, with
-// a device that has no phrase and nothing to suggest.
+// a device that has no phrase and nothing to suggest; `change` and `progress` play the
+// main process's events to the listeners.
 
 import { vi } from 'vitest';
 
-import type { RecoveryPhraseApi } from '../../shared/recovery-phrase';
+import type { PhraseProgress, RecoveryPhraseApi } from '../../shared/recovery-phrase';
 
 export type FakeRecoveryPhrase = {
   [K in keyof RecoveryPhraseApi]: ReturnType<typeof vi.fn<RecoveryPhraseApi[K]>>;
 };
 
-export function fakeRecoveryPhrase(): FakeRecoveryPhrase {
+export function fakeRecoveryPhrase() {
   type Api = RecoveryPhraseApi;
-  return {
+  const changes = new Set<() => void>();
+  const progresses = new Set<(progress: PhraseProgress) => void>();
+  const port: FakeRecoveryPhrase = {
     status: vi.fn<Api['status']>(() =>
       Promise.resolve({ kept: false, pendingChange: null, servers: [], nudge: null }),
     ),
@@ -25,7 +28,26 @@ export function fakeRecoveryPhrase(): FakeRecoveryPhrase {
     cancelPending: vi.fn<Api['cancelPending']>(() => Promise.resolve('nothing')),
     dismissNudge: vi.fn<Api['dismissNudge']>(() => Promise.resolve()),
     updated: vi.fn<Api['updated']>(() => Promise.resolve()),
-    onChange: vi.fn<Api['onChange']>(() => () => undefined),
-    onProgress: vi.fn<Api['onProgress']>(() => () => undefined),
+    onChange: vi.fn<Api['onChange']>((listener) => {
+      changes.add(listener);
+      return () => changes.delete(listener);
+    }),
+    onProgress: vi.fn<Api['onProgress']>((listener) => {
+      progresses.add(listener);
+      return () => progresses.delete(listener);
+    }),
+  };
+  return {
+    port,
+    change: () => {
+      for (const listener of changes) {
+        listener();
+      }
+    },
+    progress: (progress: PhraseProgress) => {
+      for (const listener of progresses) {
+        listener(progress);
+      }
+    },
   };
 }

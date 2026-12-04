@@ -1,0 +1,186 @@
+/* The person's own devices and recovery phrase: User Settings → Devices, linking a device
+   (on either side), Advanced → Identity → Recovery phrase, and the banner suggesting one. */
+
+/* User Settings → Devices. */
+
+.my-devices {
+  max-width: 40rem;
+}
+
+.my-device__tag {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.my-device__buttons {
+  flex: none;
+}
+
+.my-device__rename {
+  display: grid;
+  max-width: 24rem;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-2) 0;
+}
+
+.my-device__servers {
+  display: grid;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.my-device__server {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
+
+.my-device__server > span:first-child {
+  color: var(--color-ink);
+}
+
+.my-device__standing::before {
+  content: "· ";
+}
+
+.my-device__said:empty {
+  display: none;
+}
+
+.my-devices__report {
+  display: grid;
+  max-width: 40rem;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.my-devices__report .note:empty {
+  display: none;
+}
+
+.my-notice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.my-notice > p {
+  margin: 0;
+}
+
+/* Linking: the QR code and short code, and where the new device stands on each server. */
+
+.link-invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.qr-code {
+  width: 10rem;
+  height: 10rem;
+  border-radius: var(--radius-sm);
+}
+
+.qr-code__ground {
+  fill: var(--color-surface);
+}
+
+.qr-code__modules {
+  fill: var(--color-ink);
+}
+
+.link-invite__code {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.link-invite__code dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.link-invite__code dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.link-servers {
+  display: grid;
+  width: 100%;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-servers__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.link-servers__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-servers__status {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* Advanced → Identity → Recovery phrase. */
+
+.phrase-group {
+  display: grid;
+  width: 100%;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-3);
+}
+
+.phrase-group > p,
+.phrase-group__pending > p {
+  margin: 0;
+}
+
+.phrase-group__pending {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.phrase-group__server {
+  display: contents;
+}
+
+.phrase-group > .note:empty {
+  display: none;
+}
+
+.phrase-group__results {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* The suggestion to make a phrase: quieter than a warning, and dismissible. */
+
+.banner--quiet {
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-raised);
+}

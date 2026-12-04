@@ -1,7 +1,8 @@
 // Which screen the app shows, and the servers it knows. On start it loads the joined
 // servers and takes any invitation or recovery link the operating system opened the app
-// with; later ones arrive through `onInvitation` and `recovery.onLink`. A link always wins
-// the screen. A recovery link's code stays in the main process: the screen has a handle.
+// with; later ones arrive through `onInvitation`, `recovery.onLink` and `linking.onLink`.
+// A link always wins the screen. A recovery link's code stays in the main process: the
+// screen has a handle.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -19,6 +20,8 @@ export type View =
   | { readonly kind: 'join'; readonly link: string }
   /** `handle` names the link in the main process; `null` for a pasted one that did not parse. */
   | { readonly kind: 'recover'; readonly handle: string | null }
+  /** Linking this device to an existing one (ADR 0030), from a pairing link if one opened. */
+  | { readonly kind: 'link'; readonly code: string | null }
   | { readonly kind: 'server'; readonly origin: string };
 
 export interface AppActions {
@@ -29,6 +32,10 @@ export interface AppActions {
   /** Opens a pasted link: an invitation, or a recovery link, which the main process keeps. */
   openLink(link: string): void;
   joined(session: ServerSession, choices: JoinChoices): void;
+  /** Links this device to one that already has the person's servers. */
+  linkDevice(): void;
+  /** Reloads the servers, which linking or a recovery brought, and shows the first. */
+  home(): void;
   /** Leaves the add or join screen for the first server, or the add screen. */
   leave(): void;
   /** Reloads the server list after one was forgotten. */
@@ -48,15 +55,16 @@ const home = (servers: readonly ServerSummary[]): View =>
 
 export function useAppModel(): AppModel {
   const [view, setView] = useState<View>({ kind: 'starting' });
-  const { servers, load } = useServerList();
+  const { servers, load } = useServerList(setView);
   useStartup(load, setView);
   useRecoveryLinks(setView);
+  usePairingLinks(setView);
   const actions = useActions({ servers, load, setView });
   return { view, servers, actions };
 }
 
 /** The joined servers, with one connection each. */
-function useServerList() {
+function useServerList(setView: (change: (view: View) => View) => void) {
   const { bridge, connections } = useServices();
   const [servers, setServers] = useState<readonly ServerSummary[]>([]);
   const load = useCallback(async () => {
@@ -65,10 +73,14 @@ function useServerList() {
     setServers(list);
     return list;
   }, [bridge, connections]);
-  // A linked device may have had this one join a server, or a revocation forget one.
+  // A linked device may have had this one join a server, or a revocation forget one,
+  // perhaps the one shown: then the first server shows instead.
   useEffect(
-    () => bridge.devices.onChange(() => void load().catch(reportLoadFailure)),
-    [bridge, load],
+    () =>
+      bridge.devices.onChange(() => {
+        load().then((list) => setView((view) => stillShown(view, list)), reportLoadFailure);
+      }),
+    [bridge, load, setView],
   );
   return { servers, load };
 }
@@ -83,9 +95,7 @@ function useActions({ servers, load, setView }: ActionContext): AppActions {
   const { bridge, connections, settings, profileSync } = useServices();
   return useMemo<AppActions>(
     () => ({
-      openServer: (origin) => setView({ kind: 'server', origin }),
-      addServer: () => setView({ kind: 'add' }),
-      joinByAddress: () => setView({ kind: 'address' }),
+      ...screens(load, setView),
       openLink: (link) => openLink(bridge, link, setView),
       // The server's profile is recorded before it connects, so the default never
       // replaces what the person chose for it (ADR 0016).
@@ -110,6 +120,17 @@ function useActions({ servers, load, setView }: ActionContext): AppActions {
     }),
     [bridge, connections, settings, profileSync, load, servers, setView],
   );
+}
+
+/** The actions that only change the screen, after reloading the servers for `home`. */
+function screens(load: ActionContext['load'], setView: ActionContext['setView']) {
+  return {
+    openServer: (origin: string) => setView({ kind: 'server', origin }),
+    addServer: () => setView({ kind: 'add' }),
+    joinByAddress: () => setView({ kind: 'address' }),
+    linkDevice: () => setView({ kind: 'link', code: null }),
+    home: () => void load().then((list) => setView(home(list)), reportLoadFailure),
+  };
 }
 
 /** Loads the servers and the waiting invitation, then listens for more invitations. */
@@ -139,6 +160,26 @@ function useStartup(
     );
     return unsubscribe;
   }, [bridge, load, setView]);
+}
+
+/** The view, unless it shows a server no longer in `list`: then the first server. */
+const stillShown = (view: View, list: readonly ServerSummary[]): View =>
+  view.kind === 'server' && !list.some((server) => server.origin === view.origin)
+    ? home(list)
+    : view;
+
+/** Pairing links the operating system delivers (`/link/`), at start and while the app runs. */
+function usePairingLinks(setView: (change: (view: View) => View) => void) {
+  const { bridge } = useServices();
+  useEffect(() => {
+    const open = (code: string) => setView(() => ({ kind: 'link', code }));
+    const unsubscribe = bridge.linking.onLink(open);
+    bridge.linking.takeLink().then(
+      (link) => link !== null && open(link),
+      (error: unknown) => console.error('Could not take the pairing link', error),
+    );
+    return unsubscribe;
+  }, [bridge, setView]);
 }
 
 /** Recovery links the operating system delivers, at start and while the app runs. */

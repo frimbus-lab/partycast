@@ -4,6 +4,7 @@
 import { accessEn } from './access-en';
 import { attachmentsEn } from './attachments-en';
 import { connectionEn } from './connection-en';
+import { devicesEn } from './devices-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
 import { phraseEn } from './phrase-en';
@@ -30,6 +31,7 @@ export const en = {
   ...recoveryEn,
   ...accessEn,
   ...phraseEn,
+  ...devicesEn,
   languages: {
     en: 'English',
     'pt-BR': 'Português (Brasil)',

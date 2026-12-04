@@ -20,6 +20,8 @@ catalog:
   "@vitest/coverage-v8": 5.1.2
   fast-check: 4.11.0
   jsdom: 31.0.1
+  # QR codes as an SVG path, for linking a device from User Settings → Devices.
+  lean-qr: 2.7.4
   typescript: 7.0.2
   vitest: 5.1.2
 

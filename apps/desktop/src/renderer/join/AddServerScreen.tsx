@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 
 import { TextField, useAutoFocus } from '../app/TextField';
 import { useI18n } from '../i18n/context';
+import { FirstRunRecover } from '../my-phrase/FirstRunRecover';
 
 export interface AddServerOptions {
   /** No server joined yet: welcome the user instead of offering a way back. */
@@ -13,6 +14,10 @@ export interface AddServerOptions {
   readonly submit: (link: string) => void;
   /** Joins with the server's address instead, without an invitation (joining.md §4). */
   readonly byAddress: () => void;
+  /** First run: link this device to one that already has the servers (ADR 0030). */
+  readonly linkDevice: () => void;
+  /** First run: memberships came back with the recovery phrase (ADR 0033). */
+  readonly recovered: () => void;
   readonly back: () => void;
 }
 
@@ -35,6 +40,7 @@ export function AddServerScreen({ options }: { options: AddServerOptions }) {
           )}
         </div>
         <ByAddress open={options.byAddress} />
+        {options.firstRun ? <OtherWays options={options} /> : null}
       </form>
     </div>
   );
@@ -50,6 +56,22 @@ function ByAddress({ open }: { open(): void }) {
         {t('joinAddress.offer')}
       </button>
     </p>
+  );
+}
+
+/** At first run, for people who already use PartyCast: another device, or the phrase. */
+function OtherWays({ options }: { options: AddServerOptions }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="field-hint">
+        {t('linkGuest.offerHint')}{' '}
+        <button type="button" className="text-button" onClick={options.linkDevice}>
+          {t('linkGuest.offer')}
+        </button>
+      </p>
+      <FirstRunRecover recovered={options.recovered} />
+    </>
   );
 }
 

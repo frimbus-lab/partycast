@@ -14,6 +14,7 @@ export const enSettings = {
     appGroup: 'App Settings',
     sections: {
       profile: 'My Profile',
+      devices: 'Devices',
       appearance: 'Appearance',
       voice: 'Voice & Video',
       notifications: 'Notifications',

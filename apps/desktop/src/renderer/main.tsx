@@ -13,6 +13,7 @@ import './styles/overlays.css';
 import './styles/primitives.css';
 import './styles/admin.css';
 import './styles/recover.css';
+import './styles/devices.css';
 import './styles/title-bar.css';
 import './styles/settings.css';
 import './styles/voice.css';

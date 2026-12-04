@@ -16,6 +16,7 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
     appGroup: 'Configurações do app',
     sections: {
       profile: 'Meu perfil',
+      devices: 'Dispositivos',
       appearance: 'Aparência',
       voice: 'Voz e vídeo',
       notifications: 'Notificações',

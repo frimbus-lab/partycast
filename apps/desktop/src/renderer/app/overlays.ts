@@ -6,6 +6,7 @@ import { Listeners } from './listeners';
 
 export const SETTINGS_SECTIONS = [
   'profile',
+  'devices',
   'appearance',
   'voice',
   'notifications',
