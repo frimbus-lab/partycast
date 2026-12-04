@@ -119,6 +119,9 @@ async function settings(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await shot('user-settings-devices', { mask: ['.member-devices__facts'] });
   await page.getByRole('tab', { name: ui.advanced }).click();
   await expect(page.getByRole('region', { name: ui.phrase })).toBeVisible();
-  await shot('user-settings-phrase');
+  // The app's version, lower on the same tab, changes with every release.
+  await shot('user-settings-phrase', {
+    mask: ['section[aria-labelledby="settings-about"] .user-settings__facts'],
+  });
   await page.keyboard.press('Escape');
 }
