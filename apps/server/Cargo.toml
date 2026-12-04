@@ -1,6 +1,6 @@
 [package]
 name = "partycast-server"
-version = "0.2.0"
+version = "0.3.0"
 description = "Self-hostable PartyCast community server"
 license.workspace = true
 edition.workspace = true
