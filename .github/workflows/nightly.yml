@@ -1,6 +1,7 @@
 name: Nightly
 
-# Policy: macOS and the Linux packages (AppImage, deb, rpm, pacman) build once a night, and only when the
+# Policy: macOS, the Linux packages (AppImage, deb, rpm, pacman) and the released
+# client against this server (`mise run test:compat`) run once a night, and only when the
 # branch has commits the last successful nightly did not see; otherwise the
 # run ends after one short job. Starting it by hand follows the same rule
 # unless `force` is set. Pull requests gate on Linux and Windows (ci.yml), and
@@ -135,4 +136,35 @@ jobs:
             apps/desktop/dist/*.rpm
             apps/desktop/dist/*.pkg.tar.zst
           if-no-files-found: error
+          retention-days: 7
+
+  # The last released client against the server as main builds it (scripts/compat-e2e.sh):
+  # the release's own desktop end-to-end tests, from its tag. Nightly, not per pull
+  # request: it builds the server and an older app, and the result changes only as
+  # the server does.
+  compat:
+    name: Released client against this server (Linux)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The release tags, which the script checks out.
+          fetch-depth: 0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust node pnpm
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: scripts/ci-linux-display.sh
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:compat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: compat-linux-test-results
+          path: apps/desktop/test-results
+          if-no-files-found: ignore
           retention-days: 7

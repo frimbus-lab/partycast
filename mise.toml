@@ -327,6 +327,12 @@ run = "pnpm --filter @partycast/desktop build && pnpm --filter @partycast/deskto
 description = "Join a release partycast-server from the desktop app's production build (Linux needs a display, e.g. xvfb-run)"
 run = "scripts/desktop-server-e2e.sh"
 
+# Extra arguments: the earlier release's tag (default v0.2.0), then arguments for
+# that release's `playwright test`.
+[tasks."test:compat"]
+description = "Run an earlier release's desktop end-to-end tests (default v0.2.0) against partycast-server built from this tree (Linux needs a display, e.g. xvfb-run)"
+run = "scripts/compat-e2e.sh"
+
 [tasks."test:desktop-voice"]
 description = "Join a voice channel, share a screen and turn on a camera from the desktop app's production build, against a release server and LiveKit in a container (Linux, needs Docker and a display)"
 run = "scripts/desktop-voice-e2e.sh"
