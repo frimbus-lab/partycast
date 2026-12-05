@@ -64,6 +64,8 @@ export type VoiceProblem =
   /** The server refused the token, or could not be asked for one. */
   | { readonly refused: ServerFailure };
 
+export type KeyMuting = 'held' | 'latched' | false;
+
 export interface VoiceView {
   readonly phase: VoicePhase;
   /** The channel joined or being joined. */
@@ -77,8 +79,12 @@ export interface VoiceView {
    * than the release delay ago.
    */
   readonly talking: boolean;
-  /** In push-to-mute, the key is held, so the microphone is closed. */
-  readonly keyMuting: boolean;
+  /**
+   * In push-to-mute, what keeps the microphone closed: the key `held`; or `latched`, the
+   * key was held when PartyCast stopped seeing it (it lost focus), so the mute stays until
+   * the key is next seen going up. A mute control fails closed.
+   */
+  readonly keyMuting: KeyMuting;
   /** Member ids speaking now in the channel, the member's own included. */
   readonly speaking: ReadonlySet<number>;
   readonly quality: Quality;

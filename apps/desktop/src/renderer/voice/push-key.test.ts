@@ -58,6 +58,15 @@ describe('the push-to-talk release delay', () => {
     expect(clock.pending()).toEqual([200]);
   });
 
+  it('lets the key go through the delay when the window loses focus', async () => {
+    const { session, rooms, clock } = await talking();
+    session.keyLost();
+    expect(clock.pending()).toEqual([200]);
+    clock.advance(200);
+    await tick();
+    expect(rooms.last.microphoneOpen).toBe(false);
+  });
+
   it('waits for nothing when the key goes up without having gone down', async () => {
     const { session, clock, setVoice } = await inVoice();
     setVoice({ inputMode: 'pushToTalk' });
@@ -146,11 +155,13 @@ type Parts = Awaited<ReturnType<typeof inVoice>>;
 type Step =
   | { readonly kind: 'down' }
   | { readonly kind: 'up' }
+  /** The window lost focus. */
+  | { readonly kind: 'lost' }
   | { readonly kind: 'wait'; readonly ms: number }
   | { readonly kind: 'mute'; readonly on: boolean };
 
 const step: fc.Arbitrary<Step> = fc.oneof(
-  fc.constantFrom<Step>({ kind: 'down' }, { kind: 'up' }),
+  fc.constantFrom<Step>({ kind: 'down' }, { kind: 'up' }, { kind: 'lost' }),
   fc.integer({ min: 0, max: MAX_RELEASE_DELAY + 500 }).map((ms): Step => ({ kind: 'wait', ms })),
   fc.boolean().map((on): Step => ({ kind: 'mute', on })),
 );
@@ -159,7 +170,10 @@ const delay = fc
   .integer({ min: 0, max: MAX_RELEASE_DELAY / RELEASE_DELAY_STEP })
   .map((n) => n * RELEASE_DELAY_STEP);
 
-/** What push-to-talk should do, written plainly: the key, when it closes, and mute. */
+/**
+ * What push-to-talk should do, written plainly: the key, when it closes, and mute. Losing
+ * focus lets the key go, as letting it go does.
+ */
 class KeyModel {
   held = false;
   closesAt: number | undefined;
@@ -172,7 +186,7 @@ class KeyModel {
     if (next.kind === 'down') {
       this.held = true;
       this.closesAt = undefined;
-    } else if (next.kind === 'up' && this.held) {
+    } else if ((next.kind === 'up' || next.kind === 'lost') && this.held) {
       this.held = false;
       this.closesAt = this.delay > 0 ? this.now + this.delay : undefined;
     } else if (next.kind === 'wait') {
@@ -195,6 +209,8 @@ function play(session: Parts['session'], clock: Parts['clock'], next: Step): voi
     clock.advance(next.ms);
   } else if (next.kind === 'mute') {
     session.setMute(next.on);
+  } else if (next.kind === 'lost') {
+    session.keyLost();
   } else {
     session.talk(next.kind === 'down');
   }
@@ -214,12 +230,81 @@ describe('push to mute', () => {
     session.talk(true);
     await tick();
     expect(rooms.last.microphoneOpen).toBe(false);
-    expect(session.getView()).toMatchObject({ keyMuting: true, talking: false, selfMute: false });
+    expect(session.getView()).toMatchObject({
+      keyMuting: 'held',
+      talking: false,
+      selfMute: false,
+    });
     session.talk(false);
     await tick();
     expect(rooms.last.microphoneOpen).toBe(true);
     expect(clock.pending()).toEqual([]);
   });
+
+  it('stays muted when the window loses focus with the key held, until the key goes up', async () => {
+    const { session, rooms } = await pushToMute();
+    session.talk(true);
+    session.keyLost();
+    await tick();
+    expect(session.getView().keyMuting).toBe('latched');
+    expect(rooms.last.microphoneOpen).toBe(false);
+    session.keyLost();
+    expect(session.getView().keyMuting).toBe('latched');
+    session.talk(false);
+    await tick();
+    expect(rooms.last.microphoneOpen).toBe(true);
+  });
+
+  it('opens again after a press and release once focus is back', async () => {
+    const { session, rooms } = await pushToMute();
+    session.talk(true);
+    session.keyLost();
+    session.talk(true);
+    await tick();
+    expect(session.getView().keyMuting).toBe('held');
+    expect(rooms.last.microphoneOpen).toBe(false);
+    session.talk(false);
+    await tick();
+    expect(rooms.last.microphoneOpen).toBe(true);
+  });
+
+  it('clears a latched mute when the mode changes', async () => {
+    const { session, rooms, setVoice } = await pushToMute();
+    session.talk(true);
+    session.keyLost();
+    setVoice({ inputMode: 'voiceActivity' });
+    await tick();
+    expect(session.getView().keyMuting).toBe(false);
+    expect(rooms.last.microphoneOpen).toBe(true);
+  });
+
+  it('changes nothing when the window loses focus with the key not held', async () => {
+    const { session, rooms } = await pushToMute();
+    session.keyLost();
+    await tick();
+    expect(session.getView().keyMuting).toBe(false);
+    expect(rooms.last.microphoneOpen).toBe(true);
+  });
+
+  test.prop([fc.array(step, { maxLength: 30 })])(
+    'is closed while the key is held, and from losing focus with it held until it goes up',
+    async (steps) => {
+      const { session, clock, setVoice } = await inVoice();
+      setVoice({ inputMode: 'pushToMute' });
+      let keyMuted = false;
+      let muted = false;
+      for (const next of steps) {
+        if (next.kind === 'down' || next.kind === 'up') {
+          keyMuted = next.kind === 'down';
+        } else if (next.kind === 'mute') {
+          muted = next.on;
+        }
+        play(session, clock, next);
+        expect(microphoneOpen(session.getView(), 'pushToMute')).toBe(!muted && !keyMuted);
+        expect(clock.pending()).toEqual([]);
+      }
+    },
+  );
 
   it('keeps a mute when the key goes up', async () => {
     const { session, rooms } = await pushToMute();

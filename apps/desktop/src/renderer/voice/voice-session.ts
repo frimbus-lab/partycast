@@ -177,6 +177,11 @@ export class VoiceSession {
     this.microphone.press(down);
   }
 
+  /** The key can no longer be seen going up; push-to-mute stays muted (push-key.ts). */
+  keyLost(): void {
+    this.microphone.keyLost();
+  }
+
   dismiss(): void {
     this.set({ problem: undefined });
   }

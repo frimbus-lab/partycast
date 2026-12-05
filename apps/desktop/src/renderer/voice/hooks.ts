@@ -28,8 +28,9 @@ function typing(event: KeyboardEvent): boolean {
 
 /**
  * Tells the voice session when the push-to-talk key goes down and up, in push-to-talk and
- * push-to-mute. Only while PartyCast is focused: the key goes up when the window loses
- * focus. Pressing it while typing types; letting it go always releases.
+ * push-to-mute. Only while PartyCast is focused: when the window loses focus, or the key
+ * changes, push-to-talk lets the key go and push-to-mute stays muted until the key is
+ * next seen going up. Pressing it while typing types; letting it go always releases.
  */
 export function usePushToTalk(services: Services, voice: VoiceSettings): void {
   const { inputMode, pushToTalkKey } = voice;
@@ -44,15 +45,15 @@ export function usePushToTalk(services: Services, voice: VoiceSettings): void {
       }
     };
     const up = (event: KeyboardEvent) => event.code === pushToTalkKey && session.talk(false);
-    const release = () => session.talk(false);
+    const lost = () => session.keyLost();
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
-    window.addEventListener('blur', release);
+    window.addEventListener('blur', lost);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', release);
-      release();
+      window.removeEventListener('blur', lost);
+      lost();
     };
   }, [services, inputMode, pushToTalkKey]);
 }

@@ -76,20 +76,43 @@ function KeyHint({ view }: { view: VoiceView }) {
   if (voice.inputMode === 'voiceActivity' || view.selfMute || view.selfDeaf) {
     return null;
   }
-  const hint = KEY_HINTS[voice.inputMode];
-  const held = voice.inputMode === 'pushToTalk' ? view.talking : view.keyMuting;
+  const state = voice.inputMode === 'pushToTalk' ? view.talking && 'held' : view.keyMuting;
+  const hints = KEY_HINTS[voice.inputMode];
+  const hint = (state && hints[state]) || hints.idle;
   return (
-    <p className={`voice-panel__ptt${held ? ` voice-panel__ptt--${hint.modifier}` : ''}`}>
-      {t(held ? hint.held : hint.idle, { key: keyLabel(t, voice.pushToTalkKey) })}
+    <p className={`voice-panel__ptt${hint.modifier ? ` voice-panel__ptt--${hint.modifier}` : ''}`}>
+      {t(hint.text, { key: keyLabel(t, voice.pushToTalkKey) })}
     </p>
   );
 }
 
-/** What the key hint says in each mode with a key, while it is held and while it is not. */
-const KEY_HINTS = {
-  pushToTalk: { modifier: 'talking', idle: 'voice.panel.pushToTalk', held: 'voice.panel.talking' },
-  pushToMute: { modifier: 'muting', idle: 'voice.panel.pushToMute', held: 'voice.panel.keyMuting' },
-} as const;
+interface KeyHintText {
+  readonly modifier?: 'talking' | 'muting';
+  readonly text:
+    | 'voice.panel.pushToTalk'
+    | 'voice.panel.talking'
+    | 'voice.panel.pushToMute'
+    | 'voice.panel.keyMuting'
+    | 'voice.panel.keyLatched';
+}
+
+/** What the key hint says in each mode with a key, by what the key is doing. */
+const KEY_HINTS: Readonly<
+  Record<
+    'pushToTalk' | 'pushToMute',
+    { readonly idle: KeyHintText; readonly held: KeyHintText; readonly latched?: KeyHintText }
+  >
+> = {
+  pushToTalk: {
+    idle: { text: 'voice.panel.pushToTalk' },
+    held: { modifier: 'talking', text: 'voice.panel.talking' },
+  },
+  pushToMute: {
+    idle: { text: 'voice.panel.pushToMute' },
+    held: { modifier: 'muting', text: 'voice.panel.keyMuting' },
+    latched: { modifier: 'muting', text: 'voice.panel.keyLatched' },
+  },
+};
 
 function Controls({ view }: { view: VoiceView }) {
   return (

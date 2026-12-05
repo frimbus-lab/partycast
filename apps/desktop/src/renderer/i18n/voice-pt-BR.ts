@@ -38,6 +38,7 @@ export const voicePtBR: Dictionary['voice'] = {
     talking: 'Falando',
     pushToMute: 'Segure {key} para silenciar',
     keyMuting: 'Silenciado enquanto {key} está pressionada',
+    keyLatched: 'Ainda silenciado: aperte {key} uma vez para voltar a falar',
     listenOnly: 'Neste canal você só pode ouvir',
     dismiss: 'Dispensar',
   },
@@ -274,7 +275,7 @@ export const voicePtBR: Dictionary['voice'] = {
     pushToTalkHint: 'Seu microfone abre só enquanto você segura a tecla, com o PartyCast em foco.',
     pushToMute: 'Apertar para silenciar',
     pushToMuteHint:
-      'Seu microfone abre quando você fala e fecha enquanto você segura a tecla, com o PartyCast em foco.',
+      'Seu microfone abre quando você fala e fecha enquanto você segura a tecla, com o PartyCast em foco. Se o PartyCast perder o foco enquanto você a segura, você continua silenciado até apertar a tecla de novo.',
     key: 'Tecla de apertar para falar',
     muteKey: 'Tecla de apertar para silenciar',
     delay: 'Atraso ao soltar',

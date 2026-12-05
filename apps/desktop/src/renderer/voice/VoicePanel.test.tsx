@@ -177,13 +177,14 @@ function Hooks({ services }: { services: TestServices }) {
   return null;
 }
 
-function renderHooks(services: TestServices) {
+function renderHooks(services: TestServices, panel = false) {
   return render(
     <ServicesContext value={services}>
       <I18nContext value={createTranslator('en')}>
         <Hooks services={services} />
         <input aria-label="Message" />
         <InputSettings />
+        {panel ? <VoicePanel here={ORIGIN} /> : null}
       </I18nContext>
     </ServicesContext>,
   );
@@ -225,6 +226,25 @@ describe('push-to-talk and forgotten servers', () => {
     fireEvent.keyUp(window, { code: 'Backquote' });
     await act(async () => undefined);
     expect(microphone()).toBe(true);
+  });
+
+  it('keeps push-to-mute muted when the window loses focus with the key held', async () => {
+    const services = await pushToTalkServices('pushToMute');
+    renderHooks(services, true);
+    await inVoice(services);
+    const microphone = () => services.rooms.last.microphoneOpen;
+    fireEvent.keyDown(window, { code: 'Backquote' });
+    fireEvent.blur(window);
+    await act(async () => undefined);
+    expect(microphone()).toBe(false);
+    const latched = screen.getByText('Still muted: press ` once to talk again');
+    expect(latched.className).toContain('voice-panel__ptt--muting');
+    fireEvent.keyDown(window, { code: 'Backquote' });
+    expect(screen.getByText('Muted while ` is held')).toBeTruthy();
+    fireEvent.keyUp(window, { code: 'Backquote' });
+    await act(async () => undefined);
+    expect(microphone()).toBe(true);
+    expect(screen.getByText('Hold ` to mute')).toBeTruthy();
   });
 
   it('types instead of talking in a text field, or while a key is being chosen', async () => {

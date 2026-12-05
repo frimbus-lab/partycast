@@ -35,6 +35,7 @@ export class MicrophoneControl {
       // Out of voice nothing is open, so nothing waits to close.
       releaseDelay: () => (host.room() ? voice().releaseDelay : 0),
       talking: () => host.view().talking,
+      keyMuting: () => host.view().keyMuting,
       change: (change) => this.keyChanged(change),
     });
   }
@@ -42,6 +43,11 @@ export class MicrophoneControl {
   /** The push-to-talk key, which mutes in push-to-mute, went down or up. */
   press(down: boolean): void {
     this.key.press(down);
+  }
+
+  /** PartyCast can no longer see the key go up: it lost focus, or the key changed. */
+  keyLost(): void {
+    this.key.lost();
   }
 
   /** The member muted, deafened or left: a close the key left pending happens now. */

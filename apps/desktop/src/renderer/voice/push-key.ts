@@ -1,12 +1,13 @@
 // The push-to-talk key, and the same key in push-to-mute (voice-session.ts). In
 // push-to-talk the microphone stays open for the release delay after the key goes up, and
 // pressing it again in that time keeps it open; in push-to-mute the key mutes exactly
-// while it is held. A pending close happens at once, without its timer, when the member
-// mutes, leaves or changes mode.
+// while it is held, and stays muted if PartyCast stops seeing the key while it is held,
+// until the key is next seen going up. A pending close happens at once, without its
+// timer, when the member mutes, leaves or changes mode.
 
 import type { InputMode } from '../../shared/settings';
 import type { Clock, TimerHandle } from '../connection/ports';
-import type { VoiceView } from './voice-view';
+import type { KeyMuting, VoiceView } from './voice-view';
 
 /** What the key changes in the voice view. */
 export type KeyChange = Partial<Pick<VoiceView, 'talking' | 'keyMuting'>>;
@@ -17,6 +18,7 @@ export interface PushKeyHost {
   /** How long the microphone stays open after the key goes up now, in milliseconds. */
   releaseDelay(): number;
   talking(): boolean;
+  keyMuting(): KeyMuting;
   change(change: KeyChange): void;
 }
 
@@ -30,9 +32,21 @@ export class PushKey {
   press(down: boolean): void {
     const mode = this.host.mode();
     if (mode === 'pushToMute') {
-      this.host.change({ keyMuting: down });
+      this.host.change({ keyMuting: down && 'held' });
     } else if (mode === 'pushToTalk') {
       this.talk(down);
+    }
+  }
+
+  /**
+   * The key can no longer be seen going up: the window lost focus, or the key changed.
+   * Push-to-talk lets it go, through the delay; push-to-mute keeps a mute held, latched.
+   */
+  lost(): void {
+    if (this.host.mode() === 'pushToTalk') {
+      this.talk(false);
+    } else if (this.host.keyMuting() === 'held') {
+      this.host.change({ keyMuting: 'latched' });
     }
   }
 
