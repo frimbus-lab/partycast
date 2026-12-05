@@ -209,9 +209,11 @@ describe('switches', () => {
     expect(rooms.last.microphoneOpen).toBe(true);
   });
 
-  it('opens the microphone only while the push-to-talk key is held', async () => {
+  it('opens the microphone only while the push-to-talk key is held, without a delay', async () => {
     const { rooms, session, settings } = await joined();
-    settings.set({ voice: { ...DEFAULT_SETTINGS.voice, inputMode: 'pushToTalk' } });
+    settings.set({
+      voice: { ...DEFAULT_SETTINGS.voice, inputMode: 'pushToTalk', releaseDelay: 0 },
+    });
     await tick();
     expect(rooms.last.microphoneOpen).toBe(false);
     session.talk(true);

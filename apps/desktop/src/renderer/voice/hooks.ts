@@ -1,4 +1,4 @@
-// React access to the voice session, push-to-talk, sound cues, and leaving voice on a
+// React access to the voice session, the push-to-talk key, sound cues, and leaving voice on a
 // server the person forgot or that stopped offering voice.
 
 import { useEffect, useSyncExternalStore } from 'react';
@@ -27,14 +27,14 @@ function typing(event: KeyboardEvent): boolean {
 }
 
 /**
- * Holds the microphone open while the push-to-talk key is down, in push-to-talk mode.
- * Only while PartyCast is focused: the key goes up when the window loses focus. Pressing
- * it while typing types; letting it go always releases.
+ * Tells the voice session when the push-to-talk key goes down and up, in push-to-talk and
+ * push-to-mute. Only while PartyCast is focused: the key goes up when the window loses
+ * focus. Pressing it while typing types; letting it go always releases.
  */
 export function usePushToTalk(services: Services, voice: VoiceSettings): void {
   const { inputMode, pushToTalkKey } = voice;
   useEffect(() => {
-    if (inputMode !== 'pushToTalk') {
+    if (inputMode === 'voiceActivity') {
       return;
     }
     const session = services.voice;

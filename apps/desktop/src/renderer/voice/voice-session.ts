@@ -1,6 +1,6 @@
 // The one voice session of the app (docs/architecture.md): joining a voice channel with a
 // token from its server, the microphone and speakers chosen in the settings, mute, deafen
-// and push-to-talk, everyone's volume, and who is speaking. Joining another channel, on
+// and the push-to-talk or push-to-mute key, everyone's volume, and who is speaking. Joining another channel, on
 // any server, leaves the current one. Views read it through `useSyncExternalStore`.
 
 import type { ServerFailure } from '../../shared/servers';
@@ -10,6 +10,7 @@ import { CameraControl, cameraAllowed, NO_CAMERA } from './camera-control';
 import { cameraDevice, roomDevices } from './devices';
 import { gated } from './gated';
 import { memberIds } from './identities';
+import { MicrophoneControl } from './microphone-control';
 import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats } from './room';
 import { ShareControl } from './share-control';
 import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
@@ -17,7 +18,6 @@ import { mayPublish } from './sources';
 import { screenShares, type VideoKind } from './videos';
 import {
   IDLE,
-  microphoneOpen,
   type VoiceDeps,
   type VoiceProblem,
   type VoiceServer,
@@ -42,7 +42,7 @@ export class VoiceSession {
   private room: VoiceRoom | undefined;
   private devices: RoomDevices | undefined;
   private gains = new Set<string>();
-  private microphone: Promise<void> = Promise.resolve();
+  private readonly microphone: MicrophoneControl;
   /** Each join and leave starts a new generation; later answers for an older one are dropped. */
   private generation = 0;
   private readonly shares: ShareControl;
@@ -77,6 +77,14 @@ export class VoiceSession {
       reconnecting: () => this.view.phase === 'reconnecting',
       sharing: () => this.view.share.state === 'on',
       clock: deps.clock,
+    });
+    this.microphone = new MicrophoneControl({
+      settings: deps.settings,
+      clock: deps.clock,
+      room,
+      view: () => this.view,
+      set: (change) => this.set(change),
+      failed: (failed) => this.microphoneFailed(failed),
     });
     deps.settings.subscribe(() => this.settingsChanged());
     deps.media.onChange(() => void this.followDevices());
@@ -141,14 +149,16 @@ export class VoiceSession {
     this.shares.abandon(problem !== undefined);
     this.camera.abandon();
     this.videos.end();
+    this.microphone.end();
     const { room, server, view } = this;
     this.room = undefined;
     this.server = undefined;
     this.devices = undefined;
     server?.setVoice(undefined);
-    const { selfMute, selfDeaf } = view;
+    // A push-to-mute key still held stays held for the next channel.
+    const { selfMute, selfDeaf, keyMuting } = view;
     const share = { ...NO_SHARE, quality: view.share.quality };
-    this.view = { ...IDLE, selfMute, selfDeaf, problem, share };
+    this.view = { ...IDLE, selfMute, selfDeaf, keyMuting, problem, share };
     this.listeners.emit();
     return room;
   }
@@ -162,12 +172,9 @@ export class VoiceSession {
     this.switch({ selfDeaf });
   }
 
-  /** The push-to-talk key went down or up. */
-  talk(talking: boolean): void {
-    if (talking !== this.view.talking) {
-      this.set({ talking });
-      this.applyMicrophone();
-    }
+  /** The push-to-talk key, which mutes in push-to-mute, went down or up. */
+  talk(down: boolean): void {
+    this.microphone.press(down);
   }
 
   dismiss(): void {
@@ -241,7 +248,7 @@ export class VoiceSession {
     room.setDeafened(this.view.selfDeaf);
     this.set({ phase: 'connected' });
     server.setVoice(this.switches());
-    this.applyMicrophone();
+    this.microphone.apply();
   }
 
   private refused(server: VoiceServer, failure: ServerFailure): void {
@@ -297,11 +304,14 @@ export class VoiceSession {
 
   private switch(change: Partial<Pick<VoiceView, 'selfMute' | 'selfDeaf'>>): void {
     this.set(change);
+    if (this.view.selfMute || this.view.selfDeaf) {
+      this.microphone.closeNow();
+    }
     this.room?.setDeafened(this.view.selfDeaf);
     if (this.view.phase !== 'idle') {
       this.server?.setVoice(this.switches());
     }
-    this.applyMicrophone();
+    this.microphone.apply();
   }
 
   /** What the server is told: deafened members, and those who only listen, are muted too. */
@@ -310,27 +320,12 @@ export class VoiceSession {
     return { selfMute: selfMute || selfDeaf || listenOnly, selfDeaf };
   }
 
-  /** Whether the microphone should be open now. */
-  private wantsMicrophone(): boolean {
-    return microphoneOpen(this.view, this.deps.settings.get().voice.inputMode);
-  }
-
-  /** Opens or closes the microphone, one change at a time; failing mutes the member. */
-  private applyMicrophone(): void {
-    const room = this.room;
-    if (!room) {
-      return;
+  /** The microphone could not be opened: the member is muted, if still in that room. */
+  private microphoneFailed(room: VoiceRoom): void {
+    if (room === this.room) {
+      this.set({ problem: 'microphone' });
+      this.setMute(true);
     }
-    const enabled = this.wantsMicrophone();
-    this.microphone = this.microphone.then(() =>
-      room.setMicrophone(enabled).catch((error: unknown) => {
-        console.error(`Could not ${enabled ? 'open' : 'close'} the microphone`, error);
-        if (enabled && room === this.room) {
-          this.set({ problem: 'microphone' });
-          this.setMute(true);
-        }
-      }),
-    );
   }
 
   /** Applies the volumes in the settings, and 100% to those taken out of them. */
@@ -345,7 +340,7 @@ export class VoiceSession {
 
   private settingsChanged(): void {
     this.applyGains();
-    this.applyMicrophone();
+    this.microphone.settingsChanged();
     void this.followDevices();
   }
 

@@ -72,8 +72,13 @@ export interface VoiceView {
   readonly selfDeaf: boolean;
   /** The token does not let the member publish their microphone: they only listen. */
   readonly listenOnly: boolean;
-  /** The push-to-talk key is held. */
+  /**
+   * In push-to-talk, the key holds the microphone open: it is held, or was let go less
+   * than the release delay ago.
+   */
   readonly talking: boolean;
+  /** In push-to-mute, the key is held, so the microphone is closed. */
+  readonly keyMuting: boolean;
   /** Member ids speaking now in the channel, the member's own included. */
   readonly speaking: ReadonlySet<number>;
   readonly quality: Quality;
@@ -90,6 +95,7 @@ export const IDLE: VoiceView = {
   selfDeaf: false,
   listenOnly: false,
   talking: false,
+  keyMuting: false,
   speaking: new Set(),
   quality: 'unknown',
   problem: undefined,
@@ -100,11 +106,20 @@ export const IDLE: VoiceView = {
 
 /**
  * Whether the microphone is open in `view`: connected, allowed to speak, neither muted
- * nor deafened, and, with push-to-talk, while the key is held. The voice session opens
- * it exactly then, and the tray shows it live (ADR 0014).
+ * nor deafened, and, with push-to-talk, while the key holds it open, or with push-to-mute,
+ * while the key is not held. The voice session opens it exactly then, and the tray shows
+ * it live (ADR 0014).
  */
 export function microphoneOpen(view: VoiceView, inputMode: InputMode): boolean {
-  const { phase, selfMute, selfDeaf, listenOnly, talking } = view;
+  const { phase, selfMute, selfDeaf, listenOnly } = view;
   const live = phase === 'connected' || phase === 'reconnecting';
-  return live && !listenOnly && !selfMute && !selfDeaf && (inputMode !== 'pushToTalk' || talking);
+  return live && !listenOnly && !selfMute && !selfDeaf && keyAllows(view, inputMode);
+}
+
+/** Whether the push-to-talk key, or the push-to-mute key, lets the microphone open. */
+function keyAllows(view: VoiceView, inputMode: InputMode): boolean {
+  if (inputMode === 'pushToTalk') {
+    return view.talking;
+  }
+  return inputMode !== 'pushToMute' || !view.keyMuting;
 }

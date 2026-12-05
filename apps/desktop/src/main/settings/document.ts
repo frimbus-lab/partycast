@@ -53,6 +53,8 @@ export const MIGRATIONS: readonly Migration[] = [
   ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['shareQuality']) }),
   // Version 8: sounds for voice, on at half volume.
   ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['sounds', 'soundVolume']) }),
+  // Version 9: push-to-talk's release delay, 200 ms; push to mute needs no field.
+  ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['releaseDelay']) }),
 ];
 
 /** The theme of version 1's dark or light setting, from version 2 on. */

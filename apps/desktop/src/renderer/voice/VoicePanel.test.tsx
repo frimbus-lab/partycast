@@ -2,7 +2,7 @@ import type { VoiceToken } from '@partycast/protocol';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SETTINGS } from '../../shared/settings';
+import { DEFAULT_SETTINGS, type InputMode } from '../../shared/settings';
 import { ServicesContext } from '../app/services';
 import { I18nContext } from '../i18n/context';
 import { createTranslator } from '../i18n/translate';
@@ -32,11 +32,9 @@ async function inVoice(services: TestServices, sources?: VoiceToken['sources']) 
   });
 }
 
-async function pushToTalkServices() {
+async function pushToTalkServices(inputMode: InputMode = 'pushToTalk') {
   const services = testServices();
-  services.bridge.settings.change({
-    voice: { ...DEFAULT_SETTINGS.voice, inputMode: 'pushToTalk' },
-  });
+  services.bridge.settings.change({ voice: { ...DEFAULT_SETTINGS.voice, inputMode } });
   await services.settings.load();
   return services;
 }
@@ -75,6 +73,21 @@ describe('VoicePanel', () => {
     expect(screen.getByText('Talking')).toBeTruthy();
     act(() => services.rooms.last.events.state('reconnecting'));
     expect(screen.getByRole('status').textContent).toBe('Reconnecting voice…');
+  });
+
+  it('says to hold the key to mute in push-to-mute, and when it mutes, as muted', async () => {
+    const services = await pushToTalkServices('pushToMute');
+    renderWith(<VoicePanel here={ORIGIN} />, 'en', services);
+    await inVoice(services);
+    expect(screen.getByText('Hold ` to mute')).toBeTruthy();
+    act(() => services.voice.talk(true));
+    const muting = screen.getByText('Muted while ` is held');
+    expect(muting.className).toContain('voice-panel__ptt--muting');
+    // As in push-to-talk, the key is not the mute switch: the switch stays as it is.
+    const mute = screen.getByRole('button', { name: 'Mute' });
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mute);
+    expect(screen.queryByText('Muted while ` is held')).toBeNull();
   });
 
   it('goes to the voice view from another server, never pressed there', async () => {
@@ -191,11 +204,27 @@ describe('push-to-talk and forgotten servers', () => {
     expect(services.voice.getView().talking).toBe(true);
     fireEvent.keyUp(window, { code: 'Backquote' });
     await act(async () => undefined);
+    expect(microphone()).toBe(true);
+    await act(async () => services.clock.advance(DEFAULT_SETTINGS.voice.releaseDelay));
     expect(microphone()).toBe(false);
     fireEvent.keyDown(window, { code: 'Backquote' });
     fireEvent.blur(window);
+    await act(async () => services.clock.advance(DEFAULT_SETTINGS.voice.releaseDelay));
+    expect(microphone()).toBe(false);
+  });
+
+  it('closes the microphone while the key is held in push-to-mute', async () => {
+    const services = await pushToTalkServices('pushToMute');
+    renderHooks(services);
+    await inVoice(services);
+    const microphone = () => services.rooms.last.microphoneOpen;
+    expect(microphone()).toBe(true);
+    fireEvent.keyDown(window, { code: 'Backquote' });
     await act(async () => undefined);
     expect(microphone()).toBe(false);
+    fireEvent.keyUp(window, { code: 'Backquote' });
+    await act(async () => undefined);
+    expect(microphone()).toBe(true);
   });
 
   it('types instead of talking in a text field, or while a key is being chosen', async () => {

@@ -8,7 +8,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 8;
+export const SETTINGS_VERSION = 9;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -91,8 +91,17 @@ export interface ProfileSettings {
 export const isConfirmed = (profile: ProfileSettings, field: ProfileField): boolean =>
   !profile.unconfirmed.includes(field);
 
-/** How the microphone opens in voice: whenever the person speaks, or while a key is held. */
-export type InputMode = 'voiceActivity' | 'pushToTalk';
+/**
+ * How the microphone opens in voice: whenever the person speaks; only while a key is held
+ * (push to talk); or whenever they speak except while the key is held (push to mute).
+ */
+export const INPUT_MODES = ['voiceActivity', 'pushToTalk', 'pushToMute'] as const;
+export type InputMode = (typeof INPUT_MODES)[number];
+
+/** How long, in milliseconds, push-to-talk keeps the microphone open after the key. */
+export const MAX_RELEASE_DELAY = 2000;
+/** The steps the release delay is chosen in, in milliseconds. */
+export const RELEASE_DELAY_STEP = 50;
 
 /** Per-user volume, in percent of the volume they arrive at. */
 export const MIN_VOLUME = 0;
@@ -102,8 +111,16 @@ export const MAX_VOLUMES = 500;
 
 export interface VoiceSettings {
   readonly inputMode: InputMode;
-  /** The key held to talk, as `KeyboardEvent.code`, such as `Backquote`. */
+  /**
+   * The key held to talk, or to mute in push-to-mute, as `KeyboardEvent.code`, such as
+   * `Backquote`.
+   */
   readonly pushToTalkKey: string;
+  /**
+   * In push-to-talk, how long the microphone stays open after the key is let go, so the
+   * end of a word is not cut: 0 to `MAX_RELEASE_DELAY` milliseconds.
+   */
+  readonly releaseDelay: number;
   /**
    * Volumes set for people, by `<server fingerprint>/<member id>`. People without one are
    * heard at 100%.
@@ -122,6 +139,7 @@ export const MAX_SOUND_VOLUME = 100;
 export const DEFAULT_VOICE: VoiceSettings = {
   inputMode: 'voiceActivity',
   pushToTalkKey: 'Backquote',
+  releaseDelay: 200,
   volumes: {},
   shareQuality: 'standard',
   sounds: true,

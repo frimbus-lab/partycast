@@ -1,5 +1,5 @@
 // The voice panel at the foot of the sidebar while the member is in voice, on any server:
-// where they are, how it is going, mute, deafen, share the screen and leave, push-to-talk,
+// where they are, how it is going, mute, deafen, share the screen and leave, the key held,
 // and the way to the voice view. A problem that ended voice or muted the microphone stays until dismissed.
 
 import { useSyncExternalStore } from 'react';
@@ -39,7 +39,7 @@ export function VoicePanel({ here }: { here: string }) {
           {t(`voice.panel.${view.phase}`)}
         </p>
         {where ? <p className="voice-panel__where">{where}</p> : null}
-        <PushToTalkHint view={view} />
+        <KeyHint view={view} />
       </div>
       <SharingNote view={view} />
       <CameraPreview view={view} />
@@ -65,25 +65,31 @@ function useVoiceWhere(view: VoiceView): string | undefined {
   });
 }
 
-/** How the member is heard: only listening, or which key to hold in push-to-talk. */
-function PushToTalkHint({ view }: { view: VoiceView }) {
+/** How the member is heard: only listening, or what holding the key does in their mode. */
+function KeyHint({ view }: { view: VoiceView }) {
   const { t } = useI18n();
   const { settings } = useServices();
   const { voice } = useSettings(settings);
   if (view.listenOnly) {
     return <p className="voice-panel__ptt">{t('voice.panel.listenOnly')}</p>;
   }
-  if (voice.inputMode !== 'pushToTalk' || view.selfMute || view.selfDeaf) {
+  if (voice.inputMode === 'voiceActivity' || view.selfMute || view.selfDeaf) {
     return null;
   }
+  const hint = KEY_HINTS[voice.inputMode];
+  const held = voice.inputMode === 'pushToTalk' ? view.talking : view.keyMuting;
   return (
-    <p className={`voice-panel__ptt${view.talking ? ' voice-panel__ptt--talking' : ''}`}>
-      {view.talking
-        ? t('voice.panel.talking')
-        : t('voice.panel.pushToTalk', { key: keyLabel(t, voice.pushToTalkKey) })}
+    <p className={`voice-panel__ptt${held ? ` voice-panel__ptt--${hint.modifier}` : ''}`}>
+      {t(held ? hint.held : hint.idle, { key: keyLabel(t, voice.pushToTalkKey) })}
     </p>
   );
 }
+
+/** What the key hint says in each mode with a key, while it is held and while it is not. */
+const KEY_HINTS = {
+  pushToTalk: { modifier: 'talking', idle: 'voice.panel.pushToTalk', held: 'voice.panel.talking' },
+  pushToMute: { modifier: 'muting', idle: 'voice.panel.pushToMute', held: 'voice.panel.keyMuting' },
+} as const;
 
 function Controls({ view }: { view: VoiceView }) {
   return (

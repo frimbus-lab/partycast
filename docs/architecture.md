@@ -173,7 +173,7 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   `adaptiveStream: true`. Viewers subscribe to screen shares explicitly; camera
   quality follows tile size. Because screen shares have a single layer,
   adaptive stream can only pause one that is hidden, never lower its quality.
-- **Voice:** Opus with DTX, noise suppression and push-to-talk.
+- **Voice:** Opus with DTX, noise suppression, and push-to-talk or push-to-mute.
 - **Screen-share audio:** the system mix where Electron can capture it, which
   is Windows only and includes the call itself; macOS and Linux share video
   only for now.

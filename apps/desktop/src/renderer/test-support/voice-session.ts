@@ -1,10 +1,10 @@
-// A voice session joined to a channel over a fake room, its picker, its clock and one
-// application's sound the test's to drive.
+// A voice session joined to a channel over a fake room, its picker, its clock, its voice
+// settings and one application's sound the test's to drive.
 
 import type { VoiceToken } from '@partycast/protocol';
 import { vi } from 'vitest';
 
-import { DEFAULT_SETTINGS } from '../../shared/settings';
+import { DEFAULT_SETTINGS, type VoiceSettings } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
 import { FakeAppSound } from './app-sound';
@@ -31,7 +31,12 @@ function server(sources: VoiceToken['sources']): VoiceServer {
 export async function inVoice(sources: VoiceToken['sources'] = ALL) {
   const rooms = new FakeRooms();
   const listeners = new Listeners();
-  const settings = { get: () => DEFAULT_SETTINGS, subscribe: listeners.add };
+  let current = DEFAULT_SETTINGS;
+  const settings = { get: () => current, subscribe: listeners.add };
+  const setVoice = (voice: Partial<VoiceSettings>) => {
+    current = { ...current, voice: { ...current.voice, ...voice } };
+    listeners.emit();
+  };
   const capture = new FakeCapture();
   const clock = new FakeClock();
   const appSound = new FakeAppSound();
@@ -46,5 +51,5 @@ export async function inVoice(sources: VoiceToken['sources'] = ALL) {
   const join = () => session.join(server(sources), 7);
   await join();
   await tick();
-  return { session, capture, rooms, room: rooms.last, clock, join, appSound };
+  return { session, capture, rooms, room: rooms.last, clock, join, appSound, setVoice };
 }
