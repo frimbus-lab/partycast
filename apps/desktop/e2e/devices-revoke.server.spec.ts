@@ -103,9 +103,12 @@ async function moderatorRevokes(dora: Page): Promise<void> {
   const question = dora.getByRole('alertdialog', { name: 'Revoke Laptop?' });
   await question.getByRole('button', { name: 'Revoke' }).click();
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  // Focus goes to Done as the revoked row goes, and back to Bia's ⋯ as the list closes.
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused();
   await dora.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await settings.getByRole('button', { name: 'Close settings' }).click();
+  await expect(settings.getByRole('button', { name: 'Options for Bia' })).toBeFocused();
+  await dora.keyboard.press('Escape');
   await expect(settings).toBeHidden();
 }
 

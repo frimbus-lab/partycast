@@ -22,6 +22,7 @@ import type { ServerConnection } from '../store/server-connection';
 import { DropdownMenu } from '../ui/DropdownMenu';
 import { ChevronDownIcon } from '../ui/icons';
 import { Menu, type MenuEntry, type MenuPlacement } from '../ui/Menu';
+import { returnFocus } from '../ui/return-focus';
 
 /** The settings the menus show and change, with the time now. */
 export function useEntryContext(): EntryContext {
@@ -60,7 +61,7 @@ export function useChannelMenu(connection: ServerConnection, admin: Administrati
   const close = (restore: boolean) => {
     setOpen(undefined);
     if (restore) {
-      open?.opener?.focus();
+      returnFocus(open?.opener);
     }
   };
   const element = open ? (

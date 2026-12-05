@@ -3,16 +3,18 @@
 // and above on members ranked below them. Revoking asks first, saying what happens to that
 // device, and that the others stay, or, for the last one, how the member comes back. The
 // server tells only the member's own connections when their devices change, so the list
-// loads again after each revoke, whatever the answer.
+// loads again after each revoke, whatever the answer. A revoke takes its row and Revoke
+// button away, so focus moves to Done.
 
 import type { Device, Member } from '@partycast/protocol';
-import { useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { Dialog } from '../ui/Dialog';
+import { useFocusLater } from '../ui/useFocusLater';
 import { ConfirmButtons } from './ConfirmButtons';
 import { FailureNote } from './Feedback';
 import { revokeMemberDevice } from './member-api';
@@ -31,15 +33,11 @@ export function MemberDevicesDialog({ target, close }: { target: MemberTarget; c
   const { server, member } = target;
   const name = member.nickname;
   const devices = useMemberDevices(server.connection.rest, member.id);
-  const [revoked, setRevoked] = useState<string>();
+  const { revoked, done, settled } = useRevokeOutcome(devices.refresh);
   const title = t('memberDevices.title', { name });
   const words = {
     loading: t('memberDevices.loading', { name }),
     failed: (reason: string) => t('memberDevices.failed', { name, reason }),
-  };
-  const settled = (device?: string) => {
-    setRevoked(device);
-    devices.refresh();
   };
   return (
     <Dialog options={{ label: title, close, className: 'member-devices' }}>
@@ -50,14 +48,39 @@ export function MemberDevicesDialog({ target, close }: { target: MemberTarget; c
       </DevicesLoading>
       <DialogEnd
         revoked={revoked && t('memberDevices.revoked', { device: revoked, name })}
+        done={done}
         close={close}
       />
     </Dialog>
   );
 }
 
+/**
+ * The device the last revoke signed out, and what happens once a revoke settles: the list
+ * loads again, and after a revoke, focus moves to Done before the row goes.
+ */
+function useRevokeOutcome(refresh: () => void) {
+  const [revoked, setRevoked] = useState<string>();
+  const done = useRef<HTMLButtonElement>(null);
+  const focusLater = useFocusLater();
+  const settled = (device?: string) => {
+    setRevoked(device);
+    refresh();
+    if (device) {
+      focusLater(() => done.current);
+    }
+  };
+  return { revoked, done, settled };
+}
+
+interface DialogEndProps {
+  readonly revoked: string | undefined;
+  readonly done: RefObject<HTMLButtonElement | null>;
+  close(): void;
+}
+
 /** What the last revoke did, announced, and Done. */
-function DialogEnd({ revoked, close }: { revoked: string | undefined; close(): void }) {
+function DialogEnd({ revoked, done, close }: DialogEndProps) {
   const { t } = useI18n();
   return (
     <>
@@ -65,7 +88,7 @@ function DialogEnd({ revoked, close }: { revoked: string | undefined; close(): v
         {revoked}
       </p>
       <div className="button-row dialog__buttons">
-        <button type="button" className="button" onClick={close}>
+        <button ref={done} type="button" className="button" onClick={close}>
           {t('memberDevices.done')}
         </button>
       </div>

@@ -8,6 +8,7 @@ import { useEffect, useId } from 'react';
 import { SETTINGS_SECTIONS, type SettingsSection } from '../app/overlays';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { returnFocus } from '../ui/return-focus';
 import { type SettingsFrame, SettingsPage } from './SettingsPage';
 import { SECTION_ICONS } from './section-icons';
 import { SectionBody } from './sections';
@@ -58,7 +59,7 @@ function useSettingsFocus(firstTab: string, close: () => void) {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.getElementById(firstTab)?.focus();
     // The rest of the app stops being inert only once React has committed.
-    return () => queueMicrotask(() => previous?.isConnected && previous.focus());
+    return () => queueMicrotask(() => previous?.isConnected && returnFocus(previous));
   }, []);
   useEffect(() => {
     const keyDown = (event: globalThis.KeyboardEvent) => {

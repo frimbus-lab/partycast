@@ -4,6 +4,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { returnFocus } from './return-focus';
+
 /** What to focus, found when the render commits; nothing found leaves focus as it is. */
 export type FocusTarget = () => HTMLElement | null | undefined;
 
@@ -12,7 +14,7 @@ export function useFocusLater(): (target: FocusTarget) => void {
   const [target, setTarget] = useState<{ readonly find: FocusTarget }>();
   useEffect(() => {
     if (target) {
-      target.find()?.focus();
+      returnFocus(target.find());
       setTarget(undefined);
     }
   }, [target]);
