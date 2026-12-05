@@ -216,6 +216,17 @@ button.voice-member__row:hover {
   margin: 0;
 }
 
+/* What strains the share: the warning colour at its edge, the text itself plain. */
+.voice-panel__health {
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--color-warning);
+  color: var(--color-ink);
+}
+
+.voice-panel__health:empty {
+  display: none;
+}
+
 /* A long "Stop sharing" wraps under the quality rather than widen the sidebar. */
 .voice-panel__sharing-row {
   display: flex;

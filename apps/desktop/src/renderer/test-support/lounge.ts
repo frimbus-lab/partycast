@@ -39,7 +39,8 @@ export async function joinLounge(fixture: ChatFixture = {}) {
         : pictures(request),
     ...fixture,
   });
-  fireEvent.click(screen.getByRole('button', { name: /^Join Lounge/ }));
+  const join = fixture.locale === 'pt-BR' ? /^Entrar em Lounge/ : /^Join Lounge/;
+  fireEvent.click(screen.getByRole('button', { name: join }));
   await settle();
   return { ...chat, room: chat.services.rooms.last };
 }

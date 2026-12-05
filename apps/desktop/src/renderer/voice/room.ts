@@ -103,6 +103,11 @@ export interface VoiceRoom {
   /** Changes the bitrate of the live screen share. */
   setShareBitrate(bitrate: number): Promise<void>;
   /**
+   * The WebRTC stats report of the video of the live screen share, for the note on how it
+   * is going (share-health.ts); `undefined` while nothing is shared.
+   */
+  shareStats(): Promise<Iterable<unknown> | undefined>;
+  /**
    * Publishes `track`, one application's sound (ADR 0027), as the live share's audio, or
    * takes it down with `undefined`; rejects when it cannot be published.
    */

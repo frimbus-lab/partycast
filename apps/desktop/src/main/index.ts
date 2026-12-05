@@ -7,6 +7,7 @@ import {
   dialog,
   Menu,
   powerMonitor,
+  powerSaveBlocker,
   session,
   shell,
   type WebContents,
@@ -27,6 +28,7 @@ import { receiveAppLinks } from './deep-links';
 import { confirmLink } from './dialogs';
 import { IdleMonitor } from './idle';
 import { registerIpc } from './ipc';
+import { KeepAwake } from './keep-awake';
 import { OpenThrottle } from './links';
 import { MAIN_LOG, teeToLog } from './log-file';
 import { appIconPath, MainWindow } from './main-window';
@@ -150,6 +152,7 @@ async function start(): Promise<void> {
   updates = await startUpdates(updateOptions(profile, settings, appearance, () => locale));
   const background = { updates: updates.handlers, activity, voiceLeft: () => voiceLeft?.() };
   registerIpc({ ...services, ...background, setLocale }, rendererOrigin);
+  activity.subscribe(new KeepAwake(powerSaveBlocker).follow);
   forwardSystemResume();
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, !app.isPackaged)));
   if ((await updates.launch()) === 'installing') {
@@ -263,6 +266,9 @@ function openMainWindow(chrome: WindowChrome, settings: SettingsStore, launched:
     activity.reset();
     appAudio?.close();
   });
+  // A reloaded page, or none, has left voice: nothing it reported is live any more.
+  window.webContents.on('did-navigate', () => activity.reset());
+  window.on('closed', () => activity.reset());
   followPage?.(window);
   launched.opened();
 }

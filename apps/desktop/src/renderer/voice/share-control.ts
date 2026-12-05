@@ -9,9 +9,11 @@
 import type { DesktopApi, ShareAbandoned } from '../../shared/api';
 import type { PickResult } from '../../shared/capture';
 import type { ShareFailure, ShareSettled } from '../../shared/share-progress';
+import type { Clock } from '../connection/ports';
 import type { AppSoundPort } from './app-audio/app-sound';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
 import { shareFailure } from './share-failure';
+import { ShareHealthControl } from './share-health-control';
 import { ShareSound } from './share-sound';
 import {
   MAX_SCREEN_SHARES,
@@ -50,16 +52,26 @@ export class ShareControl {
   /** The attempt past Go live, until it is reported: the picker waits on it. */
   private publishing: number | undefined;
   private readonly sound: ShareSound;
+  private readonly health: ShareHealthControl;
 
   private readonly capture: CapturePort;
 
-  /** `ports`: the main process's picker, and one application's sound. */
+  /** `ports`: the main process's picker, one application's sound, and the session's clock. */
   constructor(
     private readonly host: ShareHost,
-    ports: { readonly capture: CapturePort; readonly appSound: AppSoundPort },
+    ports: {
+      readonly capture: CapturePort;
+      readonly appSound: AppSoundPort;
+      readonly clock?: Clock | undefined;
+    },
   ) {
     this.capture = ports.capture;
     this.sound = new ShareSound(host, ports.appSound);
+    this.health = new ShareHealthControl({
+      room: () => host.room(),
+      setHealth: (health) => host.setShare({ health }),
+      clock: ports.clock,
+    });
     this.capture.onAbandoned((reason) => this.abandoned(reason));
   }
 
@@ -100,11 +112,13 @@ export class ShareControl {
   }
 
   /**
-   * Drops a start in progress: the share stopped, or voice ended. Its picker closes, or,
-   * when `voiceLost` took a share past Go live with it, says so.
+   * Drops a start in progress, and stops watching a live share's health: the share
+   * stopped, or voice ended. Its picker closes, or, when `voiceLost` took a share past
+   * Go live with it, says so.
    */
   abandon(voiceLost = false): void {
     const publishing = this.publishing !== undefined;
+    this.health.stop();
     this.attempt += 1;
     this.publishing = undefined;
     if (this.host.share().state !== 'starting') {
@@ -132,12 +146,19 @@ export class ShareControl {
 
   /** What LiveKit reports, for the room's events: the view follows the share as it is. */
   readonly events: Pick<RoomEvents, 'sharing' | 'sources'> = {
-    sharing: (sharing) => (sharing ? this.host.setShare({ state: 'on' }) : this.off()),
+    sharing: (sharing) => (sharing ? this.on() : this.off()),
     sources: (sources) => this.host.setShare(shareAllowed({ sources: [...sources] })),
   };
 
+  /** The share is live: how it goes is watched until it stops. */
+  private on(): void {
+    this.host.setShare({ state: 'on' });
+    this.health.start();
+  }
+
   private off(): void {
     this.sound.stop();
+    this.health.stop();
     this.host.setShare({ state: 'off', audio: 'none', app: undefined });
   }
 
@@ -197,7 +218,8 @@ export class ShareControl {
         .catch((error: unknown) => console.error('Could not stop sharing', error));
       return 'dropped';
     }
-    this.host.setShare({ state: 'on', audio: share.audio ? 'system' : 'none' });
+    this.host.setShare({ audio: share.audio ? 'system' : 'none' });
+    this.on();
     return 'live';
   }
 

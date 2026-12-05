@@ -108,6 +108,18 @@ export const voicePtBR: Dictionary['voice'] = {
       high: 'Alta, 12 Mbps',
       highest: 'Máxima, 20 Mbps',
     },
+    health: {
+      software:
+        'O processador está codificando este compartilhamento no lugar da placa de vídeo, o que pode deixar um jogo mais lento.',
+      cpu: 'Seu computador está ocupado demais para enviar este compartilhamento com todos os detalhes.',
+      bandwidth: 'Sua conexão não consegue enviar este compartilhamento com todos os detalhes.',
+      lower: 'Uma qualidade menor pode ajudar.',
+      lowest: {
+        software: 'Atualizar o driver da placa de vídeo pode fazer com que ela volte a codificar.',
+        cpu: 'Fechar outros aplicativos pode ajudar.',
+        bandwidth: 'Outros envios na sua conexão podem estar tomando o que ele precisa.',
+      },
+    },
   },
   picker: {
     title: 'Compartilhar um jogo, janela ou tela',

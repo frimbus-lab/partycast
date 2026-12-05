@@ -14,7 +14,7 @@ export class MediaActivityStore {
   /** Whether a restart now would cut the person off. */
   readonly busy = (): boolean => isBusy(this.current);
 
-  /** Takes a report from IPC; throws a TypeError on anything but six booleans. */
+  /** Takes a report from IPC; throws a TypeError on anything but exactly its booleans. */
   report(value: unknown): void {
     if (!isMediaActivity(value)) {
       throw new TypeError('Media activity must be exactly its booleans');

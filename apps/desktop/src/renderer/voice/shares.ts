@@ -6,6 +6,7 @@ import type { VoiceToken } from '@partycast/protocol';
 
 import type { ShareAudio } from '../../shared/app-audio';
 import type { ShareQuality } from '../../shared/capture';
+import type { ShareStrain } from './share-health';
 import { mayPublish } from './sources';
 
 export {
@@ -31,6 +32,8 @@ export interface ShareView {
   /** With `app` sound, the window whose sound it is. */
   readonly app: string | undefined;
   readonly quality: ShareQuality;
+  /** While live, what strains it enough to tell the member (share-health.ts), if anything. */
+  readonly health: ShareStrain | undefined;
 }
 
 export const NO_SHARE: ShareView = {
@@ -40,6 +43,7 @@ export const NO_SHARE: ShareView = {
   audio: 'none',
   app: undefined,
   quality: 'standard',
+  health: undefined,
 };
 
 /** What a token lets the member share. */

@@ -1,6 +1,6 @@
 // Sharing a screen from the voice panel: the button that opens the main process's picker
-// or stops the share, and, while sharing, a note that says so with the quality, who
-// watches, and Stop.
+// or stops the share, and, while sharing, a note that says so with the quality, what
+// strains the share if anything does (share-health.ts), who watches, and Stop.
 
 import { useId, useSyncExternalStore } from 'react';
 
@@ -13,7 +13,14 @@ import { Select } from '../ui/controls';
 import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
 import { AudienceNote } from './AudienceNote';
-import { isShareQuality, MAX_SCREEN_SHARES, SHARE_QUALITIES, type ShareQuality } from './shares';
+import type { ShareStrain } from './share-health';
+import {
+  isShareQuality,
+  MAX_SCREEN_SHARES,
+  SHARE_QUALITIES,
+  type ShareQuality,
+  type ShareView,
+} from './shares';
 import type { VoiceView } from './voice-session';
 
 /** Share, or stop sharing; off while the channel already shows the most shares (voice.md §5). */
@@ -60,6 +67,7 @@ export function SharingNote({ view }: { view: VoiceView }) {
   return (
     <div className="voice-panel__sharing" role="status">
       <p>{sharingText(t, audio, view.share.app)}</p>
+      <HealthNote share={view.share} />
       <div className="voice-panel__sharing-row">
         <QualitySelect quality={quality} />
         <button
@@ -81,6 +89,25 @@ function sharingText(t: Translate, audio: ShareAudio, app: string | undefined): 
     return t('voice.share.sharingApp', { app });
   }
   return t(audio === 'system' ? 'voice.share.sharingAudio' : 'voice.share.sharing');
+}
+
+/**
+ * What strains the share, and what may help, just above the quality that can ease it;
+ * empty while nothing does. Announced politely, never as an alert: nothing is wrong with
+ * the share, it is only sent with less than it could.
+ */
+function HealthNote({ share }: { share: ShareView }) {
+  const { t } = useI18n();
+  const { health, quality } = share;
+  const remedy = (strain: ShareStrain) =>
+    quality === SHARE_QUALITIES[0]
+      ? t(`voice.share.health.lowest.${strain}`)
+      : t('voice.share.health.lower');
+  return (
+    <p className="voice-panel__health" role="status">
+      {health ? `${t(`voice.share.health.${health}`)} ${remedy(health)}` : null}
+    </p>
+  );
 }
 
 /** The share's quality preset, changed live. */

@@ -9,12 +9,13 @@ import { useEffect, useState } from 'react';
 
 import type { Administration } from '../admin/menu-entries';
 import { type Services, ServicesContext, useServices } from '../app/services';
+import type { Clock } from '../connection/ports';
 import { initialState, type ServerState } from '../store/server-state';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { VoiceView } from '../voice/view/VoiceView';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
-import { DemoRoom } from './demo-room';
+import { DemoRoom, type Shape } from './demo-room';
 
 export const VOICE_VIEW_ROUTE = '#/dev/voice-view/';
 
@@ -22,6 +23,13 @@ export const VOICE_VIEW_ROUTE = '#/dev/voice-view/';
 const SCENARIOS = {
   people: { watch: [], focus: undefined, share: false, reconnecting: false },
   reconnecting: { watch: [], focus: undefined, share: false, reconnecting: true },
+  'share-health': {
+    watch: [],
+    focus: undefined,
+    share: true,
+    reconnecting: false,
+    softwareShare: true,
+  },
   streams: {
     watch: ['screen:2', 'screen:5', 'camera:3'],
     focus: 'screen:2',
@@ -33,6 +41,17 @@ const SCENARIOS = {
     focus: 'screen:5',
     share: false,
     reconnecting: false,
+  },
+  // Shares that are not 16:9, an ultrawide screen and a tall window, each shown whole.
+  shapes: {
+    watch: ['screen:2', 'screen:5'],
+    focus: undefined,
+    share: false,
+    reconnecting: false,
+    shapes: [
+      ['screen:2', { width: 3440, height: 1440 }],
+      ['screen:5', { width: 608, height: 1080 }],
+    ],
   },
   'grid-2': {
     watch: ['screen:2', 'screen:5'],
@@ -59,6 +78,10 @@ interface Scenario {
   readonly focus: string | undefined;
   readonly share: boolean;
   readonly reconnecting: boolean;
+  /** The member's share is encoded on the processor, so the voice panel says so. */
+  readonly softwareShare?: boolean;
+  /** The videos that are not 1280×720, and their shape. */
+  readonly shapes?: readonly (readonly [string, Shape])[];
 }
 
 export type VoiceViewScenario = keyof typeof SCENARIOS;
@@ -157,6 +180,7 @@ function useDemoSession(services: Services, scenario: VoiceViewScenario) {
       },
       media: services.media,
       settings: services.settings,
+      clock: DEMO_CLOCK,
       capture: {
         pick: () => Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
         settled: () => Promise.resolve(null),
@@ -178,6 +202,17 @@ function useDemoSession(services: Services, scenario: VoiceViewScenario) {
   }, [services, scenario]);
   return demo;
 }
+
+/**
+ * The session's time, twenty times faster than the wall's, so a note that waits for a
+ * strain to hold for a while (share-health.ts) shows within a second or so. Nothing else
+ * the demo shows waits on the session's clock.
+ */
+const DEMO_CLOCK: Clock = {
+  now: () => Date.now(),
+  setTimeout: (callback, ms) => window.setTimeout(callback, ms / 20),
+  clearTimeout: (handle) => window.clearTimeout(handle),
+};
 
 /** Nobody here administers anything. */
 const ADMIN: Administration = {
@@ -202,6 +237,8 @@ async function stage(voice: VoiceSession, room: DemoRoom, name: VoiceViewScenari
   if (scenario.watch.includes('screen:5')) {
     voice.videos.setAudio('screen:5', { muted: true });
   }
+  room.softwareShare = scenario.softwareShare ?? false;
+  room.shapes = new Map(scenario.shapes);
   if (scenario.share) {
     await voice.share();
     room.events.sharing(true);

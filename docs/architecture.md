@@ -148,7 +148,29 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   `degradationPreference = "maintain-framerate"`, Full HD at 60 frames a
   second, at presets of 8, 12 and 20 Mbps (Balanced, High, Maximum) chosen in
   the share picker, remembered, and changeable while live
-  ([ADR 0019](adr/0019-the-share-picker.md)).
+  ([ADR 0019](adr/0019-the-share-picker.md)). Full HD is a box, not a shape:
+  the capture asks for an ideal 1920×1080 with nothing exact, so Chromium
+  scales a screen or window to fit within it in its own shape (an ultrawide
+  3440×1440 screen sends 1920×804, a portrait one 608×1080), and viewers see
+  every share whole, letterboxed in tiles, focus and full screen.
+- **The sharer is told how the share goes:** its outbound video statistics are
+  read every four seconds while it is live, and the voice panel says, politely,
+  when for five readings in a row it is encoded on the processor instead of
+  the graphics card, or held back by the processor or the connection, and what
+  may help; the note goes after five readings without it. One note at a time:
+  the connection's, then the encoder's, then the processor's. A frame rate
+  below the preset's is not reported, since a capturer that sends frames only
+  when the picture changes sends few of a still screen. The app never changes
+  the quality by itself, and the statistics stay on the computer.
+- **A share in the background:** the main window never throttles its page
+  when hidden, minimised or covered ([ADR 0014](adr/0014-updates-and-the-tray.md)),
+  so the statistics, reconnection and the push-to-talk release delay keep
+  their timing behind a full-screen game; capture and encoding do not depend
+  on the window being shown. The display is kept from sleeping
+  (`powerSaveBlocker`, `prevent-display-sleep`) exactly while the member shares
+  or has chosen streams to watch, following the live media the renderer
+  already reports for the tray, and released when the share stops, voice
+  ends, or the page crashes, reloads or closes.
 - **Watching:** in the voice view, viewers subscribe explicitly, up to four
   videos (screen shares and cameras together); stopping, an ended track or
   going back to chat unsubscribes. A video that disappears with its member,

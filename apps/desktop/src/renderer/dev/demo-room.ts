@@ -12,23 +12,37 @@ const STILLS: readonly (readonly [string, string])[] = [
   ['#3a5a40', '#dad7cd'],
 ];
 
-/** A still picture as a video track: a backdrop, a band and a disc, redrawn to keep it live. */
-function still(seed: number): { stream: MediaStream; stop: () => void } {
+/** The size of a picture shared or filmed. */
+export interface Shape {
+  readonly width: number;
+  readonly height: number;
+}
+
+const HD: Shape = { width: 1280, height: 720 };
+
+/**
+ * A still picture of `shape` as a video track: a backdrop, a band and a disc, placed as on
+ * a 1280×720 one and scaled with the picture, redrawn to keep it live.
+ */
+function still(seed: number, shape: Shape): { stream: MediaStream; stop: () => void } {
   const canvas = document.createElement('canvas');
-  canvas.width = 1280;
-  canvas.height = 720;
+  const { width, height } = shape;
+  canvas.width = width;
+  canvas.height = height;
   const [back, fore] = STILLS[seed % STILLS.length] ?? ['#000000', '#ffffff'];
+  const x = width / HD.width;
+  const y = height / HD.height;
   const draw = () => {
     const context = canvas.getContext('2d');
     if (!context) {
       return;
     }
     context.fillStyle = back;
-    context.fillRect(0, 0, 1280, 720);
+    context.fillRect(0, 0, width, height);
     context.fillStyle = fore;
-    context.fillRect(0, 520, 1280, 80);
+    context.fillRect(0, 520 * y, width, 80 * y);
     context.beginPath();
-    context.arc(320 + seed * 160, 300, 140, 0, Math.PI * 2);
+    context.arc((320 + seed * 160) * x, 300 * y, 140 * Math.min(x, y), 0, Math.PI * 2);
     context.fill();
   };
   draw();
@@ -45,9 +59,9 @@ function still(seed: number): { stream: MediaStream; stop: () => void } {
   };
 }
 
-/** Shows a still in `video`; returns how to stop. */
-function show(video: HTMLVideoElement, seed: number): () => void {
-  const { stream, stop } = still(seed);
+/** Shows a still of `shape` in `video`; returns how to stop. */
+function show(video: HTMLVideoElement, seed: number, shape: Shape = HD): () => void {
+  const { stream, stop } = still(seed, shape);
   video.srcObject = stream;
   return () => {
     video.srcObject = null;
@@ -76,9 +90,24 @@ class SteadyStats {
   }
 }
 
+/** The share's video as sent: Full HD, by the graphics card or, `software`, the processor. */
+function shareReport(software: boolean): Iterable<unknown> {
+  const encoder = software
+    ? { encoderImplementation: 'OpenH264', powerEfficientEncoder: false }
+    : {
+        encoderImplementation: 'MediaFoundationVideoEncodeAccelerator',
+        powerEfficientEncoder: true,
+      };
+  return [{ type: 'outbound-rtp', kind: 'video', qualityLimitationReason: 'none', ...encoder }];
+}
+
 export class DemoRoom implements VoiceRoom {
   private readonly shown = new Set<string>();
   private readonly steady = new SteadyStats();
+  /** The member's own share is encoded on the processor, for the note that says so. */
+  softwareShare = false;
+  /** The shape of each video that is not 1280×720, by `<kind>:<identity>`. */
+  shapes: ReadonlyMap<string, Shape> = new Map();
 
   constructor(readonly events: RoomEvents) {}
 
@@ -92,6 +121,7 @@ export class DemoRoom implements VoiceRoom {
   stats = () => Promise.resolve({});
   setScreenShare = () => Promise.resolve();
   setShareBitrate = () => Promise.resolve();
+  shareStats = () => Promise.resolve(shareReport(this.softwareShare));
   setShareSound = () => Promise.resolve();
   setCamera = () => Promise.resolve();
   previewCamera = (video: HTMLVideoElement) => show(video, 0);
@@ -100,7 +130,7 @@ export class DemoRoom implements VoiceRoom {
   watchVideo = (identity: string, kind: string, video: HTMLVideoElement) => {
     const key = `${kind}:${identity}`;
     this.shown.add(key);
-    const stop = show(video, Number(identity));
+    const stop = show(video, Number(identity), this.shapes.get(key));
     return () => {
       this.shown.delete(key);
       stop();

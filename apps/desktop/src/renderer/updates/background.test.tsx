@@ -57,6 +57,12 @@ describe('live media', () => {
     expect(mediaActivity(IDLE, 'voiceActivity', false).camera).toBe(false);
   });
 
+  it('is watching while any video is chosen to watch', () => {
+    const watch = { ...IDLE.watch, watching: ['screen:2'] };
+    expect(mediaActivity({ ...connected, watch }, 'voiceActivity', false).watching).toBe(true);
+    expect(mediaActivity(connected, 'voiceActivity', false).watching).toBe(false);
+  });
+
   it('includes a screen share from the moment it starts', () => {
     const share = { ...IDLE.share, state: 'starting' as const };
     expect(mediaActivity({ ...connected, share }, 'voiceActivity', false).screen).toBe(true);
