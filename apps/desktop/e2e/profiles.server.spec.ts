@@ -45,7 +45,9 @@ async function setDefaults(page: Page, app: ElectronApplication, picture: string
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Default nickname').fill('Ana');
   await settings.getByRole('button', { name: 'Save' }).click();
-  await expect(settings.getByRole('status')).toHaveText('Saved.');
+  // The nickname's own status: the settings search has statuses of its own.
+  const nickname = settings.locator('[data-setting="nickname"]');
+  await expect(nickname.getByRole('status')).toHaveText('Saved.');
   await pickFile(app, picture);
   await settings.getByRole('button', { name: 'Choose a picture…' }).click();
   await expect(settings.getByRole('img', { name: 'Profile picture' })).toBeVisible();
