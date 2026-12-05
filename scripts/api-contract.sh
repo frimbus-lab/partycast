@@ -19,7 +19,7 @@ PARTYCAST_LIVEKIT__URL="http://127.0.0.1:$(free_port)"
 export PARTYCAST_LIVEKIT__URL
 export PARTYCAST_LIVEKIT__API_KEY=api-contract
 export PARTYCAST_LIVEKIT__API_SECRET=api-contract-throwaway-not-a-secret
-start_release_server "$(free_port)"
+start_release_server
 
 # An owner session for most operations, a member session for deleting
 # messages, so that only the member's own messages can go, and a member
