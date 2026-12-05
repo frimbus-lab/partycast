@@ -162,7 +162,10 @@ paths are covered by end-to-end tests.
 ### Phase 6: Cameras at scale
 
 - Background blur, and camera quality tuned for large rooms. The camera itself
-  arrives in Phase 3.
+  arrives in Phase 3. Background blur has landed, on the member's computer with
+  a bundled model, failing closed
+  ([ADR 0037](adr/0037-background-blur-runs-on-the-members-computer-and-fails-closed.md));
+  camera quality for large rooms has not.
 
 **Exit:** ten cameras plus one 1080p60 share in one room without viewer frame
 drops on reference hardware, with server egress recorded in the sizing guide.

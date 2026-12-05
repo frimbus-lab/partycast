@@ -153,6 +153,23 @@ describe('rendererFile (ADR 0008: local origin)', () => {
     });
   });
 
+  it('serves background blur’s WebAssembly and model, so it compiles from the app (ADR 0037)', () => {
+    expect(rendererFile(ROOT, `${APP_ORIGIN}/assets/vision-x1.wasm`)).toEqual({
+      file: join(ROOT, 'assets', 'vision-x1.wasm'),
+      contentType: 'application/wasm',
+    });
+    expect(rendererFile(ROOT, `${APP_ORIGIN}/assets/selfie-x1.tflite`)?.contentType).toBe(
+      'application/octet-stream',
+    );
+  });
+
+  it('allows the bundle’s own scripts and WebAssembly, and never eval', () => {
+    const directives = CONTENT_SECURITY_POLICY.split('; ');
+    expect(directives).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'");
+    expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-inline'");
+  });
+
   it.each([
     'app://evil/index.html',
     'https://renderer/index.html',

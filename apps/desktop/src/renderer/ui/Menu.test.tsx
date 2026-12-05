@@ -29,6 +29,19 @@ describe('the menu', () => {
     expect(chosen).toHaveBeenCalledWith({ shiftKey: true });
   });
 
+  it('shows a setting on or off as a check item', () => {
+    const select = vi.fn();
+    const entries: MenuEntry[] = [
+      { kind: 'checkbox', key: 'blur', label: 'Blur background', checked: true, select },
+    ];
+    render(<Menu options={{ label: 'Camera', entries, at: { x: 0, y: 0 }, close: vi.fn() }} />);
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Blur background' });
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(item);
+    fireEvent.click(item);
+    expect(select).toHaveBeenCalledOnce();
+  });
+
   it('opens below an element', () => {
     const element = document.createElement('div');
     element.getBoundingClientRect = () => ({ left: 10, top: 20, bottom: 30 }) as DOMRect;

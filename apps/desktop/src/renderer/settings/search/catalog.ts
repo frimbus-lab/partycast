@@ -70,6 +70,7 @@ const CATALOG: Readonly<Record<SettingId, Placement>> = {
   microphone: { section: 'voice', label: 'settings.voice.microphone' },
   speaker: { section: 'voice', label: 'settings.voice.speaker' },
   camera: { section: 'voice', label: 'settings.voice.camera' },
+  cameraBlur: { section: 'voice', label: 'voice.blur.on' },
   inputMode: { section: 'voice', label: 'voice.input.mode' },
   pushKey: {
     section: 'voice',

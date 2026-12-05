@@ -39,6 +39,8 @@ export interface VoiceAppOptions {
   readonly channel: string;
   /** Runs once the app is open, before it joins the server. */
   readonly prepare?: (page: Page) => Promise<void>;
+  /** More Chromium switches for the app, after the fake devices. */
+  readonly args?: readonly string[];
 }
 
 /** Opens the app on a profile, joined to the server, in voice in a channel. */
@@ -61,6 +63,6 @@ export function inVoiceChannel<T>(
       });
       return run(page, app);
     },
-    [link, ...FAKE_DEVICES],
+    [link, ...FAKE_DEVICES, ...(options.args ?? [])],
   );
 }

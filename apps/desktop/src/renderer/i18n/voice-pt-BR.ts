@@ -66,6 +66,9 @@ export const voicePtBR: Dictionary['voice'] = {
     camera: 'Não foi possível ligar a câmera. Confira em Configurações > Voz e vídeo.',
     cameraGone: 'A câmera foi desconectada e desligou.',
     cameraPaused: 'A câmera desligou enquanto a voz reconectava.',
+    blurUnavailable:
+      'O desfoque de fundo não conseguiu começar neste computador, então a câmera continuou desligada.',
+    blurFailed: 'O desfoque de fundo parou de funcionar, então a câmera foi desligada.',
     refused: 'Não foi possível entrar na voz. {reason}',
     appAudio: {
       unsupported:
@@ -194,6 +197,14 @@ export const voicePtBR: Dictionary['voice'] = {
     preview: 'Sua câmera',
     titleBar: 'Câmera ligada',
   },
+  blur: {
+    on: 'Desfocar meu fundo',
+    hint: 'O desfoque é feito neste computador antes de qualquer envio, usando parte do processador. Enquanto está ligado, a câmera é enviada em 360p.',
+    menu: 'Desfocar fundo',
+    turnOff: 'Desligar o desfoque',
+    slow: 'O desfoque não está dando conta neste computador, então a câmera está travando. Desligar o desfoque ajudaria.',
+    failed: 'O desfoque de fundo não foi alterado. Tente de novo.',
+  },
   watch: {
     video: { screen: 'tela de {name}', camera: 'câmera de {name}' },
     watch: 'Assistir à {video}',
@@ -221,6 +232,7 @@ export const voicePtBR: Dictionary['voice'] = {
     devices: {
       microphone: 'Escolher um microfone',
       speaker: 'Escolher alto-falantes',
+      camera: 'Escolher uma câmera',
       default: 'Padrão do sistema',
       unnamed: 'Dispositivo sem nome',
     },

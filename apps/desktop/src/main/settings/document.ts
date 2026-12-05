@@ -55,6 +55,8 @@ export const MIGRATIONS: readonly Migration[] = [
   ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['sounds', 'soundVolume']) }),
   // Version 9: push-to-talk's release delay, 200 ms; push to mute needs no field.
   ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['releaseDelay']) }),
+  // Version 10: background blur for the camera, off (ADR 0037).
+  ({ voice, ...rest }) => ({ ...rest, voice: withVoice(voice, ['cameraBlur']) }),
 ];
 
 /** The theme of version 1's dark or light setting, from version 2 on. */

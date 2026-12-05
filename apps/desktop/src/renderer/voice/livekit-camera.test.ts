@@ -1,36 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  type CameraPorts,
-  type CameraTrack,
-  cameraConstraints,
-  LiveKitCamera,
-} from './livekit-camera';
-
-/** A camera's `MediaStreamTrack`: live until stopped, or ended by the system. */
-class FakeMedia extends EventTarget {
-  readyState: MediaStreamTrackState = 'live';
-  readonly stop = vi.fn(() => {
-    this.readyState = 'ended';
-  });
-  /** The system ends it, as unplugging the camera does. */
-  end(): void {
-    this.readyState = 'ended';
-    this.dispatchEvent(new Event('ended'));
-  }
-}
-
-/** LiveKit's published track around a camera's media. */
-class FakeTrack implements CameraTrack {
-  readonly attach = vi.fn();
-  readonly detach = vi.fn();
-  constructor(public mediaStreamTrack: MediaStreamTrack) {}
-  readonly replaceTrack = vi.fn((media: MediaStreamTrack) => {
-    this.mediaStreamTrack = media;
-    return Promise.resolve();
-  });
-  readonly stop = vi.fn(() => this.mediaStreamTrack.stop());
-}
+  FakeMediaTrack as FakeMedia,
+  FakeTrack,
+  fakeCameraPorts,
+  sendsRaw,
+} from '../test-support/camera';
+import { cameraConstraints, LiveKitCamera } from './livekit-camera';
 
 /** A promise and the function that settles it, for a test to decide when. */
 function deferred<T>() {
@@ -42,22 +18,20 @@ function deferred<T>() {
 }
 
 function setup() {
-  const opened: FakeMedia[] = [];
-  const ports = {
-    getUserMedia: vi.fn<CameraPorts<FakeTrack>['getUserMedia']>(() => {
-      const media = new FakeMedia();
-      opened.push(media);
-      return Promise.resolve({ getVideoTracks: () => [media] } as unknown as MediaStream);
-    }),
-    publishTrack: vi.fn<CameraPorts<FakeTrack>['publishTrack']>((media) =>
-      Promise.resolve({ videoTrack: new FakeTrack(media) }),
-    ),
-    unpublishTrack: vi.fn<CameraPorts<FakeTrack>['unpublishTrack']>(() => Promise.resolve()),
+  const fakes = fakeCameraPorts();
+  const events = { cameraLost: vi.fn(), blurFailed: vi.fn(), blurSlow: vi.fn() };
+  const camera = new LiveKitCamera(fakes.ports, events).port();
+  const live = () => fakes.opened.filter((media) => media.readyState === 'live');
+  /** The blur's first start, once the camera asked for it. */
+  const started = async () => {
+    await vi.waitFor(() => expect(fakes.blur.starts).toHaveLength(1));
+    const [start] = fakes.blur.starts;
+    if (!start) {
+      throw new Error('Blur did not start');
+    }
+    return start;
   };
-  const events = { cameraLost: vi.fn() };
-  const camera = new LiveKitCamera(ports, events).port();
-  const live = () => opened.filter((media) => media.readyState === 'live');
-  return { ports, events, camera, opened, live };
+  return { ...fakes, events, camera, live, started };
 }
 
 describe('LiveKitCamera', () => {
@@ -216,5 +190,119 @@ describe('LiveKitCamera', () => {
     ports.unpublishTrack.mockRejectedValueOnce(new Error('reconnecting'));
     await camera.setCamera(undefined);
     expect(live()).toEqual([]);
+  });
+});
+
+describe('LiveKitCamera with background blur (ADR 0037)', () => {
+  it('captures 360p24, and publishes only the blurred track, once it is ready', async () => {
+    const { ports, blur, camera, live } = setup();
+    expect(cameraConstraints('default', true)).toEqual({
+      width: { ideal: 640, max: 640 },
+      height: { ideal: 360, max: 360 },
+      frameRate: { ideal: 24, max: 24 },
+    });
+    const on = camera.setCamera('cam1', true);
+    await vi.waitFor(() => expect(blur.starts).toHaveLength(1));
+    const [start] = blur.starts;
+    expect(ports.getUserMedia).toHaveBeenCalledWith({
+      audio: false,
+      video: cameraConstraints('cam1', true),
+    });
+    expect(ports.publishTrack).not.toHaveBeenCalled();
+    start?.ready();
+    await on;
+    expect(ports.publishTrack).toHaveBeenCalledExactlyOnceWith(
+      start?.output,
+      expect.objectContaining({ simulcast: true, videoSimulcastLayers: [expect.anything()] }),
+    );
+    await camera.setCamera(undefined);
+    expect(live()).toEqual([]);
+    expect(start?.output.readyState).toBe('ended');
+  });
+
+  it('stops the camera and publishes nothing when blur cannot start', async () => {
+    const { ports, blur, camera, live } = setup();
+    const on = camera.setCamera('cam1', true);
+    await vi.waitFor(() => expect(blur.starts).toHaveLength(1));
+    blur.starts[0]?.fail();
+    await expect(on).rejects.toThrow('did not load');
+    expect(live()).toEqual([]);
+    expect(ports.publishTrack).not.toHaveBeenCalled();
+  });
+
+  it('silences the raw camera the moment blur turns on, then blurs it in place', async () => {
+    const { ports, blur, camera, sent, opened } = setup();
+    await camera.setCamera('cam1');
+    const raw = opened[0];
+    const blurred = camera.setCamera('cam1', true);
+    // Before anything is awaited: LiveKit sends black from here on.
+    expect(raw?.enabled).toBe(false);
+    expect(sendsRaw(sent())).toBe(false);
+    await vi.waitFor(() => expect(blur.starts).toHaveLength(1));
+    blur.starts[0]?.ready();
+    await blurred;
+    expect(ports.publishTrack).toHaveBeenCalledOnce();
+    expect(sent()).toEqual([blur.starts[0]?.output]);
+    expect(raw?.readyState).toBe('ended');
+  });
+
+  it('turning blur off sends the camera itself, stopping the blur', async () => {
+    const { blur, camera, sent, live, started } = setup();
+    const on = camera.setCamera('cam1', true);
+    (await started()).ready();
+    await on;
+    await camera.setCamera('cam1');
+    expect(blur.starts[0]?.output.readyState).toBe('ended');
+    expect(sent()).toEqual(live());
+    expect(sent()[0]?.enabled).toBe(true);
+  });
+
+  it('turns off when blur breaks, saying so; and passes on that it is slow', async () => {
+    const { blur, camera, events, live, started } = setup();
+    const on = camera.setCamera('cam1', true);
+    (await started()).ready();
+    await on;
+    blur.starts[0]?.watch.slow(true);
+    expect(events.blurSlow).toHaveBeenCalledExactlyOnceWith(true);
+    blur.starts[0]?.watch.failed();
+    await vi.waitFor(() => expect(live()).toEqual([]));
+    expect(events.blurFailed).toHaveBeenCalledOnce();
+    // A blur no longer published says nothing more.
+    blur.starts[0]?.watch.slow(false);
+    blur.starts[0]?.watch.failed();
+    expect(events.blurSlow).toHaveBeenCalledOnce();
+    expect(events.blurFailed).toHaveBeenCalledOnce();
+  });
+
+  it('takes down a blur that broke while it was being published', async () => {
+    const { ports, blur, camera, events, live, started } = setup();
+    const publishing = deferred<{ videoTrack: FakeTrack }>();
+    ports.publishTrack.mockReturnValueOnce(publishing.promise);
+    const on = camera.setCamera('cam1', true);
+    (await started()).ready();
+    await vi.waitFor(() => expect(ports.publishTrack).toHaveBeenCalled());
+    blur.starts[0]?.watch.failed();
+    const output = blur.starts[0]?.output as unknown as MediaStreamTrack;
+    publishing.resolve({ videoTrack: new FakeTrack(output) });
+    await on;
+    await vi.waitFor(() => expect(live()).toEqual([]));
+    expect(events.blurFailed).toHaveBeenCalledOnce();
+  });
+
+  it('silences a raw camera handed over as blur turns on, and takes it down', async () => {
+    const { ports, blur, camera, opened, started } = setup();
+    const publishing = deferred<{ videoTrack: FakeTrack }>();
+    ports.publishTrack.mockReturnValueOnce(publishing.promise);
+    const raw = camera.setCamera('cam1');
+    await vi.waitFor(() => expect(ports.publishTrack).toHaveBeenCalled());
+    const blurred = camera.setCamera('cam1', true);
+    expect(opened[0]?.enabled).toBe(false);
+    const media = opened[0] as unknown as MediaStreamTrack;
+    publishing.resolve({ videoTrack: new FakeTrack(media) });
+    await raw;
+    expect(ports.unpublishTrack).toHaveBeenCalledOnce();
+    (await started()).ready();
+    await blurred;
+    expect(ports.publishTrack).toHaveBeenLastCalledWith(blur.starts[0]?.output, expect.anything());
   });
 });

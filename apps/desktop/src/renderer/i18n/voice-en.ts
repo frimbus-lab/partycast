@@ -64,6 +64,9 @@ export const voiceEn = {
     camera: 'Your camera could not be turned on. Check it in Settings > Voice & Video.',
     cameraGone: 'Your camera was disconnected, so it turned off.',
     cameraPaused: 'Your camera turned off while voice reconnected.',
+    // Background blur fails closed (ADR 0037): the camera stays off until blur is.
+    blurUnavailable: 'Background blur couldn’t start on this computer, so your camera stayed off.',
+    blurFailed: 'Background blur stopped working, so your camera was turned off.',
     refused: 'Couldn’t join voice. {reason}',
     // One application's sound (ADR 0027): the share goes on with its picture alone.
     appAudio: {
@@ -190,6 +193,14 @@ export const voiceEn = {
     preview: 'Your camera',
     titleBar: 'Camera on',
   },
+  blur: {
+    on: 'Blur my background',
+    hint: 'Blurred on this computer before anything is sent, using some of its processor. While it is on, your camera is sent at 360p.',
+    menu: 'Blur background',
+    turnOff: 'Turn off blur',
+    slow: 'Blur can’t keep up on this computer, so your camera is choppy. Turning blur off would help.',
+    failed: 'Background blur was not changed. Try again.',
+  },
   watch: {
     video: { screen: '{name}’s screen', camera: '{name}’s camera' },
     watch: 'Watch {video}',
@@ -217,6 +228,7 @@ export const voiceEn = {
     devices: {
       microphone: 'Choose a microphone',
       speaker: 'Choose speakers',
+      camera: 'Choose a camera',
       default: 'System default',
       unnamed: 'Unnamed device',
     },

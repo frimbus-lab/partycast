@@ -67,6 +67,7 @@ export class VoiceSession {
       room,
       camera: () => this.view.camera,
       setCamera: (change) => this.set({ camera: { ...this.view.camera, ...change } }),
+      blur: () => this.deps.settings.get().voice.cameraBlur,
       problem,
       opened: () => void this.followDevices(),
     });
@@ -272,7 +273,7 @@ export class VoiceSession {
         this.shares.events.sharing(sharing);
         this.videos.audience.sharing(sharing);
       },
-      cameraLost: () => this.camera.events.cameraLost(),
+      ...this.camera.events,
       sources: (sources) => {
         this.shares.events.sources(sources);
         this.camera.events.sources(sources);
@@ -344,6 +345,7 @@ export class VoiceSession {
   }
 
   private settingsChanged(): void {
+    this.camera.blurChanged();
     this.applyGains();
     this.microphone.settingsChanged();
     void this.followDevices();

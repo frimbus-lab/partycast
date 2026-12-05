@@ -1,5 +1,5 @@
 // Migrations of the voice settings beyond version 6: the share picker's quality, the
-// sound cues, and push-to-talk's release delay.
+// sound cues, push-to-talk's release delay, and background blur.
 
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +51,34 @@ describe('voice settings migrations', () => {
     });
     const odd = readDocument(JSON.stringify({ ...v8, voice: 'loud' }));
     expect(odd.settings.voice).toEqual(DEFAULT_VOICE);
+  });
+
+  it('adds background blur in version 10, off, keeping the rest of voice', () => {
+    const { cameraBlur: _, ...v9Voice } = { ...DEFAULT_VOICE, sounds: false, releaseDelay: 650 };
+    const v9 = { ...DEFAULT_SETTINGS, version: 9, voice: v9Voice };
+    const loaded = readDocument(JSON.stringify(v9));
+    expect(loaded.state).toBe('migrated');
+    expect(loaded.settings.voice).toEqual({
+      ...DEFAULT_VOICE,
+      sounds: false,
+      releaseDelay: 650,
+      cameraBlur: false,
+    });
+    const odd = readDocument(JSON.stringify({ ...v9, voice: 'loud' }));
+    expect(odd.settings.voice).toEqual(DEFAULT_VOICE);
+  });
+
+  it('keeps background blur on once stored, and turns off a value that does not fit', () => {
+    const at = (cameraBlur: unknown) =>
+      readDocument(
+        JSON.stringify({
+          ...DEFAULT_SETTINGS,
+          version: SETTINGS_VERSION,
+          voice: { ...DEFAULT_VOICE, cameraBlur },
+        }),
+      ).settings.voice.cameraBlur;
+    expect(at(true)).toBe(true);
+    expect(at('yes')).toBe(false);
   });
 
   it('keeps a stored mode and delay that fit, and resets each alone when it does not', () => {

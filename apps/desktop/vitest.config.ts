@@ -58,6 +58,9 @@ export default defineConfig({
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{activity,room,shares,videos}.ts',
+        // Background blur's worker, insertable streams and canvases, which jsdom lacks; the
+        // voice end-to-end test runs them, and blur-health.ts and the camera are tested.
+        'src/renderer/voice/blur/{worker-blur,blur-worker,compose}.ts',
         // Web Audio, which jsdom lacks; the logic of which cue plays is cues.ts's, tested,
         // and the application sound's player is pcm-player.ts's, tested.
         'src/renderer/voice/web-audio-cues.ts',

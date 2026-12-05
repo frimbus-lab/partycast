@@ -26,7 +26,9 @@ export const CONNECT_SOURCES = [
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   `connect-src ${CONNECT_SOURCES.join(' ')}`,
-  "script-src 'self'",
+  // WebAssembly from the app's own bundle, for background blur's segmenter (ADR 0037):
+  // compiling bytes already loaded, never `eval` or a string of script ('unsafe-eval').
+  "script-src 'self' 'wasm-unsafe-eval'",
   // Bundled fonts, and fonts the person added, served from the profile; never the network.
   `font-src 'self' ${FONT_ORIGIN}`,
   "style-src 'self'",
@@ -48,6 +50,9 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  // Background blur's WebAssembly runtime and its model (ADR 0037).
+  '.wasm': 'application/wasm',
+  '.tflite': 'application/octet-stream',
 };
 
 /** Schemes that never leave the machine. */

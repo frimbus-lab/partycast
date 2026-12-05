@@ -59,6 +59,7 @@ export const findEn = {
     microphone: 'mic, input device, headset, recording',
     speaker: 'output, headphones, audio device, sound output',
     camera: 'webcam, video, cam',
+    cameraBlur: 'background blur, blurry background, bokeh, privacy, hide my room, webcam',
     inputMode: 'voice activity, push to talk, PTT, push to mute, open mic, VAD',
     pushKey: 'PTT key, hotkey, keybind, push to talk key, mute key',
     releaseDelay: 'PTT delay, hold, cut off, tail',
