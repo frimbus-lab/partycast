@@ -106,7 +106,11 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   (Electron's permission request does not
   name its source, so a compromised page could spend that one capture on
   another source, with audio only if audio was chosen; the person's own share
-  then fails.) It denies every navigation, pop-up and webview,
+  then fails.) A packaged build refuses to start with any of Chromium's switches
+  that would answer a capture or device request itself or put a fake or a file in a
+  device's place (`--use-fake-ui-for-media-stream` and the rest, listed in
+  `apps/desktop/src/main/capture-switches.ts`); unpackaged builds keep them for the
+  tests. It denies every navigation, pop-up and webview,
   and blocks every network request outside an allowlist of the app itself and
   the servers the user has joined.
 - One application's sound comes from the capture helper, a separate process the

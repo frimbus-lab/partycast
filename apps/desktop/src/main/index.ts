@@ -22,6 +22,7 @@ import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
 import type { CaptureGate } from './capture/gate';
+import { refusalText, refusedSwitch } from './capture-switches';
 import { receiveAppLinks } from './deep-links';
 import { confirmLink } from './dialogs';
 import { IdleMonitor } from './idle';
@@ -94,7 +95,11 @@ teeToLog(console, {
 registerAppScheme();
 hardenWebContents();
 
-if (!app.requestSingleInstanceLock()) {
+// A packaged build refuses Chromium's switches that bypass the capture gate (issue #5).
+const refused = refusedSwitch(app);
+if (refused) {
+  fail(new Error(refusalText(refused)));
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   receiveAppLinks([inbox, pairingLinks, recoveryLinks], Boolean(userDataDir));

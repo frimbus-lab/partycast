@@ -129,6 +129,30 @@ check_start() {
   echo "$* started; it reports the install mode ${expected}."
 }
 
+# The installed app refuses each of a sample of Chromium's switches that would bypass
+# the screen-capture gate (apps/desktop/src/main/capture-switches.ts, issue #5): read
+# in the browser process, copied to child processes, and given with a value. It must
+# exit with an error naming the switch instead of starting.
+check_refuses_capture_switches() {
+  local switch status
+  for switch in use-fake-ui-for-media-stream use-fake-device-for-media-stream=device-count=2 \
+    auto-accept-camera-and-microphone-capture; do
+    rm -rf /tmp/profile "${log}"
+    status=0
+    runuser -u tester -- bash -c "cd /tmp && exec timeout 60 xvfb-run -a $* --no-sandbox --user-data-dir=/tmp/profile --${switch}" >"${log}" 2>&1 || status=$?
+    if [ "${status}" -eq 0 ] || [ "${status}" -eq 124 ]; then
+      cat "${log}" >&2
+      fail "$* started with --${switch} (exit ${status})"
+    fi
+    grep -q "does not start with --${switch%%=*}:" "${log}" || {
+      cat "${log}" >&2
+      fail "$* did not name --${switch%%=*} when it refused it"
+    }
+  done
+  pkill -u tester || true
+  echo "$* refuses the switches that bypass the capture gate."
+}
+
 # Everything on the file system, apart from caches, logs and package databases.
 snapshot() {
   find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /tmp -o -path /run \
@@ -156,6 +180,7 @@ pm_reinstall_app
 check_files
 check_registration
 check_start package /usr/bin/partycast
+check_refuses_capture_switches /usr/bin/partycast
 
 # The AppImage, beside the deb, still updates itself.
 if [ "${format}" = deb ] && [ -f /dist/PartyCast-x86_64.AppImage ]; then
