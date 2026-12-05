@@ -6,6 +6,7 @@
 import { type ReactNode, useRef, useState } from 'react';
 
 import { Menu, type MenuEntry, type MenuPlacement, placementBelow } from './Menu';
+import { returnFocus } from './return-focus';
 import { Tooltip } from './Tooltip';
 
 export interface MenuTrigger {
@@ -62,7 +63,7 @@ export function useMenuOpen() {
     setOpen(undefined);
     closedAt.current = restore ? Number.NEGATIVE_INFINITY : performance.now();
     if (restore) {
-      open?.opener.focus();
+      returnFocus(open?.opener);
     }
   };
   const toggle = (opener: HTMLElement, before?: () => Promise<void>) => {

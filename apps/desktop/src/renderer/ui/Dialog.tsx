@@ -13,6 +13,7 @@ import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/context';
 import { CloseIcon } from './icons';
 import { onPointerOutside } from './outside';
+import { returnFocus } from './return-focus';
 import { Tooltip } from './Tooltip';
 
 export interface DialogOptions {
@@ -87,7 +88,12 @@ function DialogClose({ close }: { close(): void }) {
   );
 }
 
-/** Focuses `[data-autofocus]` or the first focusable element, and restores focus on close. */
+/**
+ * Focuses `[data-autofocus]` or the first focusable element, and on close returns focus
+ * where it was. If that is gone too, as when the row a question was asked from is
+ * removed with it, and nothing else has taken focus once the commit is over (such as a
+ * list focusing its next row), focus goes into the dialog left on top, if any.
+ */
 function useInitialFocus(ref: RefObject<HTMLDialogElement | null>) {
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -98,10 +104,21 @@ function useInitialFocus(ref: RefObject<HTMLDialogElement | null>) {
     first?.focus();
     return () => {
       if (previous?.isConnected) {
-        previous.focus();
+        returnFocus(previous);
+      } else {
+        queueMicrotask(() => focusLost() && returnFocus(focusInTopDialog(node)));
       }
     };
   }, [ref]);
+}
+
+const focusLost = () => document.activeElement === document.body;
+
+/** The first control Tab reaches in the dialog on top once `closing` has gone, if any. */
+function focusInTopDialog(closing: HTMLElement | null): HTMLElement | undefined {
+  const top = topDialog(openDialogs.filter((dialog) => dialog !== closing && dialog.isConnected));
+  const items = top ? [...top.querySelectorAll<HTMLElement>(FOCUSABLE)] : [];
+  return items.find((item) => item.tabIndex >= 0);
 }
 
 /** Open dialogs, in the order they opened. */
@@ -111,9 +128,9 @@ const openDialogs: HTMLElement[] = [];
  * The dialog that answers keys and clicks outside: one opened inside another, such as a
  * confirmation, comes before it whatever order their effects ran in; else the newest.
  */
-function topDialog(): HTMLElement | undefined {
-  const innermost = openDialogs.filter(
-    (dialog) => !openDialogs.some((other) => other !== dialog && dialog.contains(other)),
+function topDialog(dialogs: readonly HTMLElement[] = openDialogs): HTMLElement | undefined {
+  const innermost = dialogs.filter(
+    (dialog) => !dialogs.some((other) => other !== dialog && dialog.contains(other)),
   );
   return innermost.at(-1);
 }
@@ -122,7 +139,8 @@ function topDialog(): HTMLElement | undefined {
  * Escape, the focus trap, and a click outside. Keys are caught on the document, before
  * anything else sees them, so Escape closes the dialog wherever focus is, even if
  * nothing inside could take it. A dialog opened from another, such as a confirmation,
- * takes them over until it closes.
+ * takes them over until it closes; a menu open inside it keeps its own keys, so Escape
+ * there closes the menu alone.
  */
 function useDialogKeys(
   ref: RefObject<HTMLDialogElement | null>,
@@ -137,7 +155,7 @@ function useDialogKeys(
     openDialogs.push(node);
     const onTop = () => topDialog() === node;
     const keyDown = (event: KeyboardEvent) => {
-      if (!onTop()) {
+      if (!onTop() || inMenu(event.target)) {
         return;
       }
       if (event.key === 'Escape') {
@@ -158,6 +176,11 @@ function useDialogKeys(
       stopOutside();
     };
   }, [ref, close, outside]);
+}
+
+/** Whether `target` is in a menu, which handles its keys itself (Menu.tsx). */
+function inMenu(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="menu"]') !== null;
 }
 
 /** Keeps Tab inside `node`: from the last focusable element to the first, and back. */

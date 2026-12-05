@@ -9,6 +9,7 @@ import type { Translate } from '../../i18n/types';
 import { plainText } from '../../markdown/plain';
 import { Dialog } from '../../ui/Dialog';
 import { Menu, type MenuEntry } from '../../ui/Menu';
+import { returnFocus } from '../../ui/return-focus';
 import { authorName } from '../names';
 import { isRetriable, type PendingMessage } from '../outbox';
 import { type ChatModel, useChatModel } from '../useChat';
@@ -25,7 +26,7 @@ export function MessageMenu() {
   const close = (restore: boolean) => {
     chat.actions.closeMenu();
     if (restore) {
-      menu.opener?.focus();
+      returnFocus(menu.opener);
     }
   };
   const options = {

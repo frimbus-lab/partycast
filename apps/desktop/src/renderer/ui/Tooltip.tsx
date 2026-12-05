@@ -1,7 +1,8 @@
 // A styled tooltip for a control (WAI-ARIA tooltip pattern), in place of the native
 // `title`, which is slow, unthemed and never shows on keyboard focus. It shows when the
 // pointer rests on the control (after a short delay, none when moving from another
-// tooltip) or when the control takes keyboard focus. It stays while the pointer is on
+// tooltip) or when the control takes keyboard focus, but not when a closing menu or
+// dialog hands focus back to it (return-focus.ts). It stays while the pointer is on
 // it (WCAG 1.4.13), and hides when the pointer leaves both, focus moves, the control is
 // pressed, or on Escape, which then does nothing else. It names nothing new: an
 // icon-only control keeps its own accessible name, and when the tooltip says something
@@ -19,6 +20,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { isReturningFocus } from './return-focus';
 import { type Box, type Placement, placeTooltip, type Side } from './tooltip-place';
 
 export type { Side };
@@ -59,7 +61,7 @@ export function Tooltip({ content, side = 'top', children }: TooltipProps) {
       className="tooltip-anchor"
       onMouseEnter={() => show(Date.now() - lastHidden < SKIP_DELAY ? 0 : TOOLTIP_DELAY)}
       onMouseLeave={hideSoon}
-      onFocus={(event) => focusVisible(event.target) && show(0)}
+      onFocus={(event) => focusVisible(event.target) && !isReturningFocus() && show(0)}
       onBlur={hide}
       onPointerDown={hide}
     >

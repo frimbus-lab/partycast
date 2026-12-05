@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { returnFocus } from './return-focus';
 import { LEAVE_GRACE, TOOLTIP_DELAY, Tooltip } from './Tooltip';
 
 beforeEach(() => {
@@ -71,6 +72,22 @@ describe('the tooltip', () => {
     document.removeEventListener('keydown', below);
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(below).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 1000);
+  });
+
+  it('does not show for focus a closing menu or dialog hands back, so Escape passes', () => {
+    const button = renderButton('Members', 'Show members');
+    act(() => returnFocus(button));
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    const below = vi.fn();
+    document.addEventListener('keydown', below);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    document.removeEventListener('keydown', below);
+    expect(below).toHaveBeenCalledOnce();
+    act(() => button.blur());
+    act(() => button.focus());
+    expect(screen.getByRole('tooltip')).toBeDefined();
     vi.setSystemTime(Date.now() + 1000);
   });
 
