@@ -262,13 +262,8 @@ function openMainWindow(chrome: WindowChrome, settings: SettingsStore, launched:
     // Another app may call the logoff off; then this one runs on as before.
     setTimeout(() => quit.resume(), SESSION_END_GRACE_MS);
   });
-  window.webContents.on('render-process-gone', () => {
-    activity.reset();
-    appAudio?.close();
-  });
-  // A reloaded page, or none, has left voice: nothing it reported is live any more.
-  window.webContents.on('did-navigate', () => activity.reset());
-  window.on('closed', () => activity.reset());
+  window.webContents.on('render-process-gone', () => appAudio?.close());
+  activity.followPage(window);
   followPage?.(window);
   launched.opened();
 }

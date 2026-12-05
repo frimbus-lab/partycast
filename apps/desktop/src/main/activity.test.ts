@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { NO_MEDIA } from '../shared/updates';
@@ -35,5 +37,18 @@ describe('live media', () => {
     store.subscribe(listener)();
     store.report({ ...NO_MEDIA, camera: true });
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['crashes', 'page', 'render-process-gone'],
+    ['reloads', 'page', 'did-navigate'],
+    ['closes with its window', 'window', 'closed'],
+  ] as const)('forgets what the page reported when it %s', (_name, emitter, event) => {
+    const store = new MediaActivityStore();
+    const window = Object.assign(new EventEmitter(), { webContents: new EventEmitter() });
+    store.followPage(window);
+    store.report({ ...NO_MEDIA, voice: true, screen: true });
+    (emitter === 'page' ? window.webContents : window).emit(event);
+    expect(store.get()).toEqual(NO_MEDIA);
   });
 });

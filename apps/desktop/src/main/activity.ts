@@ -5,6 +5,14 @@ import { isBusy, isMediaActivity, type MediaActivity, NO_MEDIA } from '../shared
 
 type Listener = (activity: MediaActivity) => void;
 
+/** The main window, as far as telling that its page is gone goes. */
+export interface ReportingWindow {
+  on(event: 'closed', listener: () => void): unknown;
+  readonly webContents: {
+    on(event: 'render-process-gone' | 'did-navigate', listener: () => void): unknown;
+  };
+}
+
 export class MediaActivityStore {
   private current: MediaActivity = NO_MEDIA;
   private readonly listeners = new Set<Listener>();
@@ -28,6 +36,17 @@ export class MediaActivityStore {
   /** The renderer is gone, and its media with it. */
   reset(): void {
     this.report(NO_MEDIA);
+  }
+
+  /**
+   * Forgets what `window`'s page reported once that page is gone: crashed, reloaded (a
+   * new page has left voice, and reports afresh), or closed with its window.
+   */
+  followPage(window: ReportingWindow): void {
+    const reset = () => this.reset();
+    window.webContents.on('render-process-gone', reset);
+    window.webContents.on('did-navigate', reset);
+    window.on('closed', reset);
   }
 
   subscribe(listener: Listener): () => void {
