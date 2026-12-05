@@ -30,7 +30,11 @@ export function PhraseGroup() {
     return null;
   }
   return (
-    <section className="phrase-group" aria-labelledby="settings-phrase">
+    <section
+      className="phrase-group"
+      aria-labelledby="settings-phrase"
+      data-setting="recoveryPhrase"
+    >
       <h3 id="settings-phrase" className="field-label">
         {t('myPhrase.heading')}
       </h3>

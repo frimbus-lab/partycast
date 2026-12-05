@@ -22,7 +22,9 @@ export function DevicesSection() {
   return (
     <>
       <p className="user-settings__lede">{t('myDevices.lede')}</p>
-      <Devices devices={devices} refresh={refresh} retry={retry} />
+      <div data-setting="linkedDevices">
+        <Devices devices={devices} refresh={refresh} retry={retry} />
+      </div>
       <LinkPanel />
       <Notices notices={notices} />
     </>

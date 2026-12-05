@@ -7,6 +7,7 @@ import type { CustomFont } from '../../shared/fonts';
 import { type AppearanceSettings, type FontChoice, TEXT_SIZES } from '../../shared/settings';
 import type { Theme } from '../../shared/themes/theme';
 import { useI18n } from '../i18n/context';
+import type { SettingId } from '../settings/search/catalog';
 import { Select, Slider } from '../ui/controls';
 
 export interface TweaksProps {
@@ -33,11 +34,18 @@ export function Tweaks(props: TweaksProps) {
   );
 }
 
+interface FieldProps {
+  readonly label: string;
+  /** The setting's id in the search's catalog. */
+  readonly setting: SettingId;
+  children(id: string): ReactNode;
+}
+
 /** A labelled control; `children` renders the control with the id its label points to. */
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+function Field({ label, setting, children }: FieldProps) {
   const id = useId();
   return (
-    <div className="appearance-tweaks__field">
+    <div className="appearance-tweaks__field" data-setting={setting}>
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
@@ -77,7 +85,7 @@ function AccentControl({ theme, appearance, change }: TweaksProps) {
   const { t } = useI18n();
   const accent = useAccentDraft(change);
   return (
-    <Field label={t('settings.appearance.accent')}>
+    <Field label={t('settings.appearance.accent')} setting="accent">
       {(id) => (
         <span className="appearance-tweaks__row">
           <input
@@ -117,7 +125,7 @@ function FontControl({
     '',
   );
   return (
-    <Field label={t(`settings.appearance.${kind}`)}>
+    <Field label={t(`settings.appearance.${kind}`)} setting={kind}>
       {(id) => (
         <Select
           id={id}
@@ -138,7 +146,7 @@ function TextSizeControl({ appearance, change }: TweaksProps) {
   const first = Math.min(...TEXT_SIZES);
   const last = Math.max(...TEXT_SIZES);
   return (
-    <Field label={t('settings.appearance.textSize')}>
+    <Field label={t('settings.appearance.textSize')} setting="textSize">
       {(id) => (
         <span className="appearance-tweaks__row">
           <Slider
@@ -161,7 +169,7 @@ function TextSizeControl({ appearance, change }: TweaksProps) {
 function DensityControl({ theme, appearance, change }: TweaksProps) {
   const { t } = useI18n();
   return (
-    <Field label={t('settings.appearance.density')}>
+    <Field label={t('settings.appearance.density')} setting="density">
       {(id) => (
         <Select
           id={id}
@@ -186,7 +194,7 @@ function DensityControl({ theme, appearance, change }: TweaksProps) {
 function MotionControl({ appearance, change }: TweaksProps) {
   const { t } = useI18n();
   return (
-    <Field label={t('settings.appearance.motion')}>
+    <Field label={t('settings.appearance.motion')} setting="motion">
       {(id) => (
         <Select
           id={id}

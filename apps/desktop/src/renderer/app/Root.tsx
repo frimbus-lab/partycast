@@ -31,7 +31,7 @@ export function Root() {
     <div className="app">
       <TitleBar mac={mac} inert={overlay?.kind === 'settings'} />
       <Body inert={overlay?.kind === 'settings'} />
-      {overlay?.kind === 'settings' ? <UserSettings section={overlay.section} mac={mac} /> : null}
+      {overlay?.kind === 'settings' ? <UserSettings overlay={overlay} mac={mac} /> : null}
       <GlobalShortcuts platform={navigator.platform} />
     </div>
   );

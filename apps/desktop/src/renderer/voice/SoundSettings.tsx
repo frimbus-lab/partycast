@@ -32,7 +32,7 @@ function SoundSwitch({ on, toggle }: { on: boolean; toggle: () => void }) {
   const { t } = useI18n();
   const id = useId();
   return (
-    <label className="user-settings__choice" htmlFor={id}>
+    <label className="user-settings__choice" htmlFor={id} data-setting="sounds">
       <Switch id={id} checked={on} onChange={toggle} />
       <span>
         {t('voice.sounds.on')}
@@ -52,7 +52,7 @@ function SoundVolume({ volume, change }: SoundVolumeProps) {
   const id = useId();
   const text = t('voice.volume.value', { value: volume.value });
   return (
-    <div className="volume-dialog__row">
+    <div className="volume-dialog__row" data-setting="soundVolume">
       <label htmlFor={id} className="field-label">
         {t('voice.sounds.volume')}
       </label>

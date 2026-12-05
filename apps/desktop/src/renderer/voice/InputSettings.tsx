@@ -21,7 +21,7 @@ export function InputSettings() {
   const choose = (inputMode: InputMode) =>
     void change((current) => ({ voice: { ...current.voice, inputMode } }));
   return (
-    <fieldset className="user-settings__fieldset">
+    <fieldset className="user-settings__fieldset" data-setting="inputMode">
       <legend className="field-label">{t('voice.input.mode')}</legend>
       {INPUT_MODES.map((mode) => (
         <label key={mode} className="user-settings__choice">
@@ -55,7 +55,7 @@ function KeyPicker({ code, mutes }: { code: string; mutes: boolean }) {
     void change((current) => ({ voice: { ...current.voice, pushToTalkKey } }));
   const capture = useKeyCapture(choose);
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting="pushKey">
       <span id={label} className="field-label">
         {t(mutes ? 'voice.input.muteKey' : 'voice.input.key')}
       </span>

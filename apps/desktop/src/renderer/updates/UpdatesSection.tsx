@@ -21,7 +21,7 @@ export function UpdatesSection() {
     <>
       <p className="user-settings__lede">{t('updates.lede')}</p>
       <UpdateFacts status={status} />
-      <section className="user-settings__group" aria-live="polite">
+      <section className="user-settings__group" aria-live="polite" data-setting="checkUpdates">
         <p className={status.problem ? 'note note--error' : 'note'}>{statusLine(t, status)}</p>
         <UpdateActions status={status} />
       </section>
@@ -127,7 +127,7 @@ function AutomaticSwitch({ status }: { status: UpdateStatus }) {
     return null;
   }
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting="automaticUpdates">
       <label className="setting-toggle" htmlFor="settings-automatic">
         <Switch
           id="settings-automatic"

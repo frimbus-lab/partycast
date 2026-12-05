@@ -23,7 +23,11 @@ export function LinkPanel() {
   // A pairing this panel started, or one still running as host; never a guest's.
   const shown = state?.role === 'host' && (host.invite !== null || !isOver(state)) ? state : null;
   return (
-    <section className="user-settings__group link-panel" aria-labelledby="link-device">
+    <section
+      className="user-settings__group link-panel"
+      aria-labelledby="link-device"
+      data-setting="linkDevice"
+    >
       <h2 id="link-device" className="user-settings__subheading">
         {t('linking.heading')}
       </h2>

@@ -1,0 +1,40 @@
+// The id of every setting a person can find (catalog.ts), on its own so the messages of
+// each language can be checked against it without depending on the catalog.
+
+export const SETTING_IDS = [
+  'nickname',
+  'picture',
+  'linkedDevices',
+  'linkDevice',
+  'followSystem',
+  'theme',
+  'darkTheme',
+  'lightTheme',
+  'accent',
+  'uiFont',
+  'codeFont',
+  'textSize',
+  'density',
+  'motion',
+  'themeFiles',
+  'fonts',
+  'microphone',
+  'speaker',
+  'camera',
+  'inputMode',
+  'pushKey',
+  'releaseDelay',
+  'sounds',
+  'soundVolume',
+  'serverNotifications',
+  'shortcuts',
+  'language',
+  'closeToTray',
+  'checkUpdates',
+  'automaticUpdates',
+  'logs',
+  'recoveryPhrase',
+  'version',
+] as const;
+
+export type SettingId = (typeof SETTING_IDS)[number];

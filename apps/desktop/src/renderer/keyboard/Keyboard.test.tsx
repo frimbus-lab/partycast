@@ -56,14 +56,17 @@ describe('the quick switcher', () => {
     await connectChat({ channels, readStates, messages });
     const before = document.activeElement;
     key({ key: 'k', ctrlKey: true });
-    const dialog = screen.getByRole('dialog', { name: 'Switch to a channel or server' });
-    const field = within(dialog).getByRole('combobox', { name: 'Channel or server' });
+    const dialog = screen.getByRole('dialog', { name: 'Switch to a channel, server or setting' });
+    const field = within(dialog).getByRole('combobox', { name: 'Channel, server or setting' });
     expect(document.activeElement).toBe(field);
     const options = () => within(dialog).getAllByRole('option');
     expect(options()[0]?.textContent).toMatch(/^game-night/);
     expect(options()[0]?.textContent).toContain('unread');
     fireEvent.change(field, { target: { value: 'cl' } });
-    expect(options().map((option) => option.textContent)).toEqual(['clipsOs Amigos']);
+    const [first, ...rest] = options().map((option) => option.textContent);
+    expect(first).toBe('clipsOs Amigos');
+    // Settings follow every place that matches.
+    expect(rest.every((text) => text?.includes('Settings ·'))).toBe(true);
     expect(field.getAttribute('aria-activedescendant')).toBe(options()[0]?.id);
     fireEvent.change(field, { target: { value: 'e' } });
     fireEvent.keyDown(field, { key: 'ArrowDown' });

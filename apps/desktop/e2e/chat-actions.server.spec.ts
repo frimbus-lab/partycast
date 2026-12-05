@@ -324,7 +324,7 @@ async function notifications({ ana, bia, anaApp, general }: Notified): Promise<v
 async function quickSwitcher(ana: Page): Promise<void> {
   await test.step('the quick switcher jumps to a channel', async () => {
     await ana.keyboard.press('ControlOrMeta+K');
-    const field = ana.getByRole('combobox', { name: 'Channel or server' });
+    const field = ana.getByRole('combobox', { name: 'Channel, server or setting' });
     await expect(field).toBeFocused();
     await field.fill('gen');
     await field.press('Enter');

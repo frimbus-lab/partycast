@@ -1,6 +1,7 @@
 // Visual scenarios of the User Settings, in both themes and both languages, against the
-// test community: My Profile with a default nickname, Appearance, the joined server's
-// notifications, and Voice & Video with Chromium's fake devices. Rendering is fixed as
+// test community: My Profile with a default nickname, the settings search with matches
+// and with none, Appearance, the joined server's notifications, and Voice & Video with
+// Chromium's fake devices. Rendering is fixed as
 // in visual.spec.ts.
 
 import { expect, type Page, test } from '@playwright/test';
@@ -51,6 +52,9 @@ const labels = {
     notifications: 'Notifications',
     voice: 'Voice & Video',
     microphone: 'Microphone',
+    search: 'Search settings',
+    query: 'theme',
+    noneFound: 'No settings found',
   },
   'pt-BR': {
     continue: 'Continuar',
@@ -64,6 +68,9 @@ const labels = {
     notifications: 'Notificações',
     voice: 'Voz e vídeo',
     microphone: 'Microfone',
+    search: 'Buscar nas configurações',
+    query: 'tema',
+    noneFound: 'Nenhuma configuração encontrada',
   },
 } as const;
 
@@ -104,10 +111,11 @@ async function settings(page: Page, ui: Labels, shot: ReturnType<typeof screensh
   await page.getByRole('button', { name: ui.settings }).click();
   await expect(page.getByLabel(ui.nickname)).toHaveValue('Ana');
   await shot('user-settings-profile');
+  await search(page, ui, shot);
   await page.getByRole('tab', { name: ui.appearance }).click();
   await shot('user-settings-appearance');
   await page.getByRole('tab', { name: ui.notifications }).click();
-  await expect(page.getByRole('combobox')).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByRole('combobox')).toBeVisible();
   await shot('user-settings-notifications');
   await page.getByRole('tab', { name: ui.voice }).click();
   await expect(
@@ -116,4 +124,17 @@ async function settings(page: Page, ui: Labels, shot: ReturnType<typeof screensh
   await shot('user-settings-voice');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+/** The search with a few matches, then with none; cleared again with Escape. */
+async function search(page: Page, ui: Labels, shot: ReturnType<typeof screenshotter>) {
+  const field = page.getByRole('combobox', { name: ui.search });
+  await field.fill(ui.query);
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await shot('user-settings-search');
+  await field.fill('xyzzy');
+  await expect(page.locator('.settings-search__empty')).toHaveText(ui.noneFound);
+  await shot('user-settings-search-none');
+  await field.press('Escape');
+  await expect(field).toHaveValue('');
 }

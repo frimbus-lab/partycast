@@ -11,7 +11,7 @@ export function WindowSection() {
   const { t } = useI18n();
   const { settings, failed, change } = useSettingChange();
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting="closeToTray">
       <label className="setting-toggle" htmlFor="settings-close-to-tray">
         <Switch
           id="settings-close-to-tray"

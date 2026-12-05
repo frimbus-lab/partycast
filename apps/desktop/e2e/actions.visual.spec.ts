@@ -1,8 +1,8 @@
 // Visual scenarios of the message actions and keyboard features, in both themes and both
 // languages, against the test community: a message's toolbar, the reply bar, the
-// reaction picker, mention suggestions, the quick switcher, a channel's notification
-// settings, the shortcut sheet, and the placeholder a deleted message leaves. Rendering
-// is fixed as in visual.spec.ts.
+// reaction picker, mention suggestions, the quick switcher (also narrowed by a prefix), a
+// channel's notification settings, the shortcut sheet, and the placeholder a deleted
+// message leaves. Rendering is fixed as in visual.spec.ts.
 
 import { expect, type Page, test } from '@playwright/test';
 
@@ -48,7 +48,8 @@ const labels = {
     reply: 'Reply',
     react: 'Add reaction',
     composer: 'Message #general',
-    switcher: 'Channel or server',
+    switcher: 'Channel, server or setting',
+    settingsQuery: '>theme',
   },
   'pt-BR': {
     continue: 'Continuar',
@@ -58,7 +59,8 @@ const labels = {
     reply: 'Responder',
     react: 'Adicionar reação',
     composer: 'Mensagem em #general',
-    switcher: 'Canal ou servidor',
+    switcher: 'Canal, servidor ou configuração',
+    settingsQuery: '>tema',
   },
 } as const;
 
@@ -148,8 +150,12 @@ async function composing(page: Page, ui: Labels, shot: Shot): Promise<void> {
 /** The quick switcher, a channel's notification settings and the shortcut sheet. */
 async function keyboard(page: Page, ui: Labels, shot: Shot): Promise<void> {
   await page.keyboard.press('ControlOrMeta+K');
-  await page.getByRole('combobox', { name: ui.switcher }).fill('g');
+  const switcher = page.getByRole('combobox', { name: ui.switcher });
+  await switcher.fill('g');
   await shot('quick-switcher');
+  await switcher.fill(ui.settingsQuery);
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await shot('quick-switcher-prefix');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^game-night/ }).click({ button: 'right' });
   await expect(page.getByRole('menu')).toBeVisible();

@@ -7,6 +7,7 @@ import { connectionEn } from './connection-en';
 import { devicesEn } from './devices-en';
 import { enAdmin } from './en-admin';
 import { enSettings } from './en-settings';
+import { findEn } from './find-en';
 import { phraseEn } from './phrase-en';
 import { recoveryEn } from './recovery-en';
 import { updatesEn } from './updates-en';
@@ -270,15 +271,7 @@ export const en = {
     markRead: 'Mark as read',
     muted: 'muted',
   },
-  switcher: {
-    title: 'Switch to a channel or server',
-    label: 'Channel or server',
-    placeholder: 'Where to? Type a channel or server name',
-    results: 'Channels and servers',
-    empty: 'Nothing matches.',
-    server: 'Server',
-    unread: 'unread',
-  },
+  ...findEn,
   shortcuts: {
     title: 'Keyboard shortcuts',
     close: 'Done',

@@ -1,8 +1,9 @@
 // The frame both settings pages share, the User Settings (ADR 0011) and a server's
 // settings: a full-window page under the title bar, its sections as tabs down a side
 // column like the channel sidebar (WAI-ARIA tabs pattern: the arrows, Home and End move
-// between them and show each), the chosen one in a single scrolling column beside it,
-// and a ring with Esc under it that closes the page.
+// between them and show each), a search above them where the page has one, the chosen
+// one in a single scrolling column beside it, and a ring with Esc under it that closes
+// the page.
 
 import type { LucideIcon } from 'lucide-react';
 import { Fragment, type KeyboardEvent, type ReactNode } from 'react';
@@ -32,6 +33,8 @@ export interface SettingsFrame<T extends string> {
   /** Closes the page; `closeDisabled` holds it open, as while an invitation is made. */
   close(): void;
   readonly closeDisabled?: boolean;
+  /** A search over the sections' settings, above their tabs. */
+  readonly search?: ReactNode;
 }
 
 /** The navigation and the chosen section's panel, with its heading and the close ring. */
@@ -49,6 +52,7 @@ export function SettingsPage<T extends string>({
         <h2 id={`${ids}-title`} className="section-title">
           {title}
         </h2>
+        {frame.search}
         <SectionTabs frame={frame} />
       </nav>
       <div className="settings-page__content">

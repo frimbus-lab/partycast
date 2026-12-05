@@ -24,7 +24,7 @@ export function NotificationsSection() {
       {servers.length === 0 ? (
         <p className="note">{t('settings.notifications.none')}</p>
       ) : (
-        <ul className="notification-settings">
+        <ul className="notification-settings" data-setting="serverNotifications">
           {servers.map((connection) => (
             <ServerNotifications
               key={connection.server.origin}

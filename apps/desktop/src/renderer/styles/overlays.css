@@ -218,6 +218,13 @@
   font-weight: var(--weight-regular);
 }
 
+/* The prefixes, under the empty field. */
+.switcher__hint {
+  padding: 0 var(--space-3);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
 .switcher__empty {
   padding: var(--space-3);
   color: var(--color-ink-muted);
