@@ -40,7 +40,9 @@ export function SectionBody({ section, mac }: { section: SettingsSection; mac: b
       return (
         <>
           <Lede text="settings.keybinds.lede" />
-          <ShortcutList mac={mac} />
+          <div data-setting="shortcuts" tabIndex={-1}>
+            <ShortcutList mac={mac} />
+          </div>
         </>
       );
     case 'language':
@@ -65,7 +67,7 @@ function LanguageSection() {
   const { settings, failed, change } = useSettingChange();
   const system = t(`languages.${systemLocale(systemLanguages)}`);
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting="language">
       <label className="field-label" htmlFor="settings-language">
         {t('settings.language.label')}
       </label>
@@ -131,7 +133,12 @@ function AboutGroup() {
   const { updates } = useServices();
   const { version } = useUpdateStatus(updates);
   return (
-    <section className="user-settings__group" aria-labelledby="settings-about">
+    <section
+      className="user-settings__group"
+      aria-labelledby="settings-about"
+      data-setting="version"
+      tabIndex={-1}
+    >
       <h2 id="settings-about" className="user-settings__subheading">
         {t('settings.advanced.about')}
       </h2>
@@ -157,7 +164,7 @@ function LogsGroup() {
       () => setFailed(true),
     );
   return (
-    <section className="user-settings__group" aria-labelledby="settings-logs">
+    <section className="user-settings__group" aria-labelledby="settings-logs" data-setting="logs">
       <h2 id="settings-logs" className="user-settings__subheading">
         {t('settings.advanced.logs')}
       </h2>

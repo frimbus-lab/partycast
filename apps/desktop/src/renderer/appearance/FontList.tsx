@@ -18,7 +18,7 @@ export function FontList({ fonts }: { fonts: readonly CustomFont[] }) {
       setOutcome({ ok: false, problem: 'unreadable' });
     });
   return (
-    <section className="user-settings__group" aria-labelledby="fonts-title">
+    <section className="user-settings__group" aria-labelledby="fonts-title" data-setting="fonts">
       <h2 id="fonts-title" className="user-settings__subheading">
         {t('settings.appearance.fonts')}
       </h2>

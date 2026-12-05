@@ -491,3 +491,80 @@
   justify-content: start;
   align-items: baseline;
 }
+
+/*
+ * The settings search, above the sections: its matches drop down over the tabs, as the
+ * quick switcher's list does. A found setting is outlined for a moment; the outline
+ * pulses twice, and stays still when motion is reduced, which zeroes the durations.
+ */
+.settings-search {
+  position: relative;
+  margin-bottom: var(--space-2);
+}
+
+.settings-search__input {
+  width: 100%;
+}
+
+.settings-search__list,
+.settings-search__empty {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--space-1));
+  display: grid;
+  max-height: 22rem;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-overlay);
+  inset-inline: 0;
+}
+
+.settings-search__empty {
+  padding: var(--space-3);
+  color: var(--color-ink-muted);
+}
+
+.settings-search__option {
+  display: grid;
+  gap: var(--space-half);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.settings-search__option:hover,
+.settings-search__option[aria-selected="true"] {
+  background: var(--color-surface);
+}
+
+.settings-search__option[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--color-indicator);
+}
+
+.settings-search__section {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.settings-search__note {
+  max-width: 40rem;
+  color: var(--color-ink-muted);
+}
+
+[data-setting-found] {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-indicator);
+  outline-offset: var(--space-1);
+  animation: setting-found calc(var(--duration-panel) * 2) var(--ease-in-out) 4 alternate;
+}
+
+@keyframes setting-found {
+  from {
+    outline-color: transparent;
+  }
+}

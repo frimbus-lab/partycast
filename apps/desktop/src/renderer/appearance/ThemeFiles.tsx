@@ -23,7 +23,11 @@ export function ThemeFiles({ theme }: { theme: Theme }) {
     });
   const save = () => bridge.themes.export(theme).then((exported) => ({ exported }));
   return (
-    <section className="user-settings__group" aria-labelledby="theme-files-title">
+    <section
+      className="user-settings__group"
+      aria-labelledby="theme-files-title"
+      data-setting="themeFiles"
+    >
       <h2 id="theme-files-title" className="user-settings__subheading">
         {t('settings.appearance.files')}
       </h2>

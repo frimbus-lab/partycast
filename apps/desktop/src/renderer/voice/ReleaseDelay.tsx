@@ -24,7 +24,7 @@ export function ReleaseDelay({ delay }: { delay: number }) {
   const choose = (releaseDelay: number) =>
     void change((current) => ({ voice: { ...current.voice, releaseDelay } }));
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting="releaseDelay">
       <div className="volume-dialog__row">
         <label htmlFor={id} className="field-label">
           {t('voice.input.delay')}

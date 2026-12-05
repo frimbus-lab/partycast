@@ -4,6 +4,7 @@ import { accessPtBR } from './access-pt-BR';
 import { attachmentsPtBR } from './attachments-pt-BR';
 import { connectionPtBR } from './connection-pt-BR';
 import { devicesPtBR } from './devices-pt-BR';
+import { findPtBR } from './find-pt-BR';
 import { phrasePtBR } from './phrase-pt-BR';
 import { ptBRAdmin } from './pt-BR-admin';
 import { ptBRSettings } from './pt-BR-settings';
@@ -271,15 +272,7 @@ export const ptBR: Dictionary = {
     markRead: 'Marcar como lido',
     muted: 'silenciado',
   },
-  switcher: {
-    title: 'Ir para um canal ou servidor',
-    label: 'Canal ou servidor',
-    placeholder: 'Para onde? Digite o nome de um canal ou servidor',
-    results: 'Canais e servidores',
-    empty: 'Nada encontrado.',
-    server: 'Servidor',
-    unread: 'não lido',
-  },
+  ...findPtBR,
   shortcuts: {
     title: 'Atalhos de teclado',
     close: 'Pronto',

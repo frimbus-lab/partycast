@@ -7,7 +7,7 @@ import type { Theme, ThemeSummary } from '../../shared/themes/theme';
 import { useI18n } from '../i18n/context';
 
 export interface PickerProps {
-  /** The group's legend, and its radio group's name, unique on the page. */
+  /** The group's legend, and its radio group's name: unique on the page, its setting's id. */
   readonly group: { readonly legend: string; readonly name: string };
   readonly themes: readonly ThemeSummary[];
   readonly chosen: string;
@@ -17,7 +17,7 @@ export interface PickerProps {
 export function ThemePicker({ group, themes, chosen, on }: PickerProps) {
   const { legend, name } = group;
   return (
-    <fieldset className="user-settings__fieldset">
+    <fieldset className="user-settings__fieldset" data-setting={name}>
       <legend className="user-settings__subheading">{legend}</legend>
       <ul className="theme-cards">
         {themes.map(({ theme, builtIn }) => (

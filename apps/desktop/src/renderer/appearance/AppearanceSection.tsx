@@ -24,7 +24,11 @@ export function AppearanceSection() {
   const remove = useRemoveTheme(change);
   return (
     <>
-      <label className="appearance-follow" htmlFor="settings-follow-system">
+      <label
+        className="appearance-follow"
+        htmlFor="settings-follow-system"
+        data-setting="followSystem"
+      >
         <Switch
           id="settings-follow-system"
           checked={appearance.followSystem}

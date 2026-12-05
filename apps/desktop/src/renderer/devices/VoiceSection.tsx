@@ -88,7 +88,7 @@ function DevicePicker({ kind, choice, change }: PickerProps) {
   };
   const notes = { id: ids.notes, kind, resolution, denied: choice.denied };
   return (
-    <div className="user-settings__field">
+    <div className="user-settings__field" data-setting={kind}>
       <label className="field-label" htmlFor={ids.select}>
         {t(`settings.voice.${kind}`)}
       </label>

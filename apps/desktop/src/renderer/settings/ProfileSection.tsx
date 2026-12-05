@@ -61,7 +61,12 @@ export function ProfileSection() {
   return (
     <div className="profile-settings">
       <UnconfirmedNotice choosePicture={picture.choose} />
-      <form className="user-settings__field" onSubmit={form.save} noValidate>
+      <form
+        className="user-settings__field"
+        data-setting="nickname"
+        onSubmit={form.save}
+        noValidate
+      >
         <NicknameField form={form} />
         <div className="button-row profile-settings__save">
           <button type="submit" className="button button--primary button--small">
@@ -209,7 +214,7 @@ function DefaultPicture({
 }) {
   const { t } = useI18n();
   return (
-    <figure className="profile-settings__picture">
+    <figure className="profile-settings__picture" data-setting="picture">
       <PicturePreview picture={change.picture} nickname={nickname} />
       <figcaption>
         <strong className="field-label">{t('settings.profile.picture')}</strong>
