@@ -81,6 +81,8 @@ export interface MediaActivity {
   readonly microphone: boolean;
   readonly screen: boolean;
   readonly camera: boolean;
+  /** Watching others' streams in the voice view: the display is kept awake for it. */
+  readonly watching: boolean;
   /** For the tray's Mute and Deafen items. */
   readonly muted: boolean;
   readonly deafened: boolean;
@@ -96,6 +98,7 @@ export const NO_MEDIA: MediaActivity = {
   microphone: false,
   screen: false,
   camera: false,
+  watching: false,
   muted: false,
   deafened: false,
   unsentWork: false,

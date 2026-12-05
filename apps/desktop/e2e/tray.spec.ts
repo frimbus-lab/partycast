@@ -1,6 +1,8 @@
 // Keeping PartyCast running when its window closes, like Discord (ADR 0014): the window
 // hides and the tray brings it back; with the setting off, or no system tray to come back
 // from, closing quits. The tray shows live media while the window is hidden (ADR 0008).
+// Hidden or minimised, the page still runs as if shown, and the display stays awake while
+// a screen is shared or a stream watched (docs/architecture.md, media policy).
 
 import {
   type ElectronApplication,
@@ -107,6 +109,68 @@ test('shows live media in the tray, with Mute and Deafen while in voice', async 
     await expect(
       page.evaluate(() => window.partycast.app.reportMedia({ voice: 'yes' } as never)),
     ).rejects.toThrow();
+  } finally {
+    await app.close();
+  }
+});
+
+const visibility = (page: Page) => page.evaluate(() => document.visibilityState);
+
+/**
+ * Hidden in the tray, the page still counts as shown, so Chromium does not throttle its
+ * timers (`backgroundThrottling: false`). Minimised or covered by a full-screen game is the
+ * same path in Chromium, which Xvfb, without a window manager, cannot minimise to show.
+ */
+test('a window hidden in the tray keeps its page running as if it were shown', async () => {
+  const { app, page } = await launch('available');
+  try {
+    await closeWindow(app);
+    await expect.poll(() => windowState(app)).toBe('hidden');
+    expect(await visibility(page)).toBe('visible');
+  } finally {
+    await app.close();
+  }
+});
+
+type AwakeGlobal = { awake?: { started: number[]; stopped: number[] } };
+
+/** Records each display-sleep blocker the main process starts and stops, still real. */
+const recordAwake = (app: ElectronApplication) =>
+  app.evaluate(({ powerSaveBlocker }) => {
+    const awake = { started: [] as number[], stopped: [] as number[] };
+    Object.assign(globalThis, { awake });
+    const start = powerSaveBlocker.start.bind(powerSaveBlocker);
+    const stop = powerSaveBlocker.stop.bind(powerSaveBlocker);
+    powerSaveBlocker.start = (type) => {
+      const id = start(type);
+      awake.started.push(id);
+      return id;
+    };
+    powerSaveBlocker.stop = (id) => {
+      awake.stopped.push(id);
+      return stop(id);
+    };
+  });
+
+/** Whether a display-sleep blocker the main process started is still held. */
+const held = (app: ElectronApplication) =>
+  app.evaluate(({ powerSaveBlocker }) => {
+    const { started = [], stopped = [] } = (globalThis as AwakeGlobal).awake ?? {};
+    return started.filter((id) => !stopped.includes(id) && powerSaveBlocker.isStarted(id)).length;
+  });
+
+test('keeps the display awake while sharing or watching, until the page is gone', async () => {
+  const { app, page } = await launch('available');
+  try {
+    await recordAwake(app);
+    await reportMedia(page, { ...NO_MEDIA, voice: true, screen: true });
+    await expect.poll(() => held(app)).toBe(1);
+    await reportMedia(page, { ...NO_MEDIA, voice: true });
+    await expect.poll(() => held(app)).toBe(0);
+    await reportMedia(page, { ...NO_MEDIA, voice: true, watching: true });
+    await expect.poll(() => held(app)).toBe(1);
+    await page.reload();
+    await expect.poll(() => held(app)).toBe(0);
   } finally {
     await app.close();
   }

@@ -27,6 +27,8 @@ export function mediaActivity(
     screen: view.share.state !== 'off',
     // Live from the click until the device is released, as the title bar shows it.
     camera: view.camera.state !== 'off',
+    // The videos chosen to watch, kept while the voice view gives way to the chat a moment.
+    watching: view.watch.watching.length > 0,
     muted: view.selfMute,
     deafened: view.selfDeaf,
   };

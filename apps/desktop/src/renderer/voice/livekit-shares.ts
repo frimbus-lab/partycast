@@ -12,35 +12,11 @@ import {
   type Participant,
   type Room,
   RoomEvent,
-  type ScreenShareCaptureOptions,
   Track,
-  type TrackPublishOptions,
 } from 'livekit-client';
 
-import type { SharePreset } from '../../shared/capture';
 import type { RoomEvents, ScreenShare, VoiceRoom } from './room';
-
-function captureOptions({ audio, preset }: ScreenShare): ScreenShareCaptureOptions {
-  const { width, height, frameRate } = preset;
-  return {
-    audio,
-    systemAudio: audio ? 'include' : 'exclude',
-    resolution: { width, height, frameRate },
-    contentHint: 'motion',
-    selfBrowserSurface: 'exclude',
-    surfaceSwitching: 'exclude',
-  };
-}
-
-function publishOptions({ bitrate, frameRate }: SharePreset): TrackPublishOptions {
-  return {
-    videoCodec: 'h264',
-    backupCodec: false,
-    simulcast: false,
-    screenShareEncoding: { maxBitrate: bitrate, maxFramerate: frameRate },
-    degradationPreference: 'maintain-framerate',
-  };
-}
+import { captureOptions, publishOptions } from './share-options';
 
 /** LiveKit's track sources (`TrackSource` in its protocol) by number. */
 const SOURCES: Readonly<Record<number, MediaSource>> = {
@@ -77,10 +53,14 @@ export class LiveKitShares {
   }
 
   /** The room's screen-share methods. */
-  port(): Pick<VoiceRoom, 'setScreenShare' | 'setShareBitrate' | 'setShareSound' | 'previewShare'> {
+  port(): Pick<
+    VoiceRoom,
+    'setScreenShare' | 'setShareBitrate' | 'shareStats' | 'setShareSound' | 'previewShare'
+  > {
     return {
       setScreenShare: (share) => this.set(share),
       setShareBitrate: (bitrate) => this.setBitrate(bitrate),
+      shareStats: () => this.stats(),
       setShareSound: (track) => this.setSound(track),
       previewShare: (video) => this.preview(video),
     };
@@ -140,6 +120,12 @@ export class LiveKitShares {
       encoding.maxBitrate = bitrate;
     }
     await sender.setParameters(parameters);
+  }
+
+  /** The stats report of the share's video, as WebRTC gives it; none while not sharing. */
+  async stats(): Promise<Iterable<unknown> | undefined> {
+    const track = this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track;
+    return (await track?.getRTCStatsReport())?.values();
   }
 
   private published(publication: LocalTrackPublication): void {

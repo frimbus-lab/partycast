@@ -39,6 +39,9 @@ for (const scenario of scenarios) {
         await shot('voice-people');
         await showCheck(page, 'reconnecting');
         await shot('voice-reconnecting');
+        await showCheck(page, 'share-health');
+        await expect(page.locator('.voice-panel__health')).not.toBeEmpty();
+        await shot('voice-share-health');
         await showCheck(page, 'streams');
         await expect(page.locator('.stream-bar__signal[data-level="good"]')).toHaveCount(1);
         await shot('voice-streams');
@@ -77,10 +80,34 @@ test('the layouts of streams (classic, en)', async () => {
       await shot('voice-streams-ultrawide');
       await showCheck(page, 'grid-4');
       await shot('voice-grid-4-ultrawide');
+      await resize(app, { width: 1280, height: 800 });
+      await showCheck(page, 'shapes');
+      await shot('voice-shapes');
+      await expectWholePictures(page);
     },
     RENDERING,
   );
 });
+
+/** Ultrawide and tall shares, each shown whole: as tiles, focused, and in full screen. */
+async function expectWholePictures(page: Page): Promise<void> {
+  const fits = () =>
+    page.$$eval('.stream-tile__video', (videos) =>
+      videos.map((video) => getComputedStyle(video).objectFit),
+    );
+  expect(await fits()).toEqual(['contain', 'contain']);
+  await page.getByRole('button', { name: 'Focus on Bruno’s screen' }).click();
+  await expect(page.locator('.stream-tile[data-layout="focused"]')).toHaveCount(1);
+  expect(await fits()).toEqual(['contain', 'contain']);
+  await page.getByRole('button', { name: 'Watch Bruno’s screen full screen' }).click();
+  const fullscreen = () =>
+    page.evaluate(() => document.fullscreenElement?.getAttribute('data-video') ?? '');
+  await expect.poll(fullscreen).toBe('screen:2');
+  const video = page.locator('.stream-tile:fullscreen .stream-tile__video');
+  expect(await video.evaluate((element) => getComputedStyle(element).objectFit)).toBe('contain');
+  await page.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect.poll(fullscreen).toBe('');
+}
 
 /** The dock's microphone menu, open. */
 async function deviceMenu(page: Page): Promise<void> {
@@ -107,6 +134,8 @@ async function resize(app: ElectronApplication, size: { width: number; height: n
 type CheckScenario =
   | 'people'
   | 'reconnecting'
+  | 'share-health'
+  | 'shapes'
   | 'streams'
   | 'focus-second'
   | 'grid-2'
@@ -118,7 +147,7 @@ async function showCheck(page: Page, scenario: CheckScenario): Promise<void> {
   await page.evaluate((hash) => {
     window.location.hash = hash;
   }, `#/dev/voice-view/${scenario}`);
-  const streaming = !['people', 'reconnecting'].includes(scenario);
+  const streaming = !['people', 'reconnecting', 'share-health'].includes(scenario);
   const view = page.locator(`.voice-view-check[data-scenario="${scenario}"] .voice-view`);
   await expect(view).toHaveAttribute('data-layout', streaming ? 'streams' : 'people');
   await expect(page.locator('.watch-video--screen').first()).toBeVisible();

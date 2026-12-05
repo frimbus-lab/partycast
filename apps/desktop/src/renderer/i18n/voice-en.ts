@@ -106,6 +106,20 @@ export const voiceEn = {
       high: 'High, 12 Mbps',
       highest: 'Maximum, 20 Mbps',
     },
+    // What strains the member's own share (share-health.ts), then what may help: a lower
+    // quality, or, already at the lowest, what else may.
+    health: {
+      software:
+        'Your processor is encoding this share instead of your graphics card, which can slow a game down.',
+      cpu: 'Your computer is too busy to send this share at full detail.',
+      bandwidth: 'Your connection can’t upload this share at full detail.',
+      lower: 'A lower quality may help.',
+      lowest: {
+        software: 'Updating your graphics driver may let the card take over.',
+        cpu: 'Closing other programs may help.',
+        bandwidth: 'Other uploads on your connection may be taking what it needs.',
+      },
+    },
   },
   picker: {
     title: 'Share a game, window, or screen',
