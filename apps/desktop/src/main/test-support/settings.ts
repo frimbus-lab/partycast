@@ -8,6 +8,8 @@ import { LOCALES } from '../../shared/locale';
 import { checkNickname } from '../../shared/nickname';
 import {
   type AppearanceSettings,
+  INPUT_MODES,
+  MAX_RELEASE_DELAY,
   MAX_VOLUME,
   PROFILE_FIELDS,
   type ServerProfile,
@@ -55,8 +57,9 @@ const device = fc.option(
 );
 
 export const voice: fc.Arbitrary<VoiceSettings> = fc.record({
-  inputMode: fc.constantFrom('voiceActivity' as const, 'pushToTalk' as const),
+  inputMode: fc.constantFrom(...INPUT_MODES),
   pushToTalkKey: fc.stringMatching(/^[A-Za-z][A-Za-z0-9]{0,31}$/),
+  releaseDelay: fc.integer({ min: 0, max: MAX_RELEASE_DELAY }),
   volumes: fc.dictionary(
     fc
       .tuple(fc.stringMatching(/^[a-z2-7]{1,32}$/), fc.integer({ min: 1, max: 2 ** 53 - 1 }))

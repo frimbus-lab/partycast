@@ -44,7 +44,7 @@ image and [deploy/coolify](deploy/coolify) a Coolify template.
 ## What 1.0 will do
 
 - Text channels with replies, reactions, mentions and attachments
-- Voice channels, push-to-talk and per-user volume
+- Voice channels, push-to-talk (with a release delay), push-to-mute and per-user volume
 - 1080p60 screen sharing with per-application audio, watching up to four
   streams at once
 - Webcams

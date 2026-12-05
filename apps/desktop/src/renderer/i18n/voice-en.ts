@@ -36,6 +36,9 @@ export const voiceEn = {
     leave: 'Leave voice',
     pushToTalk: 'Hold {key} to talk',
     talking: 'Talking',
+    pushToMute: 'Hold {key} to mute',
+    keyMuting: 'Muted while {key} is held',
+    keyLatched: 'Still muted: press {key} once to talk again',
     listenOnly: 'You can only listen in this channel',
     dismiss: 'Dismiss',
   },
@@ -265,7 +268,16 @@ export const voiceEn = {
     pushToTalk: 'Push to talk',
     pushToTalkHint:
       'Your microphone opens only while you hold the key, while PartyCast is focused.',
+    pushToMute: 'Push to mute',
+    pushToMuteHint:
+      'Your microphone opens when you speak, and closes while you hold the key, while PartyCast is focused. If PartyCast loses focus while you hold it, you stay muted until you press the key again.',
     key: 'Push-to-talk key',
+    muteKey: 'Push-to-mute key',
+    delay: 'Release delay',
+    delayHint:
+      'How long your microphone stays open after you let go of the key, so the end of a word is not cut.',
+    delayValue: '{value} ms',
+    delayOff: 'Off',
     change: 'Change key',
     press: 'Press a key… (Escape cancels)',
     failed: 'The input setting was not changed. Try again.',

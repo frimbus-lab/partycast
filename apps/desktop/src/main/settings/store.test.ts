@@ -70,6 +70,10 @@ describe('SettingsStore', () => {
     ['a profile with extra fields', { profile: { ...DEFAULT_SETTINGS.profile, picture: 'x' } }],
     ['Enter as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Enter' } }],
     ['Tab as the push-to-talk key', { voice: { ...DEFAULT_VOICE, pushToTalkKey: 'Tab' } }],
+    ['a release delay below 0', { voice: { ...DEFAULT_VOICE, releaseDelay: -50 } }],
+    ['a release delay above 2 s', { voice: { ...DEFAULT_VOICE, releaseDelay: 2050 } }],
+    ['a release delay in fractions', { voice: { ...DEFAULT_VOICE, releaseDelay: 12.5 } }],
+    ['an unknown input mode', { voice: { ...DEFAULT_VOICE, inputMode: 'pushToShout' } }],
     ['a hidden member list of no server', { layout: { membersHidden: ['amigos'] } }],
     [
       'a server whose member list is hidden twice',

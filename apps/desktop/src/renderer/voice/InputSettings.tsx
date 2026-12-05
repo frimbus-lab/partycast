@@ -1,17 +1,17 @@
-// Settings > Voice & Video: how the microphone opens in voice, by voice activity or while
-// a key is held, and which key. A new key is captured from the next one pressed; Escape
-// cancels, and Enter and Tab cannot be chosen. Push-to-talk works while PartyCast is
-// focused.
+// Settings > Voice & Video: how the microphone opens in voice, by voice activity, while a
+// key is held, or by voice activity except while the key is held; which key; and, in
+// push-to-talk, how long the microphone stays open after it. A new key is captured from
+// the next one pressed; Escape cancels, and Enter and Tab cannot be chosen. The key works
+// while PartyCast is focused.
 
 import { type KeyboardEvent, useId, useState } from 'react';
 
-import { type InputMode, isBindableKey } from '../../shared/settings';
+import { INPUT_MODES, type InputMode, isBindableKey } from '../../shared/settings';
 import { useI18n } from '../i18n/context';
 import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { keyLabel } from './keys';
-
-const MODES: readonly InputMode[] = ['voiceActivity', 'pushToTalk'];
+import { ReleaseDelay } from './ReleaseDelay';
 
 export function InputSettings() {
   const { t } = useI18n();
@@ -23,7 +23,7 @@ export function InputSettings() {
   return (
     <fieldset className="user-settings__fieldset">
       <legend className="field-label">{t('voice.input.mode')}</legend>
-      {MODES.map((mode) => (
+      {INPUT_MODES.map((mode) => (
         <label key={mode} className="user-settings__choice">
           <input
             type="radio"
@@ -38,12 +38,16 @@ export function InputSettings() {
         </label>
       ))}
       {failed ? <FieldError text={t('voice.input.failed')} /> : null}
-      {voice.inputMode === 'pushToTalk' ? <KeyPicker code={voice.pushToTalkKey} /> : null}
+      {voice.inputMode === 'voiceActivity' ? null : (
+        <KeyPicker code={voice.pushToTalkKey} mutes={voice.inputMode === 'pushToMute'} />
+      )}
+      {voice.inputMode === 'pushToTalk' ? <ReleaseDelay delay={voice.releaseDelay} /> : null}
     </fieldset>
   );
 }
 
-function KeyPicker({ code }: { code: string }) {
+/** The key, named for what it does: talk in push-to-talk, or mute in push-to-mute. */
+function KeyPicker({ code, mutes }: { code: string; mutes: boolean }) {
   const { t } = useI18n();
   const { failed, change } = useSettingChange();
   const label = useId();
@@ -53,7 +57,7 @@ function KeyPicker({ code }: { code: string }) {
   return (
     <div className="user-settings__field">
       <span id={label} className="field-label">
-        {t('voice.input.key')}
+        {t(mutes ? 'voice.input.muteKey' : 'voice.input.key')}
       </span>
       <div className="button-row">
         <kbd className="user-settings__key">{keyLabel(t, code)}</kbd>

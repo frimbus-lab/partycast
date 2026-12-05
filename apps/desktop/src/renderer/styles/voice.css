@@ -130,6 +130,11 @@ button.voice-member__row:hover {
   font-weight: var(--weight-medium);
 }
 
+.voice-panel__ptt--muting {
+  color: var(--color-danger);
+  font-weight: var(--weight-medium);
+}
+
 /*
  * The voice controls. In the panel each is a filled 32px button, the row shared evenly,
  * Leave last. Pressed, a switch that silences (mute, deafen) turns the danger colour on

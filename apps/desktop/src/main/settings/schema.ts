@@ -23,9 +23,11 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_VOICE,
   type FontChoice,
+  INPUT_MODES,
   isBindableKey,
   type LayoutSettings,
   MAX_PROFILE_SERVERS,
+  MAX_RELEASE_DELAY,
   MAX_SOUND_VOLUME,
   MAX_VOLUME,
   MAX_VOLUMES,
@@ -225,8 +227,9 @@ const volumes = z
   .record(volumeKey, volume)
   .refine((all) => Object.keys(all).length <= MAX_VOLUMES, 'too many volumes');
 const voiceFields = {
-  inputMode: z.enum(['voiceActivity', 'pushToTalk']),
+  inputMode: z.enum(INPUT_MODES),
   pushToTalkKey: keyCode,
+  releaseDelay: z.number().int().min(0).max(MAX_RELEASE_DELAY),
   volumes,
   shareQuality: z.enum(SHARE_QUALITIES),
   sounds: z.boolean(),
@@ -238,6 +241,7 @@ const storedVoice = z
   .object({
     inputMode: voiceFields.inputMode.catch(DEFAULT_VOICE.inputMode),
     pushToTalkKey: keyCode.catch(DEFAULT_VOICE.pushToTalkKey),
+    releaseDelay: voiceFields.releaseDelay.catch(DEFAULT_VOICE.releaseDelay),
     volumes: volumes.catch(DEFAULT_VOICE.volumes),
     shareQuality: voiceFields.shareQuality.catch(DEFAULT_VOICE.shareQuality),
     sounds: voiceFields.sounds.catch(DEFAULT_VOICE.sounds),
