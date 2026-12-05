@@ -142,6 +142,32 @@ health probes sit behind traits, so the logic is tested with fakes.
   outside: DNS, the certificate, the discovery document, 7881/tcp, and a
   STUN answer from TURN on 3478/udp. 7882/udp answers only inside a call, so
   neither can test it, and both say so.
+- Media need not go to the server's hostname: behind a proxy or CDN that
+  carries only HTTPS, or with an external LiveKit, it goes to another name.
+  `probe` takes it as `--media-host`, with LiveKit's ports
+  (`--media-tcp-port`, `--turn-udp-port`, `--turn-tls-port`), and a failed
+  media check at the server's own address says to try it. The server does
+  not announce its media host: clients learn LiveKit's addresses from its
+  ICE candidates inside a call, `media.livekitUrl` in discovery names where
+  signaling goes rather than media, and announcing the media server to every
+  anonymous caller is not worth a check its host can run with one option.
+  `doctor` checks the media path at `livekit.node_ip` when it is set, the
+  address LiveKit advertises; an external LiveKit's configuration holds no
+  media address, so `doctor` points to `probe --media-host`.
+
+### `backup verify`
+
+`partycast-server backup verify <file>` proves a backup can be restored
+without touching the data directory. It runs `import`'s own reading and
+checks into a temporary directory created owner-only, opens the restored
+database read-only, runs `PRAGMA integrity_check` and checks the key, then
+removes the directory on every path, Ctrl+C included. A newer schema is
+verified too, then reported as one this build cannot restore. Each failure,
+from a wrong passphrase to a file that does not match the manifest, has its
+own message, and the report is `doctor`'s, with `--json`. It needs no
+configuration, so a host can run it wherever the copy is. A file cut short
+and damage in an archive's last 64 KiB chunk are the same to age's
+authentication, so both read as an incomplete copy.
 
 ### `rollback`
 

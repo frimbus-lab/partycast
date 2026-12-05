@@ -106,6 +106,45 @@ fn chat_only_skips_livekit_and_a_bad_section_fails() {
     assert_eq!(media(&voice, &host, None)[0].status, Status::Skip);
 }
 
+fn finding<'a>(found: &'a [Finding], check: &str) -> &'a Finding {
+    found
+        .iter()
+        .find(|finding| finding.check == check)
+        .unwrap_or_else(|| panic!("no {check} in {found:?}"))
+}
+
+#[test]
+fn an_external_livekit_points_to_probe_with_its_media_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let host = crate::hosting::fake::FakeHost::default();
+    let section = format!(
+        "[media]\nvoice = true\n[livekit]\nmode = \"external\"\nurl = \"http://127.0.0.1:1\"\n\
+         api_key = \"key\"\napi_secret = \"{}\"\n",
+        "s".repeat(32)
+    );
+    let found = media(&config(&section, dir.path()), &host, None);
+    let path = finding(&found, "media-path");
+    assert_eq!(path.status, Status::Skip);
+    assert!(path.message.contains("--media-host"), "{path:?}");
+}
+
+#[test]
+fn turn_is_checked_at_the_node_ip_livekit_advertises() {
+    let dir = tempfile::tempdir().unwrap();
+    let host = crate::hosting::fake::FakeHost::default();
+    let turn = crate::hosting::test_support::stun_responder();
+    let section = format!(
+        "[media]\nvoice = true\n[livekit]\nmode = \"managed\"\nnode_ip = \"127.0.0.1\"\n\
+         turn_udp_port = {}\n",
+        turn.port()
+    );
+    let observed = Some("192.0.2.9".parse().unwrap());
+    let found = media(&config(&section, dir.path()), &host, observed);
+    let path = finding(&found, "media-path");
+    assert_eq!(path.status, Status::Pass, "{path:?}");
+    assert!(path.message.contains(&turn.to_string()), "{path:?}");
+}
+
 #[tokio::test]
 async fn updates_are_skipped_when_off() {
     let dir = tempfile::tempdir().unwrap();

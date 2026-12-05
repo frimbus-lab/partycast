@@ -15,12 +15,14 @@ mod manifest;
 mod passphrase;
 mod seal;
 mod snapshot;
+mod verify;
 
 pub use export::{export, export_to};
 pub use import::{import, import_from};
 pub use lock::{ServerLock, lock_for_migration, lock_for_server};
 pub use manifest::{FileEntry, Manifest};
 pub use passphrase::{PASSPHRASE_ENV, PASSPHRASE_FILE_ENV, Passphrase, WORK_FACTOR};
+pub use verify::{Problem, Verified, verify};
 
 /// The file name extension of an archive, which names its layers.
 pub const EXTENSION: &str = "tar.zst.age";

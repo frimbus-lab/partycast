@@ -3,6 +3,7 @@
 
 mod config;
 pub mod pre_migration;
+pub mod verify;
 
 use std::fs;
 use std::io;
@@ -200,13 +201,25 @@ fn is_backup_name(name: &str) -> bool {
 
 /// `YYYYMMDDTHHMMSSZ` in UTC.
 fn utc_stamp(unix_seconds: i64) -> String {
+    let [year, month, day, hour, minute, second] = utc_parts(unix_seconds);
+    format!("{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
+}
+
+/// Year, month, day, hour, minute and second in UTC.
+pub(crate) fn utc_parts(unix_seconds: i64) -> [i64; 6] {
     let (days, seconds) = (
         unix_seconds.div_euclid(86_400),
         unix_seconds.rem_euclid(86_400),
     );
     let (year, month, day) = civil_from_days(days);
-    let (hour, minute, second) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
-    format!("{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
+    [
+        year,
+        month,
+        day,
+        seconds / 3600,
+        seconds % 3600 / 60,
+        seconds % 60,
+    ]
 }
 
 /// The proleptic Gregorian date `days` after 1970-01-01, by Howard

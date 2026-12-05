@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::Context;
 use rustls::pki_types::ServerName;
 
+use super::stun;
 use crate::tls::x509::{self, Validity};
 
 /// Checks that need a running server; tests use a fake.
@@ -90,11 +91,7 @@ pub fn https_get_trusting(
 ) -> anyhow::Result<Answer> {
     let name = ServerName::try_from(host.to_owned())?;
     let mut connection = rustls::ClientConnection::new(client_config(roots)?, name)?;
-    let timeout = Duration::from_secs(5);
-    let mut tcp = TcpStream::connect_timeout(&address, timeout)
-        .with_context(|| format!("nothing answers on {address}"))?;
-    tcp.set_read_timeout(Some(timeout))?;
-    tcp.set_write_timeout(Some(timeout))?;
+    let mut tcp = connect(address)?;
     let mut tls = rustls::Stream::new(&mut connection, &mut tcp);
     let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
     tls.write_all(request.as_bytes())
@@ -112,6 +109,34 @@ pub fn https_get_trusting(
         status,
         body,
     })
+}
+
+/// Asks a TURN server for its STUN Binding answer over verified TLS, as
+/// LiveKit's `turn.tls_port` serves it, and returns the address it saw.
+///
+/// # Errors
+/// Fails if nothing answers, the certificate is not trusted for `host`, or
+/// no STUN answer comes back.
+pub fn turn_over_tls(
+    address: SocketAddr,
+    host: &str,
+    roots: rustls::RootCertStore,
+) -> anyhow::Result<SocketAddr> {
+    let name = ServerName::try_from(host.to_owned())?;
+    let mut connection = rustls::ClientConnection::new(client_config(roots)?, name)?;
+    let mut tcp = connect(address)?;
+    let mut tls = rustls::Stream::new(&mut connection, &mut tcp);
+    stun::ask_stream(&mut tls)
+}
+
+/// A TCP connection to `address` with five-second timeouts.
+fn connect(address: SocketAddr) -> anyhow::Result<TcpStream> {
+    let timeout = Duration::from_secs(5);
+    let tcp = TcpStream::connect_timeout(&address, timeout)
+        .with_context(|| format!("nothing answers on {address}"))?;
+    tcp.set_read_timeout(Some(timeout))?;
+    tcp.set_write_timeout(Some(timeout))?;
+    Ok(tcp)
 }
 
 fn client_config(roots: rustls::RootCertStore) -> anyhow::Result<Arc<rustls::ClientConfig>> {

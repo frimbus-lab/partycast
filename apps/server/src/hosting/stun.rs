@@ -3,6 +3,7 @@
 //! use it to learn the public address, and `doctor` to check that a
 //! LiveKit's TURN port answers.
 
+use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::Duration;
 
@@ -96,8 +97,7 @@ pub fn ask(socket: &UdpSocket, server: &str) -> anyhow::Result<SocketAddr> {
         .with_context(|| format!("cannot resolve {server}"))?
         .find(SocketAddr::is_ipv4)
         .with_context(|| format!("{server} has no IPv4 address"))?;
-    let mut id = [0_u8; 12];
-    getrandom::fill(&mut id).map_err(|error| anyhow::anyhow!("no system randomness: {error}"))?;
+    let id = transaction_id()?;
     socket.set_read_timeout(Some(TIMEOUT))?;
     for _ in 0..2 {
         socket.send_to(&request(id), target)?;
@@ -111,6 +111,31 @@ pub fn ask(socket: &UdpSocket, server: &str) -> anyhow::Result<SocketAddr> {
         }
     }
     bail!("{server} did not answer over UDP")
+}
+
+/// Sends a Binding request over a stream, such as TURN over TLS, and
+/// returns the address the server saw. On a stream each STUN message is
+/// framed by the length in its own header.
+///
+/// # Errors
+/// Fails if the stream fails or times out, or the answer is not a Binding
+/// success for this request.
+pub fn ask_stream(stream: &mut (impl Read + Write)) -> anyhow::Result<SocketAddr> {
+    let id = transaction_id()?;
+    stream.write_all(&request(id))?;
+    stream.flush()?;
+    let mut packet = vec![0_u8; HEADER];
+    stream.read_exact(&mut packet)?;
+    let length = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
+    packet.resize(HEADER + length, 0);
+    stream.read_exact(&mut packet[HEADER..])?;
+    mapped_address(&packet, id).context("the answer is not a STUN Binding success")
+}
+
+fn transaction_id() -> anyhow::Result<[u8; 12]> {
+    let mut id = [0_u8; 12];
+    getrandom::fill(&mut id).map_err(|error| anyhow::anyhow!("no system randomness: {error}"))?;
+    Ok(id)
 }
 
 /// A Binding success answer to transaction `id` reporting `mapped`, as a
@@ -171,6 +196,49 @@ mod tests {
         assert_eq!(mapped_address(&packet, [2; 12]), None);
         assert_eq!(mapped_address(&packet[..10], [1; 12]), None);
         assert_eq!(mapped_address(b"", [1; 12]), None);
+    }
+
+    /// Answers the Binding request read from `request` like a STUN server
+    /// on a stream, then leaves what it wrote in `answer`.
+    struct Duplex {
+        written: Vec<u8>,
+        answer: std::io::Cursor<Vec<u8>>,
+        mapped: SocketAddr,
+    }
+
+    impl Write for Duplex {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.written.extend_from_slice(buf);
+            if self.written.len() >= HEADER {
+                let id: [u8; 12] = self.written[8..20].try_into().unwrap();
+                self.answer = std::io::Cursor::new(answer(id, self.mapped, true));
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Read for Duplex {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.answer.read(buf)
+        }
+    }
+
+    #[test]
+    fn asks_over_a_stream() {
+        let mapped: SocketAddr = "198.51.100.4:5349".parse().unwrap();
+        let mut stream = Duplex {
+            written: Vec::new(),
+            answer: std::io::Cursor::new(Vec::new()),
+            mapped,
+        };
+        assert_eq!(ask_stream(&mut stream).unwrap(), mapped);
+        assert_eq!(&stream.written[..2], &[0, 1]);
+        let mut silent = std::io::Cursor::new(Vec::new());
+        assert!(ask_stream(&mut silent).is_err());
     }
 
     proptest! {

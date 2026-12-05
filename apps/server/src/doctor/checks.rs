@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use super::media;
 use super::report::Finding;
 use crate::Config;
-use crate::config::LiveKitConfig;
+use crate::config::{LiveKitConfig, ManagedLiveKit};
 use crate::hosting::firewall::{self, MediaPorts};
 use crate::hosting::host::Host;
 use crate::hosting::network::Network;
@@ -111,16 +111,37 @@ pub fn media(config: &Config, host: &dyn Host, public: Option<IpAddr>) -> Vec<Fi
         }
     };
     let mut findings = vec![media::livekit(&livekit, host)];
-    if let LiveKitConfig::Managed(managed) = &livekit {
-        let ports = MediaPorts {
-            rtc_tcp: managed.rtc_tcp_port,
-            rtc_udp: managed.rtc_udp_port,
-            turn_udp: managed.turn_udp_port,
-        };
-        findings.extend(media::ports(ports, public));
-        let rules = firewall::required(config.tls.is_some(), Some(ports));
-        findings.push(media::firewall_rules(host, &rules));
+    match &livekit {
+        LiveKitConfig::Managed(managed) => {
+            findings.extend(managed_media(config, managed, host, public));
+        }
+        LiveKitConfig::External(_) => findings.push(Finding::skip(
+            "media-path",
+            "an external LiveKit's media address and ports are in its own configuration, not \
+             this one; from another computer, run `partycast-server probe <hostname> \
+             --media-host <LiveKit's public hostname>`",
+        )),
     }
+    findings
+}
+
+/// The ports of the LiveKit this server runs, and the firewall's rules.
+fn managed_media(
+    config: &Config,
+    managed: &ManagedLiveKit,
+    host: &dyn Host,
+    public: Option<IpAddr>,
+) -> Vec<Finding> {
+    let ports = MediaPorts {
+        rtc_tcp: managed.rtc_tcp_port,
+        rtc_udp: managed.rtc_udp_port,
+        turn_udp: managed.turn_udp_port,
+    };
+    // LiveKit advertises `node_ip` when it is set, so that is the address
+    // members' media goes to.
+    let mut findings = media::ports(ports, managed.node_ip.or(public));
+    let rules = firewall::required(config.tls.is_some(), Some(ports));
+    findings.push(media::firewall_rules(host, &rules));
     findings
 }
 

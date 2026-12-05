@@ -244,6 +244,30 @@ answer from LiveKit's TURN server on 3478/udp. 7882/udp answers only inside
 a call, so it cannot be probed; if TURN answers but calls fail, check that
 port.
 
+`probe` tests the media ports at the server's own hostname. When that name
+goes through a proxy or CDN, such as Cloudflare's orange cloud, which carries
+HTTPS but not media, or voice uses an external LiveKit, media goes to
+another name, and testing the proxy's address reports a false failure; a
+failed media check says so. Name the media host, and LiveKit's ports where
+they differ from its defaults:
+
+```sh
+partycast-server probe chat.example.com --media-host media.example.com --turn-tls-port 5349
+```
+
+`--media-tcp-port` and `--turn-udp-port` change the ports tested (7881 and
+3478); `--turn-tls-port` adds TURN over TLS, checked with a real STUN answer
+over a TLS connection whose certificate must be trusted for the media host.
+Given alone, it replaces the UDP check, for a LiveKit with TURN over TLS
+only. `--media-udp-port` only changes the port named in the reminder above.
+`probe` cannot find the media host itself: members learn it from LiveKit
+inside a call, and the server tells no one else.
+
+`doctor` checks the media path at `livekit.node_ip` when it is set, since
+that is the address LiveKit advertises, and otherwise at the public address
+STUN reports. For an external LiveKit its configuration holds no media
+address, so `doctor` says to run `probe --media-host` instead.
+
 `probe` and `doctor` also work from a server built for Windows or macOS;
 there `doctor` skips the checks that read Unix file modes, owners and free
 space. `setup` and `rollback` configure a Linux host, so elsewhere they say
@@ -256,7 +280,31 @@ writes an encrypted archive of everything (the server key, the database, the
 certificate, pictures) every day into `/var/lib/partycast/backups`, keeps
 seven, and writes one before every database migration. `sudo -u partycast
 partycast-server backup` writes one now. Copy them off the machine: they sit
-on the same disk as the data. Restoring, moving to a new machine, and the
+on the same disk as the data.
+
+After copying a backup off the machine, check the copy before trusting it:
+
+```sh
+PARTYCAST_BACKUP_PASSPHRASE_FILE=./passphrase partycast-server backup verify partycast-20261205T030000Z.tar.zst.age
+```
+
+`backup verify` decrypts and reads the whole archive, checks every file
+against the sizes and SHA-256 digests in its manifest, restores it into a
+new temporary directory readable only by you, opens the restored database
+read-only, runs SQLite's integrity check and checks the server key against
+the fingerprint. It prints when the backup was taken, by which version, its
+schema version, how many members, channels and messages it holds and its
+size, and whether this build can restore it: the same schema version or an
+older one, which `import` migrates, can be; a newer one needs the release
+it names. A wrong passphrase, an incomplete copy, a damaged archive, a file
+that does not match the manifest and a newer schema each say so; it exits
+1 unless everything passed, and `--json` is for scripts. It never touches a
+data directory and needs no configuration, so it runs on any computer: the
+passphrase comes as for `import`, from `backup.passphrase_file`,
+`PARTYCAST_BACKUP_PASSPHRASE`, `PARTYCAST_BACKUP_PASSPHRASE_FILE` or a
+prompt. The temporary directory, which holds the server's keys in clear for
+a moment, is removed when it finishes, fails or is stopped with Ctrl+C; set
+`TMPDIR` to put it on a disk with room for the restored data. Restoring, moving to a new machine, and the
 archive format are in [`deploy/docker/README.md`](../deploy/docker/README.md#backups);
 on a host, run the same `import` command as `partycast` with the service
 stopped.
