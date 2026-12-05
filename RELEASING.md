@@ -56,6 +56,9 @@ the image. Later releases keep the visibility.
    when no newer release is published
    ([ADR 0015](docs/adr/0015-server-updates.md)).
 4. Read the published release's page and try one download.
+5. Once the server image has its tags, set the new version in
+   `deploy/coolify/partycast.yaml`, in a pull request of its own: the template
+   names a published image, so it cannot move before the release is out.
 
 If a build fails, the draft stays unpublished, the server image stays
 untagged, and installed apps and servers see nothing.
