@@ -27,7 +27,7 @@ export PARTYCAST_SERVER_NAME="Desktop end-to-end test"
 run_spec() {
   local spec="$1"
   shift
-  start_release_server "$(free_port)"
+  start_release_server
   echo "${pid}" >"${work}/server.pid"
   trap stop_current_server EXIT
   PARTYCAST_E2E_SERVER_PIDFILE="${work}/server.pid" \

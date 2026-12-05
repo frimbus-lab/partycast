@@ -3,13 +3,15 @@
 # smoke.sh and api-contract.sh. Source this file from the repository root,
 # then:
 #
-#   port="$(free_port)"            # a free loopback port
-#   start_release_server "${port}" # build, start, and wait until healthy
+#   start_release_server           # build, start on a free loopback port, and
+#                                  # wait until healthy
+#   start_release_server "${port}" # or on a port the script already chose
 #   build_protocol_client          # or: only build the client, setting `client`
 #
 # start_release_server sets these variables for the calling script:
 #   server  path of the partycast-server binary
 #   client  path of the protocol_client example (`--print-token <link>`)
+#   port    the port it listens on
 #   origin  http://localhost:<port>, also exported as PARTYCAST_ORIGIN
 #   work    a temporary directory, removed on exit; the data dir is work/data
 #   log     the server's log file, inside work
@@ -47,6 +49,19 @@ free_port() {
   return 1
 }
 
+# Prints `count` different free loopback ports, one per line, for a script that
+# hands out several before anything binds them: free_port alone could pick the
+# same port twice.
+free_ports() {
+  local count="$1" port
+  local -a ports=()
+  while [ "${#ports[@]}" -lt "${count}" ]; do
+    port="$(free_port)" || return 1
+    [[ " ${ports[*]-} " == *" ${port} "* ]] || ports+=("${port}")
+  done
+  printf '%s\n' "${ports[@]}"
+}
+
 # Builds the server alone, so that it has exactly the features of a release,
 # and then the protocol client, whose dev-dependencies enable test features.
 build_release_server() {
@@ -62,25 +77,47 @@ build_protocol_client() {
   client=target/release/examples/protocol_client
 }
 
+# Starts the server on the port given, or on one free_port picks. A picked port
+# can still be taken between the check and the server binding it; the server
+# then exits with "Address already in use" and another port is picked. A port
+# the caller gives is not changed, since it may be known elsewhere already,
+# such as in LiveKit's webhook URL.
 start_release_server() {
-  local port="$1"
+  local tries=1
   build_release_server
-  origin="http://localhost:${port}"
   work="$(mktemp -d)"
   log="${work}/server.log"
   pid=""
   trap stop_release_server EXIT
-
-  export PARTYCAST_LISTEN="127.0.0.1:${port}"
-  export PARTYCAST_ORIGIN="${origin}"
   export PARTYCAST_DATA_DIR="${work}/data"
   export PARTYCAST_SERVER_NAME="${PARTYCAST_SERVER_NAME:-Test server}"
   # Tests must not depend on reaching GitHub.
   export PARTYCAST_UPDATE_CHECK=false
 
+  until serve_on "${1:-$(free_port)}"; do
+    if [ -n "${1:-}" ] || [ "${tries}" -ge 5 ] || ! port_was_taken; then
+      return 1
+    fi
+    echo "port ${port} was taken before the server bound it; trying another" >&2
+    tries=$((tries + 1))
+    rm -rf "${PARTYCAST_DATA_DIR}"
+  done
+}
+
+# Starts the server on `port` and waits until it is healthy.
+serve_on() {
+  port="$1"
+  origin="http://localhost:${port}"
+  export PARTYCAST_LISTEN="127.0.0.1:${port}"
+  export PARTYCAST_ORIGIN="${origin}"
   "${server}" serve >"${log}" 2>&1 &
   pid=$!
   wait_until_healthy
+}
+
+# Whether the server just exited because another process holds its port.
+port_was_taken() {
+  ! kill -0 "${pid}" 2>/dev/null && grep -q "Address already in use" "${log}"
 }
 
 # Waits for /healthz, failing at once with the log if the server exits.
@@ -91,7 +128,9 @@ wait_until_healthy() {
       cat "${log}" >&2
       return 1
     fi
-    if curl -fsS "${origin}/healthz" >/dev/null 2>&1; then return 0; fi
+    # One probe at a time, each short: whatever holds a taken port may accept
+    # the connection and never answer, and the loop must still see the exit.
+    if curl -fsS --max-time 1 "${origin}/healthz" >/dev/null 2>&1; then return 0; fi
     sleep 0.1
   done
   echo "partycast-server did not become healthy within 10 seconds:" >&2

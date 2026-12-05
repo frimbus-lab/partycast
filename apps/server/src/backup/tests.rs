@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use tokio::sync::mpsc::UnboundedReceiver;
+
 use super::*;
 
 fn passphrase() -> Passphrase {
@@ -25,14 +27,24 @@ fn every(interval: Duration, keep: u32) -> BackupConfig {
     }
 }
 
-async fn wait_for(mut done: impl FnMut() -> bool) {
-    for _ in 0..300 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    panic!("condition not reached within 6 seconds");
+/// Each scheduled backup's outcome, as the schedule reports it.
+type Outcomes = UnboundedReceiver<Result<PathBuf, String>>;
+
+/// Starts the schedule, with a receiver of each scheduled backup's outcome.
+fn observed(data_dir: &Path, config: &BackupConfig) -> (JoinHandle<()>, Outcomes) {
+    let (sender, outcomes) = tokio::sync::mpsc::unbounded_channel();
+    let observe = move |outcome: &anyhow::Result<PathBuf>| {
+        let outcome = outcome.as_ref().map_err(|error| format!("{error:#}"));
+        sender.send(outcome.cloned()).ok();
+    };
+    let task = start_observed(data_dir, config, Some(passphrase()), observe).unwrap();
+    (task, outcomes)
+}
+
+/// The next scheduled backup's outcome. It waits for the backup itself, not
+/// for a deadline a slow disk could miss.
+async fn next(outcomes: &mut Outcomes) -> Result<PathBuf, String> {
+    outcomes.recv().await.expect("the schedule keeps running")
 }
 
 #[test]
@@ -145,10 +157,12 @@ fn run_once_writes_an_owner_only_archive_and_prunes() {
     }
 }
 
-#[tokio::test]
+// The schedule's clock is paused: its waits pass as soon as nothing else is
+// left to run, while each backup takes the real time it needs.
+#[tokio::test(start_paused = true)]
 async fn the_schedule_writes_backups_and_applies_retention() {
     let data = server_dir();
-    let config = every(Duration::from_millis(100), 2);
+    let config = every(Duration::from_hours(1), 2);
     let dir = config.dir(data.path());
     // Older backups for the first scheduled one to prune. Names have
     // one-second resolution, so waiting for backups of its own to pile up
@@ -161,29 +175,27 @@ async fn the_schedule_writes_backups_and_applies_retention() {
     for path in &older {
         fs::write(path, "").unwrap();
     }
-    let task = start(data.path(), &config, Some(passphrase())).unwrap();
-    let written = || {
-        list(&dir)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|path| !older.contains(path))
-    };
-    // Written, then pruned to the newest older backup and the new one.
-    wait_for(|| written().is_some() && list(&dir).is_ok_and(|found| found.len() == 2)).await;
-    let first = written().unwrap();
+    let (task, mut outcomes) = observed(data.path(), &config);
+    // Written, then pruned to the newest older backup and the new one. The
+    // next backup cannot start before this test awaits again.
+    let first = next(&mut outcomes).await.unwrap();
     assert_eq!(list(&dir).unwrap(), [older[2].clone(), first.clone()]);
     // The schedule goes on: a backup removed is written again.
     fs::remove_file(&first).unwrap();
-    wait_for(|| written().is_some()).await;
+    let second = next(&mut outcomes).await.unwrap();
+    assert_eq!(list(&dir).unwrap(), [older[2].clone(), second]);
     task.abort();
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn failures_are_logged_and_retried() {
     let empty = tempfile::tempdir().unwrap();
-    let config = every(Duration::from_millis(20), 2);
-    let task = start(empty.path(), &config, Some(passphrase())).unwrap();
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    let config = every(Duration::from_hours(1), 2);
+    let (task, mut outcomes) = observed(empty.path(), &config);
+    // An empty directory has no database to back up; the schedule goes on.
+    for _ in 0..2 {
+        next(&mut outcomes).await.unwrap_err();
+    }
     assert!(
         !task.is_finished(),
         "a failed backup must not end the schedule"

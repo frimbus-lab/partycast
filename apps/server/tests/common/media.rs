@@ -7,6 +7,7 @@
 //! host firewall leaves closed. Containers are removed when dropped.
 
 use std::fmt::Write as _;
+use std::fs::{self, File};
 use std::hash::{BuildHasher, RandomState};
 use std::net::{SocketAddr, TcpListener, UdpSocket};
 use std::ops::Range;
@@ -35,20 +36,23 @@ pub const WEBHOOK_KEY: &str = "livekit-webhooks";
 /// A LiveKit, on a signaling port reserved before it starts so that the
 /// servers it posts webhooks to can be configured with its URL first.
 pub struct MediaServer {
-    signaling: u16,
+    // Fields drop in order: the container goes before its ports are released.
     container: Option<ContainerAsync<GenericImage>>,
+    signaling: Lease,
+    media: Option<Lease>,
 }
 
 impl MediaServer {
     pub fn reserve() -> Self {
         Self {
-            signaling: free_tcp_port(),
             container: None,
+            signaling: Lease::tcp(),
+            media: None,
         }
     }
 
     pub fn url(&self) -> String {
-        format!("http://127.0.0.1:{}", self.signaling)
+        format!("http://127.0.0.1:{}", self.signaling.port)
     }
 
     /// How a PartyCast server with API key `key` reaches this LiveKit.
@@ -63,7 +67,8 @@ impl MediaServer {
     /// Starts LiveKit with an API key for each of `keys` and webhooks to
     /// each of `webhooks`, signed with [`WEBHOOK_KEY`].
     pub async fn start(&mut self, keys: &[&str], webhooks: &[SocketAddr]) {
-        let config = config(self.signaling, free_udp_port(), keys, webhooks);
+        let media = self.media.insert(Lease::udp());
+        let config = config(self.signaling.port, media.port, keys, webhooks);
         let container = GenericImage::new(SERVER_IMAGE.0, SERVER_IMAGE.1)
             .with_wait_for(WaitFor::message_on_either_std("starting LiveKit server"))
             .with_network("host")
@@ -165,22 +170,52 @@ impl Participant {
 /// (docs/architecture.md), since the media port binds every interface.
 const PORTS: Range<u16> = 10_000..30_000;
 
-/// A random port in [`PORTS`] that `free` finds unused.
-fn unused_port(free: impl Fn(u16) -> bool) -> u16 {
-    let state = RandomState::new();
-    let span = u64::from(PORTS.end - PORTS.start);
-    (0..1000_u64)
-        .map(|n| PORTS.start + u16::try_from(state.hash_one(n) % span).unwrap())
-        .find(|&port| free(port))
-        .expect("an unused port below the ephemeral range")
+/// A port in [`PORTS`] that this test process alone hands to LiveKit, for as
+/// long as the lease lives. Tests run in parallel processes, each choosing
+/// ports at random and checking that they are unused; two of them could
+/// choose the same port before either LiveKit binds it. A lock on a file
+/// named after the port, which the system releases when the process ends,
+/// keeps every other process off it.
+struct Lease {
+    port: u16,
+    _lock: File,
 }
 
-fn free_tcp_port() -> u16 {
-    unused_port(|port| TcpListener::bind(("127.0.0.1", port)).is_ok())
+impl Lease {
+    fn tcp() -> Self {
+        Self::unused(|port| TcpListener::bind(("127.0.0.1", port)).is_ok())
+    }
+
+    fn udp() -> Self {
+        Self::unused(|port| UdpSocket::bind(("0.0.0.0", port)).is_ok())
+    }
+
+    /// A random port in [`PORTS`] that no other process holds and that
+    /// `free` finds unused.
+    fn unused(free: impl Fn(u16) -> bool) -> Self {
+        let state = RandomState::new();
+        let span = u64::from(PORTS.end - PORTS.start);
+        (0..1000_u64)
+            .map(|n| PORTS.start + u16::try_from(state.hash_one(n) % span).unwrap())
+            .find_map(|port| {
+                let lock = claim(port)?;
+                free(port).then_some(Self { port, _lock: lock })
+            })
+            .expect("an unused port below the ephemeral range")
+    }
 }
 
-fn free_udp_port() -> u16 {
-    unused_port(|port| UdpSocket::bind(("0.0.0.0", port)).is_ok())
+/// The lock on `port`, unless another process holds it.
+fn claim(port: u16) -> Option<File> {
+    let dir = std::env::temp_dir().join("partycast-test-ports");
+    fs::create_dir_all(&dir).unwrap();
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(port.to_string()))
+        .unwrap();
+    file.try_lock().ok().map(|()| file)
 }
 
 /// Waits up to 20 seconds for `check` to pass.

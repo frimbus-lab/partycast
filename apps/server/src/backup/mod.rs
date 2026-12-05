@@ -58,6 +58,17 @@ pub fn start(
     config: &BackupConfig,
     passphrase: Option<Passphrase>,
 ) -> Option<JoinHandle<()>> {
+    start_observed(data_dir, config, passphrase, |_| {})
+}
+
+/// [`start`], telling `observe` how each scheduled backup went, so that a
+/// test can wait for a backup rather than for the clock.
+pub(crate) fn start_observed(
+    data_dir: &Path,
+    config: &BackupConfig,
+    passphrase: Option<Passphrase>,
+    mut observe: impl FnMut(&anyhow::Result<PathBuf>) + Send + 'static,
+) -> Option<JoinHandle<()>> {
     let Some(interval) = config.interval.0 else {
         tracing::info!("scheduled backups are off (backup.interval = \"off\")");
         return None;
@@ -76,27 +87,35 @@ pub fn start(
     Some(tokio::spawn(async move {
         tokio::time::sleep(wait).await;
         loop {
-            run_logged(&data_dir, &config, &passphrase).await;
+            let outcome = run_logged(&data_dir, &config, &passphrase).await;
+            observe(&outcome);
             tokio::time::sleep(interval).await;
         }
     }))
 }
 
-/// Runs a backup on the blocking pool; a failure is logged, never raised,
-/// and the next attempt comes at the next interval.
-async fn run_logged(data_dir: &Path, config: &BackupConfig, passphrase: &Passphrase) {
+/// Runs a backup on the blocking pool; a failure is logged and returned,
+/// never raised, and the next attempt comes at the next interval.
+async fn run_logged(
+    data_dir: &Path,
+    config: &BackupConfig,
+    passphrase: &Passphrase,
+) -> anyhow::Result<PathBuf> {
     let (data_dir, config, passphrase) = (data_dir.to_owned(), config.clone(), passphrase.clone());
     let task = tokio::task::spawn_blocking(move || run_once(&data_dir, &config, &passphrase));
-    match task.await {
-        Ok(Ok(path)) => tracing::info!(path = %path.display(), "wrote a backup"),
-        Ok(Err(error)) => {
+    let outcome = task
+        .await
+        .unwrap_or_else(|error| Err(anyhow::anyhow!("the backup task failed: {error}")));
+    match &outcome {
+        Ok(path) => tracing::info!(path = %path.display(), "wrote a backup"),
+        Err(error) => {
             tracing::error!(
                 error = format!("{error:#}"),
                 "backup failed; retrying at the next interval"
             );
         }
-        Err(error) => tracing::error!(%error, "backup task failed; retrying at the next interval"),
     }
+    outcome
 }
 
 /// `partycast-<UTC time>.tar.zst.age`, which sorts by time.

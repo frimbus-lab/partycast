@@ -31,9 +31,7 @@ stop_livekit() { docker rm -f "${container}" >/dev/null 2>&1 || true; }
 # Starts LiveKit in a container on free loopback ports, sending its webhooks to
 # the server that will listen on server_port, and waits until it answers.
 start_livekit() {
-  server_port="$(free_port)"
-  signaling_port="$(free_port)"
-  media_port="$(free_port)"
+  { read -r server_port && read -r signaling_port && read -r media_port; } < <(free_ports 3)
   container="partycast-voice-e2e-${signaling_port}"
   trap stop_livekit EXIT
 
