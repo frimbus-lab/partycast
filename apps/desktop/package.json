@@ -23,6 +23,7 @@
   "devDependencies": {
     "@fast-check/vitest": "catalog:",
     "@fontsource-variable/figtree": "5.3.0",
+    "@mediapipe/tasks-vision": "catalog:",
     "@partycast/identity": "workspace:*",
     "@partycast/protocol": "workspace:*",
     "@partycast/testing": "workspace:*",

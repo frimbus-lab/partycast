@@ -234,6 +234,7 @@ const voiceFields = {
   shareQuality: z.enum(SHARE_QUALITIES),
   sounds: z.boolean(),
   soundVolume: z.number().int().min(0).max(MAX_SOUND_VOLUME),
+  cameraBlur: z.boolean(),
 };
 const voice: z.ZodType<VoiceSettings> = z.strictObject(voiceFields);
 /** Stored voice settings, each field its default when it does not fit. */
@@ -246,6 +247,7 @@ const storedVoice = z
     shareQuality: voiceFields.shareQuality.catch(DEFAULT_VOICE.shareQuality),
     sounds: voiceFields.sounds.catch(DEFAULT_VOICE.sounds),
     soundVolume: voiceFields.soundVolume.catch(DEFAULT_VOICE.soundVolume),
+    cameraBlur: voiceFields.cameraBlur.catch(DEFAULT_VOICE.cameraBlur),
   })
   .catch({ ...DEFAULT_VOICE }) as unknown as z.ZodType<VoiceSettings>;
 

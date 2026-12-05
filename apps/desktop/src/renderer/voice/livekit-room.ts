@@ -21,6 +21,7 @@ import {
 } from 'livekit-client';
 
 import { AUDIENCE_TOPIC } from './audience';
+import { workerBlur } from './blur/worker-blur';
 import { onlyChanges } from './identities';
 import { LiveKitActivity } from './livekit-activity';
 import { LiveKitCamera } from './livekit-camera';
@@ -145,6 +146,7 @@ function cameraOf(room: Room, events: RoomEvents) {
       publishTrack: (track, options) => local.publishTrack(track, options),
       unpublishTrack: (track, stop) => local.unpublishTrack(track, stop),
       getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+      blur: workerBlur,
     },
     events,
   );

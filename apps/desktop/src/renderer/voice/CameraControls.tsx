@@ -1,5 +1,6 @@
 // The member's camera from the voice panel: the button that turns it on or off, only
-// on their click, and a small mirrored preview of what it sends while it is on.
+// on their click, and a small mirrored preview of what it sends while it is on, blurred
+// when blur is on (ADR 0037), with a calm note when blur cannot keep up.
 
 import { useEffect, useRef } from 'react';
 
@@ -56,13 +57,41 @@ export function CameraPreview({ view }: { view: VoiceView }) {
     return <p className="voice-panel__sharing">{t('voice.camera.starting')}</p>;
   }
   return (
-    <video
-      ref={video}
-      className="voice-panel__preview"
-      autoPlay
-      playsInline
-      muted
-      aria-label={t('voice.camera.preview')}
-    />
+    <>
+      <video
+        ref={video}
+        className="voice-panel__preview"
+        autoPlay
+        playsInline
+        muted
+        aria-label={t('voice.camera.preview')}
+      />
+      {/* Announced politely: the camera works, only choppily; turning blur off is theirs. */}
+      <p className="voice-panel__health" role="status">
+        {view.camera.blurSlow ? t('voice.blur.slow') : null}
+      </p>
+    </>
+  );
+}
+
+/**
+ * Turns background blur off, after blur kept the camera off; the member then turns the
+ * camera on again themselves (ADR 0037).
+ */
+export function TurnOffBlurButton() {
+  const { t } = useI18n();
+  const { settings, voice } = useServices();
+  const turnOff = () => {
+    settings
+      .changeFrom(({ voice: current }) => ({ voice: { ...current, cameraBlur: false } }))
+      .then(
+        () => voice.dismiss(),
+        (error: unknown) => console.error('Could not turn off background blur', error),
+      );
+  };
+  return (
+    <button type="button" className="text-button" onClick={turnOff}>
+      {t('voice.blur.turnOff')}
+    </button>
   );
 }

@@ -126,7 +126,8 @@
 }
 
 /* A radio item's state shows as a ring that fills when chosen. */
-.menu__item--radio::before {
+.menu__item--radio::before,
+.menu__item--check::before {
   flex: none;
   width: 0.75rem;
   height: 0.75rem;
@@ -135,7 +136,12 @@
   content: "";
 }
 
-.menu__item--radio[aria-checked="true"]::before {
+.menu__item--check::before {
+  border-radius: 3px;
+}
+
+.menu__item--radio[aria-checked="true"]::before,
+.menu__item--check[aria-checked="true"]::before {
   border-color: var(--color-indicator);
   background: var(--color-indicator);
   box-shadow: inset 0 0 0 2px var(--color-raised);

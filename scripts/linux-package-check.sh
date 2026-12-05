@@ -77,8 +77,12 @@ check_files() {
   [ "$(readlink -f /usr/bin/partycast)" = "${app}/partycast" ] || fail "/usr/bin/partycast does not lead to ${app}/partycast"
   [ "$(cat "${app}/resources/package-type")" = "${format}" ] || fail "resources/package-type is not ${format}"
   grep -q '^owner: frimbus-lab$' "${app}/resources/app-update.yml" || fail "app-update.yml does not name the release feed"
-  for license in LICENSE.txt NOTICE.txt THIRD_PARTY_NOTICES.txt figtree-OFL.txt; do
+  for license in LICENSE.txt NOTICE.txt THIRD_PARTY_NOTICES.txt figtree-OFL.txt selfie-segmenter-NOTICE.txt; do
     [ -s "${app}/resources/licenses/${license}" ] || fail "licenses/${license} is missing"
+  done
+  # Background blur's model and WebAssembly ship in app.asar, whose header names them (ADR 0037).
+  for asset in selfie_segmenter_landscape- vision_wasm_module_internal-; do
+    grep -a -q "${asset}" "${app}/resources/app.asar" || fail "app.asar has no ${asset}*"
   done
   for size in 16 24 32 48 64 128 256 512; do
     [ -f "/usr/share/icons/hicolor/${size}x${size}/apps/partycast.png" ] || fail "no ${size}x${size} icon"

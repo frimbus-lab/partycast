@@ -21,6 +21,7 @@ export const SETTING_IDS = [
   'microphone',
   'speaker',
   'camera',
+  'cameraBlur',
   'inputMode',
   'pushKey',
   'releaseDelay',

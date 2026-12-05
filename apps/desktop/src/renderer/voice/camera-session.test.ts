@@ -29,6 +29,11 @@ class FakeSettings {
   readonly get = () => this.current;
   readonly subscribe = this.listeners.add;
 
+  setBlur(cameraBlur: boolean): void {
+    this.current = { ...this.current, voice: { ...this.current.voice, cameraBlur } };
+    this.listeners.emit();
+  }
+
   chooseCamera(device: { deviceId: string; label: string } | null): void {
     const camera = device && { id: device.deviceId, label: device.label };
     this.current = { ...this.current, devices: { ...this.current.devices, camera } };
@@ -56,7 +61,7 @@ async function inVoice(sources: VoiceToken['sources'] = ['microphone', 'camera']
 describe('the camera', () => {
   it('turns on with the system camera, or the chosen one, and off', async () => {
     const { session, room, media, settings } = await inVoice();
-    expect(session.getView().camera).toEqual({ allowed: true, state: 'off' });
+    expect(session.getView().camera).toEqual({ allowed: true, state: 'off', blurSlow: false });
     expect(room.setCamera).not.toHaveBeenCalled();
     await session.cameraOn();
     expect(room.camera).toBe('default');
@@ -113,7 +118,7 @@ describe('the camera turning off by itself', () => {
     await session.cameraOn();
     media.plug([DESK]);
     await tick();
-    expect(room.setCamera.mock.calls).toEqual([['cam1'], [undefined]]);
+    expect(room.setCamera.mock.calls).toEqual([['cam1', false], [undefined]]);
     expect(session.getView()).toMatchObject({ camera: { state: 'off' }, problem: 'cameraGone' });
   });
 
@@ -132,7 +137,7 @@ describe('the camera turning off by itself', () => {
     await session.cameraOn();
     room.events.sources(['microphone']);
     await tick();
-    expect(session.getView().camera).toEqual({ allowed: false, state: 'off' });
+    expect(session.getView().camera).toEqual({ allowed: false, state: 'off', blurSlow: false });
     expect(room.setCamera).toHaveBeenLastCalledWith(undefined);
     room.events.sources(['microphone', 'camera']);
     expect(session.getView().camera.allowed).toBe(true);
@@ -153,7 +158,7 @@ describe('the camera turning off by itself', () => {
     await session.join(server(['microphone', 'camera']), 8);
     await tick();
     expect(rooms.made[0]?.disconnect).toHaveBeenCalled();
-    expect(session.getView().camera).toEqual({ allowed: true, state: 'off' });
+    expect(session.getView().camera).toEqual({ allowed: true, state: 'off', blurSlow: false });
     await session.cameraOn();
     await session.leave();
     expect(session.getView().camera.state).toBe('off');
@@ -213,7 +218,7 @@ describe('the camera turning off by itself', () => {
     room.cameraResult = () => Promise.resolve();
     settings.chooseCamera(DESK);
     await tick();
-    expect(room.setCamera.mock.calls).toEqual([['default']]);
+    expect(room.setCamera.mock.calls).toEqual([['default', false]]);
     opened();
     await opening;
     await tick();
@@ -240,7 +245,10 @@ describe('the camera turning off by itself', () => {
     settings.chooseCamera(DESK);
     settings.chooseCamera(DESK);
     await tick();
-    expect(room.setCamera.mock.calls).toEqual([['default'], ['cam2']]);
+    expect(room.setCamera.mock.calls).toEqual([
+      ['default', false],
+      ['cam2', false],
+    ]);
   });
 
   it('says it is turning off until the device is released', async () => {
@@ -273,7 +281,7 @@ describe('the camera turning off by itself', () => {
     media.plug([]);
     await tick();
     expect(session.getView()).toMatchObject({ camera: { state: 'on' }, problem: undefined });
-    expect(room.setCamera.mock.calls).toEqual([['default']]);
+    expect(room.setCamera.mock.calls).toEqual([['default', false]]);
   });
 
   it('turns on no camera when voice ends while the devices are listed', async () => {
@@ -296,5 +304,60 @@ describe('the camera turning off by itself', () => {
     expect(room.previews.has(video)).toBe(false);
     await session.leave();
     expect(session.preview('camera', video)).toBeTypeOf('function');
+  });
+});
+
+describe('the camera with background blur (ADR 0037)', () => {
+  it('opens blurred when blur is on, and again when blur changes while it is on', async () => {
+    const { session, room, settings } = await inVoice();
+    settings.setBlur(true);
+    expect(room.setCamera).not.toHaveBeenCalled();
+    await session.cameraOn();
+    settings.setBlur(true);
+    settings.setBlur(false);
+    await tick();
+    expect(room.setCamera.mock.calls).toEqual([
+      ['default', true],
+      ['default', false],
+    ]);
+    expect(session.getView().camera.state).toBe('on');
+  });
+
+  it('opens again with blur turned on while it is still turning on', async () => {
+    const { session, room, settings } = await inVoice();
+    let opened: () => void = () => undefined;
+    room.cameraResult = () => new Promise((resolve) => (opened = resolve));
+    const opening = session.cameraOn();
+    await tick();
+    room.cameraResult = () => Promise.resolve();
+    settings.setBlur(true);
+    expect(room.setCamera).toHaveBeenLastCalledWith('default', true);
+    opened();
+    await opening;
+    await tick();
+    expect(session.getView().camera.state).toBe('on');
+  });
+
+  it('says while blur is slow, and forgets it once the camera opens again or turns off', async () => {
+    const { session, room, settings } = await inVoice();
+    settings.setBlur(true);
+    await session.cameraOn();
+    room.events.blurSlow(true);
+    expect(session.getView().camera.blurSlow).toBe(true);
+    settings.setBlur(false);
+    expect(session.getView().camera.blurSlow).toBe(false);
+    room.events.blurSlow(true);
+    await session.cameraOff();
+    expect(session.getView().camera).toMatchObject({ state: 'off', blurSlow: false });
+  });
+
+  it('turns off and says so when blur stops working', async () => {
+    const { session, room, settings } = await inVoice();
+    settings.setBlur(true);
+    await session.cameraOn();
+    room.events.blurFailed();
+    await tick();
+    expect(session.getView()).toMatchObject({ camera: { state: 'off' }, problem: 'blurFailed' });
+    expect(room.setCamera).toHaveBeenLastCalledWith(undefined);
   });
 });

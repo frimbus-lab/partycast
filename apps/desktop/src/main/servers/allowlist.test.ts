@@ -91,7 +91,9 @@ describe('connect-src (ADR 0008)', () => {
 
   it('keeps scripts, styles and everything else local', () => {
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
-    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self';");
-    expect(CONTENT_SECURITY_POLICY).not.toMatch(/unsafe-|\s(\*|http:|ws:)[\s;]/);
+    // Scripts from the bundle only; WebAssembly too, for background blur (ADR 0037).
+    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self' 'wasm-unsafe-eval';");
+    const others = CONTENT_SECURITY_POLICY.replace("'wasm-unsafe-eval'", '');
+    expect(others).not.toMatch(/unsafe-|\s(\*|http:|ws:)[\s;]/);
   });
 });

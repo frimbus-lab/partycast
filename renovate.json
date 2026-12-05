@@ -36,6 +36,11 @@
       "matchUpdateTypes": ["minor", "patch"],
       "matchCurrentVersion": "!/^v?0\\./",
       "automerge": true
+    },
+    {
+      "description": "MediaPipe 1.x sends usage metrics to Google; background blur stays on 0.10 until they can be turned off (ADR 0037)",
+      "matchPackageNames": ["@mediapipe/tasks-vision"],
+      "allowedVersions": "<1.0.0"
     }
   ]
 }

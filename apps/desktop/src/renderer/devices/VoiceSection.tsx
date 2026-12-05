@@ -1,7 +1,8 @@
 // Settings > Voice & Video: the microphone, speakers and camera, each "System default"
 // first, which follows the operating system, or a device the person picks, remembered by
 // its id and label. A remembered device that is not connected stays chosen, and a note
-// says the system default is used meanwhile; nothing pops up.
+// says the system default is used meanwhile; nothing pops up. Background blur sits under
+// the camera.
 
 import { useId } from 'react';
 
@@ -20,6 +21,7 @@ import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { Select } from '../ui/controls';
 import { Skeleton } from '../ui/placeholders';
+import { BlurSetting } from '../voice/BlurSetting';
 import { InputSettings } from '../voice/InputSettings';
 import { SoundSettings } from '../voice/SoundSettings';
 import type { ListedDevice } from './media';
@@ -51,6 +53,7 @@ export function VoiceSection() {
           />
         ))
       )}
+      <BlurSetting />
       <InputSettings />
       <SoundSettings />
       {failed ? <FieldError text={t('settings.voice.failed')} /> : null}

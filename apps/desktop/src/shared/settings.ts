@@ -8,7 +8,7 @@ import type { LocaleChoice } from './locale';
 import type { Density } from './themes/theme';
 
 /** The version of `settings.json` this build writes; older files are migrated forward. */
-export const SETTINGS_VERSION = 9;
+export const SETTINGS_VERSION = 10;
 
 /** A font for the UI or for code: the theme's, the system's, or one the person added. */
 export type FontChoice = 'theme' | 'system' | `custom:${string}`;
@@ -132,6 +132,11 @@ export interface VoiceSettings {
   readonly sounds: boolean;
   /** How loud those sounds play, in percent. */
   readonly soundVolume: number;
+  /**
+   * Blur what is behind the member on camera, on their computer (ADR 0037). While on, no
+   * frame the blur has not processed is sent: the camera stays off when it cannot.
+   */
+  readonly cameraBlur: boolean;
 }
 
 export const MAX_SOUND_VOLUME = 100;
@@ -144,6 +149,7 @@ export const DEFAULT_VOICE: VoiceSettings = {
   shareQuality: 'standard',
   sounds: true,
   soundVolume: 50,
+  cameraBlur: false,
 };
 
 /**

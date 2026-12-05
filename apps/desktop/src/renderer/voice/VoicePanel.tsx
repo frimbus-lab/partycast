@@ -18,7 +18,7 @@ import {
   MicrophoneIcon,
   MicrophoneOffIcon,
 } from '../ui/voice-icons';
-import { CameraButton, CameraPreview } from './CameraControls';
+import { CameraButton, CameraPreview, TurnOffBlurButton } from './CameraControls';
 import { useVoiceView } from './hooks';
 import { keyLabel } from './keys';
 import { ShareButton, SharingNote } from './ShareControls';
@@ -222,6 +222,7 @@ function ProblemNote({ problem }: { problem: VoiceProblem }) {
   return (
     <p className="note note--error voice-panel__problem" role="alert">
       {problemText(t, problem)}{' '}
+      {problem === 'blurUnavailable' || problem === 'blurFailed' ? <TurnOffBlurButton /> : null}
       <button type="button" className="text-button" onClick={() => voice.dismiss()}>
         {t('voice.panel.dismiss')}
       </button>

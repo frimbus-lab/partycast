@@ -44,8 +44,13 @@ $exe = Join-Path $dir 'partycast.exe'
 if (-not (Test-Path $exe)) { throw "$exe is missing after the install" }
 $machine = Get-Machine $exe
 if ($machine -ne $Arch) { throw "partycast.exe is built for $machine, not $Arch" }
-foreach ($license in 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_NOTICES.txt') {
+foreach ($license in 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_NOTICES.txt', 'selfie-segmenter-NOTICE.txt') {
   if (-not (Test-Path (Join-Path $dir "resources\licenses\$license"))) { throw "licenses\$license is missing" }
+}
+# Background blur's model and WebAssembly ship in app.asar, whose header names them (ADR 0037).
+$asar = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes((Join-Path $dir 'resources\app.asar')))
+foreach ($asset in 'selfie_segmenter_landscape-', 'vision_wasm_module_internal-') {
+  if (-not $asar.Contains($asset)) { throw "app.asar has no $asset*" }
 }
 Write-Host "partycast.exe is $machine."
 

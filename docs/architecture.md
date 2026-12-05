@@ -93,7 +93,10 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
 
 - The renderer is sandboxed, context-isolated and has no Node.js access. It is
   served from `app://renderer` with a strict Content Security Policy and no
-  remote code.
+  remote code. The policy's one allowance beyond `'self'` is
+  `'wasm-unsafe-eval'`, so background blur can compile the WebAssembly the app
+  ships; `eval` stays refused
+  ([ADR 0037](adr/0037-background-blur-runs-on-the-members-computer-and-fails-closed.md)).
 - The main process denies every permission except the microphone and camera
   for the app's own pages, full screen for them (a watched stream, entered
   only on a click; [ADR 0018](adr/0018-the-voice-view-and-watching-several-streams.md)),
@@ -195,6 +198,13 @@ treated as untrusted ([ADR 0008](adr/0008-desktop-security-baseline.md)):
   it, and so do leaving, a full reconnect (not a resume, which keeps media
   flowing), a revoked permission and the camera going away; it is never
   replaced by another camera without the member.
+- **Background blur:** off by default; on, the camera is captured and sent at
+  360p and 24 frames a second in two layers, segmented on the member's computer
+  by MediaPipe's selfie model in a worker, from files the app ships. It fails
+  closed: only blurred frames reach LiveKit, so a blur that cannot start, or
+  stops, keeps the camera off and says why; one that falls behind is said to,
+  never turned off
+  ([ADR 0037](adr/0037-background-blur-runs-on-the-members-computer-and-fails-closed.md)).
 - **Subscriptions:** the client connects with `autoSubscribe: false` and
   `adaptiveStream: true`. Viewers subscribe to screen shares explicitly; camera
   quality follows tile size. Because screen shares have a single layer,

@@ -213,3 +213,7 @@ extraResources:
     to: licenses/LICENSE.txt
   - from: out/THIRD_PARTY_NOTICES.txt
     to: licenses/THIRD_PARTY_NOTICES.txt
+  # The background blur model's notice (ADR 0037); the model itself is in the renderer's
+  # build output, out/renderer/assets.
+  - from: src/renderer/voice/blur/model/NOTICE.txt
+    to: licenses/selfie-segmenter-NOTICE.txt

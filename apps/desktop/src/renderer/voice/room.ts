@@ -52,6 +52,10 @@ export interface RoomEvents {
   departed(identity: string): void;
   /** The member's own camera stopped by itself: unplugged, or taken by the system. */
   cameraLost(): void;
+  /** The blur of the member's camera stopped working, so the camera went off (ADR 0037). */
+  blurFailed(): void;
+  /** The blur has fallen behind the camera for a while, or caught up again. */
+  blurSlow(slow: boolean): void;
   /** Identities of the other participants with their camera on. */
   cameras(identities: readonly string[]): void;
   /** What the member may publish now, when the server changes it (voice.md §6). */
@@ -114,10 +118,11 @@ export interface VoiceRoom {
   setShareSound(track: MediaStreamTrack | undefined): Promise<void>;
   /**
    * Turns the camera on with `deviceId` (`default` for the system's), replacing one
-   * already on, or off with `undefined`: off stops the device, never just mutes it.
-   * Rejects when the camera cannot be opened or published.
+   * already on, or off with `undefined`: off stops the device, never just mutes it. With
+   * `blur`, only blurred frames are sent (ADR 0037). Rejects when the camera cannot be
+   * opened or published, and with `BlurUnavailable` when blur cannot start.
    */
-  setCamera(deviceId: string | undefined): Promise<void>;
+  setCamera(deviceId: string | undefined, blur?: boolean): Promise<void>;
   /** Shows the member's own camera in `video` while it is on; returns how to stop. */
   previewCamera(video: HTMLVideoElement): () => void;
   /** Shows the member's own screen share in `video`, without sound; returns how to stop. */

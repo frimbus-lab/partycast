@@ -22,6 +22,14 @@ export interface Choice {
   readonly shiftKey: boolean;
 }
 
+/** An item that shows whether it is chosen. */
+interface Checkable {
+  readonly key: string;
+  readonly label: string;
+  readonly checked: boolean;
+  select(choice: Choice): void;
+}
+
 export type MenuEntry =
   | {
       readonly kind: 'item';
@@ -32,13 +40,10 @@ export type MenuEntry =
       readonly danger?: boolean;
       select(choice: Choice): void;
     }
-  | {
-      readonly kind: 'radio';
-      readonly key: string;
-      readonly label: string;
-      readonly checked: boolean;
-      select(choice: Choice): void;
-    }
+  /** One of a group. */
+  | ({ readonly kind: 'radio' } & Checkable)
+  /** A setting, on or off. */
+  | ({ readonly kind: 'checkbox' } & Checkable)
   | { readonly kind: 'separator'; readonly key: string }
   /** Names the items after it, for a screen reader too. */
   | { readonly kind: 'heading'; readonly key: string; readonly label: string };
@@ -102,7 +107,7 @@ function MenuRow({ entry, choose }: { entry: MenuEntry; choose: Choose }) {
   return <MenuItem entry={entry} choose={choose} />;
 }
 
-/** An item, or a radio item whose state shows as a filled ring. */
+/** An item, or a radio or check item whose state shows as a filled ring or box. */
 function MenuItem({
   entry,
   choose,
@@ -119,6 +124,20 @@ function MenuItem({
         aria-checked={entry.checked}
         tabIndex={-1}
         className="menu__item menu__item--radio"
+        onClick={select}
+      >
+        {entry.label}
+      </button>
+    );
+  }
+  if (entry.kind === 'checkbox') {
+    return (
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={entry.checked}
+        tabIndex={-1}
+        className="menu__item menu__item--check"
         onClick={select}
       >
         {entry.label}

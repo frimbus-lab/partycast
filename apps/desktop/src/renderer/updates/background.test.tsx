@@ -51,7 +51,7 @@ describe('live media', () => {
 
   it('includes the camera from the click until the device is released', () => {
     for (const state of ['starting', 'on', 'stopping'] as const) {
-      const camera = { allowed: true, state };
+      const camera = { allowed: true, state, blurSlow: false };
       expect(mediaActivity({ ...IDLE, camera }, 'voiceActivity', false).camera).toBe(true);
     }
     expect(mediaActivity(IDLE, 'voiceActivity', false).camera).toBe(false);

@@ -66,6 +66,7 @@ export const findPtBR: Pick<Dictionary, 'switcher' | 'settingsSearch' | 'setting
     microphone: 'mic, entrada de áudio, headset, fone com microfone',
     speaker: 'saída de áudio, fones, fone de ouvido, caixas de som, alto-falantes',
     camera: 'webcam, vídeo, cam',
+    cameraBlur: 'desfoque, desfocar, fundo desfocado, blur, privacidade, esconder o quarto, webcam',
     inputMode:
       'detecção de voz, ativação por voz, push to talk, PTT, apertar para silenciar, microfone aberto',
     pushKey: 'tecla PTT, tecla de atalho, tecla de falar, tecla de silenciar',

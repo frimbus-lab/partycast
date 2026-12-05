@@ -1,6 +1,7 @@
 // The voice controls docked at the foot of the voice view, in a row of their own so they
 // never cover a stream: microphone and speakers, each with a menu of devices, the voice
-// settings, sharing the screen and the camera; and, apart from them, leaving voice.
+// settings, sharing the screen and the camera, with its menu of cameras and background
+// blur; and, apart from them, leaving voice.
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
@@ -26,6 +27,7 @@ export function VoiceDock() {
       <span className="voice-dock__divider" aria-hidden="true" />
       <ShareButton view={view} />
       <CameraButton view={view} />
+      {view.camera.allowed ? <DeviceMenu kind="camera" /> : null}
       <span className="voice-dock__divider" aria-hidden="true" />
       <LeaveButton />
     </fieldset>
