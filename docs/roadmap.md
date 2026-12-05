@@ -156,6 +156,11 @@ uses a 0.x release for two weeks.
 - Recovery phrase and admin recovery links.
 - Request-to-join and server-password access modes.
 
+All three have landed, with their end-to-end tests
+(ADRs [0029](adr/0029-linked-devices-are-separate-keys-on-each-server.md) to
+[0035](adr/0035-the-server-password.md)). A server takes requests to join
+only when its host turns them on in the configuration.
+
 **Exit:** linking a device restores every server in one action; all recovery
 paths are covered by end-to-end tests.
 
