@@ -61,7 +61,7 @@ pub fn import_from(
     lock.lock_database(data_dir)?;
     let staging = Staging::create(data_dir)?;
     let mut unsealed = Unsealed::open(input, passphrase)?;
-    let manifest = extract_all(&mut unsealed, &staging.dir)?;
+    let manifest = extract_all(&mut unsealed, &staging.dir, db::schema_version())?;
     unsealed.finish()?;
     check_database(&staging.dir, &manifest)?;
     check_key(&staging.dir, &manifest)?;
@@ -90,15 +90,20 @@ fn check_target(data_dir: &Path, replace: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Reads the manifest, then writes every member it lists into `root`.
-fn extract_all(plaintext: impl Read, root: &Path) -> anyhow::Result<Manifest> {
+/// Reads the manifest, then writes every member it lists into `root`,
+/// refusing a schema newer than `max_schema`.
+pub(super) fn extract_all(
+    plaintext: impl Read,
+    root: &Path,
+    max_schema: u32,
+) -> anyhow::Result<Manifest> {
     let mut tar = tar::Archive::new(plaintext);
     let mut entries = tar.entries().map_err(damaged)?;
     let first = entries
         .next()
         .ok_or_else(|| anyhow!("the archive is empty"))?;
     let manifest = read_manifest(first.map_err(damaged)?)?;
-    manifest.check(db::schema_version())?;
+    manifest.check(max_schema)?;
     let mut pending: HashMap<&str, &FileEntry> = manifest
         .files
         .iter()
@@ -178,18 +183,9 @@ fn extract(
 fn check_database(root: &Path, manifest: &Manifest) -> anyhow::Result<()> {
     let connection =
         Connection::open_with_flags(root.join(DATABASE), OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    ensure!(
-        version == manifest.schema_version,
-        "partycast.db has schema version {version}, but the manifest says {}",
-        manifest.schema_version
-    );
-    let integrity: String = connection.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
-    ensure!(
-        integrity == "ok",
-        "partycast.db fails its integrity check: {integrity}"
-    );
+    check_integrity(&connection, manifest)?;
     connection.close().map_err(|(_, error)| error)?;
+    let version = manifest.schema_version;
     if version < db::schema_version() {
         drop(db::Database::open(root)?);
         tracing::info!(
@@ -201,7 +197,24 @@ fn check_database(root: &Path, manifest: &Manifest) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn check_key(root: &Path, manifest: &Manifest) -> anyhow::Result<()> {
+/// Checks that a restored database has the manifest's schema version and
+/// passes SQLite's integrity check.
+pub(super) fn check_integrity(connection: &Connection, manifest: &Manifest) -> anyhow::Result<()> {
+    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    ensure!(
+        version == manifest.schema_version,
+        "partycast.db has schema version {version}, but the manifest says {}",
+        manifest.schema_version
+    );
+    let integrity: String = connection.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+    ensure!(
+        integrity == "ok",
+        "partycast.db fails its integrity check: {integrity}"
+    );
+    Ok(())
+}
+
+pub(super) fn check_key(root: &Path, manifest: &Manifest) -> anyhow::Result<()> {
     let fingerprint = PublicKey::of(&keys::load(root)?).fingerprint().to_string();
     ensure!(
         fingerprint == manifest.fingerprint,

@@ -315,6 +315,20 @@ It writes into the backup directory, applies `keep` and prints the file's
 path. It uses the container's passphrase variable; without one, add `-it`
 to type the passphrase.
 
+### Verify a backup
+
+`backup verify` proves an archive can be restored, without touching any
+volume: it reads and checks all of it, restores it into a private temporary
+directory, runs SQLite's integrity check, and says whether this image can
+restore it. Run it on a copy, in a one-off container:
+
+```sh
+docker run --rm -i -e PARTYCAST_BACKUP_PASSPHRASE \
+  partycast-server backup verify - < partycast.tar.zst.age
+```
+
+It exits 1 unless everything passed; `--json` is for scripts.
+
 ### Export
 
 `export` writes an archive while the server keeps running. Write it to

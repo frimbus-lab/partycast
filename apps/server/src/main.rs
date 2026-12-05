@@ -8,9 +8,10 @@ use partycast_protocol::Role;
 use partycast_server::archive::{self, Manifest, Passphrase};
 use partycast_server::config::Storage;
 use partycast_server::invitations::NewInvitation;
-use partycast_server::{Config, backup, db, health, keys};
+use partycast_server::{Config, db, health, keys};
 use tracing_subscriber::EnvFilter;
 
+mod cli_backup;
 mod cli_recovery;
 mod cli_updates;
 
@@ -61,8 +62,12 @@ enum Command {
         replace: bool,
     },
     /// Write a backup into `backup.dir` now and delete the oldest beyond
-    /// `backup.keep`. Safe while the server runs.
-    Backup,
+    /// `backup.keep`. Safe while the server runs. `backup verify FILE`
+    /// checks that a backup can be restored.
+    Backup {
+        #[command(subcommand)]
+        command: Option<cli_backup::BackupCommand>,
+    },
     /// Print this version and the newest stable release on GitHub Releases.
     /// Exits 1 if GitHub cannot be reached. Ignores `update_check`.
     UpdateCheck,
@@ -86,13 +91,13 @@ enum Command {
     Doctor(partycast_server::doctor::DoctorArgs),
     /// Check a server from outside, as members reach it: DNS, HTTPS and its
     /// certificate, and the media ports. Run it on another computer.
-    Probe {
-        /// The server's hostname, such as chat.example.com.
-        target: String,
-        /// Print JSON for scripts instead of text.
-        #[arg(long)]
-        json: bool,
-    },
+    ///
+    /// Media is tested at the server's hostname unless --media-host names
+    /// another, as when HTTPS goes through a proxy or CDN and media goes to
+    /// a DNS-only name or an external LiveKit:
+    ///
+    ///   partycast-server probe chat.example.com --media-host media.example.com --turn-tls-port 5349
+    Probe(partycast_server::doctor::outside::ProbeArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -174,7 +179,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Password(command) => password(&Storage::load(path)?, command).await,
         Command::Export { file } => export(&Storage::load(path)?, &file),
         Command::Import { file, replace } => import(&Storage::load(path)?, &file, replace),
-        Command::Backup => run_backup(&Storage::load(path)?),
+        Command::Backup { command } => cli_backup::run(path, command).await,
         Command::UpdateCheck => cli_updates::check(&mut io::stdout()).await,
         Command::SelfUpdate => cli_updates::self_update(&mut io::stdout()).await,
         tool => host_tool(tool, path).await,
@@ -222,7 +227,7 @@ async fn host_tool(command: Command, path: Option<&Path>) -> anyhow::Result<()> 
             exit_unless(partycast_server::doctor::run(path, &args).await?);
             Ok(())
         }
-        Command::Probe { target, json } => probe(&target, json),
+        Command::Probe(args) => probe(&args),
         other => unreachable!("{other:?} is handled by main"),
     }
 }
@@ -241,11 +246,20 @@ fn exit_unless(ok: bool) {
     }
 }
 
-fn probe(target: &str, json: bool) -> anyhow::Result<()> {
+fn probe(args: &partycast_server::doctor::outside::ProbeArgs) -> anyhow::Result<()> {
     use partycast_server::doctor::outside;
-    let report = outside::probe(target, &partycast_server::hosting::network::RealNetwork);
+    let network = partycast_server::hosting::network::RealNetwork;
+    finish(
+        &outside::probe(&args.target, &args.media, &network),
+        args.json,
+    )
+}
+
+/// Prints a report, as JSON for scripts or as text, and exits 1 if a check
+/// failed.
+fn finish(report: &partycast_server::doctor::report::Report, json: bool) -> anyhow::Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        println!("{}", serde_json::to_string_pretty(report)?);
     } else {
         println!("{}", report.text());
     }
@@ -293,13 +307,6 @@ fn import(storage: &Storage, file: &Path, replace: bool) -> anyhow::Result<()> {
     };
     println!("Imported {source} into {}", storage.data_dir.display());
     describe(&mut io::stdout(), &manifest)
-}
-
-fn run_backup(storage: &Storage) -> anyhow::Result<()> {
-    let passphrase = Passphrase::for_command(storage.backup.passphrase_file.as_deref(), true)?;
-    let file = backup::run_once(&storage.data_dir, &storage.backup, &passphrase)?;
-    println!("Wrote {}", file.display());
-    Ok(())
 }
 
 /// What an archive holds, for the operator.
