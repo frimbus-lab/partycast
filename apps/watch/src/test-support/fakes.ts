@@ -24,28 +24,10 @@ export function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/**
- * The body of a successful watch-token answer. The endpoint is not in the OpenAPI document
- * yet, so its fields come from the schemas they repeat: a voice token's, a member's
- * nickname and the server's name.
- */
-export function tokenBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  const { token, expiresAt, identity } = build('VoiceToken');
-  const nickname = build('Member').nickname;
-  const serverName = build('Discovery').server.name;
-  return { token, expiresAt, identity, nickname, serverName, ...overrides };
-}
-
-/** A grant, as the token endpoint's adapter makes one. */
+/** A grant, as the token endpoint's adapter makes one from a `WatchToken`. */
 export function grant(overrides: Partial<WatchGrant> = {}): WatchGrant {
-  const body = tokenBody();
-  return {
-    token: String(body.token),
-    url: 'https://amigos.example.com',
-    nickname: String(body.nickname),
-    serverName: String(body.serverName),
-    ...overrides,
-  };
+  const { token, nickname, serverName } = build('WatchToken');
+  return { token, url: 'https://amigos.example.com', nickname, serverName, ...overrides };
 }
 
 /** A token endpoint whose answers the test gives, one request at a time. */

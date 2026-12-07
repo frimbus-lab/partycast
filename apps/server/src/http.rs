@@ -39,6 +39,7 @@ use crate::updates::Updates;
 use crate::voice::{self, Voice};
 use crate::wall_clock::{SystemWallClock, WallClock};
 use crate::watch::Watch;
+use crate::watch_page::WatchPage;
 
 /// Attachments streaming to disk at once, at most.
 const UPLOADS: usize = 8;
@@ -230,7 +231,9 @@ pub fn router(state: AppState) -> Router {
     let (discovery, _) = discovery_routes().split_for_parts();
     let mut router = discovery
         .merge(landing::router())
-        .merge(crate::watch_page::router(state.landing.watch_page()))
+        .merge(crate::watch_page::router(Arc::new(WatchPage::for_server(
+            &state,
+        ))))
         .route("/healthz", get(|| async { "ok" }))
         .merge(voice::routes())
         .nest(API_V1, api::router());

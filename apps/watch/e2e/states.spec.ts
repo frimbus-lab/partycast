@@ -1,6 +1,7 @@
 // Every state the page can be in, with words a person understands, in every browser.
 
 import { expect, type Page, test } from '@playwright/test';
+import { RESTORE_DELAYS } from '../src/watch';
 import type { FakeSetup, TokenAnswer } from './support';
 import { answerTokens, CODE, fake, fakeLiveKit, granted, HOLD, refused, SHOW } from './support';
 
@@ -94,15 +95,19 @@ test('a room that cannot be reached says so', async ({ page }) => {
   await expect(heading(page)).toHaveText('Can’t reach the stream');
 });
 
-test('the page waits for the picture, then shows it, then waits again', async ({ page }) => {
+test('the page waits for the picture, shows it, and says when it stops', async ({ page }) => {
   await watch(page, [granted()], { picture: false });
   const waiting = `Connected. Waiting for ${SHOW.nickname}’s picture…`;
   await expect(status(page)).toHaveText(waiting);
-  await expect(page.getByText(waiting, { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#overlay')).toHaveText(waiting);
   await fake(page).emit({ type: 'picture', present: true });
   await expect(status(page)).toHaveText(`Watching ${SHOW.nickname}’s screen.`);
   await fake(page).emit({ type: 'picture', present: false });
-  await expect(status(page)).toHaveText(waiting);
+  const paused = `${SHOW.nickname}’s picture stopped. The stream ends if ${SHOW.nickname} doesn’t share again within a minute.`;
+  await expect(status(page)).toHaveText(paused);
+  await expect(page.locator('#overlay')).toHaveText(paused);
+  await fake(page).emit({ type: 'picture', present: true });
+  await expect(status(page)).toHaveText(`Watching ${SHOW.nickname}’s screen.`);
 });
 
 test('a dropped connection says it is reconnecting, then plays again', async ({ page }) => {
@@ -128,12 +133,18 @@ test('a connection that cannot be restored says so, and can be tried again', asy
   await page.clock.install();
   const tokens = await watch(page, [granted(), refused(503, 'internal')]);
   await expect(status(page)).toHaveText(/^Watching/);
+  // The page's time stands still from here, and moves only as far as the test moves it:
+  // each attempt waits longer than the one before, and its request must be answered
+  // before the next wait begins.
+  // Ten seconds ahead, so the page's clock cannot have passed it yet; nothing of the
+  // restoring is waiting before the connection is lost.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await fake(page).emit({ type: 'lost' });
   await expect(status(page)).toHaveText('The connection was lost. Reconnecting…');
-  // Each attempt waits longer than the one before; move the clock past each in turn.
-  for (const attempt of [2, 3, 4, 5, 6]) {
-    await page.clock.runFor(15_000);
-    await expect.poll(() => tokens.bodies.length).toBe(attempt);
+  for (const [attempt, delay] of RESTORE_DELAYS.entries()) {
+    expect(tokens.bodies).toHaveLength(attempt + 1);
+    await page.clock.runFor(delay);
+    await expect.poll(() => tokens.bodies.length).toBe(attempt + 2);
   }
   await expect(heading(page)).toHaveText('The connection was lost');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();

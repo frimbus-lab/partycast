@@ -35,6 +35,8 @@ function stageText(state: Stage, strings: Strings): string {
       return strings.stage.waiting(state.show);
     case 'watching':
       return strings.stage.watching(state.show);
+    case 'paused':
+      return strings.stage.paused(state.show);
     case 'reconnecting':
       return strings.stage.reconnecting;
   }
@@ -43,6 +45,7 @@ function stageText(state: Stage, strings: Strings): string {
 export class Renderer {
   #shown: State['kind'] | undefined;
   #said = '';
+  #stage = false;
 
   constructor(
     private readonly elements: Elements,
@@ -55,6 +58,7 @@ export class Renderer {
     const wasStage =
       this.#shown === 'waiting' || this.#shown === 'watching' || this.#shown === 'reconnecting';
     this.#shown = state.kind;
+    this.#stage = stage;
     this.elements.card.hidden = stage;
     this.elements.stage.hidden = !stage;
     if (stage) {

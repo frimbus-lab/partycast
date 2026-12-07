@@ -14,7 +14,9 @@ export const en: Strings = {
     submit: 'Watch',
     empty: 'Type a name to watch.',
     long: 'Use 32 characters at most.',
-    control: 'Use letters, numbers, spaces and punctuation only.',
+    hidden:
+      'Some of these characters don’t show or turn text around. Use letters, numbers, spaces, punctuation and emoji.',
+    blank: 'Type a name people can see.',
     refused: 'The server did not accept this name. Try another one.',
   },
   connecting: { title: 'Connecting…', body: 'Getting the stream ready.' },
@@ -53,6 +55,8 @@ export const en: Strings = {
     title: (show) => `${show.nickname}’s screen on ${show.serverName}`,
     waiting: (show) => `Connected. Waiting for ${show.nickname}’s picture…`,
     watching: (show) => `Watching ${show.nickname}’s screen.`,
+    paused: (show) =>
+      `${show.nickname}’s picture stopped. The stream ends if ${show.nickname} doesn’t share again within a minute.`,
     reconnecting: 'The connection was lost. Reconnecting…',
     sound: 'Turn on sound',
   },

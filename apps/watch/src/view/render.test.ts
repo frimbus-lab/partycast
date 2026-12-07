@@ -80,7 +80,7 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
     expect(elements.watch.textContent).toBe(strings.name.submit);
   });
 
-  it.each(['empty', 'long', 'control', 'refused'] as const)(
+  it.each(['empty', 'long', 'hidden', 'blank', 'refused'] as const)(
     'says why a name was not accepted: %s',
     (problem) => {
       const { elements, strings, renderer } = page(language);
@@ -97,6 +97,7 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
   it.each([
     ['waiting', true],
     ['watching', false],
+    ['paused', true],
     ['reconnecting', true],
   ] as const)('shows %s on the stage, with words over the picture: %s', (kind, words) => {
     const { elements, strings, renderer } = page(language);

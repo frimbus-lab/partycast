@@ -14,7 +14,9 @@ export const ptBr: Strings = {
     submit: 'Assistir',
     empty: 'Digite um nome para assistir.',
     long: 'Use no máximo 32 caracteres.',
-    control: 'Use só letras, números, espaços e pontuação.',
+    hidden:
+      'Alguns desses caracteres não aparecem ou invertem o texto. Use letras, números, espaços, pontuação e emoji.',
+    blank: 'Digite um nome que dê para ver.',
     refused: 'O servidor não aceitou esse nome. Tente outro.',
   },
   connecting: { title: 'Conectando…', body: 'Preparando a transmissão.' },
@@ -53,6 +55,8 @@ export const ptBr: Strings = {
     title: (show) => `Tela de ${show.nickname} em ${show.serverName}`,
     waiting: (show) => `Conectado. Esperando a imagem de ${show.nickname}…`,
     watching: (show) => `Assistindo à tela de ${show.nickname}.`,
+    paused: (show) =>
+      `A imagem de ${show.nickname} parou. A transmissão termina se ${show.nickname} não voltar a compartilhar em até um minuto.`,
     reconnecting: 'A conexão caiu. Reconectando…',
     sound: 'Ligar o som',
   },

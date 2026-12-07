@@ -24,7 +24,6 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use std::net::IpAddr;
-use std::sync::Arc;
 
 use partycast_identity::EnrollmentCode;
 
@@ -34,19 +33,16 @@ use crate::api::ClientIp;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::RateLimited;
-use crate::watch_page::WatchPage;
 
 /// Where the download buttons lead unless `download_url` is configured.
 pub const DEFAULT_DOWNLOAD_URL: &str = "https://github.com/frimbus-lab/partycast/releases/latest";
 
-/// The rendered pages and the headers they are served with, and the watch
-/// page, which a watch link opens.
+/// The rendered pages and the headers they are served with.
 #[derive(Debug)]
 pub struct Landing {
     english: Pages,
     portuguese: Pages,
     headers: HeaderMap,
-    watch: Arc<WatchPage>,
 }
 
 /// The pages of one locale.
@@ -85,13 +81,7 @@ impl Landing {
             english: pages(Locale::En),
             portuguese: pages(Locale::PtBr),
             headers: security_headers(),
-            watch: Arc::new(WatchPage::new(config)),
         }
-    }
-
-    /// The watch page, for its router.
-    pub fn watch_page(&self) -> Arc<WatchPage> {
-        Arc::clone(&self.watch)
     }
 
     fn pages(&self, locale: Locale) -> &Pages {

@@ -1,11 +1,13 @@
 // The watch page against a real LiveKit: the real LiveKit chunk, under the server's real
 // Content Security Policy, joins a room with a subscribe-only token while a publisher shares
-// a moving picture with sound, and plays it. The token endpoint is the test's, since the
-// server's own endpoint and watch rooms are another change's; this checks everything after.
+// a moving picture with sound, and plays it. The token endpoint is the test's: a watch room
+// needs a member publishing from the desktop app, which the client's change tests end to
+// end; this checks everything after the token. The server names no LiveKit URL of its own
+// here, so the page reaches LiveKit through the server's /rtc, as its policy allows.
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { deleteRoom, frame, guestToken, livekit, publish, roomName } from './livekit';
+import { deleteRoom, frame, guestToken, publish, roomName } from './livekit';
 import { answerTokens, CODE, expectWellBehaved, granted, SHOW, watchRequests } from './support';
 
 /** Counts the sounds the page plays through its audio context. */
@@ -21,14 +23,15 @@ async function countSounds(page: Page) {
   });
 }
 
-async function watchRoom(page: Page, room: string, livekitUrl?: string) {
+/** Opens the link in `page` and watches `room` as the guest `name`. */
+async function watchRoom(page: Page, room: string, name = 'Ana') {
   await countSounds(page);
   const requests = await watchRequests(page);
   const sockets: string[] = [];
   page.on('websocket', (socket) => sockets.push(socket.url()));
-  await answerTokens(page, [granted({ token: guestToken(room), livekitUrl })]);
+  await answerTokens(page, [granted({ token: guestToken(room, name) })]);
   await page.goto(`/watch#${CODE}`);
-  await page.getByLabel('Your name').fill('Ana');
+  await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Watch' }).click();
   return { requests, sockets };
 }
@@ -65,19 +68,21 @@ test('a guest watches a moving screen share through the server’s /rtc', async 
   }
 });
 
-test('a guest watches through the LiveKit the server names, and sees the end', async ({ page }) => {
+test('a guest never sees the other guests, and sees the stream end', async ({ page }) => {
   const room = roomName();
   const publisher = await publish(room);
+  const other = await page.context().newPage();
   try {
-    const { sockets } = await watchRoom(page, room, livekit().url);
+    await watchRoom(page, room);
     await expectMovingPicture(page);
-    expect(
-      sockets.every((socket) => socket.startsWith(livekit().url)),
-      sockets.join(),
-    ).toBe(true);
+    // LiveKit shows every participant to the others (voice.md §8); the page shows none.
+    await watchRoom(other, room, 'Zé Intruso');
+    await expectMovingPicture(other);
+    await expect(page.locator('body')).not.toContainText('Zé Intruso');
     expect(await page.evaluate(() => Reflect.get(window, 'cspViolations'))).toEqual([]);
     await deleteRoom(room);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The stream has ended');
+    await expect(other.getByRole('heading', { level: 1 })).toHaveText('The stream has ended');
   } finally {
     await publisher.browser.close();
   }

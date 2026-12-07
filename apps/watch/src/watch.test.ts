@@ -33,7 +33,8 @@ describe('the name', () => {
   it.each([
     ['', 'empty'],
     ['a'.repeat(33), 'long'],
-    ['A\u0000na', 'control'],
+    ['A\u0000na', 'hidden'],
+    ['\u200d', 'blank'],
   ] as const)('%j is not sent and says why', async (input, problem) => {
     const { watch, api, targets } = setup();
     watch.submit(input);
@@ -141,12 +142,20 @@ describe('joining the room', () => {
     expect(watch.state).toEqual({ kind: 'waiting', show: show(value), soundBlocked: false });
   });
 
-  it('shows the picture when it arrives, and waits again when it goes', async () => {
+  it('shows the picture when it arrives, says when it goes, and shows it again', async () => {
     const { watch, session, grant: value } = await watching();
     session.emit({ type: 'picture', present: true });
     expect(watch.state).toEqual({ kind: 'watching', show: show(value), soundBlocked: false });
     session.emit({ type: 'picture', present: false });
-    expect(watch.state).toEqual({ kind: 'waiting', show: show(value), soundBlocked: false });
+    expect(watch.state).toEqual({ kind: 'paused', show: show(value), soundBlocked: false });
+    session.emit({ type: 'picture', present: true });
+    expect(watch.state.kind).toBe('watching');
+  });
+
+  it('waits rather than pauses before any picture came', async () => {
+    const { watch, session } = await watching();
+    session.emit({ type: 'picture', present: false });
+    expect(watch.state.kind).toBe('waiting');
   });
 
   it('watches at once when the picture arrived while connecting', async () => {

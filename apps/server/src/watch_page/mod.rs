@@ -22,7 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 
 pub use self::files::Built;
-use crate::Config;
+use crate::http::AppState;
 
 /// Hashed assets never change under their name.
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
@@ -35,17 +35,25 @@ pub struct WatchPage {
 }
 
 impl WatchPage {
-    /// The page this binary carries, with the headers `config` calls for.
-    pub fn new(config: &Config) -> Self {
-        Self::with_files(config, files::built())
+    /// The page this binary carries, for the server `state` describes: its
+    /// policy allows the LiveKit URL its discovery document names, which the
+    /// watch-token endpoint gives the page, so the two cannot disagree.
+    pub fn for_server(state: &AppState) -> Self {
+        let livekit_url = state.livekit_url();
+        let origin = state.identity.origin().as_str();
+        Self::with_files(origin, livekit_url.as_deref(), files::built())
     }
 
-    /// `files`, or the placeholder for `None`, with the headers `config`
-    /// calls for.
-    pub fn with_files(config: &Config, files: Option<&'static Built>) -> Self {
+    /// `files`, or the placeholder for `None`, for a server at `origin` with
+    /// the LiveKit at `livekit_url`.
+    pub fn with_files(
+        origin: &str,
+        livekit_url: Option<&str>,
+        files: Option<&'static Built>,
+    ) -> Self {
         Self {
             files,
-            headers: policy::security_headers(config),
+            headers: policy::security_headers(origin, livekit_url),
         }
     }
 }

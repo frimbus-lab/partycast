@@ -16,6 +16,7 @@
   "devDependencies": {
     "@fast-check/vitest": "catalog:",
     "@fontsource-variable/figtree": "catalog:",
+    "@partycast/protocol": "workspace:*",
     "@partycast/testing": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",

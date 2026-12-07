@@ -17,7 +17,8 @@ export interface Strings {
     readonly submit: string;
     readonly empty: string;
     readonly long: string;
-    readonly control: string;
+    readonly hidden: string;
+    readonly blank: string;
     readonly refused: string;
   };
   readonly connecting: Card;
@@ -33,6 +34,7 @@ export interface Strings {
     readonly title: (show: Show) => string;
     readonly waiting: (show: Show) => string;
     readonly watching: (show: Show) => string;
+    readonly paused: (show: Show) => string;
     readonly reconnecting: string;
     readonly sound: string;
   };

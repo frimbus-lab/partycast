@@ -8,9 +8,13 @@ export interface Show {
   readonly serverName: string;
 }
 
-/** On the stage: the picture, or words saying why there is none yet. */
+/**
+ * On the stage: the picture, or words saying why there is none: none has come yet
+ * (`waiting`), or it went away while the link lives on (`paused`: the member stopped
+ * sharing, and the link ends unless they share again within a minute, voice.md §8).
+ */
 export interface Stage {
-  readonly kind: 'waiting' | 'watching' | 'reconnecting';
+  readonly kind: 'waiting' | 'watching' | 'paused' | 'reconnecting';
   readonly show: Show;
   /** The browser holds the sound back until the guest allows it again. */
   readonly soundBlocked: boolean;
@@ -40,5 +44,6 @@ export type State =
 export type Kind = State['kind'];
 
 /** Whether `state` shows the stage rather than a card of words. */
-export const isStage = (state: State): state is Stage =>
-  state.kind === 'waiting' || state.kind === 'watching' || state.kind === 'reconnecting';
+export const isStage = (state: State): state is Stage => STAGE_KINDS.has(state.kind);
+
+const STAGE_KINDS: ReadonlySet<Kind> = new Set(['waiting', 'watching', 'paused', 'reconnecting']);

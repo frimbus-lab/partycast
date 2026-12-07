@@ -23,31 +23,7 @@ static PAGE: Built = Built {
     ],
 };
 
-const CHAT_ONLY: &str = r#"
-    origin = "https://amigos.example.com"
-    data_dir = "/var/lib/partycast"
-    server_name = "Os Amigos"
-"#;
-
-const EXTERNAL_LIVEKIT: &str = r#"
-    origin = "https://amigos.example.com"
-    data_dir = "/var/lib/partycast"
-    server_name = "Os Amigos"
-    [media]
-    voice = true
-    [livekit]
-    mode = "external"
-    url = "http://livekit.internal:7880/"
-    api_key = "partycast"
-    api_secret = "a-test-secret-that-is-at-least-32-bytes-long" # gitleaks:allow
-"#;
-
-fn config(toml: &str) -> crate::Config {
-    use figment::providers::{Format, Toml};
-    figment::Figment::from(Toml::string(toml))
-        .extract()
-        .unwrap()
-}
+const ORIGIN: &str = "https://amigos.example.com";
 
 #[derive(Debug)]
 struct Reply {
@@ -57,7 +33,7 @@ struct Reply {
 }
 
 async fn request(files: Option<&'static Built>, method: Method, path: &str) -> Reply {
-    let page = Arc::new(WatchPage::with_files(&config(CHAT_ONLY), files));
+    let page = Arc::new(WatchPage::with_files(ORIGIN, None, files));
     let request = Request::builder()
         .method(method)
         .uri(path)
@@ -208,13 +184,13 @@ fn the_policy_allows_only_this_server() {
 }
 
 #[test]
-fn the_policy_allows_an_external_livekit_in_both_forms() {
-    let headers = super::policy::security_headers(&config(EXTERNAL_LIVEKIT));
+fn the_policy_allows_the_named_livekit_in_both_forms() {
+    let headers = super::policy::security_headers(ORIGIN, Some("wss://media.example.com"));
     let policy = headers[CONTENT_SECURITY_POLICY].to_str().unwrap();
     assert!(
         policy.contains(
-            "connect-src 'self' wss://amigos.example.com ws://livekit.internal:7880 \
-             http://livekit.internal:7880;"
+            "connect-src 'self' wss://amigos.example.com wss://media.example.com \
+             https://media.example.com;"
         ),
         "{policy}"
     );
@@ -232,15 +208,29 @@ fn the_policy_names_the_servers_own_socket(#[case] origin: &str, #[case] socket:
 }
 
 #[rstest]
-#[case::secure("https://media.example.com/rtc", Some("https://media.example.com"))]
-#[case::port("http://10.0.0.5:7880", Some("http://10.0.0.5:7880"))]
-#[case::query("https://media.example.com?x=1", Some("https://media.example.com"))]
+#[case::secure(
+    "https://media.example.com/rtc",
+    Some("wss://media.example.com https://media.example.com")
+)]
+#[case::socket(
+    "wss://media.example.com",
+    Some("wss://media.example.com https://media.example.com")
+)]
+#[case::port(
+    "http://10.0.0.5:7880",
+    Some("ws://10.0.0.5:7880 http://10.0.0.5:7880")
+)]
+#[case::plain_socket("ws://10.0.0.5:7880/", Some("ws://10.0.0.5:7880 http://10.0.0.5:7880"))]
+#[case::query(
+    "https://media.example.com?x=1",
+    Some("wss://media.example.com https://media.example.com")
+)]
 #[case::other_scheme("ftp://media.example.com", None)]
 #[case::empty_host("https:///rtc", None)]
 #[case::injection("https://a.example.com;script-src", None)]
 #[case::list("https://a.example.com,b", None)]
 fn only_a_well_formed_livekit_origin_is_allowed(#[case] url: &str, #[case] origin: Option<&str>) {
-    let policy = content_security_policy("https://amigos.example.com", Some(url));
+    let policy = content_security_policy(ORIGIN, Some(url));
     match origin {
         Some(origin) => assert!(policy.contains(&format!(" {origin};")), "{policy}"),
         None => assert!(

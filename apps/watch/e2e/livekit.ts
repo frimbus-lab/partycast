@@ -29,19 +29,19 @@ export const roomName = () => `watch-e2e-${randomUUID()}`;
 
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-/** A LiveKit access token (HS256) for `identity` with `video` grants, valid ten minutes. */
-export function sign(identity: string, video: Record<string, unknown>): string {
+/** A LiveKit access token (HS256) for `identity` called `name`, with `video` grants. */
+export function sign(identity: string, name: string, video: Record<string, unknown>): string {
   const { key, secret } = livekit();
   const now = Math.floor(Date.now() / 1000);
   const header = base64url({ alg: 'HS256', typ: 'JWT' });
-  const claims = base64url({ iss: key, sub: identity, nbf: now - 10, exp: now + 600, video });
+  const claims = base64url({ iss: key, sub: identity, name, nbf: now - 10, exp: now + 600, video });
   const signature = createHmac('sha256', secret).update(`${header}.${claims}`).digest('base64url');
   return `${header}.${claims}.${signature}`;
 }
 
-/** What the server gives a guest: subscribe only, as issue #85 specifies. */
-export const guestToken = (room: string) =>
-  sign(`guest-${randomUUID()}`, {
+/** What the server gives a guest named `name`: subscribe only (voice.md §8). */
+export const guestToken = (room: string, name = 'Ana') =>
+  sign(`guest-${randomUUID()}`, name, {
     room,
     roomJoin: true,
     canSubscribe: true,
@@ -52,7 +52,7 @@ export const guestToken = (room: string) =>
 
 /** What the sharing member gets in the watch room: publish its share, its sound and microphone. */
 const memberToken = (room: string) =>
-  sign('1', {
+  sign('1', 'Bia', {
     room,
     roomJoin: true,
     canSubscribe: false,
@@ -129,7 +129,7 @@ export async function publish(room: string): Promise<{ browser: Browser; page: P
 
 /** Deletes `room` through LiveKit's RoomService, as the server does when a link ends. */
 export async function deleteRoom(room: string): Promise<void> {
-  const token = sign('watch-e2e-admin', { room, roomCreate: true, roomAdmin: true });
+  const token = sign('watch-e2e-admin', 'admin', { room, roomCreate: true, roomAdmin: true });
   const url = livekit().url.replace(/^ws/, 'http');
   const response = await fetch(`${url}/twirp/livekit.RoomService/DeleteRoom`, {
     method: 'POST',

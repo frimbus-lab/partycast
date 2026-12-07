@@ -71,6 +71,12 @@ const SCENES: Record<string, Scene> = {
     await watch(page, [granted()]);
     await watchingNow(page);
   },
+  paused: async (page) => {
+    await watch(page, [granted()]);
+    await watchingNow(page);
+    await fake(page).emit({ type: 'picture', present: false });
+    await expect(page.locator('#overlay')).toBeVisible();
+  },
   reconnecting: async (page) => {
     await watch(page, [granted()]);
     await watchingNow(page);

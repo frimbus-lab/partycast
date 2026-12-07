@@ -5,6 +5,8 @@
 // for the watch room, the sharing member's nickname and the server's name, and the LiveKit
 // URL when it is not this server's own (which proxies LiveKit signaling under `/rtc`).
 
+import type { CreateWatchToken, WatchToken } from '@partycast/protocol';
+
 export const TOKEN_PATH = '/api/v1/watch-tokens';
 
 /** What a guest needs to join the watch room. */
@@ -66,7 +68,10 @@ export function grantOf(body: unknown, origin: string): TokenResult {
   if (typeof body !== 'object' || body === null) {
     return failed('unreachable');
   }
-  const { token, livekitUrl, nickname, serverName } = body as Record<string, unknown>;
+  // Checked field by field: a server that answers something else is unreachable to the page.
+  const { token, livekitUrl, nickname, serverName } = body as {
+    readonly [K in keyof WatchToken]?: unknown;
+  };
   const url = livekitUrl === undefined || livekitUrl === null ? origin : livekitUrl;
   if (!(isText(token) && isText(nickname) && isText(serverName) && isLiveKitUrl(url))) {
     return failed('unreachable');
@@ -83,7 +88,7 @@ export function httpTokenApi(fetcher: typeof fetch, origin: string): TokenApi {
         const response = await fetcher(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code, name }),
+          body: JSON.stringify({ code, name } satisfies CreateWatchToken),
           cache: 'no-store',
           credentials: 'omit',
           referrerPolicy: 'no-referrer',

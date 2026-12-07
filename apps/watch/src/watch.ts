@@ -43,6 +43,8 @@ export class Watch {
   #name = '';
   #joined: Joined | undefined;
   #picture = false;
+  /** Whether a picture has come since joining, so its going away is a pause. */
+  #pictureCame = false;
   #soundBlocked = false;
   #volume = 1;
   #muted = false;
@@ -142,6 +144,7 @@ export class Watch {
     this.#generation += 1;
     this.#drop();
     this.#picture = false;
+    this.#pictureCame = false;
     this.#soundBlocked = false;
     return this.#generation;
   }
@@ -187,7 +190,8 @@ export class Watch {
   }
 
   #showStage(show: Show, kind?: 'reconnecting'): void {
-    const playing = this.#picture ? 'watching' : 'waiting';
+    const gone = this.#pictureCame ? 'paused' : 'waiting';
+    const playing = this.#picture ? 'watching' : gone;
     this.#set({ kind: kind ?? playing, show, soundBlocked: this.#soundBlocked });
   }
 
@@ -209,6 +213,7 @@ export class Watch {
   #note(event: Extract<StreamEvent, { type: 'picture' | 'sound' }>): void {
     if (event.type === 'picture') {
       this.#picture = event.present;
+      this.#pictureCame ||= event.present;
     } else {
       this.#soundBlocked = event.blocked;
     }
