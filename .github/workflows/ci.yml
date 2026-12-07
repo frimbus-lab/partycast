@@ -52,6 +52,7 @@ jobs:
       desktop: ${{ steps.filter.outputs.desktop }}
       desktop_server: ${{ steps.filter.outputs.desktop_server }}
       desktop_voice: ${{ steps.filter.outputs.desktop_voice }}
+      watch: ${{ steps.filter.outputs.watch }}
       package: ${{ steps.filter.outputs.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,6 +263,39 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The watch page (apps/watch) in a release server that embeds it: its browser tests in
+  # Chromium, Firefox and WebKit with the token endpoint and LiveKit replaced, its
+  # screenshots, and a real LiveKit room watched through it.
+  watch:
+    name: Watch page (Linux)
+    needs: changes
+    if: needs.changes.outputs.watch == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust node pnpm
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: pnpm install --frozen-lockfile
+      # The browsers of the pinned Playwright and the libraries they need.
+      - run: pnpm --filter @partycast/watch exec playwright install --with-deps chromium firefox webkit
+      - run: mise run test:watch
+      # LiveKit runs in a container, pinned by digest, on the runner's Docker.
+      - run: mise run test:watch-livekit
+      # Playwright's failure screenshots, diffs and error context.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: watch-linux-test-results
+          path: apps/watch/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The AppImage, deb, rpm and pacman packages, each installed, started and removed
   # in Ubuntu 24.04, Debian stable, Fedora and Arch Linux containers.
   package-linux:
@@ -425,6 +459,7 @@ jobs:
         desktop,
         desktop-server,
         desktop-voice,
+        watch,
         windows-test,
         windows-desktop,
         package-linux,

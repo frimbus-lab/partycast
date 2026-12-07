@@ -71,6 +71,16 @@
       }
     },
     {
+      "includes": ["apps/watch/src/**", "!**/*.test.ts", "!apps/watch/src/test-support/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/desktop/src/renderer/**"],
       "linter": {
         "rules": {

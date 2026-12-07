@@ -230,6 +230,7 @@ pub fn router(state: AppState) -> Router {
     let (discovery, _) = discovery_routes().split_for_parts();
     let mut router = discovery
         .merge(landing::router())
+        .merge(crate::watch_page::router(state.landing.watch_page()))
         .route("/healthz", get(|| async { "ok" }))
         .merge(voice::routes())
         .nest(API_V1, api::router());

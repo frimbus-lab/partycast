@@ -49,6 +49,7 @@ pub mod updates;
 pub mod voice;
 pub mod wall_clock;
 pub mod watch;
+mod watch_page;
 
 use anyhow::Context;
 use std::sync::Arc;

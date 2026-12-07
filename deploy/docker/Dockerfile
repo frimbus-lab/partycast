@@ -7,11 +7,37 @@
 # deploy/docker/README.md explains how to run it. `mise run test:image`
 # builds and checks it.
 
+# node:26.13.1-trixie-slim, the Node.js pinned in mise.toml (`lint:docker` checks
+# that they match), builds the watch page (apps/watch), which the server embeds.
+# Only the page's own dependencies are installed; the workspace's manifests are
+# there so the lockfile can be checked whole.
+FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS watch
+WORKDIR /src
+RUN npm install --global pnpm@12.24.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY patches/ patches/
+COPY apps/desktop/package.json apps/desktop/
+COPY apps/server/package.json apps/server/
+COPY apps/watch/package.json apps/watch/
+COPY packages/identity/package.json packages/identity/
+COPY packages/protocol/package.json packages/protocol/
+COPY packages/testing/package.json packages/testing/
+RUN --mount=type=cache,id=partycast-pnpm-store,target=/root/.local/share/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --filter @partycast/watch
+# The page, and the desktop app's notices code and license texts its build reuses.
+COPY apps/watch/ apps/watch/
+COPY apps/desktop/scripts/third-party-notices.ts apps/desktop/scripts/
+COPY apps/desktop/licenses/ apps/desktop/licenses/
+RUN pnpm --filter @partycast/watch build
+
 # rust:1.100.0-slim-trixie, the toolchain pinned in mise.toml (`lint:docker`
 # checks that they match). Debian 13, like the runtime image.
 FROM rust:1.100.0-slim-trixie@sha256:6f14b2b4b278ec0d50aa1d69541c304ce0f95e0f6268487aa9924af1c2e9aebe AS build
 WORKDIR /src
 COPY . .
+# The watch page, which build.rs embeds from WATCH_PAGE_DIST (RELEASING.md).
+COPY --from=watch /src/apps/watch/dist apps/watch/dist
+ENV WATCH_PAGE_DIST=/src/apps/watch/dist
 # The cache mounts keep crates and build output between builds on one host,
 # so the binary is copied out of the target directory in the same step. The
 # data directory, and /backups for an optional backup volume, are created

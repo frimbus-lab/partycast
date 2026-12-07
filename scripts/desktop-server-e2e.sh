@@ -18,6 +18,8 @@ cd "$(dirname "$0")/.."
 source scripts/lib/release-server.sh
 
 pnpm --filter @partycast/desktop build
+# The server under test carries the watch page, as a release does.
+build_watch_page
 export PARTYCAST_SERVER_NAME="Desktop end-to-end test"
 
 # The server's binary, log and the file naming its process let a test make invitations,

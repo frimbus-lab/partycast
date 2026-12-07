@@ -7,8 +7,10 @@
 #   linux-arm64/partycast-server
 #   doc/LICENSE, doc/NOTICE, doc/THIRD_PARTY_NOTICES.txt
 #
-# Dockerfile builds the same image from source; README.md explains how to
-# run either. `PARTYCAST_IMAGE=<tag> mise run test:image` checks a build.
+# The binaries embed the watch page (release-server.yml checks each serves
+# it). Dockerfile builds the same image from source; README.md explains how to
+# run either. `PARTYCAST_IMAGE=<tag> mise run test:image` checks a build,
+# including that it serves the watch page.
 
 # Creates the data directory, and /backups for an optional backup volume,
 # empty and owner-only for the runtime user; a new named volume mounted there

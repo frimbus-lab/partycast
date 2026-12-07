@@ -152,12 +152,17 @@ run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh deploy/instal
 
 # The build stage's Rust image must carry the toolchain pinned above.
 [tasks."lint:docker"]
-description = "Lint the server's Dockerfiles and check that the source build uses this file's Rust version"
+description = "Lint the server's Dockerfiles and check that the source build uses this file's Rust and Node.js versions"
 run = '''
 hadolint deploy/docker/Dockerfile deploy/docker/release.Dockerfile
 rust="$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)"
 if ! grep -q "^FROM rust:${rust}-" deploy/docker/Dockerfile; then
   echo "deploy/docker/Dockerfile must build with rust:${rust}, the version in mise.toml" >&2
+  exit 1
+fi
+node="$(sed -n 's/^node = "\([^"]*\)"$/\1/p' mise.toml)"
+if ! grep -q "^FROM node:${node}-" deploy/docker/Dockerfile; then
+  echo "deploy/docker/Dockerfile must build the watch page with node:${node}, the version in mise.toml" >&2
   exit 1
 fi
 '''
@@ -332,6 +337,20 @@ run = "scripts/desktop-server-e2e.sh"
 [tasks."test:compat"]
 description = "Run an earlier release's desktop end-to-end tests (default v0.2.0) against partycast-server built from this tree (Linux needs a display, e.g. xvfb-run)"
 run = "scripts/compat-e2e.sh"
+
+# A server build embeds the page when WATCH_PAGE_DIST names this output (apps/server/build.rs).
+[tasks."watch:build"]
+description = "Build the watch page (apps/watch) into apps/watch/dist, with its third-party notices"
+run = "pnpm --filter @partycast/watch build"
+
+# Extra arguments go to Playwright: `-- --update-snapshots` rewrites the baselines.
+[tasks."test:watch"]
+description = "Build the watch page into a release server and run its browser tests in Chromium, Firefox and WebKit, and its screenshots (Linux)"
+run = "scripts/watch-e2e.sh"
+
+[tasks."test:watch-livekit"]
+description = "Watch a generated screen share from the watch page in a real LiveKit room, through a release server (Linux, needs Docker)"
+run = "scripts/watch-livekit-e2e.sh"
 
 [tasks."test:desktop-voice"]
 description = "Join a voice channel, share a screen and turn on a camera from the desktop app's production build, against a release server and LiveKit in a container (Linux, needs Docker and a display)"

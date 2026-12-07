@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true
+  },
+  // The build, the notices and the Playwright suite, which runs under Node.js and drives
+  // the page in browsers.
+  "include": ["scripts", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+}
