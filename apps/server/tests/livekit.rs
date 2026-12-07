@@ -70,11 +70,14 @@ impl Community {
     }
 }
 
-/// Voice with cameras and screen sharing, as the switches default to.
+/// Voice with cameras and screen sharing, as the switches default to, and
+/// watch links.
 const EVERYTHING: MediaConfig = MediaConfig {
     voice: true,
     camera: None,
     screen_share: None,
+    watch_links: true,
+    watch_guests: None,
 };
 
 /// One LiveKit and the communities on it, each with its own key and every
@@ -139,6 +142,8 @@ async fn livekit_accepts_tokens_for_every_feature_set() {
         voice: true,
         camera: Some(camera),
         screen_share: Some(screen_share),
+        watch_links: false,
+        watch_guests: None,
     };
     let setups = [
         ("voice", with(false, false)),

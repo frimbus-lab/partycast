@@ -81,6 +81,9 @@ pub struct Participant<'a> {
     pub sources: &'a [MediaSource],
     /// Whether it may send data messages: telling sharers it watches them.
     pub data: bool,
+    /// Whether it may receive others' tracks. A member publishing into a
+    /// watch room may not (voice.md §8).
+    pub subscribe: bool,
 }
 
 /// An access token that joins `participant` to its room until `expires_at`.
@@ -94,7 +97,7 @@ pub fn access_token(api: &Credentials, participant: Participant<'_>, expires_at:
         video: Grant {
             room: participant.room,
             room_join: true,
-            can_subscribe: Some(true),
+            can_subscribe: Some(participant.subscribe),
             // LiveKit reads an empty source list as "any source".
             can_publish: Some(!participant.sources.is_empty()),
             // Viewers tell a sharer they watch through data messages (ADR 0020).

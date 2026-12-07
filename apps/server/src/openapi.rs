@@ -39,7 +39,7 @@ use crate::http::{self, AppState};
         (name = "devices", description = "A member's devices: the keys they sign in with"),
         (name = "channels", description = "Channels and read state"),
         (name = "messages", description = "Messages and reactions"),
-        (name = "voice", description = "Joining voice channels"),
+        (name = "voice", description = "Joining voice channels, and watch links"),
         (name = "realtime", description = "The event stream"),
     ),
     components(responses(

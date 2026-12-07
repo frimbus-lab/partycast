@@ -376,6 +376,8 @@ export const en = {
     storage_full: 'This server has no room left for files. Ask its host to make room.',
     invalid_attachment:
       'A file in this message could not be sent with it. Remove it and attach it again.',
+    watch_full: 'As many guests as this server allows are already watching.',
+    not_sharing: 'Share your screen in a voice channel first.',
     not_found: 'The server could not find that. It may have been deleted.',
     internal:
       'The server hit an unexpected error. Try again later; if it continues, ask the host to check the server log.',

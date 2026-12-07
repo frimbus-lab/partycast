@@ -124,6 +124,9 @@ pub enum MediaFeature {
     Camera,
     /// Screen sharing, with its audio, in voice channels.
     ScreenShare,
+    /// Watch links: a member sharing a screen invites guests to watch it in
+    /// a browser, without an account (voice.md §8).
+    WatchLinks,
     /// A feature added by a newer server. Clients ignore it.
     #[serde(other)]
     #[ts(skip)]
@@ -183,6 +186,18 @@ mod tests {
         assert_eq!(info.features.as_deref(), Some(&features[..]));
         let none: IdentityInfo = serde_json::from_str("{}").unwrap();
         assert_eq!(none.features, None);
+    }
+
+    #[test]
+    fn media_features_are_an_open_enum() {
+        let features: Vec<MediaFeature> =
+            serde_json::from_str(r#"["screenShare", "watchLinks", "hologram"]"#).unwrap();
+        let expected = [
+            MediaFeature::ScreenShare,
+            MediaFeature::WatchLinks,
+            MediaFeature::Unknown,
+        ];
+        assert_eq!(features, expected);
     }
 
     #[test]

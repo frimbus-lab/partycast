@@ -539,16 +539,18 @@ The server offers only the media features its host turns on
 ([`docs/spec/voice.md`](../../docs/spec/voice.md) §6), and clients hide the
 rest:
 
-| Variable                        | Default       | Turns on                             |
-| ------------------------------- | ------------- | ------------------------------------ |
-| `PARTYCAST_MEDIA__VOICE`        | `false`       | Voice channels and microphones       |
-| `PARTYCAST_MEDIA__CAMERA`       | same as voice | Cameras in voice channels            |
-| `PARTYCAST_MEDIA__SCREEN_SHARE` | same as voice | Screen sharing, with audio, in voice |
+| Variable                        | Default       | Turns on                                       |
+| ------------------------------- | ------------- | ---------------------------------------------- |
+| `PARTYCAST_MEDIA__VOICE`        | `false`       | Voice channels and microphones                 |
+| `PARTYCAST_MEDIA__CAMERA`       | same as voice | Cameras in voice channels                      |
+| `PARTYCAST_MEDIA__SCREEN_SHARE` | same as voice | Screen sharing, with audio, in voice           |
+| `PARTYCAST_MEDIA__WATCH_LINKS`  | `false`       | Watch links: guests watch a share in a browser |
+| `PARTYCAST_MEDIA__WATCH_GUESTS` | `10`          | Guests per watch link, 1 to 50                 |
 
 With voice off the server is chat only: it starts no LiveKit, reads no
 `PARTYCAST_LIVEKIT__*` variable and serves no `/rtc` signaling. Cameras and
-screen sharing need voice; turning either on without it stops the server
-with an error. Voice channels created while voice was on stay, and refuse
+screen sharing need voice, and watch links need screen sharing; turning one
+on without what it needs stops the server with an error. Voice channels created while voice was on stay, and refuse
 joins until it is on again.
 
 Voice needs LiveKit. This image has no `livekit-server`, so managed mode is

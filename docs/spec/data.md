@@ -70,7 +70,7 @@ hashes, so a copy of the database cannot be used to sign in or join. The
 server password is stored only as an Argon2id hash (`server_secrets`).
 
 `PRAGMA user_version` is the **schema version**: the number of migrations
-applied. This document describes schema version 11.
+applied. This document describes schema version 12.
 
 ### `members`
 
@@ -310,6 +310,22 @@ its keys.
 | ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `public_key` | TEXT    | A key the banned member signed in with, or one revoked from them, key. A key already banned with another ban stays with it. |
 | `ban_id`     | INTEGER | The ban. Deleting the ban deletes its keys.                                                                                 |
+
+### `watch_links`
+
+From migration 12: members' live watch links (voice.md §8,
+[ADR 0038](../adr/0038-watching-a-screen-share-in-a-browser.md)). A row is
+deleted when its link ends; deleting the member, or revoking the key that
+created it, deletes it.
+
+| Column       | Type    | Meaning                                                                         |
+| ------------ | ------- | ------------------------------------------------------------------------------- |
+| `id`         | INTEGER | The link's id, `AUTOINCREMENT`: never reused. Its watch room is named after it. |
+| `code_hash`  | BLOB    | SHA-256 of the link's code, unique. The code itself is never stored.            |
+| `member_id`  | INTEGER | The member sharing, unique: a member has at most one live link.                 |
+| `key_id`     | INTEGER | The `member_keys` id of the key whose session created it.                       |
+| `created_at` | INTEGER | When it was created.                                                            |
+| `expires_at` | INTEGER | 24 hours after `created_at`: the link ends then at the latest.                  |
 
 ### `server_profile`
 

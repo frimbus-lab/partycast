@@ -10,7 +10,7 @@ Members talk, share screens and turn on cameras in voice channels. Media
 flows through a [LiveKit](https://livekit.io) server (ADR 0006); the
 PartyCast server decides who may join, issues the access tokens, and tells
 every member who is in which channel. Sections 1 to 3 are for clients;
-sections 4 and 5 bind servers. The key words MUST, MUST NOT, SHOULD and MAY
+sections 4 and 5 bind servers. Section 8, watch links, binds both. The key words MUST, MUST NOT, SHOULD and MAY
 are used as in RFC 2119.
 
 A host chooses which media features the server offers (§6), and the
@@ -114,6 +114,7 @@ A `VoiceState` says that a member is in a voice channel:
 | `selfDeaf`  | The member's client: they hear nobody                        |
 | `video`     | LiveKit: they publish a camera track                         |
 | `screen`    | LiveKit: they publish a screen-share video track (within §5) |
+| `webGuests` | The server, while their watch link is live (§8); else absent |
 
 Clients map LiveKit participants to members by identity. Speaking
 indicators come from LiveKit directly, not from the server.
@@ -229,6 +230,11 @@ A host turns media features on in the server's configuration, under
 | `voice`        | `voice`       | off           | Voice channels and microphones      |
 | `camera`       | `camera`      | same as voice | Cameras in voice channels           |
 | `screen_share` | `screenShare` | same as voice | Screen shares, with audio, in voice |
+| `watch_links`  | `watchLinks`  | off           | Watch links for browser guests (§8) |
+
+`watch_guests`, 1 to 50 and 10 when absent, is how many guests may watch one
+watch link at once. Every guest is one more copy of the stream that the
+host's LiveKit sends.
 
 - **Chat only by default.** A server needs LiveKit only for media, so a
   fresh server, and the container image as built, serve chat with no
@@ -239,6 +245,10 @@ A host turns media features on in the server's configuration, under
   `camera` or `screen_share` on with `voice` off is a configuration error,
   not a silent no-op. A server that streams without voice would be a new
   kind of channel, added within v1 when it exists.
+- **Watch links need screen sharing.** Guests watch a member's screen share,
+  so turning `watch_links` on with `screen_share` off is a configuration
+  error, as is a `watch_guests` outside 1 to 50. Watch links stay off unless
+  the host turns them on, because guests use the host's bandwidth.
 - **Voice on needs LiveKit.** With `voice` on, the server refuses to start
   without a valid `[livekit]` section.
 - **Turning voice off keeps voice channels.** They stay listed, and can be
@@ -286,3 +296,186 @@ with LiveKit data messages, sent reliably, on the topic
 
 It is advisory: a modified client can say what it likes about itself. Servers
 take no part; they only grant data publishing in tokens (§2).
+
+## 8. Watch links
+
+A member sharing a screen in a voice channel may invite people to watch it in
+a browser, with no account and no client: **guests**. The invitation is a
+**watch link**, `<origin>/watch#<code>`. Guests never join the voice
+channel's room. The member's client publishes the share a second time into a
+room that exists only for the link, the **watch room**, and guests only
+subscribe there ([ADR 0038](../adr/0038-watching-a-screen-share-in-a-browser.md)).
+A server offers watch links only when `media.features` lists `watchLinks`
+(§6). This section binds clients and servers.
+
+### Creating and ending a link
+
+`POST /api/v1/watch-links`, with no body, creates the member's watch link and
+returns a `WatchLink`:
+
+| Field       | Meaning                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `id`        | The link's id. Ids are never reused.                                                         |
+| `code`      | The link's secret: 26 characters of unpadded lowercase base32 (RFC 4648), 130 random bits.   |
+| `endsAt`    | Unix seconds, 24 hours after creation: the link ends then at the latest.                     |
+| `maxGuests` | How many guests may watch at once, as the host set it (`watch_guests`).                      |
+| `publish`   | A `VoiceToken` (§2) for the watch room, whose `sources` say what the member publishes there. |
+
+- A member has at most one live link. Creating one ends their earlier link.
+- The server returns the code only here and stores only its SHA-256 hash.
+  Clients put the code in the link's fragment, which browsers do not send,
+  so it reaches no access log; a guest's client sends it only in the body of
+  `POST /api/v1/watch-tokens`. Servers never write a code to a log, an audit
+  entry, an error or debug output.
+- The member must be allowed to share a screen and must show a screen share
+  in a voice channel now: their voice state has `screen` (§3).
+
+Errors: `403 feature_disabled` when the server does not offer `watchLinks`,
+`403 forbidden` when the member's role may not share a screen (a new member,
+ADR 0024), `409 not_sharing` when they show no screen share in voice, and
+`429 rate_limited` (the allowance of other changes).
+
+`DELETE /api/v1/watch-links/{id}` ends the member's own link: `204`. Another
+member's link, or one that has ended, is `404 not_found`.
+
+**The member's token** is a voice token (§2) except that `video.room` is the
+watch room, `canSubscribe` and `canPublishData` are `false`, and
+`canPublishSources` holds, of `screen_share`, `screen_share_audio` and
+`microphone`, those the member's role may publish (§2). Its metadata is the
+key tag (§2) of the key whose session created the link. The member's identity
+in the watch room is their id, as in voice.
+
+The member's client publishes into the watch room the share's video, its
+sound if the share has any, and the member's microphone. It SHOULD keep that
+second publication modest (720p at 30 frames a second), since the member's
+computer encodes and uploads the share twice. The microphone the guests hear
+SHOULD follow the member's mute and push-to-talk in voice, and MUST NOT be
+open while it is closed in voice.
+
+### Guests
+
+`POST /api/v1/watch-tokens` takes no session. Its body is a
+`CreateWatchToken`, `{ "code": …, "name": … }`, and it returns a
+`WatchToken`:
+
+| Field        | Meaning                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `token`      | A LiveKit access token for the watch room. Opaque to clients.                                  |
+| `expiresAt`  | Unix seconds, 10 minutes after issue. Connect before then.                                     |
+| `identity`   | The guest's participant identity: `guest-` and 26 characters of base32, new for every token.   |
+| `livekitUrl` | As `media.livekitUrl` in discovery. Absent: the server's own origin, with signaling at `/rtc`. |
+| `nickname`   | The sharing member's nickname on this server.                                                  |
+| `serverName` | The server's name, as discovery gives it.                                                      |
+
+The server checks, in this order, and answers the first that fails:
+
+1. `429 rate_limited`: requests per client address (ADR 0017) are limited to
+   10 at once, and one more every 6 seconds.
+2. `403 feature_disabled`: the server does not offer `watchLinks`.
+3. `400 bad_request`: the name, trimmed, is not 1 to 32 characters under the
+   nickname rules (no control characters, nothing that draws nothing or
+   changes the direction of text; joining §2).
+4. `404 not_found`: the code is malformed, unknown, or its link has ended.
+   The response is the same in each case. A well-formed code is looked up by
+   its hash, so no comparison depends on a link's secret.
+5. `409 watch_full`: the link is live but as many guests are in its room as
+   `maxGuests`. Tokens issued do not count; guests admitted to the room do.
+
+**A guest's token** is an HS256 JWT signed like a voice token (§2), with `sub`
+the guest's identity, `name` the name, no metadata, and `video` granting only
+`room` (the watch room), `roomJoin: true`, `canSubscribe: true`,
+`canPublish: false`, `canPublishData: false` and
+`canUpdateOwnMetadata: false`: no sources, no `roomAdmin`, no `roomCreate`.
+A guest therefore publishes no media and no data, cannot change its name or
+metadata, and its token joins no other room.
+
+Guests receive the member's tracks in the watch room, and LiveKit shows every
+participant of a room to the others: guests see the member's nickname and
+each other's names, and the member sees the guests' names. The server takes
+the name as data: it never logs it.
+
+### The watch room
+
+Watch rooms are named `<fingerprint>-watch-<link id>`, the link id in
+decimal. No rule of voice applies to them: a participant there has no voice
+state, a member is in a voice channel and in their watch room at once, and
+the caps of §5 ignore it. Conversely a `guest-` identity never names a member:
+LiveKit reporting one in a voice room removes it, as any participant that is
+not a member (§4).
+
+Only these may be in the watch room of a live link:
+
+- **The link's member**, with the identity of their id, whose metadata is the
+  key tag of the link's key, and whose permission, as LiveKit reports it,
+  neither subscribes nor publishes data. They must still be allowed to share
+  a screen.
+- **Guests**: a `guest-` identity whose permission publishes nothing, while
+  fewer guests than the cap are in the room.
+
+Anyone else is removed when LiveKit reports them joining, and by the
+reconciliation, which also removes the guests who joined last while more than
+the cap are there.
+
+### A link ends
+
+A link ends, and its room is deleted, which disconnects every guest, when:
+
+- its member ends it, or creates another;
+- nobody has fed it for 60 seconds. A link is fed while its member's
+  participant in the watch room publishes a screen-share track and their
+  voice state shows a screen share. The 60 seconds, a reconnect's grace,
+  start when the link is created, when a server starts with it, and whenever
+  it stops being fed;
+- 24 hours after it was created;
+- its member leaves the server, is kicked or banned;
+- the key whose session created it is revoked. Revoking another of the
+  member's devices leaves the link, whose participant carries the tag of a
+  key still enrolled;
+- its member's role no longer allows sharing a screen;
+- the host turns `watch_links` off: when the server starts without them,
+  every link ends, so none comes back when they are turned on again.
+
+A link that ended answers `404` at once, even before its room is gone.
+Servers check the grace and the expiry at least once a second.
+
+The audit log records `watchLinkCreated` and `watchLinkEnded`, with the link
+as `targetId` and, for an end, why as `detail`: `ended` and `replaced` with
+the member as actor, `expired`, `notSharing`, `permission` and `featureOff`
+with none. A link that ends because its member was removed or its key revoked
+has no entry of its own: the removal or revocation has one.
+
+### Who watches
+
+While a member's link is live, their `VoiceState` has `webGuests`: how many
+guests are in its room, `0` when nobody watches. It changes with
+`voiceUpdated`, at most once a second for each member; a change that comes
+sooner waits for the rest of the second, and the latest count is the one
+announced. Clients that predate it ignore it.
+
+### LiveKit integration
+
+This part binds servers.
+
+- **Webhooks** about watch rooms are verified and deduplicated as in §4. A
+  server applies `participant_joined` (admit or remove, as above),
+  `participant_left` and `participant_connection_aborted`, `track_published`
+  and `track_unpublished` with source `SCREEN_SHARE` from the member's
+  participant (whether the link is fed), and `room_finished` (nobody is in
+  the room; the link stays). Rooms of other servers are ignored.
+- **Reconciliation**, at start-up and every 30 seconds with that of voice,
+  ends links past their expiry or whose member may no longer share a screen,
+  deletes every one of the server's watch rooms without a live link, removes
+  who may not be in the others, and takes their participants as the count.
+- **Restarts.** Links are stored, and media flows through LiveKit, so guests
+  keep watching while the server restarts; within seconds of starting, it
+  follows its live links again, each with a fresh grace.
+- **Calls to LiveKit** are made one at a time with those of voice (§4).
+
+### Limits
+
+- One live link per member, and `watch_guests` guests per link.
+- `POST /api/v1/watch-tokens`: 10 requests at once per client address, then
+  one every 6 seconds.
+- An anonymous client without a code gets only `404` answers, at that rate.
+  With a code it gets tokens that let at most `watch_guests` participants
+  receive one member's share, until the link ends.

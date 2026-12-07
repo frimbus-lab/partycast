@@ -42,16 +42,41 @@ async fn receive(State(state): State<AppState>, headers: HeaderMap, body: Bytes)
     let Ok(event) = serde_json::from_slice::<WebhookEvent>(&body) else {
         return StatusCode::BAD_REQUEST;
     };
-    let room = event.room.as_ref().map(|room| room.name.as_str());
-    let Some(channel_id) = room.and_then(|room| voice.names.channel(room)) else {
+    let room = event.room.as_ref().map(|room| room.name.clone());
+    let Some(room) = room.and_then(|room| Room::of(&state, &voice, &room)) else {
         return StatusCode::OK;
     };
     // LiveKit gives every event an id; one without cannot be told apart.
     if !event.id.is_empty() && voice.first_sighting(&event.id) {
-        let actions = apply(&state, &voice, channel_id, event).await;
-        voice.perform(actions);
+        match room {
+            Room::Voice(channel_id) => {
+                let actions = apply(&state, &voice, channel_id, event).await;
+                voice.perform(actions);
+            }
+            Room::Watch(link_id) => crate::watch::apply_event(&state, link_id, event).await,
+        }
     }
     StatusCode::OK
+}
+
+/// One of this server's rooms. Rooms of other servers on the same LiveKit
+/// are none of these.
+enum Room {
+    /// A voice channel's, by channel id.
+    Voice(u64),
+    /// A watch link's, by link id (voice.md §8). No rule of voice applies.
+    Watch(u64),
+}
+
+impl Room {
+    fn of(state: &AppState, voice: &Voice, name: &str) -> Option<Self> {
+        if let Some(channel_id) = voice.names.channel(name) {
+            return Some(Self::Voice(channel_id));
+        }
+        crate::watch::WatchRooms::new(state.fingerprint())
+            .link(name)
+            .map(Self::Watch)
+    }
 }
 
 /// Applies an event about the room of `channel_id`.

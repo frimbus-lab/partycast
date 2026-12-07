@@ -51,6 +51,8 @@ const codes: Record<ErrorCode, true> = {
   file_too_large: true,
   storage_full: true,
   invalid_attachment: true,
+  watch_full: true,
+  not_sharing: true,
   not_found: true,
   internal: true,
 };

@@ -380,6 +380,8 @@ export const ptBR: Dictionary = {
     storage_full:
       'Este servidor não tem mais espaço para arquivos. Peça ao host para liberar espaço.',
     invalid_attachment: 'Um arquivo desta mensagem não pôde ir com ela. Remova-o e anexe de novo.',
+    watch_full: 'Já há tantas pessoas assistindo quanto este servidor permite.',
+    not_sharing: 'Compartilhe sua tela em um canal de voz primeiro.',
     not_found: 'O servidor não encontrou isso. Talvez tenha sido apagado.',
     internal:
       'O servidor teve um erro inesperado. Tente mais tarde; se continuar, peça a quem hospeda para verificar o log do servidor.',

@@ -32,6 +32,14 @@ pub enum Job {
     },
     /// End a deleted channel's room.
     Close(u64),
+    /// Disconnect a participant from a room that is not a voice channel's:
+    /// a watch room (voice.md §8).
+    RemoveFrom {
+        room: String,
+        identity: String,
+    },
+    /// End a room that is not a voice channel's.
+    DeleteRoom(String),
 }
 
 #[derive(Debug)]
@@ -68,6 +76,11 @@ impl Worker {
                 let room = self.names.room(channel_id);
                 self.rooms.delete_room(&room).await
             }
+            Job::RemoveFrom {
+                ref room,
+                ref identity,
+            } => self.rooms.remove_participant(room, identity).await,
+            Job::DeleteRoom(ref room) => self.rooms.delete_room(room).await,
         }
     }
 

@@ -137,6 +137,7 @@ async fn sign_in(state: &AppState, recovery: Recovery) -> Result<RecoveredSessio
     if let Some(livekit) = &state.voice {
         livekit.perform(voice);
     }
+    crate::watch::settle(state, recovered.member.id).await;
     Ok(recovered)
 }
 

@@ -38,6 +38,7 @@ use crate::realtime::Hub;
 use crate::updates::Updates;
 use crate::voice::{self, Voice};
 use crate::wall_clock::{SystemWallClock, WallClock};
+use crate::watch::Watch;
 
 /// Attachments streaming to disk at once, at most.
 const UPLOADS: usize = 8;
@@ -74,6 +75,8 @@ pub struct AppState {
     pub(crate) features: MediaFeatures,
     /// Present when the server offers voice.
     pub(crate) voice: Option<Arc<Voice>>,
+    /// Present when the server offers watch links (voice.md §8).
+    pub(crate) watch: Option<Arc<Watch>>,
     pub(crate) landing: Arc<Landing>,
     limits: Arc<Limiter>,
     pub(crate) client_ip: Arc<ClientIpPolicy>,
@@ -106,15 +109,13 @@ impl AppState {
         let livekit = livekit.filter(|_| config.features().voice);
         let features = livekit.map_or(MediaFeatures::CHAT_ONLY, |_| config.features());
         let signaling = livekit.map(|livekit| SignalingProxy::new(livekit.url.clone()));
-        let fingerprint = PublicKey::of(&key).fingerprint();
         let hub = Arc::new(Hub::new(livekit.is_some()));
-        let voice = livekit.map(|livekit| {
-            let stores = (db.clone(), Arc::clone(&hub));
-            Arc::new(Voice::new(livekit, fingerprint.as_str(), features, stores))
-        });
+        let stores = (db.clone(), Arc::clone(&hub));
+        let voice = livekit.map(|livekit| start_voice(livekit, &key, features, stores));
         Self {
             discovery: Arc::new(discovery_document(config, &key, features)),
             features,
+            watch: watch_links(config, voice.as_ref(), features),
             signaling,
             db,
             identity: Arc::new(ServerIdentity::new(config.origin.clone(), key)),
@@ -210,6 +211,16 @@ impl AppState {
         &self.updates
     }
 
+    /// The server's name, as the discovery document gives it.
+    pub(crate) fn server_name(&self) -> &str {
+        &self.discovery.server.name
+    }
+
+    /// The LiveKit URL clients use, when it is not the server's own origin.
+    pub(crate) fn livekit_url(&self) -> Option<String> {
+        self.discovery.media.as_ref()?.livekit_url.clone()
+    }
+
     pub fn fingerprint(&self) -> &str {
         self.identity.fingerprint().as_str()
     }
@@ -231,6 +242,27 @@ pub fn router(state: AppState) -> Router {
         .layer(cors())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+/// Voice on `livekit` for the server with `key`.
+fn start_voice(
+    livekit: &LiveKit,
+    key: &SigningKey,
+    features: MediaFeatures,
+    stores: (Database, Arc<Hub>),
+) -> Arc<Voice> {
+    let fingerprint = PublicKey::of(key).fingerprint();
+    Arc::new(Voice::new(livekit, fingerprint.as_str(), features, stores))
+}
+
+/// Watch links, when the server offers voice and the host turned them on.
+fn watch_links(
+    config: &Config,
+    voice: Option<&Arc<Voice>>,
+    features: MediaFeatures,
+) -> Option<Arc<Watch>> {
+    (voice.is_some() && features.watch_links)
+        .then(|| Arc::new(Watch::new(config.media.watch_guests())))
 }
 
 /// Lets clients on other origins, such as the desktop app's `app://renderer`,

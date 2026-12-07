@@ -24,6 +24,7 @@ export type { CreatedInvitation } from './generated/CreatedInvitation';
 export type { CreatedRecoveryLink } from './generated/CreatedRecoveryLink';
 export type { CreateInvitation } from './generated/CreateInvitation';
 export type { CreateRecoveryLink } from './generated/CreateRecoveryLink';
+export type { CreateWatchToken } from './generated/CreateWatchToken';
 export type { Cursor } from './generated/Cursor';
 export type { Device } from './generated/Device';
 export type { Discovery } from './generated/Discovery';
@@ -82,6 +83,8 @@ export type { UpdateServerProfile } from './generated/UpdateServerProfile';
 export type { UploadedAvatar } from './generated/UploadedAvatar';
 export type { VoiceState } from './generated/VoiceState';
 export type { VoiceToken } from './generated/VoiceToken';
+export type { WatchLink } from './generated/WatchLink';
+export type { WatchToken } from './generated/WatchToken';
 
 /** Path of the discovery document, relative to the server origin. Mirrors `DISCOVERY_PATH`. */
 export const DISCOVERY_PATH = '/.well-known/partycast';

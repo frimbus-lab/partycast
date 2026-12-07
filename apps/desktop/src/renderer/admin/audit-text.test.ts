@@ -92,6 +92,18 @@ describe('describeEntry (chat.md §4)', () => {
     ],
     [{ action: 'recoveryRemoved', actorId: 2, targetId: 2 }, 'Bruno removed their recovery phrase'],
     [{ action: 'recoveryRemoved', targetId: 2 }, 'Ana removed Bruno’s recovery phrase'],
+    [
+      { action: 'watchLinkCreated', targetId: 5 },
+      'Ana invited guests to watch their screen share in a browser',
+    ],
+    [
+      { action: 'watchLinkEnded', targetId: 5, detail: 'ended' },
+      'Ana ended their link to watch in a browser',
+    ],
+    [
+      { action: 'watchLinkEnded', actorId: undefined, targetId: 5, detail: 'expired' },
+      'A link to watch in a browser ended',
+    ],
   ] as const)('says what %o did', (fields, sentence) => {
     expect(describeEntry(t, state, entry(fields))).toBe(sentence);
   });

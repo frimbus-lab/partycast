@@ -253,6 +253,12 @@ pub enum ErrorCode {
     /// pending upload in this channel, or already sent; or there are more
     /// than the server allows.
     InvalidAttachment,
+    /// The watch link is live but as many guests watch as its member's
+    /// server allows (voice.md §8).
+    WatchFull,
+    /// A watch link needs the member to be in a voice channel, showing a
+    /// screen share (voice.md §8).
+    NotSharing,
     NotFound,
     Internal,
     /// A code added by a newer server.

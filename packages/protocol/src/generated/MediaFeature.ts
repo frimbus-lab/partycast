@@ -3,4 +3,4 @@
 /**
  * A media feature a host may turn on (`docs/spec/voice.md` §6).
  */
-export type MediaFeature = "voice" | "camera" | "screenShare";
+export type MediaFeature = "voice" | "camera" | "screenShare" | "watchLinks";

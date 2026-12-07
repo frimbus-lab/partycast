@@ -22,6 +22,7 @@ import type {
   CreatedRecoveryLink,
   CreateInvitation,
   CreateRecoveryLink,
+  CreateWatchToken,
   Device,
   Discovery,
   EditMessage,
@@ -70,6 +71,8 @@ import type {
   UpdateServerProfile,
   UploadedAvatar,
   VoiceToken,
+  WatchLink,
+  WatchToken,
 } from '@partycast/protocol';
 
 import type { SchemaName } from './schema';
@@ -95,6 +98,7 @@ export interface Protocol {
   CreatedRecoveryLink: CreatedRecoveryLink;
   CreateInvitation: CreateInvitation;
   CreateRecoveryLink: CreateRecoveryLink;
+  CreateWatchToken: CreateWatchToken;
   Device: Device;
   Discovery: Discovery;
   EditMessage: EditMessage;
@@ -143,6 +147,8 @@ export interface Protocol {
   UpdateServerProfile: UpdateServerProfile;
   UploadedAvatar: UploadedAvatar;
   VoiceToken: VoiceToken;
+  WatchLink: WatchLink;
+  WatchToken: WatchToken;
 }
 
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

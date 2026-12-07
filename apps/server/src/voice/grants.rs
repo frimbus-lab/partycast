@@ -116,6 +116,7 @@ mod tests {
             voice: true,
             camera: false,
             screen_share: false,
+            watch_links: false,
         };
         assert_eq!(sources(Role::Owner, voice_only), [MediaSource::Microphone]);
     }
@@ -123,6 +124,7 @@ mod tests {
     #[test]
     fn grants_read_from_livekit_treat_an_empty_list_as_every_source() {
         let permission = |can_publish, sources: &[&str]| LiveKitPermission {
+            can_subscribe: true,
             can_publish,
             can_publish_sources: sources.iter().map(|&name| name.to_owned()).collect(),
             can_publish_data: true,

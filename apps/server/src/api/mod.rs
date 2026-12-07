@@ -22,6 +22,7 @@ mod step_up;
 mod version;
 mod visibility;
 mod voice;
+mod watch;
 
 use axum::Router;
 use std::convert::Infallible;
@@ -73,6 +74,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .merge(avatars::routes())
         .merge(attachments::routes())
         .merge(voice::routes())
+        .merge(watch::routes())
         .merge(version::routes())
         .merge(crate::realtime::routes())
 }
