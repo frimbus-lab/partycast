@@ -1,12 +1,12 @@
 import type { VoiceToken } from '@partycast/protocol';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-
 import { DEFAULT_SETTINGS, type InputMode } from '../../shared/settings';
 import { ServicesContext } from '../app/services';
 import { I18nContext } from '../i18n/context';
 import { createTranslator } from '../i18n/translate';
 import { renderWith, type TestServices, testServices } from '../test-support/render';
+import { NO_WATCH_LINKS } from '../test-support/watch-room';
 import { usePushToTalk, useVoiceFollowsServers } from './hooks';
 import { InputSettings } from './InputSettings';
 import { problemText, VoicePanel } from './VoicePanel';
@@ -22,6 +22,7 @@ function server(sources: VoiceToken['sources'] = ['microphone']): VoiceServer {
     voiceToken: () => Promise.resolve({ ok: true, value: { token: 'lk', sources } }),
     setVoice: vi.fn(),
     voiceWithdrawn: vi.fn(),
+    ...NO_WATCH_LINKS,
   };
 }
 

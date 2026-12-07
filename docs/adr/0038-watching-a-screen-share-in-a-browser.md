@@ -133,14 +133,39 @@ channel.
 
 ### The sound of "the whole computer" on Windows
 
-A share of the whole computer's sound on Windows carries what the computer
-plays, which [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md)
-found includes the voice call: guests would hear the other members of the
-voice channel through it. The invitation dialog says so whenever the share
-carries the whole computer's sound, and recommends one application's sound
-or none; the client work re-checks it against what the capture actually
-contains on Windows before release. One application's sound (ADR 0027)
-carries that application alone.
+What a share's "whole computer's sound" carries was checked against the client
+before release (issue #85):
+
+- **Only Windows offers it.** The main process's picker offers the computer's
+  sound only where `process.platform === 'win32'`
+  (`apps/desktop/src/main/capture.ts`), and one application's sound only where
+  the capture helper runs, which is Windows 10 2004 and later (ADR 0027). On
+  macOS and Linux a share carries no sound at all, so the question does not
+  arise there.
+- **It is the whole output, PartyCast's own included.** The main process
+  answers the share's display-media request with `audio: 'loopback'`.
+  Electron 45 documents `loopback` and `loopbackWithMute` as capturing the
+  system's audio, on Windows only; the second also mutes local playback.
+  Neither leaves out the app's own sound: Chromium captures the default output
+  device's loopback, which holds everything rendered to it, PartyCast's voice
+  playback among it. [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md)
+  had already seen members hear themselves through it. A member whose
+  PartyCast speakers are a device other than the system's default would not
+  send the call that way, but would still send every other sound; the client
+  does not count on it.
+- **So guests do not get it unless the member says so.** The invitation shows
+  the switch "Guests hear your computer's sound", off, with what it carries
+  beside it: "everything your computer plays, the voice call included: guests
+  would hear the other members of this voice channel, and any notification or
+  other sound". It is off again for every new link. One application's sound,
+  which carries that application alone, is on by default, with a switch to
+  turn it off. A share whose sound is neither is not heard.
+
+This was established by reading the capture code and Electron's own
+documentation, not by listening on Windows, which the development host cannot
+run. The release checklist of the client's pull request says what a person
+with Windows checks: that guests hear nothing of the computer with the switch
+off, and hear the call through it with the switch on.
 
 ## Consequences
 

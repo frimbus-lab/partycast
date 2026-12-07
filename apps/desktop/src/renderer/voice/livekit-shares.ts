@@ -55,9 +55,15 @@ export class LiveKitShares {
   /** The room's screen-share methods. */
   port(): Pick<
     VoiceRoom,
-    'setScreenShare' | 'setShareBitrate' | 'shareStats' | 'setShareSound' | 'previewShare'
+    | 'setScreenShare'
+    | 'setShareBitrate'
+    | 'shareStats'
+    | 'setShareSound'
+    | 'previewShare'
+    | 'shareTracks'
   > {
     return {
+      shareTracks: () => this.tracks(),
       setScreenShare: (share) => this.set(share),
       setShareBitrate: (bitrate) => this.setBitrate(bitrate),
       shareStats: () => this.stats(),
@@ -120,6 +126,16 @@ export class LiveKitShares {
       encoding.maxBitrate = bitrate;
     }
     await sender.setParameters(parameters);
+  }
+
+  /** The live share's capture tracks, as published here. */
+  private tracks() {
+    const local = this.room.localParticipant;
+    const track = (source: Track.Source) => local.getTrackPublication(source)?.track;
+    return {
+      video: track(Track.Source.ScreenShare)?.mediaStreamTrack,
+      audio: track(Track.Source.ScreenShareAudio)?.mediaStreamTrack,
+    };
   }
 
   /** The stats report of the share's video, as WebRTC gives it; none while not sharing. */

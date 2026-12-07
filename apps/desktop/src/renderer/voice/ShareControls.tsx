@@ -1,6 +1,7 @@
 // Sharing a screen from the voice panel: the button that opens the main process's picker
 // or stops the share, and, while sharing, a note that says so with the quality, what
-// strains the share if anything does (share-health.ts), who watches, and Stop.
+// strains the share if anything does (share-health.ts), who watches, Stop, and the
+// invitation to watch it in a browser (voice.md §8).
 
 import { useId, useSyncExternalStore } from 'react';
 
@@ -22,6 +23,8 @@ import {
   type ShareView,
 } from './shares';
 import type { VoiceView } from './voice-session';
+import { useWatchLink } from './watch-link/hooks';
+import { WatchLinkInvite } from './watch-link/WatchLinkInvite';
 
 /** Share, or stop sharing; off while the channel already shows the most shares (voice.md §5). */
 export function ShareButton({ view }: { view: VoiceView }) {
@@ -79,6 +82,7 @@ export function SharingNote({ view }: { view: VoiceView }) {
         </button>
       </div>
       <AudienceNote view={view} />
+      <WatchLinkInvite view={view} />
     </div>
   );
 }
@@ -99,15 +103,30 @@ function sharingText(t: Translate, audio: ShareAudio, app: string | undefined): 
 function HealthNote({ share }: { share: ShareView }) {
   const { t } = useI18n();
   const { health, quality } = share;
+  const guests = useGuestsLoad();
   const remedy = (strain: ShareStrain) =>
     quality === SHARE_QUALITIES[0]
       ? t(`voice.share.health.lowest.${strain}`)
       : t('voice.share.health.lower');
+  const note = health && [t(`voice.share.health.${health}`), remedy(health), guests];
   return (
     <p className="voice-panel__health" role="status">
-      {health ? `${t(`voice.share.health.${health}`)} ${remedy(health)}` : null}
+      {note ? note.filter(Boolean).join(' ') : null}
     </p>
   );
+}
+
+/**
+ * While a watch link lives, the share is encoded and sent a second time for browser
+ * guests: what a strained share's note adds about them, and how to lighten it.
+ */
+function useGuestsLoad(): string | undefined {
+  const { t } = useI18n();
+  const { link, choices } = useWatchLink();
+  if (link.state !== 'live') {
+    return undefined;
+  }
+  return t(choices.fullQuality ? 'watchLink.health.full' : 'watchLink.health.modest');
 }
 
 /** The share's quality preset, changed live. */

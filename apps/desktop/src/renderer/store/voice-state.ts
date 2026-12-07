@@ -13,12 +13,19 @@ export const NO_VOICE: VoiceStates = new Map();
 const isId = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) > 0;
 
-/** `value` as a voice state, if it is one; flags that are not `true` read as `false`. */
+/** A count of guests: a whole number, not negative (voice.md §8). */
+const isCount = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+
+/**
+ * `value` as a voice state, if it is one; flags that are not `true` read as `false`, and a
+ * `webGuests` that is not a count reads as absent: no watch link.
+ */
 export function decodeVoiceState(value: unknown): VoiceState | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
-  const { memberId, channelId, selfMute, selfDeaf, video, screen } = value as Record<
+  const { memberId, channelId, selfMute, selfDeaf, video, screen, webGuests } = value as Record<
     string,
     unknown
   >;
@@ -32,6 +39,7 @@ export function decodeVoiceState(value: unknown): VoiceState | undefined {
     selfDeaf: selfDeaf === true,
     video: video === true,
     screen: screen === true,
+    ...(isCount(webGuests) ? { webGuests } : {}),
   };
 }
 

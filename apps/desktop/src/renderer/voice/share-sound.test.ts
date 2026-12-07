@@ -4,7 +4,6 @@
 
 import type { VoiceToken } from '@partycast/protocol';
 import { describe, expect, it, vi } from 'vitest';
-
 import type { PickResult } from '../../shared/capture';
 import { DEFAULT_SETTINGS } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
@@ -12,6 +11,7 @@ import { FakeAppSound } from '../test-support/app-sound';
 import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
+import { NO_WATCH_LINKS, noWatchRoom } from '../test-support/watch-room';
 import type { AppSoundStart } from './app-audio/app-sound';
 import { VoiceSession } from './voice-session';
 
@@ -30,6 +30,7 @@ async function sharingApp(result?: () => Promise<AppSoundStart>) {
   }
   const session = new VoiceSession({
     createRoom: rooms.create,
+    createWatchRoom: noWatchRoom,
     media: new FakeMedia(),
     settings: { get: () => DEFAULT_SETTINGS, subscribe: listeners.add },
     capture,
@@ -42,6 +43,7 @@ async function sharingApp(result?: () => Promise<AppSoundStart>) {
       voiceToken: () => Promise.resolve({ ok: true, value: { token: 'lk', sources: SOURCES } }),
       setVoice: vi.fn(),
       voiceWithdrawn: vi.fn(),
+      ...NO_WATCH_LINKS,
     },
     7,
   );

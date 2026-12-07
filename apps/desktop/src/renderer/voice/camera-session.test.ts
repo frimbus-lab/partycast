@@ -6,6 +6,7 @@ import { FakeAppSound } from '../test-support/app-sound';
 import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
+import { NO_WATCH_LINKS, noWatchRoom } from '../test-support/watch-room';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -19,6 +20,7 @@ function server(sources: VoiceToken['sources']): VoiceServer {
     voiceToken: () => Promise.resolve({ ok: true, value: { token: 'lk', sources } }),
     setVoice: vi.fn(),
     voiceWithdrawn: vi.fn(),
+    ...NO_WATCH_LINKS,
   };
 }
 
@@ -48,6 +50,7 @@ async function inVoice(sources: VoiceToken['sources'] = ['microphone', 'camera']
   const capture = new FakeCapture();
   const session = new VoiceSession({
     createRoom: rooms.create,
+    createWatchRoom: noWatchRoom,
     media,
     settings,
     capture,

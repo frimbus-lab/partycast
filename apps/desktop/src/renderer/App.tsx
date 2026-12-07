@@ -9,6 +9,7 @@ import { usePresenceReporting } from './app/usePresence';
 import { useAppearance } from './appearance/useAppearance';
 import { StreamCheck } from './dev/StreamCheck';
 import { isVoiceViewScenario, VOICE_VIEW_ROUTE, VoiceViewCheck } from './dev/VoiceViewCheck';
+import { isWatchLinkScenario, WATCH_LINK_ROUTE, WatchLinkCheck } from './dev/WatchLinkCheck';
 import { I18nContext } from './i18n/context';
 import { resolveLocale } from './i18n/locale';
 import { createTranslator, type Translator } from './i18n/translate';
@@ -60,6 +61,10 @@ function Routed({ route }: { route: string }) {
   const scenario = route.startsWith(VOICE_VIEW_ROUTE) ? route.slice(VOICE_VIEW_ROUTE.length) : '';
   if (isVoiceViewScenario(scenario)) {
     return <VoiceViewCheck key={scenario} scenario={scenario} />;
+  }
+  const link = route.startsWith(WATCH_LINK_ROUTE) ? route.slice(WATCH_LINK_ROUTE.length) : '';
+  if (isWatchLinkScenario(link)) {
+    return <WatchLinkCheck key={link} scenario={link} />;
   }
   return <Root />;
 }

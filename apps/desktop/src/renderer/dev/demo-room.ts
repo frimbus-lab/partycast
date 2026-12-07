@@ -123,6 +123,12 @@ export class DemoRoom implements VoiceRoom {
   setShareBitrate = () => Promise.resolve();
   shareStats = () => Promise.resolve(shareReport(this.softwareShare));
   setShareSound = () => Promise.resolve();
+  /** A still as the share's picture, made once, for a watch link to publish a copy of. */
+  private sharePicture: MediaStreamTrack | undefined;
+  shareTracks = () => {
+    this.sharePicture ??= still(3, HD).stream.getVideoTracks()[0];
+    return { video: this.sharePicture };
+  };
   setCamera = () => Promise.resolve();
   previewCamera = (video: HTMLVideoElement) => show(video, 0);
   previewShare = (video: HTMLVideoElement) => show(video, 3);

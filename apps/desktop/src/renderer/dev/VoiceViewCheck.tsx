@@ -15,6 +15,7 @@ import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { VoiceView } from '../voice/view/VoiceView';
 import { type VoiceServer, VoiceSession } from '../voice/voice-session';
+import type { WatchRoomFactory } from '../voice/watch-link/watch-room';
 import { DemoRoom, type Shape } from './demo-room';
 
 export const VOICE_VIEW_ROUTE = '#/dev/voice-view/';
@@ -89,8 +90,8 @@ export type VoiceViewScenario = keyof typeof SCENARIOS;
 export const isVoiceViewScenario = (name: string): name is VoiceViewScenario =>
   Object.hasOwn(SCENARIOS, name);
 
-const ORIGIN = 'https://voice-view.invalid';
-const LOUNGE = { id: 10, name: 'Lounge', kind: 'voice', position: 0 } as const;
+export const ORIGIN = 'https://voice-view.invalid';
+export const LOUNGE = { id: 10, name: 'Lounge', kind: 'voice', position: 0 } as const;
 const JOINED_AT = 1_768_478_400;
 const NAMES = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elis'];
 
@@ -113,13 +114,13 @@ const inLounge = (memberId: number, flags: Partial<VoiceState> = {}): VoiceState
 
 /**
  * Ana's server: Bruno and Elis share, Carla's and Diego's cameras are on, Diego is muted,
- * Elis deafened.
+ * Elis deafened; with `webGuests`, Bruno's share is open to that many browser guests.
  */
-function demoState(): ServerState {
+export function demoState(webGuests?: number): ServerState {
   const members = NAMES.map(member);
   const voice = [
     inLounge(1),
-    inLounge(2, { screen: true }),
+    inLounge(2, { screen: true, ...(webGuests === undefined ? {} : { webGuests }) }),
     inLounge(3, { video: true }),
     inLounge(4, { selfMute: true, video: true }),
     inLounge(5, { screen: true, selfMute: true, selfDeaf: true }),
@@ -137,7 +138,7 @@ function demoState(): ServerState {
   };
 }
 
-const DEMO_SERVER: VoiceServer = {
+export const DEMO_SERVER: VoiceServer = {
   server: { origin: ORIGIN, fingerprint: 'pc1-voiceview' },
   mediaUrl: ORIGIN,
   voiceToken: () =>
@@ -147,6 +148,8 @@ const DEMO_SERVER: VoiceServer = {
     }),
   setVoice: () => undefined,
   voiceWithdrawn: () => undefined,
+  createWatchLink: () => Promise.resolve({ ok: false, reason: 'feature_disabled' }),
+  endWatchLink: () => Promise.resolve({ ok: true, value: null }),
 };
 
 export function VoiceViewCheck({ scenario }: { scenario: VoiceViewScenario }) {
@@ -172,30 +175,12 @@ export function VoiceViewCheck({ scenario }: { scenario: VoiceViewScenario }) {
 function useDemoSession(services: Services, scenario: VoiceViewScenario) {
   const [demo, setDemo] = useState<Services>();
   useEffect(() => {
-    let room: DemoRoom | undefined;
-    const voice = new VoiceSession({
-      createRoom: (events) => {
-        room = new DemoRoom(events);
-        return room;
-      },
-      media: services.media,
-      settings: services.settings,
-      clock: DEMO_CLOCK,
-      capture: {
-        pick: () => Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
-        settled: () => Promise.resolve(null),
-        cancel: () => Promise.resolve(),
-        onAbandoned: () => () => undefined,
-      },
-      appSound: {
-        start: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
-        stop: () => undefined,
-        onStatus: () => () => undefined,
-      },
+    const { voice, room } = demoSession(services, () => {
+      throw new Error('The voice view check makes no watch link');
     });
     voice
       .join(DEMO_SERVER, LOUNGE.id)
-      .then(() => room && stage(voice, room, scenario))
+      .then(() => room() && stage(voice, room() as DemoRoom, scenario))
       .then(() => setDemo({ ...services, voice }))
       .catch((error: unknown) => console.error('Could not set up the voice view check', error));
     return () => void voice.leave();
@@ -204,18 +189,48 @@ function useDemoSession(services: Services, scenario: VoiceViewScenario) {
 }
 
 /**
+ * A voice session over a demo room, whose picker shares with the computer's sound and
+ * whose application sound is unsupported; `room` is the demo room once it is made.
+ */
+export function demoSession(services: Services, createWatchRoom: WatchRoomFactory) {
+  let room: DemoRoom | undefined;
+  const voice = new VoiceSession({
+    createRoom: (events) => {
+      room = new DemoRoom(events);
+      return room;
+    },
+    createWatchRoom,
+    media: services.media,
+    settings: services.settings,
+    clock: DEMO_CLOCK,
+    capture: {
+      pick: () => Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
+      settled: () => Promise.resolve(null),
+      cancel: () => Promise.resolve(),
+      onAbandoned: () => () => undefined,
+    },
+    appSound: {
+      start: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
+      stop: () => undefined,
+      onStatus: () => () => undefined,
+    },
+  });
+  return { voice, room: () => room };
+}
+
+/**
  * The session's time, twenty times faster than the wall's, so a note that waits for a
  * strain to hold for a while (share-health.ts) shows within a second or so. Nothing else
  * the demo shows waits on the session's clock.
  */
-const DEMO_CLOCK: Clock = {
+export const DEMO_CLOCK: Clock = {
   now: () => Date.now(),
   setTimeout: (callback, ms) => window.setTimeout(callback, ms / 20),
   clearTimeout: (handle) => window.clearTimeout(handle),
 };
 
 /** Nobody here administers anything. */
-const ADMIN: Administration = {
+export const ADMIN: Administration = {
   me: undefined,
   channels: [],
   open: () => undefined,

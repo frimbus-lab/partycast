@@ -64,4 +64,9 @@ export interface ServersApi {
    * `origin`, and refuses anything else: the renderer has no clipboard permission.
    */
   copyInvitationLink(origin: string, link: string): Promise<Result<null>>;
+  /**
+   * Copies a watch link to the system clipboard (voice.md §8): only
+   * `<origin>/watch#<code>` for the joined server `origin`; anything else is refused.
+   */
+  copyWatchLink(origin: string, link: string): Promise<Result<null>>;
 }

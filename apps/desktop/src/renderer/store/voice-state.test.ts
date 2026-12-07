@@ -27,6 +27,15 @@ describe('voice states', () => {
     },
   );
 
+  it('keeps how many guests watch a member’s share, and drops a count that is not one', () => {
+    const base = { memberId: 1, channelId: 2 };
+    expect(decodeVoiceState({ ...base, webGuests: 3 })).toMatchObject({ webGuests: 3 });
+    expect(decodeVoiceState({ ...base, webGuests: 0 })).toMatchObject({ webGuests: 0 });
+    for (const webGuests of [-1, 1.5, '3', null]) {
+      expect(decodeVoiceState({ ...base, webGuests })).not.toHaveProperty('webGuests');
+    }
+  });
+
   it('ignores states without the shape the spec gives, and reads odd flags as false', () => {
     expect(decodeVoiceState({ memberId: 0, channelId: 1 })).toBeUndefined();
     expect(decodeVoiceState({ memberId: 1, channelId: '2' })).toBeUndefined();

@@ -12,6 +12,7 @@ import { phraseEn } from './phrase-en';
 import { recoveryEn } from './recovery-en';
 import { updatesEn } from './updates-en';
 import { voiceEn } from './voice-en';
+import { watchLinkEn } from './watch-link-en';
 
 export const en = {
   app: {
@@ -109,6 +110,7 @@ export const en = {
   connection: connectionEn,
   attachments: attachmentsEn,
   voice: voiceEn,
+  watchLink: watchLinkEn,
   updates: updatesEn,
   shell: {
     servers: 'Servers',

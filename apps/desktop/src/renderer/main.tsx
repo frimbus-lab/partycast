@@ -18,6 +18,7 @@ import './styles/title-bar.css';
 import './styles/settings.css';
 import './styles/voice.css';
 import './styles/voice-view.css';
+import './styles/watch-link.css';
 import './styles/attachments.css';
 
 import { StrictMode } from 'react';
@@ -50,6 +51,7 @@ import { UpdatesClient } from './updates/updates-client';
 import { livekitRoom } from './voice/livekit-room';
 import { installTestHooks, TestRooms } from './voice/test-hooks';
 import { VoiceSession } from './voice/voice-session';
+import { livekitWatchRoom } from './voice/watch-link/livekit-watch-room';
 import { webAudioCues } from './voice/web-audio-cues';
 
 const root = document.getElementById('root');
@@ -81,6 +83,7 @@ const services: Services = {
   media,
   voice: new VoiceSession({
     createRoom: (events, devices) => livekitRoom(events, devices, testRooms.made),
+    createWatchRoom: livekitWatchRoom,
     media,
     settings,
     capture: window.partycast.capture,

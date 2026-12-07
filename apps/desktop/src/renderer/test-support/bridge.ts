@@ -302,6 +302,7 @@ function fakeServers() {
       leave: vi.fn<Servers['leave']>(unused),
       takeInvitation: vi.fn<Servers['takeInvitation']>(() => Promise.resolve(null)),
       copyInvitationLink: vi.fn<Servers['copyInvitationLink']>(unused),
+      copyWatchLink: vi.fn<Servers['copyWatchLink']>(unused),
       onInvitation: vi.fn<Servers['onInvitation']>((listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

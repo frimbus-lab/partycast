@@ -26,6 +26,7 @@ import { VIDEO_KINDS, type VideoKind, videoKey } from './videos';
 import { videoLabel } from './view/labels';
 import { WatchVideoButton } from './view/WatchVideoButton';
 import type { VoiceServer, VoiceView } from './voice-session';
+import { WebGuestsMark } from './watch-link/WebGuestsMark';
 
 /** What the voice channels need of their server: a connection voice can join through. */
 export interface VoiceChannelsServer {
@@ -182,6 +183,11 @@ function VoiceMember({ person, context }: { person: VoiceState; context: ItemCon
         <Switches person={person} />
       </MemberRow>
       <LiveMarks person={person} member={{ name, watchable }} origin={connection.server.origin} />
+      {person.webGuests === undefined ? null : (
+        <div className="voice-member__web">
+          <WebGuestsMark count={person.webGuests} className="" />
+        </div>
+      )}
     </li>
   );
 }

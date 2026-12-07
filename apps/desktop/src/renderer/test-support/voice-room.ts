@@ -3,7 +3,14 @@
 
 import { vi } from 'vitest';
 
-import type { RoomDevices, RoomEvents, RoomFactory, VoiceRoom, VoiceStats } from '../voice/room';
+import type {
+  RoomDevices,
+  RoomEvents,
+  RoomFactory,
+  ShareTracks,
+  VoiceRoom,
+  VoiceStats,
+} from '../voice/room';
 
 export class FakeRoom implements VoiceRoom {
   /** What `connect` does: resolve, or reject as an unreachable server does. */
@@ -40,6 +47,9 @@ export class FakeRoom implements VoiceRoom {
     share ? this.shareResult() : Promise.resolve(),
   );
   readonly setShareBitrate = vi.fn<VoiceRoom['setShareBitrate']>(() => Promise.resolve());
+  /** The share's capture tracks, as a test sets them. */
+  tracks: ShareTracks = {};
+  readonly shareTracks = vi.fn<VoiceRoom['shareTracks']>(() => this.tracks);
   /** What `shareStats` reports: the stats of the share's video, or none. */
   shareReport: () => Promise<Iterable<unknown> | undefined> = () => Promise.resolve(undefined);
   readonly shareStats = vi.fn<VoiceRoom['shareStats']>(() => this.shareReport());

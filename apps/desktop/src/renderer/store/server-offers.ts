@@ -11,6 +11,11 @@ export function offersVoice(state: ServerState): boolean {
   return state.media.includes('voice');
 }
 
+/** Whether the server offers watch links: a member sharing a screen may invite guests. */
+export function offersWatchLinks(state: ServerState): boolean {
+  return state.media.includes('watchLinks');
+}
+
 export function withMedia(state: ServerState, media: readonly MediaFeature[]): ServerState {
   return { ...state, media };
 }

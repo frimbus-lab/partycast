@@ -7,7 +7,6 @@
 import { fc, test } from '@fast-check/vitest';
 import type { VoiceToken } from '@partycast/protocol';
 import { describe, expect, vi } from 'vitest';
-
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings';
 import { Listeners } from '../app/listeners';
 import { FakeAppSound } from '../test-support/app-sound';
@@ -15,6 +14,7 @@ import { fakeCameraPorts, sendsRaw } from '../test-support/camera';
 import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
+import { NO_WATCH_LINKS, noWatchRoom } from '../test-support/watch-room';
 import { LiveKitCamera } from './livekit-camera';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
@@ -41,6 +41,7 @@ const SERVER: VoiceServer = {
     }),
   setVoice: () => undefined,
   voiceWithdrawn: () => undefined,
+  ...NO_WATCH_LINKS,
 };
 
 /** The settings, with blur a test turns on and off, as the settings client offers them. */
@@ -71,6 +72,7 @@ async function inVoice() {
   };
   const session = new VoiceSession({
     createRoom: rooms.create,
+    createWatchRoom: noWatchRoom,
     media: new FakeMedia(),
     settings,
     capture: new FakeCapture(),

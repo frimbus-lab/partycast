@@ -34,6 +34,8 @@ export interface ShareHost {
   othersSharing(): number;
   /** Shows why the share, or its sound, did not start or stopped. */
   problem(problem: VoiceProblem): void;
+  /** The stats report of the share's second encode, for a watch link's guests, if any. */
+  guestStats?(): Promise<Iterable<unknown> | undefined>;
 }
 
 export type CapturePort = Pick<
@@ -71,6 +73,7 @@ export class ShareControl {
       room: () => host.room(),
       setHealth: (health) => host.setShare({ health }),
       clock: ports.clock,
+      guestStats: () => host.guestStats?.() ?? Promise.resolve(undefined),
     });
     this.capture.onAbandoned((reason) => this.abandoned(reason));
   }
