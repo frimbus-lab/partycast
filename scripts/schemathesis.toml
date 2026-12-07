@@ -7,9 +7,9 @@
 # other check still runs on those operations:
 # - JSON Schema counts `2.0` as an integer; the protocol's integers have no
 #   fraction, and the server refuses `2.0` with `bad_request`.
-# - Nicknames, and channel names, which follow the nickname rules, refuse
-#   invisible characters, including ones outside the Basic Multilingual Plane
-#   that a portable pattern cannot list.
+# - Nicknames, channel names and guests' names, which follow the nickname
+#   rules, refuse invisible characters, including ones outside the Basic
+#   Multilingual Plane that a portable pattern cannot list.
 # - `before`, `after` and `around` cannot be combined, and `around` must name
 #   a message of the channel.
 # - A reaction must show as an emoji, a Unicode property a portable pattern
@@ -83,7 +83,7 @@ generation.max-examples = 30
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]
-include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages|updateMe|updateServer|createDeviceInvitation|createRecoveryLink|postInboxMessage)$"
+include-operation-id-regex = "^(markRead|createInvitation|createChannel|updateChannel|listMessages|updateMe|updateServer|createDeviceInvitation|createRecoveryLink|postInboxMessage|createWatchToken)$"
 checks.positive_data_acceptance.enabled = false
 
 [[operations]]

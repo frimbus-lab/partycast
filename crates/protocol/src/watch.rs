@@ -51,6 +51,7 @@ impl std::fmt::Debug for WatchLink {
 #[ts(export)]
 pub struct CreateWatchToken {
     /// The code from the link's fragment.
+    #[cfg_attr(feature = "openapi", schema(pattern = "^[a-z2-7]{26}$"))]
     pub code: String,
     /// The name the member sees: trimmed, 1 to 32 characters, under the
     /// nickname rules.

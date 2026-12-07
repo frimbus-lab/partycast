@@ -4389,7 +4389,8 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The code from the link's fragment."
+            "description": "The code from the link's fragment.",
+            "pattern": "^[a-z2-7]{26}$"
           },
           "name": {
             "type": "string",
