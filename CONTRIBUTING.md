@@ -126,8 +126,10 @@ TypeScript:
   touch a real profile.
 - Visual scenarios (`apps/desktop/e2e/*visual.spec.ts`, also part of
   `mise run test:desktop`) screenshot first run, joining, failures, the
-  shell, chat and its message actions in both themes and both languages, against a test community with
-  fixed data and key; its origin is masked, since its port varies. Emoji come
+  shell, chat and its message actions against a test community with fixed
+  data and key, each scenario twice: PartyCast Classic in English and
+  PartyCast Light in Portuguese, so every theme and language is rendered
+  without every pair of them; its origin is masked, since its port varies. Emoji come
   from the system's colour emoji font, Noto Color Emoji on Linux
   (`fonts-noto-color-emoji`), which the suites check for first. Baselines live
   in `apps/desktop/e2e/__screenshots__` and are rendered on Linux, as in CI;
