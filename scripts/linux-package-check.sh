@@ -209,6 +209,10 @@ check_libraries
 # Again with the test tools installed, so the scripts refresh the desktop database.
 pm_install_tools
 useradd --create-home tester
+# Log the tester in once before the snapshot: a login's own bookkeeping is the
+# distribution's, not the package's. Arch's runuser session runs pam_lastlog2
+# (system-login), which creates /var/lib/lastlog/lastlog2.db on the first login.
+runuser -u tester -- true
 pm_remove_app
 before="$(snapshot)"
 pm_install_app
