@@ -139,7 +139,7 @@ test('a browser guest watches a share by its link, and stops when it ends', asyn
         const mute = voicePanel(ana).getByRole('button', { name: 'Mute', exact: true });
         await mute.click();
         await expect(mute).toHaveAttribute('aria-pressed', 'true');
-        const muted = await openGuest(browser, await createLink(ana), 'Mia');
+        const muted = await openGuest(browser, await createLink(ana));
         await dialog(ana).getByRole('button', { name: 'Done' }).click();
         await expectPlaying(muted);
         // Nothing was published to play: the microphone never opened in the watch room.
