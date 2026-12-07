@@ -99,6 +99,8 @@ never would. A guest in the voice channel's room could receive everyone.
 The server enforces, without trusting any client:
 
 - the grants of both tokens, which LiveKit then enforces on every packet;
+- how many participants LiveKit lets into a watch room: the member and the
+  cap's guests, which LiveKit enforces as they join, before media flows;
 - who is in a watch room: on every join it reports, LiveKit's webhook lets in
   only the link's member, with the tag of the link's key and a grant that
   only publishes, and guests whose grant publishes nothing, while fewer than
@@ -123,13 +125,49 @@ channel.
 - Without a code: `404` answers, 10 at once and then one every 6 seconds per
   client address (ADR 0017 for addresses behind proxies). 130 bits cannot be
   searched at that rate, or at any rate.
-- With a code: tokens at that rate, each a few hundred bytes of signing. At
-  most `watch_guests` of them (10 by default, at most 50) are admitted to the
-  room; LiveKit forwards one copy of one share to each, and removes the rest
-  as they join. Joining costs LiveKit a WebRTC connection per attempt, as any
-  participant's.
+- With a code: tokens at that rate, each a few hundred bytes of signing.
+  LiveKit lets into the room at most `watch_guests + 1` participants (the
+  member and 10 guests by default, at most 50): the server creates the room
+  with that `max_participants` when the link is created, and every token for
+  it carries the same limit in its `roomConfig`, which LiveKit applies when a
+  join creates the room, such as after LiveKit restarted (LiveKit 1.13.11,
+  `pkg/service/utils.go`, `SetRoomConfiguration`; `pkg/rtc/room.go`,
+  `Room.Join`, refuses with `ErrMaxParticipantsExceeded`). So while the
+  member is in the room, a join beyond the cap is refused before any media
+  flows. Only while the member is out of the room altogether can one guest
+  beyond the cap join, and receive nothing, since nobody publishes; the
+  server removes them when LiveKit reports the join.
+- The limit has no slack for the member. LiveKit removes a participant that
+  joins again with the same identity before counting (`RoomManager.StartSession`,
+  "removing duplicate participant"), so the member reconnecting keeps their
+  place. Slack would let as many guests beyond the cap receive the share as
+  there is slack, for as long as the webhook and the removal take, which is
+  what the limit is for. What remains: while the member is out of the room
+  altogether, someone holding a code can fill the place with guests beyond
+  the cap, rejoining as the server removes them, and keep the member's
+  client from coming back for as long as they keep that up.
+- A guest's token from the server lasts 60 seconds, long enough to connect.
+  Joins to LiveKit are bounded by the room's limit and the token's life, not
+  by the server's rate limit: a token can be used to join again and again
+  until it expires, each join costing LiveKit a WebRTC connection, as any
+  participant's. LiveKit renews the token of a connected participant itself,
+  for 10 minutes at a time, so a guest who was admitted holds a token good for
+  10 minutes after they leave, for their own identity alone. The member's
+  token lasts 10 minutes, as voice tokens do.
 - Nothing an anonymous client does reaches the database except the hash
   lookup, or reaches any other room.
+
+### Where a guest's token travels
+
+The code never reaches a URL, but the LiveKit token it buys does:
+`livekit-client` opens its signaling socket at `…/rtc/v1?access_token=<token>`,
+through the server's own `/rtc` proxy or to the external LiveKit, as members'
+voice tokens always have, and so do the tokens LiveKit renews. Anything in
+front of the server or LiveKit that logs query strings records a token that
+joins that watch room as that guest until it expires: 60 seconds for the
+server's, 10 minutes for one LiveKit renewed. The server logs no query of any
+request, at any level `RUST_LOG` selects; the hosting guide tells hosts which
+setting keeps their proxy from logging the query of `/rtc`.
 
 ### The sound of "the whole computer" on Windows
 

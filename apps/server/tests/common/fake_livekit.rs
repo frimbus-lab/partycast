@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
 use serde_json::{Value, json};
@@ -14,22 +15,24 @@ use serde_json::{Value, json};
 use super::media::eventually;
 
 #[derive(Default)]
-struct Rooms {
+struct Recorded {
     /// Participants of each room, as `ListParticipants` returns them.
     rooms: BTreeMap<String, Vec<Value>>,
     /// Every call: its method and body.
     calls: Vec<(String, Value)>,
+    /// How many more calls to each method fail, as an unavailable LiveKit's.
+    failing: BTreeMap<String, usize>,
 }
 
 pub struct FakeLiveKit {
     pub url: String,
-    rooms: Arc<Mutex<Rooms>>,
+    rooms: Arc<Mutex<Recorded>>,
 }
 
 impl FakeLiveKit {
     /// Starts it on a free loopback port, for the rest of the test.
     pub async fn start() -> Self {
-        let rooms = Arc::new(Mutex::new(Rooms::default()));
+        let rooms = Arc::new(Mutex::new(Recorded::default()));
         let router = Router::new()
             .route("/twirp/livekit.RoomService/{method}", post(call))
             .with_state(Arc::clone(&rooms));
@@ -43,6 +46,33 @@ impl FakeLiveKit {
     pub fn set_room(&self, room: &str, participants: Vec<Value>) {
         let mut rooms = self.rooms.lock().unwrap();
         rooms.rooms.insert(room.to_owned(), participants);
+    }
+
+    /// Stops listing `room`, as LiveKit does once it lost it by restarting.
+    pub fn forget(&self, room: &str) {
+        self.rooms.lock().unwrap().rooms.remove(room);
+    }
+
+    /// Waits for the server to have asked `times` times for `room` to be
+    /// created, letting at most `limit` participants in.
+    pub async fn created(&self, room: &str, limit: u32, times: usize) {
+        let asked = json!({ "name": room, "max_participants": limit });
+        eventually(&format!("{room} is created {times} times"), || {
+            let created = self
+                .calls("CreateRoom")
+                .iter()
+                .filter(|b| **b == asked)
+                .count();
+            async move { created == times }
+        })
+        .await;
+    }
+
+    /// Refuses the next `times` calls to `method`, as LiveKit does when it
+    /// cannot serve them; they are still recorded.
+    pub fn fail(&self, method: &str, times: usize) {
+        let mut rooms = self.rooms.lock().unwrap();
+        rooms.failing.insert(method.to_owned(), times);
     }
 
     /// The bodies of the calls to `method` so far.
@@ -81,14 +111,24 @@ impl FakeLiveKit {
 }
 
 async fn call(
-    State(rooms): State<Arc<Mutex<Rooms>>>,
+    State(rooms): State<Arc<Mutex<Recorded>>>,
     Path(method): Path<String>,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let mut rooms = rooms.lock().unwrap();
     rooms.calls.push((method.clone(), body.clone()));
+    if let Some(left) = rooms.failing.get_mut(&method).filter(|left| **left > 0) {
+        *left -= 1;
+        let error = json!({ "code": "unavailable", "msg": "try again" });
+        return Err((StatusCode::SERVICE_UNAVAILABLE, Json(error)));
+    }
+    Ok(Json(answer(&mut rooms, &method, &body)))
+}
+
+/// What LiveKit answers to `method` with `body`, changing `rooms` as it would.
+fn answer(rooms: &mut Recorded, method: &str, body: &Value) -> Value {
     let room = body["room"].as_str().unwrap_or_default().to_owned();
-    Json(match method.as_str() {
+    match method {
         "ListRooms" => {
             let names: Vec<Value> = rooms
                 .rooms
@@ -111,8 +151,16 @@ async fn call(
             }
             json!({})
         }
+        "CreateRoom" => create(rooms, body),
         _ => json!({}),
-    })
+    }
+}
+
+/// Creates the room `body` names, if LiveKit does not hold it already.
+fn create(rooms: &mut Recorded, body: &Value) -> Value {
+    let name = body["name"].as_str().unwrap_or_default().to_owned();
+    rooms.rooms.entry(name.clone()).or_default();
+    json!({ "name": name, "max_participants": body["max_participants"] })
 }
 
 /// A participant as `ListParticipants` describes it: active, joined at

@@ -361,7 +361,7 @@ open while it is closed in voice.
 | Field        | Meaning                                                                                        |
 | ------------ | ---------------------------------------------------------------------------------------------- |
 | `token`      | A LiveKit access token for the watch room. Opaque to clients.                                  |
-| `expiresAt`  | Unix seconds, 10 minutes after issue. Connect before then.                                     |
+| `expiresAt`  | Unix seconds, 60 seconds after issue. Connect before then.                                     |
 | `identity`   | The guest's participant identity: `guest-` and 26 characters of base32, new for every token.   |
 | `livekitUrl` | As `media.livekitUrl` in discovery. Absent: the server's own origin, with signaling at `/rtc`. |
 | `nickname`   | The sharing member's nickname on this server.                                                  |
@@ -389,6 +389,20 @@ the guest's identity, `name` the name, no metadata, and `video` granting only
 A guest therefore publishes no media and no data, cannot change its name or
 metadata, and its token joins no other room.
 
+A guest's token lives only until the page connects with it. LiveKit renews the
+token of a connected participant itself, so a guest who stays connected keeps
+watching; a client that has to connect again from the start asks for a new
+token, and never reuses one. The member's token lives 10 minutes, as voice
+tokens do.
+
+Both tokens also carry `roomConfig` with `maxParticipants` (below), which
+LiveKit applies to the room when a join with the token creates it.
+
+`livekit-client` sends the token it connects with, and those LiveKit renews,
+in the query of its signaling request (`/rtc/v1?access_token=…`), as it does
+members' voice tokens. Servers never log the query of a request, and hosts
+should not log the query of `/rtc` requests either.
+
 Guests receive the member's tracks in the watch room, and LiveKit shows every
 participant of a room to the others: guests see the member's nickname and
 each other's names, and the member sees the guests' names. The server takes
@@ -415,6 +429,16 @@ Only these may be in the watch room of a live link:
 Anyone else is removed when LiveKit reports them joining, and by the
 reconciliation, which also removes the guests who joined last while more than
 the cap are there.
+
+LiveKit itself refuses a join beyond `maxGuests + 1` participants, the member
+and the cap's guests, before any media flows: the server creates the room
+with that `max_participants` when the link is created, and its tokens carry it
+for a room a join creates, such as after LiveKit restarted. LiveKit replaces a
+participant that joins again with the same identity before it counts, so the
+member reconnecting keeps their place while the guests fill the rest. A room
+that already runs keeps the limit it was created with, so a cap the host
+changes applies to rooms created afterwards; the webhook and the
+reconciliation enforce the current cap on guests either way.
 
 ### A link ends
 
@@ -466,10 +490,18 @@ This part binds servers.
   ends links past their expiry or whose member may no longer share a screen,
   deletes every one of the server's watch rooms without a live link, removes
   who may not be in the others, and takes their participants as the count.
+  It creates again, with its limit, the room of a live link that LiveKit no
+  longer holds.
 - **Restarts.** Links are stored, and media flows through LiveKit, so guests
   keep watching while the server restarts; within seconds of starting, it
   follows its live links again, each with a fresh grace.
 - **Calls to LiveKit** are made one at a time with those of voice (§4).
+  Unlike voice's, a watch room's deletion that LiveKit refuses, or that finds
+  the queue of calls full, is asked again 1, 2, 4 and 8 seconds after the
+  attempt before, without holding up other calls, because guests keep
+  watching until the room is gone. If all five attempts fail, the
+  reconciliation deletes the room once LiveKit answers: while LiveKit
+  answers, a room outlives its link by at most about 15 seconds.
 
 ### Limits
 
@@ -478,4 +510,6 @@ This part binds servers.
   one every 6 seconds.
 - An anonymous client without a code gets only `404` answers, at that rate.
   With a code it gets tokens that let at most `watch_guests` participants
-  receive one member's share, until the link ends.
+  receive one member's share, until the link ends. Joins to LiveKit are
+  bounded by the room's limit and the token's life, not by this rate limit:
+  a token can be used to join again until it expires.

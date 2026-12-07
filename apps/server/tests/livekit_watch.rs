@@ -37,10 +37,16 @@ struct Watched {
 
 impl Watched {
     async fn start() -> Self {
+        Self::with_cap(None).await
+    }
+
+    /// With at most `cap` guests per link, the default if `None`.
+    async fn with_cap(cap: Option<u32>) -> Self {
         let mut media = MediaServer::reserve();
         let features = MediaConfig {
             voice: true,
             watch_links: true,
+            watch_guests: cap,
             ..MediaConfig::default()
         };
         let server = Server::with_features(Some(&media.for_server(KEY)), features);
@@ -79,11 +85,26 @@ impl Watched {
     /// `room`, with `options`, once it logs `ready`.
     async fn guest(&self, room: &str, options: &[&str], ready: &str) -> (WatchToken, Participant) {
         let token = self.guest_token().await;
+        let guest = self.join_with(&token, room, options, Some(ready)).await;
+        (token, guest)
+    }
+
+    /// LiveKit's CLI joins `room` with the guest's `token` and `options`,
+    /// once it logs `ready`, or at once without.
+    async fn join_with(
+        &self,
+        token: &WatchToken,
+        room: &str,
+        options: &[&str],
+        ready: Option<&str>,
+    ) -> Participant {
         let proxy = TokenProxy::start(self.media.signaling(), token.token.clone()).await;
         let mut all = vec!["--identity".to_owned(), token.identity.clone()];
         all.extend(options.iter().map(|&option| option.to_owned()));
-        let guest = Participant::start(&proxy.url, KEY, room, all, ready).await;
-        (token, guest)
+        match ready {
+            Some(ready) => Participant::start(&proxy.url, KEY, room, all, ready).await,
+            None => Participant::spawn(&proxy.url, KEY, room, all).await,
+        }
     }
 
     /// The identities in `room`, as LiveKit lists them.
@@ -226,6 +247,54 @@ async fn a_guests_token_joins_no_voice_room() {
         .map(|p| p.identity)
         .collect();
     assert!(!in_voice.contains(&token.identity), "{in_voice:?}");
+}
+
+/// With the room full, LiveKit itself refuses a further guest before any
+/// media flows, whatever token they hold, and still lets the member in again:
+/// the room holds the member and the cap's guests (ADR 0038).
+#[tokio::test]
+#[ignore = "needs Docker; run `mise run test:livekit`"]
+async fn livekit_refuses_a_guest_beyond_the_cap_and_lets_the_member_back() {
+    let watched = Watched::with_cap(Some(1)).await;
+    let room = watched.room();
+    // Asked for while the link has room, as someone holding a token can.
+    let late = watched.guest_token().await;
+    let (first, _watching) = watched
+        .guest(&room, &["--auto-subscribe"], "track subscribed")
+        .await;
+    let refused = watched
+        .join_with(&late, &room, &["--auto-subscribe"], None)
+        .await;
+    eventually("LiveKit refuses the guest beyond the cap", || async {
+        let logs = watched.media.logs().await;
+        logs.lines().any(|line| {
+            line.contains("exceeded its max participants") && line.contains(&late.identity)
+        })
+    })
+    .await;
+    assert!(!refused.logs().await.contains("track subscribed"));
+    let _back = feed(&watched.media, &watched.server, &watched.link).await;
+    let identities = watched.identities(&room).await;
+    assert!(identities.contains(&first.identity), "{identities:?}");
+    assert!(!identities.contains(&late.identity), "{identities:?}");
+    assert!(
+        identities.contains(&watched.link.publish.identity),
+        "{identities:?}"
+    );
+}
+
+/// A room LiveKit lost, as when it restarts, and that a guest's join creates
+/// again, gets the limit from the guest's token.
+#[tokio::test]
+#[ignore = "needs Docker; run `mise run test:livekit`"]
+async fn a_watch_room_a_guests_join_creates_has_the_limit() {
+    let watched = Watched::with_cap(Some(3)).await;
+    let room = watched.room();
+    watched.rooms().delete_room(&room).await.unwrap();
+    let (_, _guest) = watched.guest(&room, &[], "connected to room").await;
+    let rooms = watched.rooms().rooms().await.unwrap();
+    let created = rooms.iter().find(|listed| listed.name == room).unwrap();
+    assert_eq!(created.max_participants, 4, "{rooms:?}");
 }
 
 /// Sends `text` to everyone in `room` with `RoomService.SendData`, signed

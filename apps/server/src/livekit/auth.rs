@@ -29,6 +29,16 @@ struct Claims<'a> {
     #[serde(skip_serializing_if = "str::is_empty")]
     metadata: &'a str,
     video: Grant<'a>,
+    /// How LiveKit creates the room if this participant's join creates it.
+    #[serde(rename = "roomConfig", skip_serializing_if = "Option::is_none")]
+    room_config: Option<RoomConfig>,
+}
+
+/// LiveKit's `RoomConfiguration`, the part this server sets.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RoomConfig {
+    max_participants: u32,
 }
 
 /// LiveKit's `VideoGrant`. Absent fields grant nothing.
@@ -84,6 +94,10 @@ pub struct Participant<'a> {
     /// Whether it may receive others' tracks. A member publishing into a
     /// watch room may not (voice.md §8).
     pub subscribe: bool,
+    /// How many participants the room holds when this participant's join
+    /// creates it, as LiveKit does for a room that does not exist; `None`
+    /// sets no limit. A room that exists keeps the limit it has.
+    pub room_limit: Option<u32>,
 }
 
 /// An access token that joins `participant` to its room until `expires_at`.
@@ -106,6 +120,8 @@ pub fn access_token(api: &Credentials, participant: Participant<'_>, expires_at:
             can_publish_sources: token_sources(participant.sources),
             ..Grant::default()
         },
+        room_config: (participant.room_limit)
+            .map(|max_participants| RoomConfig { max_participants }),
     };
     jwt::sign(&claims, api.secret.expose())
 }
@@ -127,6 +143,7 @@ pub fn api_token(api: &Credentials, room: &str, now: u64) -> String {
             room_admin: !room.is_empty(),
             ..Grant::default()
         },
+        room_config: None,
     };
     jwt::sign(&claims, api.secret.expose())
 }

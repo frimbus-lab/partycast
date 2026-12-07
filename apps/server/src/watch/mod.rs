@@ -55,6 +55,17 @@ impl Watch {
         self.cap
     }
 
+    /// How many participants LiveKit lets into a watch room: the member's
+    /// and the cap's guests, and no slack, so no guest beyond the cap
+    /// receives the share while the member publishes it. LiveKit replaces a
+    /// participant that joins again with the same identity before counting,
+    /// so the member reconnecting keeps their place; only while the member is
+    /// out of the room altogether can guests beyond the cap, whom the server
+    /// removes as they join, briefly take it (ADR 0038).
+    pub const fn room_limit(&self) -> u32 {
+        self.cap.saturating_add(1)
+    }
+
     fn cap_usize(&self) -> usize {
         usize::try_from(self.cap).unwrap_or(usize::MAX)
     }

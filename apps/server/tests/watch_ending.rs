@@ -42,6 +42,25 @@ async fn the_member_ends_their_link_but_not_anyone_elses() {
     ended(&watching, &link).await;
 }
 
+/// Guests watch until the room is gone, so a deletion LiveKit refuses is
+/// asked again without waiting for the reconciliation (voice.md §8).
+#[tokio::test]
+async fn a_rooms_deletion_livekit_refuses_is_asked_again() {
+    let watching = Watching::start(10).await;
+    let ana = watching.server.new_member().create().await;
+    let link = watching.live_link(&ana, "a").await;
+    let room = watching.room(link.id);
+    watching.livekit.fail("DeleteRoom", 1);
+    assert_eq!(watching.end(&ana, link.id).await.0, StatusCode::NO_CONTENT);
+    let asked = json!({ "room": room });
+    common::media::eventually("the deletion is asked again", || {
+        let calls = watching.livekit.calls("DeleteRoom");
+        let times = calls.iter().filter(|body| **body == asked).count();
+        async move { times == 2 }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_member_has_one_live_link_and_a_new_one_ends_the_first() {
     let watching = Watching::start(10).await;

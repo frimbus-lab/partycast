@@ -1,6 +1,7 @@
 // The microphone guests hear (voice.md §8): it MUST NOT be open in the watch room while
-// it is closed in voice, in any order of events. The watch room's microphone is a mirror
-// of voice's, opened and closed by the same decision (microphone-control.ts).
+// it is closed in voice, in any order of events, including voice failing to open it. The
+// watch room's microphone is a mirror of voice's, opened and closed by the same decision,
+// and opened only once voice's is open (microphone-control.ts).
 
 import { fc, test } from '@fast-check/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +88,33 @@ describe('the microphone guests hear', () => {
     expect(voice.session.getView().selfMute).toBe(true);
   });
 
+  it('is asked to open for guests only once it opened in voice', async () => {
+    const voice = await withLiveLink();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    voice.session.setMute(true);
+    await tick();
+    let opening: (() => void) | undefined;
+    voice.room.microphoneResult = () => new Promise<void>((resolve) => (opening = resolve));
+    voice.watch.setMicrophone.mockClear();
+    voice.session.setMute(false);
+    await tick();
+    expect(voice.watch.setMicrophone).not.toHaveBeenCalled();
+    opening?.();
+    expect(await microphones(voice, voice.watch)).toEqual({ voice: true, guests: 'open' });
+  });
+
+  it('is never asked to open for guests when voice cannot open it', async () => {
+    const voice = await withLiveLink();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    voice.session.setMute(true);
+    await tick();
+    voice.room.microphoneResult = () => Promise.reject(new Error('gone'));
+    voice.watch.setMicrophone.mockClear();
+    voice.session.setMute(false);
+    expect(await microphones(voice, voice.watch)).toEqual({ voice: false, guests: 'closed' });
+    expect(voice.watch.setMicrophone).not.toHaveBeenCalledWith(true);
+  });
+
   it('leaves voice as it is when only the watch room cannot open it', async () => {
     const voice = await sharing();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -159,17 +187,27 @@ describe('the microphone guests hear', () => {
   test.prop([fc.array(fc.constantFrom(...STEPS), { maxLength: 25 })])(
     'is never open for guests while closed in voice, in any order of events',
     async (steps) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const voice = await sharing();
+      // Whether voice's microphone was open each time guests' was asked to open.
+      const askedWhileVoiceOpen: boolean[] = [];
+      voice.watchRooms.prepare = (room) => {
+        room.microphoneResult = () => {
+          askedWhileVoiceOpen.push(voice.room.microphoneLive);
+          return Promise.resolve();
+        };
+      };
       for (const step of steps) {
         await play(voice, step);
         await tick();
         for (const watch of voice.watchRooms.made) {
           if (watch.microphone === 'open') {
             expect(watch.disconnected).toBe(false);
-            expect(voice.room.microphoneOpen).toBe(true);
+            expect(voice.room.microphoneLive).toBe(true);
           }
         }
       }
+      expect(askedWhileVoiceOpen).not.toContain(false);
     },
   );
 });
@@ -193,6 +231,8 @@ const STEPS = [
   'microphoneOff',
   'reconnectVoice',
   'reconnectWatch',
+  'microphoneBreaks',
+  'microphoneWorks',
 ] as const;
 
 type Step = (typeof STEPS)[number];
@@ -228,6 +268,12 @@ async function play(voice: Voice, step: Step): Promise<void> {
       voice.room.events.state('connected');
     },
     reconnectWatch: () => voice.watchRooms.made.at(-1)?.events.state('reconnecting'),
+    microphoneBreaks: () => {
+      voice.room.microphoneResult = () => Promise.reject(new Error('gone'));
+    },
+    microphoneWorks: () => {
+      voice.room.microphoneResult = () => Promise.resolve();
+    },
   };
   await actions[step]?.();
 }

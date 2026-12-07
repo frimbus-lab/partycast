@@ -138,3 +138,41 @@ async fn cross_origin_responses_expose_retry_after() {
     assert_eq!(headers["access-control-allow-origin"], "*");
     assert_eq!(headers["access-control-expose-headers"], "retry-after");
 }
+
+/// Writes what the test's subscriber logs into a buffer the test reads.
+#[derive(Clone, Default)]
+struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn requests_are_logged_without_their_query_even_at_the_most_detailed_level() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = common::state(dir.path(), None);
+    let captured = Captured::default();
+    let writer = captured.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    let _logging = tracing::subscriber::set_default(subscriber);
+    // livekit-client sends the token it joins with in the query (voice.md §8).
+    get(
+        state,
+        "/rtc/v1?access_token=not-to-be-logged&auto_subscribe=1",
+    )
+    .await;
+    let logged = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    assert!(logged.contains("/rtc/v1"), "{logged}");
+    assert!(!logged.contains("not-to-be-logged"), "{logged}");
+}

@@ -220,3 +220,24 @@ async fn reconciliation_deletes_this_servers_watch_rooms_without_a_live_link() {
         "{asked:?}"
     );
 }
+
+/// A live link's room that LiveKit lost, as when it restarts, is created
+/// again with its participant limit; an ended link's is not.
+#[tokio::test]
+async fn reconciliation_creates_again_the_room_of_a_live_link_that_livekit_lost() {
+    let watching = Watching::start(2).await;
+    let ana = watching.server.new_member().create().await;
+    let bia = watching.server.new_member().create().await;
+    // The ended link first: its room would be created before the live one's.
+    let ended = watching.live_link(&bia, "b").await;
+    let live = watching.live_link(&ana, "a").await;
+    let (live_room, ended_room) = (watching.room(live.id), watching.room(ended.id));
+    watching.livekit.created(&ended_room, 3, 1).await;
+    assert_eq!(watching.end(&bia, ended.id).await.0, StatusCode::NO_CONTENT);
+    watching.livekit.deleted(&ended_room).await;
+    watching.livekit.created(&live_room, 3, 1).await;
+    watching.livekit.forget(&live_room);
+    reconcile(&watching.server.state).await.unwrap();
+    watching.livekit.created(&live_room, 3, 2).await;
+    watching.livekit.created(&ended_room, 3, 1).await;
+}

@@ -4,8 +4,9 @@
 //
 // A watch link's room hears the same microphone (voice.md §8): it is a mirror of this one,
 // opened and closed by the same `microphoneOpen`, computed once for both, in the same
-// change, in the same order. It cannot be open while voice's is closed, since nothing
-// else opens it; failing to open it there leaves it closed there and changes nothing in voice.
+// change, in the same order. It opens only once voice's has opened, and closes with it, so
+// it is never open while voice's is closed; failing to open it there leaves it closed there
+// and changes nothing in voice.
 
 import type { InputMode } from '../../shared/settings';
 import { browserClock } from '../connection/browser';
@@ -123,20 +124,41 @@ export class MicrophoneControl {
     }
     const enabled = microphoneOpen(this.host.view(), this.host.settings.get().voice.inputMode);
     const mirror = this.mirrored;
-    const verb = enabled ? 'open' : 'close';
-    this.changes = this.changes.then(async () => {
-      await Promise.all([
-        room.setMicrophone(enabled).catch((error: unknown) => {
-          console.error(`Could not ${verb} the microphone`, error);
-          if (enabled) {
-            this.host.failed(room);
-          }
-        }),
-        mirror?.setMicrophone(enabled).catch((error: unknown) => {
-          console.error(`Could not ${verb} the microphone guests hear`, error);
-        }),
-      ]);
+    this.changes = this.changes.then(() =>
+      enabled ? this.open(room, mirror) : this.close(room, mirror),
+    );
+  }
+
+  /**
+   * Opens voice's microphone, then the guests' once voice's is open. When voice's cannot
+   * open, the guests' is closed rather than asked to open, and the member is muted.
+   */
+  private async open(room: VoiceRoom, mirror: MicrophoneMirror | undefined): Promise<void> {
+    const opened = await room.setMicrophone(true).then(
+      () => true,
+      (error: unknown) => {
+        console.error('Could not open the microphone', error);
+        return false;
+      },
+    );
+    await mirror?.setMicrophone(opened).catch((error: unknown) => {
+      console.error('Could not change the microphone guests hear', error);
     });
+    if (!opened) {
+      this.host.failed(room);
+    }
+  }
+
+  /** Closes both at once: the guests' never waits for voice's. */
+  private async close(room: VoiceRoom, mirror: MicrophoneMirror | undefined): Promise<void> {
+    await Promise.all([
+      room.setMicrophone(false).catch((error: unknown) => {
+        console.error('Could not close the microphone', error);
+      }),
+      mirror?.setMicrophone(false).catch((error: unknown) => {
+        console.error('Could not close the microphone guests hear', error);
+      }),
+    ]);
   }
 
   /** Runs `change` after every change asked before it. */

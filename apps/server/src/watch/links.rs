@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use partycast_protocol::{CreateWatchToken, Member, WatchLink, WatchToken};
+use partycast_protocol::{CreateWatchToken, Member, VoiceToken, WatchLink, WatchToken};
 use tokio::time::Instant;
 
 use super::store::{self, Ending, Link, New};
@@ -55,8 +55,7 @@ pub async fn create(state: &AppState, member: &Member, key_id: u64) -> Result<Wa
         ending::close_rooms(state, &[old]);
     }
     ending::announce(state, member.id);
-    let room = WatchRooms::new(state.fingerprint()).room(link.id);
-    let publish = tokens::publish(voice, (member, key_id), &room, unix_now(state))?;
+    let publish = open_room(state, (watch, voice), (member, key_id), link.id)?;
     Ok(WatchLink {
         id: link.id,
         code,
@@ -64,6 +63,23 @@ pub async fn create(state: &AppState, member: &Member, key_id: u64) -> Result<Wa
         max_guests: watch.cap(),
         publish,
     })
+}
+
+/// Asks LiveKit to create the room of link `link_id` with its participant
+/// limit, before the member can join it, and returns the member's token.
+fn open_room(
+    state: &AppState,
+    (watch, voice): (&Watch, &Voice),
+    (member, key_id): (&Member, u64),
+    link_id: u64,
+) -> anyhow::Result<VoiceToken> {
+    let name = WatchRooms::new(state.fingerprint()).room(link_id);
+    let room = tokens::Room {
+        name: &name,
+        limit: watch.room_limit(),
+    };
+    voice.create_room(name.clone(), room.limit);
+    tokens::publish(voice, (member, key_id), room, unix_now(state))
 }
 
 /// Stores the new link, checking the member's role in the same transaction.
@@ -138,7 +154,11 @@ pub async fn guest_token(
     }
     let identity = code::new_guest()?;
     let room = WatchRooms::new(state.fingerprint()).room(link.id);
-    let (token, expires_at) = tokens::guest(voice, (&identity, &name), &room, unix_now(state));
+    let room = tokens::Room {
+        name: &room,
+        limit: watch.room_limit(),
+    };
+    let (token, expires_at) = tokens::guest(voice, (&identity, &name), room, unix_now(state));
     Ok(WatchToken {
         token,
         expires_at,

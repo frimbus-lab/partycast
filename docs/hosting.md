@@ -124,6 +124,24 @@ time; it ends when they end it or stop
 sharing for a minute, after 24 hours, or when you turn the feature off.
 Nothing changes in the ports above: guests reach LiveKit like members do.
 
+**Do not log query strings for `/rtc`.** Browsers and the app connect to
+LiveKit at `/rtc/v1?access_token=…`, so a proxy that logs the query of those
+requests records tokens that join a call or a watch room for up to 10 minutes
+(a guest's own token, 60 seconds; ADR 0038). The server itself never logs a
+query. Check your proxy, and a proxy in front of an external LiveKit:
+
+- **Caddy** writes access logs only where a site has a `log` directive. If
+  yours does, delete `access_token` from `request>uri` with the `filter` log
+  format's `query` filter.
+- **nginx** logs `$request`, query included, in its default `combined`
+  format. Turn it off for signaling with a block beside `location /`:
+  `location /rtc { access_log off; … }`, repeating the `proxy_*` lines below.
+- **Traefik**, Coolify's proxy, keeps no access log unless you turn one on.
+  If you do, drop the path, which holds the query:
+  `--accesslog.fields.names.RequestPath=drop`.
+- **Cloudflare** stores request URIs, query included, only in logs you
+  export with Logpush; leave `ClientRequestURI` out of such a job.
+
 ## What setup does
 
 `sudo partycast-server setup` runs these steps in order. Each step looks
