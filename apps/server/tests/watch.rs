@@ -65,7 +65,7 @@ async fn the_watch_room_holds_the_member_and_the_caps_guests_at_most() {
     let link = watching.live_link(&ana, "a").await;
     let room = watching.room(link.id);
     watching.livekit.created(&room, 5, 1).await;
-    let (status, body) = watching.guest_token(&link.code, "Zé").await;
+    let (status, body) = watching.guest_token(&link.code).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let token: WatchToken = serde_json::from_value(body).unwrap();
     for jwt in [&link.publish.token, &token.token] {
@@ -79,12 +79,27 @@ async fn the_watch_room_holds_the_member_and_the_caps_guests_at_most() {
     assert!((now + 590..=now + 600).contains(&link.publish.expires_at));
 }
 
+/// A guest's grant: it joins `room` hidden, subscribes, and nothing else.
+fn only_watches(grant: &Value, room: &str) {
+    assert_eq!(grant["room"], json!(room));
+    assert_eq!(grant["canSubscribe"], true);
+    assert_eq!(grant["hidden"], true);
+    assert_eq!(grant["canPublish"], false);
+    assert_eq!(grant["canPublishData"], false);
+    assert_eq!(grant["canUpdateOwnMetadata"], false);
+    for absent in ["canPublishSources", "roomAdmin", "roomCreate", "roomList"] {
+        assert!(grant.get(absent).is_none(), "{absent}: {grant}");
+    }
+}
+
+/// voice.md §8: a guest has no name, and LiveKit hides them from everyone
+/// else in the room; they learn the member's nickname and the server's name.
 #[tokio::test]
-async fn a_guests_token_only_subscribes_in_the_watch_room() {
+async fn a_guests_token_only_subscribes_in_the_watch_room_unnamed_and_hidden() {
     let watching = Watching::start(10).await;
     let ana = watching.server.new_member().create().await;
     let link = watching.live_link(&ana, "a").await;
-    let (status, body) = watching.guest_token(&link.code, "  Zé  ").await;
+    let (status, body) = watching.guest_token(&link.code).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let token: WatchToken = serde_json::from_value(body.clone()).unwrap();
     assert_eq!(token.nickname, ana.nickname);
@@ -93,25 +108,20 @@ async fn a_guests_token_only_subscribes_in_the_watch_room() {
     assert!(body.get("livekitUrl").is_none());
     let identity = token.identity.strip_prefix("guest-").unwrap();
     assert_eq!(identity.len(), 26, "{identity}");
+    // The member is shown to guests, as ever.
+    assert!(claims(&link.publish.token)["video"].get("hidden").is_none());
     let claims = claims(&token.token);
     assert_eq!(claims["sub"], json!(token.identity));
-    assert_eq!(claims["name"], "Zé");
-    assert!(claims.get("metadata").is_none());
-    let grant = &claims["video"];
-    assert_eq!(grant["room"], json!(watching.room(link.id)));
-    assert_eq!(grant["canSubscribe"], true);
-    assert_eq!(grant["canPublish"], false);
-    assert_eq!(grant["canPublishData"], false);
-    assert_eq!(grant["canUpdateOwnMetadata"], false);
-    for absent in ["canPublishSources", "roomAdmin", "roomCreate", "roomList"] {
-        assert!(grant.get(absent).is_none(), "{absent}: {grant}");
+    for absent in ["name", "metadata"] {
+        assert!(claims.get(absent).is_none(), "{absent}: {claims}");
     }
+    only_watches(&claims["video"], &watching.room(link.id));
     // It lives only until the page connects; LiveKit renews it once connected.
     let now = u64::try_from(partycast_server::db::unix_time()).unwrap();
     assert_eq!(claims["exp"], json!(token.expires_at));
     assert!((now + 50..=now + 60).contains(&token.expires_at), "{now}");
     // Every token is a new guest.
-    let (_, again) = watching.guest_token(&link.code, "Zé").await;
+    let (_, again) = watching.guest_token(&link.code).await;
     assert_ne!(again["identity"], body["identity"]);
 }
 
@@ -124,10 +134,10 @@ async fn unknown_malformed_and_ended_codes_get_the_same_answer() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let unknown = "a".repeat(26);
     let answers = [
-        watching.guest_token(&link.code, "Zé").await,
-        watching.guest_token(&unknown, "Zé").await,
-        watching.guest_token("short", "Zé").await,
-        watching.guest_token(&link.code.to_uppercase(), "Zé").await,
+        watching.guest_token(&link.code).await,
+        watching.guest_token(&unknown).await,
+        watching.guest_token("short").await,
+        watching.guest_token(&link.code.to_uppercase()).await,
     ];
     for answer in &answers {
         assert_eq!(answer.0, StatusCode::NOT_FOUND);
@@ -137,21 +147,18 @@ async fn unknown_malformed_and_ended_codes_get_the_same_answer() {
     assert!(!answers[0].1.to_string().contains(&link.code));
 }
 
+/// A guest sends only the code. A name, as an older page sent, is ignored
+/// like any unknown field: it reaches neither the token nor LiveKit.
 #[tokio::test]
-async fn a_guests_name_follows_the_rules() {
+async fn a_name_a_guest_sends_goes_nowhere() {
     let watching = Watching::start(10).await;
     let ana = watching.server.new_member().create().await;
     let link = watching.live_link(&ana, "a").await;
-    let bad = expected(StatusCode::BAD_REQUEST, "bad_request");
-    for name in ["", "   ", &"a".repeat(33), "Z\u{7}é", "Zé\u{202E}"] {
-        assert_eq!(
-            error(watching.guest_token(&link.code, name).await),
-            bad,
-            "{name:?}"
-        );
-    }
-    let (status, _) = watching.guest_token(&link.code, &"é".repeat(32)).await;
-    assert_eq!(status, StatusCode::OK);
+    let named = json!({ "code": link.code, "name": "Zé" });
+    let (status, body) = watching.server.post("/watch-tokens", named).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let token: WatchToken = serde_json::from_value(body).unwrap();
+    assert!(claims(&token.token).get("name").is_none());
 }
 
 #[tokio::test]
@@ -161,7 +168,7 @@ async fn tokens_issued_are_not_guests_joined_and_a_full_link_says_so() {
     let link = watching.live_link(&ana, "a").await;
     let mut guests = Vec::new();
     for _ in 0..3 {
-        let (status, body) = watching.guest_token(&link.code, "Zé").await;
+        let (status, body) = watching.guest_token(&link.code).await;
         assert_eq!(status, StatusCode::OK, "nobody joined yet: {body}");
         guests.push(body["identity"].as_str().unwrap().to_owned());
     }
@@ -176,7 +183,7 @@ async fn tokens_issued_are_not_guests_joined_and_a_full_link_says_so() {
         .removed(&watching.room(link.id), &guests[2])
         .await;
     assert!(!watching.livekit.was_removed(&guests[0]));
-    let full = watching.guest_token(&link.code, "Zé").await;
+    let full = watching.guest_token(&link.code).await;
     assert_eq!(error(full), expected(StatusCode::CONFLICT, "watch_full"));
 }
 
@@ -191,13 +198,10 @@ async fn links_and_guest_tokens_need_the_feature() {
     let ana = off.server.new_member().create().await;
     off.share(&ana, "a").await;
     assert_eq!(error(off.create(&ana).await), disabled);
-    assert_eq!(
-        error(off.guest_token(&"a".repeat(26), "Zé").await),
-        disabled
-    );
+    assert_eq!(error(off.guest_token(&"a".repeat(26)).await), disabled);
     let chat_only = Server::new();
     let bia = chat_only.new_member().create().await;
-    let body = json!({ "code": "a".repeat(26), "name": "Zé" });
+    let body = json!({ "code": "a".repeat(26) });
     assert_eq!(error(chat_only.post("/watch-tokens", body).await), disabled);
     let create = chat_only.act(&bia, Method::POST, "/watch-links", Value::Null);
     assert_eq!(error(create.await), disabled);
@@ -255,7 +259,7 @@ async fn guests_asking_to_watch_are_rate_limited_by_address() {
     let limited = expected(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
     let mut refused = false;
     for _ in 0..100 {
-        if error(watching.guest_token(&"a".repeat(26), "Zé").await) == limited {
+        if error(watching.guest_token(&"a".repeat(26)).await) == limited {
             refused = true;
             break;
         }

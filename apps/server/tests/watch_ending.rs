@@ -20,12 +20,12 @@ use common::{error, expected, livekit};
 /// Waits for the link's room to be deleted, then finds its code ended.
 async fn ended(watching: &Watching, link: &WatchLink) {
     watching.livekit.deleted(&watching.room(link.id)).await;
-    let answer = watching.guest_token(&link.code, "Zé").await;
+    let answer = watching.guest_token(&link.code).await;
     assert_eq!(error(answer), expected(StatusCode::NOT_FOUND, "not_found"));
 }
 
 async fn still_live(watching: &Watching, link: &WatchLink) {
-    let (status, body) = watching.guest_token(&link.code, "Zé").await;
+    let (status, body) = watching.guest_token(&link.code).await;
     assert_eq!(status, StatusCode::OK, "{body}");
 }
 
@@ -70,7 +70,7 @@ async fn a_member_has_one_live_link_and_a_new_one_ends_the_first() {
     assert_eq!(status, StatusCode::OK, "{second}");
     ended(&watching, &first).await;
     let code = second["code"].as_str().unwrap();
-    assert_eq!(watching.guest_token(code, "Zé").await.0, StatusCode::OK);
+    assert_eq!(watching.guest_token(code).await.0, StatusCode::OK);
 }
 
 #[tokio::test]
@@ -184,7 +184,7 @@ async fn a_link_ends_after_24_hours_at_most() {
     watching.publish(&link, "a").await;
     watching.server.clock.advance(Duration::from_hours(24));
     // Once expired, the code is ended even before the tick deletes the room.
-    let answer = watching.guest_token(&link.code, "Zé").await;
+    let answer = watching.guest_token(&link.code).await;
     assert_eq!(error(answer), expected(StatusCode::NOT_FOUND, "not_found"));
     sweep(&watching.server.state, Instant::now()).await;
     ended(&watching, &link).await;
@@ -231,6 +231,6 @@ async fn turning_the_feature_off_ends_every_link_and_deletes_their_rooms() {
     // Turned on again, the link does not come back.
     let watching = restart(watching, with_watch_links(true));
     reconcile(&watching.server.state).await.unwrap();
-    let answer = watching.guest_token(&link.code, "Zé").await;
+    let answer = watching.guest_token(&link.code).await;
     assert_eq!(error(answer), expected(StatusCode::NOT_FOUND, "not_found"));
 }

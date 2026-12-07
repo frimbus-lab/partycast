@@ -28,7 +28,7 @@ import {
   type WatchLinkView,
   watchUrl,
 } from './watch-link-view';
-import type { Guest, WatchRoom, WatchRoomEvents, WatchRoomFactory } from './watch-room';
+import type { WatchRoom, WatchRoomEvents, WatchRoomFactory } from './watch-room';
 
 /** What the watch link reads and changes of its voice session. */
 export interface WatchLinkHost {
@@ -50,8 +50,6 @@ interface Current {
   readonly id: number;
   readonly server: VoiceServer;
   readonly room: WatchRoom;
-  /** Who watches, as the room last said; kept from before the link shows as live. */
-  guests: readonly Guest[];
   /** The share's picture is published: what guests hear may follow the session now. */
   published: boolean;
   /** The share's sound track whose copy is published, if any. */
@@ -166,7 +164,6 @@ export class WatchLinkControl {
       id: link.id,
       url: watchUrl(server.server.origin, link.code),
       maxGuests: link.maxGuests,
-      guests: current.guests,
       reconnecting: false,
       microphoneAllowed: mayPublish(link.publish, 'microphone'),
     });
@@ -179,10 +176,9 @@ export class WatchLinkControl {
     const events = gated(() => current !== undefined && current === this.current, {
       state: (state) => this.updateLive({ reconnecting: state === 'reconnecting' }),
       ended: (end) => void this.close({ state: 'ended', end }),
-      guests: (guests) => this.guestsChanged(guests),
     } satisfies WatchRoomEvents);
     const room = this.host.createRoom(events, this.host.microphone.device);
-    current = { id, server, room, guests: [], published: false, sound: undefined, mirrored: false };
+    current = { id, server, room, published: false, sound: undefined, mirrored: false };
     this.current = current;
     return current;
   }
@@ -197,13 +193,6 @@ export class WatchLinkControl {
       video,
       watchVideo(this.view.choices.fullQuality, SHARE_PRESETS[quality]),
     );
-  }
-
-  private guestsChanged(guests: readonly Guest[]): void {
-    if (this.current) {
-      this.current.guests = guests;
-    }
-    this.updateLive({ guests });
   }
 
   /**
@@ -273,7 +262,7 @@ export class WatchLinkControl {
     return this.ending;
   }
 
-  private updateLive(change: Partial<Pick<LiveLink, 'guests' | 'reconnecting'>>): void {
+  private updateLive(change: Partial<Pick<LiveLink, 'reconnecting'>>): void {
     const { link } = this.view;
     if (link.state === 'live') {
       this.setLink({ ...link, ...change });

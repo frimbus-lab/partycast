@@ -1,6 +1,7 @@
 //! The two access tokens of a watch room (voice.md §8): the member's, which
 //! only publishes their share, its sound and their microphone; and a
-//! guest's, which only subscribes. Both carry the room's participant limit,
+//! guest's, which only subscribes, has no name and is hidden from everyone
+//! else in the room. Both carry the room's participant limit,
 //! so a room LiveKit creates when one of them joins has it too.
 
 use partycast_protocol::{MediaSource, Member, VoiceToken};
@@ -56,6 +57,7 @@ pub fn publish(
         sources: &sources,
         data: false,
         subscribe: false,
+        hidden: false,
         room_limit: Some(room.limit),
     };
     Ok(VoiceToken {
@@ -66,23 +68,22 @@ pub fn publish(
     })
 }
 
-/// A guest's token for `room` as `identity`, named `name`: it subscribes,
-/// and publishes nothing, no data and no metadata of its own.
-pub fn guest(
-    voice: &Voice,
-    (identity, name): (&str, &str),
-    room: Room<'_>,
-    now: u64,
-) -> (String, u64) {
+/// A guest's token for `room` as `identity`: it subscribes, and publishes
+/// nothing, no data and no metadata of its own. It has no name, and LiveKit
+/// tells no other participant of the room about it, so guests learn nothing
+/// of each other and the member nothing of them; the server tells everyone
+/// how many watch (voice.md §8).
+pub fn guest(voice: &Voice, identity: &str, room: Room<'_>, now: u64) -> (String, u64) {
     let expires_at = now + GUEST_TOKEN_TTL;
     let participant = Participant {
         room: room.name,
         identity,
-        name,
+        name: "",
         metadata: "",
         sources: &[],
         data: false,
         subscribe: true,
+        hidden: true,
         room_limit: Some(room.limit),
     };
     let token = auth::access_token(voice.credentials(), participant, expires_at);

@@ -16,6 +16,7 @@ pub mod recovery;
 pub mod token_proxy;
 pub mod voice;
 pub mod watch;
+pub mod watched;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};

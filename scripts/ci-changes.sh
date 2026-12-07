@@ -30,10 +30,8 @@ classify() {
       want test smoke api image livekit desktop_server desktop_voice watch ;;
     # The watch page, which the server and its image embed (apps/server/build.rs).
     apps/watch/*) want test image watch ;;
-    # What the watch page reuses of the desktop app: its build's third-party notices,
-    # and the nickname rules for a guest's name.
-    apps/desktop/scripts/third-party-notices.ts | apps/desktop/licenses/* | \
-      apps/desktop/src/shared/nickname.ts)
+    # What the watch page reuses of the desktop app: its build's third-party notices.
+    apps/desktop/scripts/third-party-notices.ts | apps/desktop/licenses/*)
       want test desktop desktop_server desktop_voice watch ;;
     # How the desktop app is packaged, and the Electron and electron-builder versions in
     # its package.json: the packages are built and installed (Package jobs).

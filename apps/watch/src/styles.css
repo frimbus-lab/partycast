@@ -157,43 +157,6 @@ body {
   color: var(--color-ink-muted);
 }
 
-.name-form {
-  margin-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.label {
-  font-weight: 600;
-}
-
-.field {
-  font: inherit;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 2px solid var(--color-field-border);
-  background: var(--color-raised);
-  color: var(--color-ink);
-}
-
-.field[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.hint {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-ink-muted);
-}
-
-.error {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-danger);
-}
-
 .primary {
   font: inherit;
   font-weight: 700;
@@ -331,12 +294,31 @@ body {
 }
 
 .volume {
-  width: min(10rem, 40vw);
+  /* Gives way first on a narrow phone, so the count beside it still fits. */
+  flex: 0 1 10rem;
+  width: 10rem;
+  min-width: 3rem;
   accent-color: var(--color-accent);
 }
 
 .spacer {
   flex: 1;
+}
+
+.viewers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px;
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewers .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .footer {

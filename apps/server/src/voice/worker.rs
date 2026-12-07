@@ -64,6 +64,11 @@ pub enum Job {
         room: String,
         limit: u32,
     },
+    /// Set a watch room's metadata: how many guests watch.
+    RoomMetadata {
+        room: String,
+        metadata: String,
+    },
 }
 
 #[derive(Debug)]
@@ -111,6 +116,10 @@ impl Worker {
             } => self.rooms.remove_participant(room, identity).await,
             Job::DeleteRoom { ref room, .. } => self.rooms.delete_room(room).await,
             Job::CreateRoom { ref room, limit } => self.rooms.create_room(room, limit).await,
+            Job::RoomMetadata {
+                ref room,
+                ref metadata,
+            } => self.rooms.set_room_metadata(room, metadata).await,
         }
     }
 
