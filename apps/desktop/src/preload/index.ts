@@ -256,7 +256,6 @@ const api: DesktopApi = {
   },
   identity: {
     status: () => invoke<IdentityStatus>(IpcChannel.identityStatus),
-    memberPublicKey: (fingerprint) => invoke<string>(IpcChannel.memberPublicKey, fingerprint),
   },
   devices: {
     list: () => invoke(IpcChannel.devicesList),

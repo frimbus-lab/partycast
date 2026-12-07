@@ -10,12 +10,7 @@ import {
 import { safeStorage } from 'electron';
 
 import type { SeedProtection } from '../shared/api';
-import {
-  type MemberSignature,
-  memberPublicKey,
-  proveStepUp,
-  signMemberContext,
-} from './member-keys';
+import { type MemberSignature, proveStepUp, signMemberContext } from './member-keys';
 import { readOptionalFile, writePrivateFile } from './private-file';
 import { parseStoredSeed, type StoredSeed } from './seed-file';
 import { openFromSelf, openSibling, type SiblingChecks, sealSibling } from './sibling-keys';
@@ -54,11 +49,6 @@ export class DeviceIdentity {
     const { seed, upgrade } = await openSeed(stored);
     const protection = upgrade ? await writeSeed(file, seed) : stored.protection;
     return new DeviceIdentity(seed, protection);
-  }
-
-  /** Throws `TypeError` if `fingerprint` is not a server fingerprint. */
-  memberPublicKey(fingerprint: string): string {
-    return memberPublicKey(this.seed, fingerprint);
   }
 
   /**

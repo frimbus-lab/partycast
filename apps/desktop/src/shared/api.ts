@@ -217,8 +217,6 @@ export interface DesktopApi {
   };
   readonly identity: {
     status(): Promise<IdentityStatus>;
-    /** The `ed25519:` public key this device presents to the server with `fingerprint`. */
-    memberPublicKey(fingerprint: string): Promise<string>;
   };
   /**
    * The person's devices across servers (ADR 0031): listed, renamed and revoked by the
@@ -292,7 +290,6 @@ export const IpcChannel = {
   /** Main to renderer: a notification was clicked; carries its target. */
   notificationOpen: 'notifications:open',
   identityStatus: 'identity:status',
-  memberPublicKey: 'identity:member-public-key',
   serversList: 'servers:list',
   serversInspect: 'servers:inspect',
   serversJoin: 'servers:join',

@@ -137,12 +137,6 @@ function registerIdentityIpc(handle: Handle, { identity, setLocale }: IpcService
     setLocale(locale);
   });
   handle(IpcChannel.identityStatus, (): IdentityStatus => ({ protection: identity.protection }));
-  handle(IpcChannel.memberPublicKey, (fingerprint) => {
-    if (typeof fingerprint !== 'string') {
-      throw new TypeError('Fingerprint must be a string');
-    }
-    return identity.memberPublicKey(fingerprint);
-  });
 }
 
 /** Joined servers; the handlers check every argument. */

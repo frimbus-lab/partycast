@@ -175,7 +175,6 @@ export function fakeBridge(): FakeBridge {
     notifications: notifications.port,
     identity: {
       status: vi.fn<DesktopApi['identity']['status']>(() => Promise.resolve({ protection: 'os' })),
-      memberPublicKey: vi.fn<DesktopApi['identity']['memberPublicKey']>(unused),
     },
     servers: servers.port,
     deliver: servers.deliver,
