@@ -167,7 +167,6 @@ export const ptBR: Dictionary = {
     edited: '(editada)',
     editedAt: 'Editada em {date}',
     silent: 'Enviada sem notificações',
-    replyTo: 'Resposta a {name}',
     replyDeleted: 'Mensagem original apagada',
     replyLoading: 'Carregando a mensagem original…',
     replyUnavailable: 'Não foi possível carregar a mensagem original',
@@ -299,9 +298,7 @@ export const ptBR: Dictionary = {
     menu: 'Abrir o menu da mensagem',
   },
   presence: {
-    online: 'Online',
     idle: 'Ausente',
-    offline: 'Offline',
   },
   roles: {
     owner: 'Dono',

@@ -7,7 +7,6 @@ export const phrasePtBR: Pick<Dictionary, 'phrase'> = {
     title: 'Frase de recuperação',
     cancel: 'Cancelar',
     close: 'Fechar',
-    back: 'Voltar',
     intro: {
       heading: 'Sua frase de recuperação',
       what: 'Doze palavras, escritas em papel, trazem você de volta a todos os servidores dos quais faz parte se um dia perder todos os seus dispositivos.',

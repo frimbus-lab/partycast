@@ -367,27 +367,3 @@
     translate: 0 -4px;
   }
 }
-
-/* Sheet: the same dialog as a full-height panel at the window's end, sliding in. */
-
-.overlay--sheet {
-  padding: 0;
-  place-items: stretch end;
-}
-
-.dialog--sheet {
-  width: min(26rem, 100%);
-  max-height: none;
-  height: 100%;
-  align-content: start;
-  border-width: 0 0 0 1px;
-  border-radius: 0;
-  box-shadow: var(--shadow-dock);
-  transition: translate var(--duration-panel) var(--ease-out);
-
-  @starting-style {
-    opacity: 1;
-    scale: 1;
-    translate: 2.5rem 0;
-  }
-}

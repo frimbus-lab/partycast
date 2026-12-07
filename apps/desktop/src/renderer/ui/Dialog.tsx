@@ -21,8 +21,6 @@ export interface DialogOptions {
   readonly label: string;
   /** An alert dialog asks to confirm something that cannot be undone. */
   readonly alert?: boolean;
-  /** A panel along the window's end, for settings to try while the app shows. */
-  readonly sheet?: boolean;
   /** The whole window under the title bar, such as a server's settings. */
   readonly page?: boolean;
   readonly className?: string;
@@ -42,7 +40,7 @@ export function Dialog({ options, children }: { options: DialogOptions; children
   useInitialFocus(ref);
   // Nothing is outside a page but the title bar, which moves the window.
   useDialogKeys(ref, close, !options.page);
-  const variant = dialogVariant(options);
+  const variant = options.page ? 'page' : undefined;
   const className = ['dialog', variant && `dialog--${variant}`, options.className]
     .filter(Boolean)
     .join(' ');
@@ -61,13 +59,6 @@ export function Dialog({ options, children }: { options: DialogOptions; children
       </dialog>
     </div>
   );
-}
-
-function dialogVariant(options: DialogOptions): 'sheet' | 'page' | undefined {
-  if (options.sheet) {
-    return 'sheet';
-  }
-  return options.page ? 'page' : undefined;
 }
 
 /** The ×, at the dialog's top end. */

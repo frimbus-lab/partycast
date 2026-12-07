@@ -240,12 +240,6 @@ h1[tabindex="-1"]:focus:not(:focus-visible) {
   text-transform: uppercase;
 }
 
-.section-title__count {
-  font-weight: var(--weight-regular);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 /* Buttons */
 
 .button {
