@@ -1,14 +1,33 @@
 # Build context of deploy/docker/Dockerfile. The image needs only the Rust
-# workspace, so everything is excluded and its sources are let back in: .git,
-# target, node_modules, local data and any local secrets never reach the
-# build. A new workspace member or embedded file needs a line here.
+# workspace and the watch page it embeds, so everything is excluded and their
+# sources are let back in: .git, target, node_modules, local data and any local
+# secrets never reach the build. A new workspace member or embedded file needs
+# a line here.
 *
 !LICENSE
 !NOTICE
 !Cargo.toml
 !Cargo.lock
 !apps/server/Cargo.toml
+!apps/server/build.rs
 !apps/server/src
 !apps/server/web
 !crates/*/Cargo.toml
 !crates/*/src
+# The watch page (apps/watch), which the image builds with pnpm, and the
+# workspace's manifests, so the lockfile can be checked whole.
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!patches
+!apps/*/package.json
+!packages/*/package.json
+!apps/watch
+apps/watch/node_modules
+apps/watch/dist
+apps/watch/test-results
+apps/watch/playwright-report
+!apps/desktop/scripts/third-party-notices.ts
+!apps/desktop/src/shared/nickname.ts
+!apps/desktop/licenses

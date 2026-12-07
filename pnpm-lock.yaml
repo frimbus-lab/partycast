@@ -189,12 +189,18 @@ catalogs:
     '@fast-check/vitest':
       specifier: 0.6.0
       version: 0.6.0
+    '@fontsource-variable/figtree':
+      specifier: 5.3.0
+      version: 5.3.0
     '@mediapipe/tasks-vision':
       specifier: 0.10.35
       version: 0.10.35
     '@noble/ciphers':
       specifier: 2.4.0
       version: 2.4.0
+    '@playwright/test':
+      specifier: 1.65.1
+      version: 1.65.1
     '@stryker-mutator/core':
       specifier: 10.1.1
       version: 10.1.1
@@ -216,9 +222,15 @@ catalogs:
     lean-qr:
       specifier: 2.7.4
       version: 2.7.4
+    livekit-client:
+      specifier: 2.25.0
+      version: 2.25.0
     typescript:
       specifier: 7.0.2
       version: 7.0.2
+    vite:
+      specifier: 8.4.0
+      version: 8.4.0
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -359,6 +371,48 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))
+
+  apps/watch:
+    devDependencies:
+      '@fast-check/vitest':
+        specifier: 'catalog:'
+        version: 0.6.0(vitest@5.1.2)
+      '@fontsource-variable/figtree':
+        specifier: 'catalog:'
+        version: 5.3.0
+      '@partycast/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@partycast/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.65.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.0.1(@noble/hashes@1.8.0)
+      livekit-client:
+        specifier: 'catalog:'
+        version: 2.25.0(@types/dom-mediacapture-record@1.0.22)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))

@@ -21,6 +21,8 @@ key="partycast-e2e"
 secret="partycast-e2e-throwaway-loopback-only" # gitleaks:allow
 
 pnpm --filter @partycast/desktop build
+# The server under test carries the watch page, as a release does.
+build_watch_page
 
 export PARTYCAST_SERVER_NAME="Desktop voice test"
 export PARTYCAST_MEDIA__VOICE=true

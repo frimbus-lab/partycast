@@ -48,6 +48,11 @@ impl ServerIdentity {
         &self.fingerprint
     }
 
+    /// The origin members reach the server at.
+    pub const fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
     /// The recovery link for `code`, in both forms (identity §13).
     pub fn recovery_link(&self, code: EnrollmentCode) -> RecoveryLink {
         RecoveryLink::new(self.origin.clone(), code, self.fingerprint.clone())

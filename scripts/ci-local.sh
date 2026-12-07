@@ -11,14 +11,14 @@
 # Usage: scripts/ci-local.sh [--all] [--from <job>]
 #   --all         run every Linux job, whatever changed
 #   --from <job>  resume at <job>, skipping the jobs before it
-# Jobs: check smoke image livekit api desktop desktop-server desktop-voice package.
+# Jobs: check smoke image livekit api desktop desktop-server desktop-voice watch package.
 # The Windows jobs cannot run here: a draft pull request runs them on GitHub. The
 # package job builds the rpm only where rpmbuild is installed, and the pacman package
 # only where bsdtar is; CI's runner installs both.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-jobs=(check smoke image livekit api desktop desktop-server desktop-voice package)
+jobs=(check smoke image livekit api desktop desktop-server desktop-voice watch package)
 display=(xvfb-run -a -s "-screen 0 1920x1080x24")
 
 # Each job's steps, as in ci.yml. PARTYCAST_EXPECT_SEED_PROTECTION stays unset: CI's
@@ -36,6 +36,9 @@ run_job() {
       ;;
     desktop-server) pnpm install --frozen-lockfile && "${display[@]}" mise run test:desktop-server ;;
     desktop-voice) pnpm install --frozen-lockfile && "${display[@]}" mise run test:desktop-voice ;;
+    watch)
+      pnpm install --frozen-lockfile && mise run test:watch && mise run test:watch-livekit
+      ;;
     package) package_linux ;;
   esac
 }

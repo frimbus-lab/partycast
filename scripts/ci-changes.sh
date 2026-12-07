@@ -8,7 +8,7 @@
 # and lints it. Changing this file, ci.yml or mise.toml selects every job.
 set -euo pipefail
 
-jobs=(test smoke api image livekit desktop desktop_server desktop_voice package)
+jobs=(test smoke api image livekit desktop desktop_server desktop_voice watch package)
 declare -A selected=()
 
 want() {
@@ -25,9 +25,16 @@ classify() {
     # openapi.json drives the TypeScript factories; the vectors feed the Rust,
     # TypeScript and Electron suites.
     docs/spec/*) want test api desktop ;;
-    crates/protocol/*) want test smoke api image livekit desktop desktop_server desktop_voice ;;
+    crates/protocol/*) want test smoke api image livekit desktop desktop_server desktop_voice watch ;;
     apps/server/* | crates/* | Cargo.toml | Cargo.lock | .cargo/* | .config/*)
-      want test smoke api image livekit desktop_server desktop_voice ;;
+      want test smoke api image livekit desktop_server desktop_voice watch ;;
+    # The watch page, which the server and its image embed (apps/server/build.rs).
+    apps/watch/*) want test image watch ;;
+    # What the watch page reuses of the desktop app: its build's third-party notices,
+    # and the nickname rules for a guest's name.
+    apps/desktop/scripts/third-party-notices.ts | apps/desktop/licenses/* | \
+      apps/desktop/src/shared/nickname.ts)
+      want test desktop desktop_server desktop_voice watch ;;
     # How the desktop app is packaged, and the Electron and electron-builder versions in
     # its package.json: the packages are built and installed (Package jobs).
     apps/desktop/electron-builder.yml | apps/desktop/build/* | apps/desktop/package.json)
@@ -35,15 +42,19 @@ classify() {
     scripts/linux-package-*.sh | scripts/windows-package-test.ps1 | scripts/release-files.mjs | \
       scripts/build-capture-helper.sh | scripts/capture-notices.sh | \
       .github/workflows/release-desktop.yml) want package ;;
-    apps/desktop/* | packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
-      want test desktop desktop_server desktop_voice ;;
+    apps/desktop/* | packages/*) want test desktop desktop_server desktop_voice ;;
+    # npm versions and settings, which the watch page and the source image build too.
+    package.json | pnpm-lock.yaml | pnpm-workspace.yaml | tsconfig.base.json)
+      want test desktop desktop_server desktop_voice watch image ;;
     deploy/docker/* | .dockerignore | scripts/test-image.sh) want image ;;
     scripts/smoke.sh) want smoke ;;
     scripts/api-contract.sh | scripts/schemathesis.toml) want api ;;
     scripts/desktop-server-e2e.sh) want desktop_server ;;
     scripts/desktop-voice-e2e.sh) want desktop_voice ;;
+    scripts/watch-e2e.sh | scripts/watch-livekit-e2e.sh) want watch ;;
+    scripts/check-watch-page.sh) want image watch ;;
     scripts/ci-linux-display.sh) want desktop desktop_server desktop_voice ;;
-    scripts/lib/*) want smoke api image desktop_server desktop_voice ;;
+    scripts/lib/*) want smoke api image desktop_server desktop_voice watch ;;
     # Everything else (docs, lint configuration, other workflows) is Check's.
     *) ;;
   esac

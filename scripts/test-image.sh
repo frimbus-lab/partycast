@@ -6,7 +6,8 @@
 # data directory's owner and modes, a clean stop with a realtime connection
 # open, an upgrade (a new container on the same volume) that keeps the server
 # key, backups, export and import (into a fresh volume, keeping the
-# fingerprint), that `update-check` can load the image's CA certificates,
+# fingerprint), that it serves the watch page (scripts/check-watch-page.sh),
+# that `update-check` can load the image's CA certificates,
 # that the image carries its license files, and the image size. Every
 # container, volume and image it creates is named
 # partycast-oss-test-image-<pid>[-restored] and removed on exit. With
@@ -146,6 +147,9 @@ curl -fsS "${origin}/.well-known/partycast" | grep -q '"media"' &&
 
 link="$(docker exec "${name}" partycast-server invite create --role owner)"
 "${client}" "${link}" || fail "the protocol client failed"
+
+# The image serves the real watch page, never the placeholder of a build without it.
+scripts/check-watch-page.sh "${origin}" || fail "the image does not carry the watch page"
 
 [ "$(docker image inspect -f '{{.Config.User}}' "${image}")" = "${uid}:${uid}" ] ||
   fail "the image does not run as ${uid}:${uid}"

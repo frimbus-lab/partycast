@@ -1,0 +1,31 @@
+{
+  "name": "@partycast/watch",
+  "version": "0.1.0",
+  "description": "The watch page: a guest watches a member's screen share in a browser, by link; partycast-server embeds its build",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "test:e2e": "playwright test --project chromium --project firefox --project webkit --project visual",
+    "test:e2e:livekit": "playwright test --project livekit"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "catalog:",
+    "@fontsource-variable/figtree": "catalog:",
+    "@partycast/protocol": "workspace:*",
+    "@partycast/testing": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "catalog:",
+    "jsdom": "catalog:",
+    "livekit-client": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -17,7 +17,7 @@ Decisions and their reasons are in [`adr/`](adr); wire formats are in
  ┌───────────────▼──────────── host machine ─────────────▼─────────────────────┐
  │ partycast-server (Rust, one binary)           livekit-server (upstream)     │
  │  · REST API and realtime WebSocket            · SFU: forwards media,        │
- │  · invitation landing pages                     never transcodes            │
+ │  · invitation landing pages, the watch page     never transcodes            │
  │  · identity, members, roles, chat             · embedded TURN               │
  │  · SQLite and attachment files                                              │
  │  · TLS (ACME) or behind a reverse proxy                                     │
@@ -36,6 +36,7 @@ and one hostname.
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `apps/server`            | `partycast-server`                                                            |
 | `apps/desktop`           | Electron main process, preload bridge and React renderer                      |
+| `apps/watch`             | The watch page, where a guest watches a screen share in a browser             |
 | `crates/protocol`        | Wire types; source of the generated TypeScript in `packages/protocol`         |
 | `crates/identity`        | Rust reference implementation of the identity specification                   |
 | `crates/capture-sidecar` | `partycast-capture`, the Windows helper that captures one application's sound |
@@ -68,6 +69,14 @@ Rules:
   them, has a room of its own beside the voice channel's, where the sharer
   publishes their share again and browser guests only subscribe
   ([ADR 0038](adr/0038-watching-a-screen-share-in-a-browser.md)).
+- **Watch page:** a page for browser guests (`apps/watch`, plain TypeScript and
+  livekit-client), embedded in the binary at compile time. `apps/server/build.rs`
+  includes its build output when `WATCH_PAGE_DIST` names it, so cargo never runs
+  Node.js; a build without it, such as a plain `cargo build`, serves a page that
+  says so. Release binaries and images always carry the real page, and their
+  checks fail on the placeholder ([RELEASING.md](../RELEASING.md)). It is served
+  under `/watch` with a Content Security Policy that allows only its own files and
+  connections to the server and its LiveKit.
 - **Configuration:** one TOML file, `/etc/partycast/partycast.toml` unless
   another is named, overridable by `PARTYCAST_*` environment variables.
   Unknown keys are errors.

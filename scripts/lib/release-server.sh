@@ -3,6 +3,9 @@
 # smoke.sh and api-contract.sh. Source this file from the repository root,
 # then:
 #
+#   build_watch_page               # build apps/watch and export WATCH_PAGE_DIST,
+#                                  # so the server built next embeds the real
+#                                  # watch page, as a release does (needs pnpm)
 #   start_release_server           # build, start on a free loopback port, and
 #                                  # wait until healthy
 #   start_release_server "${port}" # or on a port the script already chose
@@ -64,6 +67,13 @@ free_ports() {
     [[ " ${ports[*]-} " == *" ${port} "* ]] || ports+=("${port}")
   done
   printf '%s\n' "${ports[@]}"
+}
+
+# Builds the watch page and points the server's build at it (apps/server/build.rs).
+# WATCH_PAGE_DIST is not PARTYCAST_*, which the server would read as configuration.
+build_watch_page() {
+  pnpm --filter @partycast/watch build
+  export WATCH_PAGE_DIST="${PWD}/apps/watch/dist"
 }
 
 # Builds the server alone, so that it has exactly the features of a release,
