@@ -1,0 +1,55 @@
+/* The developer-only pages (#/dev/…), loaded with them: never in an installed app. */
+
+/* The developer-only stream check (#/dev/stream-check). */
+
+.dev-page {
+  padding: var(--space-6);
+}
+
+.stream-check {
+  margin-top: var(--space-6);
+  max-width: 28rem;
+}
+
+.stream-check .controls {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.stream-check .stats {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.stream-check .stats div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+}
+
+.stream-check .stats dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The developer-only voice view check (#/dev/voice-view/…): the view filling the window. */
+
+.voice-view-check {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  height: 100vh;
+  padding: 0;
+}
+
+.voice-view-check__sidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+/* The voice channels as the sidebar's navigation holds them. */
+.voice-view-check__sidebar > .voice-channels {
+  margin-top: 0;
+  padding: var(--space-4) var(--space-2);
+}
