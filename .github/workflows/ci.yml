@@ -7,8 +7,8 @@ name: CI
 # - Windows is the main desktop target: Test and Desktop (Windows) gate pull
 #   requests too.
 # - Every push to main runs every job again, so a merge that passed on an
-#   older main is caught. Pushes to main also build the Windows installer
-#   (desktop-build.yml); macOS and the Linux packages build nightly when main
+#   older main is caught, and keeps the unsigned Windows installers and Linux
+#   packages it built, 14 days, to download. macOS builds nightly when main
 #   has changed (nightly.yml); mutation testing runs weekly (mutation.yml).
 # - A pull request that changes how the desktop app is packaged (its
 #   electron-builder.yml, build resources, Electron version, or the package
@@ -319,6 +319,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @partycast/desktop package
       - run: scripts/linux-package-test.sh
+      # Outside a pull request, the packages are kept to download:
+      # partycast-linux-<version>-<short sha>.
+      - id: artifact
+        if: github.event_name != 'pull_request'
+        run: node scripts/ci-artifact-name.mjs linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.rpm
+            apps/desktop/dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
 
   # Both Windows installers; the x64 one is installed and started here, the arm64 one
   # on Windows on Arm (package-windows-arm64).
@@ -354,12 +370,18 @@ jobs:
       - shell: bash
         run: node scripts/release-files.mjs windows "$(node -p "require('./apps/desktop/package.json').version")"
       - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item apps/desktop/dist/*-win-x64.exe).FullName -Arch x64
+      # partycast-windows-<version>-<short sha>, with both installers: for the Windows on
+      # Arm job, and outside a pull request kept 14 days to download.
+      - id: artifact
+        run: node scripts/ci-artifact-name.mjs windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-windows-arm64
-          path: apps/desktop/dist/*-win-arm64.exe
+          name: ${{ steps.artifact.outputs.name }}
+          path: apps/desktop/dist/*.exe
           if-no-files-found: error
-          retention-days: 1
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 14 }}
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
 
   package-windows-arm64:
     name: Package (Windows on Arm)
@@ -375,7 +397,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: package-windows-arm64
+          name: ${{ needs.package-windows.outputs.artifact }}
           path: installer
       - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item installer/*-win-arm64.exe).FullName -Arch arm64
 
