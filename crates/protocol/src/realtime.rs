@@ -1,33 +1,33 @@
 //! Frames of the realtime WebSocket at `/api/v1/realtime`.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::{
     Channel, Device, InboxMessage, Member, Message, ReadState, Recovery, ServerProfile, VoiceState,
 };
 
 /// A frame the client sends.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum ClientFrame {
     /// Must be the first frame. `resume` continues from the last event the
     /// client processed on a previous connection.
     Hello {
         token: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        #[cfg_attr(feature = "ts", ts(optional))]
         resume: Option<Cursor>,
     },
     /// The member is typing in a channel. Send at most every few seconds.
     Typing {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         channel_id: u64,
     },
     /// This connection's status: `online`, or `idle` when the member is away.
@@ -42,29 +42,31 @@ pub enum ClientFrame {
     Voice { self_mute: bool, self_deaf: bool },
     /// A frame type added by a newer client. Servers ignore it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
 /// A position in a server's event stream.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct Cursor {
     /// Identifies one run of the server; `seq` restarts when it changes.
     pub epoch: String,
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub seq: u64,
 }
 
 /// Whether a member is around. A member's status is the most active of
 /// their connections' statuses: `online` beats `idle`, and a member with no
 /// connection is `offline`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum PresenceStatus {
     Online,
     /// Connected, but away from the keyboard.
@@ -72,58 +74,61 @@ pub enum PresenceStatus {
     Offline,
     /// A status added by a newer server. Clients show it as `online`.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
 /// The status a client reports for one connection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum ClientStatus {
     Online,
     /// The person is away from the keyboard.
     Idle,
     /// A status added by a newer client. Servers ignore it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
 /// One member's status, as listed in `ready`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct MemberPresence {
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub member_id: u64,
     pub status: PresenceStatus,
 }
 
 /// A frame the server sends. Every event (each frame except `ready` and
 /// `pong`) carries `seq`, which increases across the server; gaps are normal.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum ServerFrame {
     /// The first frame after `hello`. When `resumed` is false, the client
     /// missed events and refetches what it shows over HTTP.
     Ready {
         member: Member,
         /// Members whose status is not `offline`.
-        #[ts(type = "number[]")]
+        #[cfg_attr(feature = "ts", ts(type = "number[]"))]
         online: Vec<u64>,
         /// The status of every member in `online`. Absent from servers that
         /// predate idle presence.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        #[cfg_attr(feature = "ts", ts(optional))]
         presences: Option<Vec<MemberPresence>>,
         /// The newest event before this connection. Events that follow
         /// continue its `seq`.
@@ -132,92 +137,92 @@ pub enum ServerFrame {
         /// Everyone in a voice channel. Absent from servers without media or
         /// that predate voice.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        #[cfg_attr(feature = "ts", ts(optional))]
         voice: Option<Vec<VoiceState>>,
     },
     MessageCreated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         message: Message,
     },
     /// Sent for edits and reaction changes, with the whole message.
     MessageUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         message: Message,
     },
     MessageDeleted {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         channel_id: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         message_id: u64,
     },
     ChannelCreated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         channel: Channel,
     },
     ChannelUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         channel: Channel,
     },
     ChannelDeleted {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         channel_id: u64,
     },
     MemberJoined {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         member: Member,
     },
     MemberUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         member: Member,
     },
     /// A member left, or was kicked or banned. Their connections close right
     /// after this event, with `LEFT`, `KICKED` or `BANNED`.
     MemberRemoved {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         member_id: u64,
     },
     /// The server's profile changed, such as its icon.
     ServerUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         server: ServerProfile,
     },
     /// A member's status changed. `online` is false only for `offline`.
     Presence {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         member_id: u64,
         online: bool,
         /// Absent from servers that predate idle presence.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        #[cfg_attr(feature = "ts", ts(optional))]
         status: Option<PresenceStatus>,
     },
     /// Shown for a few seconds unless repeated. Not replayed on resume.
     Typing {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         channel_id: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         member_id: u64,
     },
     /// The member's own read state changed, possibly on another device.
     ReadStateUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         read_state: ReadState,
     },
@@ -226,23 +231,23 @@ pub enum ServerFrame {
     Pong { nonce: u32 },
     /// A member entered a voice channel, leaving any other one.
     VoiceJoined {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         voice_state: VoiceState,
     },
     /// A member's voice state changed within the same channel.
     VoiceUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         voice_state: VoiceState,
     },
     /// A member left a voice channel.
     VoiceLeft {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         member_id: u64,
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         channel_id: u64,
     },
     /// The member's devices changed: one was renamed or revoked. Only to
@@ -250,7 +255,7 @@ pub enum ServerFrame {
     /// connections of a revoked key close right after it, with
     /// `DEVICE_REVOKED`.
     DevicesUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         devices: Vec<Device>,
     },
@@ -259,7 +264,7 @@ pub enum ServerFrame {
     /// member's own connections, each with `pending.approvable` for its own
     /// key.
     RecoveryUpdated {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         recovery: Recovery,
     },
@@ -267,13 +272,13 @@ pub enum ServerFrame {
     /// connections of the recipient key, and never replayed on resume: a
     /// client lists its inbox after every `ready`.
     Inbox {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         seq: u64,
         message: InboxMessage,
     },
     /// A frame type added by a newer server. Clients ignore it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 

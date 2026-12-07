@@ -13,11 +13,14 @@ ignore = [
   # via ed25519-dalek); PartyCast builds on stable with neither. Drop this once a fixed
   # release has aged past the three-day window and Cargo.lock takes it.
   { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only; built on stable without it" },
-  # Every pin-project-lite release before 0.2.19 was yanked on 2026-12-02. The fix makes its
-  # macro reject three misuses it used to accept; no code compiled until now changes. 0.2.19
-  # is inside the three-day window until 2026-12-05T16:29Z: take it with
-  # `cargo update -p pin-project-lite` then, and drop this entry.
-  { crate = "pin-project-lite@0.2.18", reason = "yanked; its only successor has not aged yet" },
+  # serde_json before 1.0.157, two advisories about its `RawValue` marker key. A crafted map
+  # can pass as a `RawValue` (0649): nothing here deserializes one. Parsing a `Value` from
+  # hostile JSON can overflow the stack (0650): requests are parsed into typed structs, and
+  # the only `Value` the server parses is an answer of its own LiveKit (livekit/rooms.rs).
+  # 1.0.157 is inside the three-day window until 2026-12-10T03:08Z: take it with
+  # `cargo update -p serde_json` then, and drop both entries.
+  { id = "RUSTSEC-2026-0649", reason = "no RawValue is deserialized; the fix has not aged yet" },
+  { id = "RUSTSEC-2026-0650", reason = "no Value is parsed from client input; the fix has not aged yet" },
 ]
 
 [licenses]

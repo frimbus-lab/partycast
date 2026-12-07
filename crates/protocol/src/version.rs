@@ -2,15 +2,15 @@
 //! (`docs/spec/chat.md` §7).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// `GET /api/v1/server/version`: which version the server runs and whether
 /// a newer stable release exists on GitHub Releases. Needs admin.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct ServerVersion {
     /// The version this server runs, as in the discovery document's
     /// `server.softwareVersion`.
@@ -22,13 +22,13 @@ pub struct ServerVersion {
     /// The newest stable release the last successful check found, such as
     /// `1.4.0`. Absent while checks are off or none has succeeded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub latest: Option<String>,
     /// Whether `latest` is newer than `current`.
     pub update_available: bool,
     /// When the last successful check ran, in Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub checked_at: Option<u64>,
 }
 
