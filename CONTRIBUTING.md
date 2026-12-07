@@ -162,7 +162,8 @@ TypeScript:
 ## Code standards
 
 - Functions stay under about 30 lines, and Rust code is clippy-pedantic clean.
-- Source files stay under 400 lines (`mise run lint:size`).
+- Source files stay under 400 lines of code, and test files under 800
+  (`mise run lint:size`); blank and comment lines do not count.
 - The desktop renderer and shared code never import Electron or Node.js
   built-ins, and `packages/protocol` has no dependencies; Biome enforces both.
 - TypeScript has no `any`, and every async operation handles its errors.

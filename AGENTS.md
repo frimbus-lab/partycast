@@ -73,12 +73,19 @@ until `apps/desktop/licenses/<package>` holds its texts (RELEASING.md).
 After any implementation, review it for:
 
 - Functions longer than 30 lines; clippy enforces this for Rust
-  (`clippy.toml`).
-- Source files longer than 400 lines; `mise run lint:size` enforces this for
-  Rust and TypeScript, generated protocol types excepted.
+  (`clippy.toml`). A function that is one flat list (a command dispatch, a
+  router, a struct literal) keeps its shape under
+  `#[expect(clippy::too_many_lines, reason = "...")]`; do not cut it in two.
+- Source files longer than 400 lines of code; `mise run lint:size` enforces
+  this for Rust and TypeScript. Blank and comment lines do not count, a test
+  file may reach 800, and generated protocol types and translation
+  dictionaries are exempt. Split a file where a concept ends, never only to
+  get under the limit.
 - Logic duplicated more than twice; extract it.
 - `any` in TypeScript; use real types.
-- Components with more than 3 props that belong in one object.
+- Props bundled into an object that is not one thing (`options`, `on`,
+  `text`); pass props flat, and group only what is a value of its own, such
+  as a member or a message.
 - Async operations without error handling.
 - Secrets in logs or `Debug` output; key material is redacted (see
   `SecretSeed`).
