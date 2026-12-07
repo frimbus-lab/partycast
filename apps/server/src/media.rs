@@ -7,8 +7,8 @@ use serde::Deserialize;
 /// Guests who may watch one watch link at once, unless the host says.
 pub const DEFAULT_WATCH_GUESTS: u32 = 10;
 /// The most guests a host may allow on one watch link. Each guest is one more
-/// copy of the stream the host's LiveKit sends: at 720p, about 2 Mbit/s each,
-/// so 50 guests are about 100 Mbit/s of upload for one share, more than most
+/// copy of the stream the host's LiveKit sends: at 720p, up to 3 Mbit/s each,
+/// so 50 guests are up to 150 Mbit/s of upload for one share, more than most
 /// hosts this software is written for have to spare (ADR 0038).
 pub const MAX_WATCH_GUESTS: u32 = 50;
 
