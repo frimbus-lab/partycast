@@ -16,7 +16,8 @@ export default defineConfig({
   timeout: 30_000,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  // No retries, in CI either: a test that fails only sometimes fails the job, to be fixed.
+  retries: 0,
   reporter: [[process.env.CI ? 'github' : 'list']],
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   expect: {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the watch page's real-LiveKit browser test (apps/watch/e2e/*.livekit.spec.ts): starts
-# LiveKit in a container on free loopback ports with a throwaway key, a release build of
+# LiveKit in a container on free ports with a throwaway key, a release build of
 # partycast-server that embeds the page, with voice on in external mode so that it proxies
 # LiveKit's signaling under /rtc and its page policy allows LiveKit's own address, and
 # then the test, which publishes a generated screen share into a room and watches it from
@@ -23,6 +23,18 @@ export PARTYCAST_MEDIA__VOICE=true
 export PARTYCAST_MEDIA__SCREEN_SHARE=true
 export PARTYCAST_LIVEKIT__MODE=external
 
+# LiveKit advertises this machine's own interface address, not loopback. The watch page
+# never asks for a camera or microphone, so Chromium hides its host candidates behind
+# mDNS names LiveKit cannot resolve, and offers otherwise only its address as a STUN
+# server sees it, which behind a NAT (GitHub's runners) LiveKit cannot reach; and
+# Chromium sends no checks from its interface to a loopback candidate. With an
+# interface address the browser checks LiveKit directly and LiveKit learns its address
+# from those checks, as against a real deployment. (The desktop voice tests can keep
+# loopback: their app opens a microphone, after which Chromium offers its real host
+# addresses.) WATCH_E2E_NODE_IP overrides it, for a machine whose route out is public.
+node_ip="${WATCH_E2E_NODE_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')}"
+[ -n "${node_ip}" ] || { echo "watch-livekit-e2e: no interface address for LiveKit" >&2; exit 1; }
+
 { read -r server_port && read -r signaling_port && read -r media_port; } < <(free_ports 3)
 container="partycast-watch-e2e-${signaling_port}"
 stop_livekit() { docker rm -f "${container}" >/dev/null 2>&1 || true; }
@@ -34,7 +46,7 @@ bind_addresses: [\"127.0.0.1\"]
 rtc:
   tcp_port: 0
   udp_port: ${media_port}
-  node_ip: 127.0.0.1
+  node_ip: ${node_ip}
   use_external_ip: false
 keys:
   ${key}: ${secret}

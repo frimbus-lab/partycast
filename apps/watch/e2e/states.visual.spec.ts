@@ -36,6 +36,17 @@ async function failed(page: Page, answer: TokenAnswer) {
 
 const onStage = (page: Page) => expect(page.locator('#stage')).toBeVisible();
 
+/**
+ * Waits until the guest sees the picture: in the room, on the stage, with the overlay gone.
+ * The overlay alone is no sign: it is hidden inside the hidden stage while connecting, and
+ * the room's events before the guest is in it change nothing on the page.
+ */
+async function watchingNow(page: Page) {
+  await onStage(page);
+  await expect(page.locator('#status')).toHaveText(/^(Watching|Assistindo)/);
+  await expect(page.locator('#overlay')).toBeHidden();
+}
+
 const SCENES: Record<string, Scene> = {
   invalid: (page) => page.goto('/watch').then(() => undefined),
   name: (page) => page.goto(`/watch#${CODE}`).then(() => undefined),
@@ -58,17 +69,17 @@ const SCENES: Record<string, Scene> = {
   },
   watching: async (page) => {
     await watch(page, [granted()]);
-    await expect(page.locator('#overlay')).toBeHidden();
+    await watchingNow(page);
   },
   reconnecting: async (page) => {
     await watch(page, [granted()]);
-    await expect(page.locator('#overlay')).toBeHidden();
+    await watchingNow(page);
     await fake(page).emit({ type: 'reconnecting' });
     await expect(page.locator('#overlay')).toBeVisible();
   },
   ended: async (page) => {
     await watch(page, [granted()]);
-    await onStage(page);
+    await watchingNow(page);
     await fake(page).emit({ type: 'ended' });
     await expect(page.locator('#card')).toBeVisible();
   },
