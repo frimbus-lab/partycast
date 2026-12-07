@@ -244,8 +244,19 @@ pub fn router(state: AppState) -> Router {
     }
     router
         .layer(cors())
-        .layer(TraceLayer::new_for_http())
+        .layer(TraceLayer::new_for_http().make_span_with(request_span))
         .with_state(state)
+}
+
+/// The span of one request: its method and path, never its query, which
+/// carries a LiveKit access token on `/rtc` (`?access_token=`).
+fn request_span<B>(request: &axum::http::Request<B>) -> tracing::Span {
+    tracing::debug_span!(
+        "request",
+        method = %request.method(),
+        path = request.uri().path(),
+        version = ?request.version(),
+    )
 }
 
 /// Voice on `livekit` for the server with `key`.

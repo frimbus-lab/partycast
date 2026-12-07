@@ -3,11 +3,16 @@
 //! wanted at the moment the job runs, not as wanted when it was queued, and
 //! reconciliation queues them again whenever LiveKit's differ, so a failed
 //! call is retried and a stale one is corrected.
+//!
+//! Ending a watch room is the exception (voice.md §8): guests keep watching
+//! until it is gone, so a deletion that fails is queued again, a few times,
+//! a little later each time, before the reconciliation is left to do it.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use partycast_protocol::{MediaSource, Role};
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::{self, WeakSender};
 
 use super::RoomNames;
 use super::grants::{sends_data, wanted_sources};
@@ -21,6 +26,16 @@ use crate::realtime::Hub;
 /// Jobs that may wait. Past this, new ones are dropped and logged; the next
 /// reconciliation queues what still applies.
 pub const QUEUE: usize = 1024;
+
+/// How long a watch room's deletion that failed, or found the queue full,
+/// waits before each new attempt: four more, the last 15 seconds after the
+/// first, within the 30 seconds of a reconciliation.
+pub const DELETE_RETRIES: [Duration; 4] = [
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
 
 #[derive(Debug)]
 pub enum Job {
@@ -38,8 +53,17 @@ pub enum Job {
         room: String,
         identity: String,
     },
-    /// End a room that is not a voice channel's.
-    DeleteRoom(String),
+    /// End a room that is not a voice channel's: a watch room. `attempt`
+    /// counts the attempts before this one.
+    DeleteRoom {
+        room: String,
+        attempt: usize,
+    },
+    /// Create a watch room that lets at most `limit` participants in.
+    CreateRoom {
+        room: String,
+        limit: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -49,6 +73,8 @@ pub struct Worker {
     pub features: MediaFeatures,
     pub db: Database,
     pub hub: Arc<Hub>,
+    /// Queues a failed deletion again; it does not keep the queue open.
+    pub retry: WeakSender<Job>,
 }
 
 impl Worker {
@@ -57,6 +83,9 @@ impl Worker {
         while let Some(job) = jobs.recv().await {
             if let Err(error) = self.run_job(&job).await {
                 tracing::warn!(error = format!("{error:#}"), ?job, "LiveKit refused");
+                if let Job::DeleteRoom { room, attempt } = job {
+                    retry_deletion(self.retry.clone(), room, attempt);
+                }
             }
         }
     }
@@ -80,7 +109,8 @@ impl Worker {
                 ref room,
                 ref identity,
             } => self.rooms.remove_participant(room, identity).await,
-            Job::DeleteRoom(ref room) => self.rooms.delete_room(room).await,
+            Job::DeleteRoom { ref room, .. } => self.rooms.delete_room(room).await,
+            Job::CreateRoom { ref room, limit } => self.rooms.create_room(room, limit).await,
         }
     }
 
@@ -122,5 +152,78 @@ impl Worker {
             wanted_sources(role, self.features, screen),
             sends_data(role),
         ))
+    }
+}
+
+/// Queues the deletion of `room`, after `attempt` attempts; with the queue
+/// full, that counts as one more failed attempt.
+pub fn queue_deletion(jobs: &mpsc::Sender<Job>, room: String, attempt: usize) {
+    if let Err(error) = jobs.try_send(Job::DeleteRoom { room, attempt }) {
+        tracing::warn!(%error, "LiveKit work is backed up; a watch room waits");
+        if let Job::DeleteRoom { room, attempt } = error.into_inner() {
+            retry_deletion(jobs.downgrade(), room, attempt);
+        }
+    }
+}
+
+/// Queues the deletion of `room` again after the delay for its `attempt`, off
+/// the worker, so other jobs do not wait for it. Past the last attempt, the
+/// reconciliation deletes the room.
+fn retry_deletion(jobs: WeakSender<Job>, room: String, attempt: usize) {
+    let Some(&delay) = DELETE_RETRIES.get(attempt) else {
+        tracing::warn!(
+            room,
+            "LiveKit did not end a watch room; reconciliation will"
+        );
+        return;
+    };
+    tokio::spawn(async move {
+        tokio::time::sleep(delay).await;
+        if let Some(sender) = jobs.upgrade() {
+            queue_deletion(&sender, room, attempt + 1);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The rooms queued, in order, with their attempts.
+    fn queued(jobs: &mut mpsc::Receiver<Job>) -> Vec<(String, usize)> {
+        let mut found = Vec::new();
+        while let Ok(job) = jobs.try_recv() {
+            if let Job::DeleteRoom { room, attempt } = job {
+                found.push((room, attempt));
+            }
+        }
+        found
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_deletion_is_queued_again_after_its_delay_and_a_full_queue_waits_longer() {
+        let (sender, mut jobs) = mpsc::channel(1);
+        retry_deletion(sender.downgrade(), "w".into(), 0);
+        tokio::time::sleep(DELETE_RETRIES[0]).await;
+        tokio::task::yield_now().await;
+        assert_eq!(queued(&mut jobs), [("w".to_owned(), 1)]);
+        // The queue is full when the next attempt is due: it waits for the one after.
+        sender.try_send(Job::Close(1)).unwrap();
+        retry_deletion(sender.downgrade(), "w".into(), 1);
+        tokio::time::sleep(DELETE_RETRIES[1]).await;
+        tokio::task::yield_now().await;
+        assert_eq!(queued(&mut jobs), []);
+        tokio::time::sleep(DELETE_RETRIES[2]).await;
+        tokio::task::yield_now().await;
+        assert_eq!(queued(&mut jobs), [("w".to_owned(), 3)]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_last_attempt_is_not_repeated() {
+        let (sender, mut jobs) = mpsc::channel(1);
+        retry_deletion(sender.downgrade(), "w".into(), DELETE_RETRIES.len());
+        tokio::time::sleep(DELETE_RETRIES.iter().sum()).await;
+        tokio::task::yield_now().await;
+        assert_eq!(queued(&mut jobs), []);
     }
 }

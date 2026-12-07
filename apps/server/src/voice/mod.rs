@@ -67,6 +67,7 @@ impl Voice {
             features,
             db,
             hub,
+            retry: jobs.downgrade(),
         };
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
             runtime.spawn(worker.run(queue));
@@ -106,6 +107,7 @@ impl Voice {
             sources: &sources,
             data: sends_data(member.role),
             subscribe: true,
+            room_limit: None,
         };
         Ok(VoiceToken {
             token: auth::access_token(&self.api, participant, expires_at),
@@ -157,9 +159,16 @@ impl Voice {
         self.queue(Job::RemoveFrom { room, identity });
     }
 
-    /// Asks LiveKit to end `room`, a watch room.
+    /// Asks LiveKit to end `room`, a watch room, trying again a few times if
+    /// it fails or the queue is full (voice.md §8).
     pub fn delete_room(&self, room: String) {
-        self.queue(Job::DeleteRoom(room));
+        worker::queue_deletion(&self.jobs, room, 0);
+    }
+
+    /// Asks LiveKit to create `room`, a watch room, letting at most `limit`
+    /// participants in.
+    pub fn create_room(&self, room: String, limit: u32) {
+        self.queue(Job::CreateRoom { room, limit });
     }
 
     /// Whether `tag`, a participant's metadata, names key `key_id`.

@@ -37,7 +37,20 @@ export class FakeRoom implements VoiceRoom {
 
   readonly connect = vi.fn<VoiceRoom['connect']>(() => this.connectResult);
   readonly disconnect = vi.fn<VoiceRoom['disconnect']>(() => Promise.resolve());
-  readonly setMicrophone = vi.fn<VoiceRoom['setMicrophone']>(() => this.microphoneResult());
+  /** Whether the microphone is open in LiveKit: from an opening that worked to a close. */
+  microphoneLive = false;
+  readonly setMicrophone = vi.fn<VoiceRoom['setMicrophone']>(async (enabled) => {
+    if (!enabled) {
+      this.microphoneLive = false;
+    }
+    try {
+      await this.microphoneResult();
+    } catch (error) {
+      this.microphoneLive = false;
+      throw error;
+    }
+    this.microphoneLive = enabled;
+  });
   readonly switchDevice = vi.fn<VoiceRoom['switchDevice']>(() => Promise.resolve());
   readonly setVolume = vi.fn<VoiceRoom['setVolume']>();
   readonly setStreamVolume = vi.fn<VoiceRoom['setStreamVolume']>();

@@ -25,6 +25,10 @@ pub struct WebhookEvent {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Room {
     pub name: String,
+    /// How many participants LiveKit lets in at once; 0, or left out, for
+    /// no limit.
+    #[serde(default, alias = "maxParticipants")]
+    pub max_participants: u32,
 }
 
 /// `livekit.ParticipantInfo`.

@@ -53,6 +53,32 @@ async fn a_members_token_only_publishes_their_share_into_their_own_room() {
     assert!(claims["metadata"].as_str().unwrap().starts_with("k1."));
 }
 
+/// LiveKit lets into a watch room the member and the cap's guests, and
+/// refuses anyone beyond before media flows: the server creates the room so,
+/// and a room a token's join creates, such as after LiveKit restarted, is
+/// created so too (ADR 0038). The member's token lives 10 minutes, a
+/// guest's one.
+#[tokio::test]
+async fn the_watch_room_holds_the_member_and_the_caps_guests_at_most() {
+    let watching = Watching::start(4).await;
+    let ana = watching.server.new_member().create().await;
+    let link = watching.live_link(&ana, "a").await;
+    let room = watching.room(link.id);
+    watching.livekit.created(&room, 5, 1).await;
+    let (status, body) = watching.guest_token(&link.code, "Zé").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let token: WatchToken = serde_json::from_value(body).unwrap();
+    for jwt in [&link.publish.token, &token.token] {
+        assert_eq!(claims(jwt)["roomConfig"], json!({ "maxParticipants": 5 }));
+    }
+    let now = u64::try_from(partycast_server::db::unix_time()).unwrap();
+    assert_eq!(
+        claims(&link.publish.token)["exp"],
+        json!(link.publish.expires_at)
+    );
+    assert!((now + 590..=now + 600).contains(&link.publish.expires_at));
+}
+
 #[tokio::test]
 async fn a_guests_token_only_subscribes_in_the_watch_room() {
     let watching = Watching::start(10).await;
@@ -80,6 +106,10 @@ async fn a_guests_token_only_subscribes_in_the_watch_room() {
     for absent in ["canPublishSources", "roomAdmin", "roomCreate", "roomList"] {
         assert!(grant.get(absent).is_none(), "{absent}: {grant}");
     }
+    // It lives only until the page connects; LiveKit renews it once connected.
+    let now = u64::try_from(partycast_server::db::unix_time()).unwrap();
+    assert_eq!(claims["exp"], json!(token.expires_at));
+    assert!((now + 50..=now + 60).contains(&token.expires_at), "{now}");
     // Every token is a new guest.
     let (_, again) = watching.guest_token(&link.code, "Zé").await;
     assert_ne!(again["identity"], body["identity"]);

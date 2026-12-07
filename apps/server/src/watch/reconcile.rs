@@ -4,7 +4,7 @@
 //! deleted, and anyone who may not be in a room is removed, guests over the
 //! cap last.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use partycast_protocol::Role;
 use rusqlite::Connection;
@@ -36,6 +36,7 @@ pub async fn reconcile(state: &AppState) -> anyhow::Result<()> {
     // Before asking LiveKit, so links survive a restart while it is down.
     follow(state, (&live, newest), since);
     let rooms = WatchRooms::new(state.fingerprint());
+    let mut unlisted: BTreeSet<u64> = live.keys().copied().collect();
     for room in voice.room_service().list_rooms().await? {
         let Some(link_id) = rooms.link(&room) else {
             continue;
@@ -44,6 +45,7 @@ pub async fn reconcile(state: &AppState) -> anyhow::Result<()> {
             voice.delete_room(room);
             continue;
         };
+        unlisted.remove(&link_id);
         let participants = voice.room_service().list_participants(&room).await?;
         let listing = sort(state, &voice, (link, &room), participants);
         if let Some(watch) = &state.watch {
@@ -51,7 +53,24 @@ pub async fn reconcile(state: &AppState) -> anyhow::Result<()> {
             ending::announce(state, link.member_id);
         }
     }
+    recreate(state, &voice, &unlisted);
     Ok(())
+}
+
+/// Creates again, with their participant limit, the rooms of live links that
+/// LiveKit no longer holds, such as after it restarted, before anyone joins
+/// them again. A room a join creates gets the limit from the token anyway.
+/// A link that ended meanwhile is no longer followed, and gets no room.
+fn recreate(state: &AppState, voice: &Voice, link_ids: &BTreeSet<u64>) {
+    let Some(watch) = &state.watch else {
+        return;
+    };
+    let rooms = WatchRooms::new(state.fingerprint());
+    for &link_id in link_ids {
+        if watch.rosters().member(link_id).is_some() {
+            voice.create_room(rooms.room(link_id), watch.room_limit());
+        }
+    }
 }
 
 /// The live links, after ending those past their expiry or whose member may

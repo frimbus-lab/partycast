@@ -16,7 +16,7 @@ use std::time::Duration;
 use partycast_server::livekit::{Credentials, LiveKit};
 use testcontainers::core::WaitFor;
 use testcontainers::runners::AsyncRunner;
-use testcontainers::{ContainerAsync, GenericImage, ImageExt};
+use testcontainers::{ContainerAsync, ContainerRequest, GenericImage, ImageExt};
 
 use super::credentials;
 
@@ -160,21 +160,23 @@ impl Participant {
         options: Vec<String>,
         ready: &str,
     ) -> Self {
-        let Credentials { key, secret } = credentials(key);
-        let mut command = vec!["--url".to_owned(), url.to_owned(), "room".to_owned()];
-        command.push("join".to_owned());
-        command.extend(options);
-        command.push(room.to_owned());
-        let container = GenericImage::new(CLI_IMAGE.0, CLI_IMAGE.1)
-            .with_wait_for(WaitFor::message_on_either_std(ready))
-            .with_network("host")
-            .with_env_var("LIVEKIT_API_KEY", key)
-            .with_env_var("LIVEKIT_API_SECRET", secret.expose())
-            .with_cmd(command)
-            .with_startup_timeout(Duration::from_secs(120))
+        let image = GenericImage::new(CLI_IMAGE.0, CLI_IMAGE.1)
+            .with_wait_for(WaitFor::message_on_either_std(ready));
+        let container = cli(image, (url, key, room), options)
             .start()
             .await
             .expect("the participant joins");
+        Self { container }
+    }
+
+    /// Starts joining `room` like [`Participant::start`], without waiting
+    /// for anything: for a join that LiveKit refuses.
+    pub async fn spawn(url: &str, key: &str, room: &str, options: Vec<String>) -> Self {
+        let image = GenericImage::new(CLI_IMAGE.0, CLI_IMAGE.1);
+        let container = cli(image, (url, key, room), options)
+            .start()
+            .await
+            .expect("the participant starts");
         Self { container }
     }
 
@@ -189,6 +191,26 @@ impl Participant {
     pub async fn leave(self) {
         self.container.stop_with_timeout(Some(10)).await.unwrap();
     }
+}
+
+/// LiveKit's CLI joining `room` through `url` with `options`, signing its
+/// own token with `key`.
+fn cli(
+    image: GenericImage,
+    (url, key, room): (&str, &str, &str),
+    options: Vec<String>,
+) -> ContainerRequest<GenericImage> {
+    let Credentials { key, secret } = credentials(key);
+    let mut command = vec!["--url".to_owned(), url.to_owned(), "room".to_owned()];
+    command.push("join".to_owned());
+    command.extend(options);
+    command.push(room.to_owned());
+    image
+        .with_network("host")
+        .with_env_var("LIVEKIT_API_KEY", key)
+        .with_env_var("LIVEKIT_API_SECRET", secret.expose())
+        .with_cmd(command)
+        .with_startup_timeout(Duration::from_secs(120))
 }
 
 /// Ports for LiveKit, below the ephemeral range (Linux: 32768 and up) from

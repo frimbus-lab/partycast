@@ -15,7 +15,7 @@ use partycast_protocol::MediaSource;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::models::{Participant, Participants, Rooms};
+use super::models::{Participant, Participants, Room, Rooms};
 use super::{Credentials, LiveKit, auth};
 use crate::db::unix_time;
 
@@ -45,8 +45,17 @@ impl RoomService {
     /// # Errors
     /// Fails when LiveKit is unreachable or refuses the call.
     pub async fn list_rooms(&self) -> anyhow::Result<Vec<String>> {
+        let rooms = self.rooms().await?;
+        Ok(rooms.into_iter().map(|room| room.name).collect())
+    }
+
+    /// Every room on the LiveKit server, this server's or not.
+    ///
+    /// # Errors
+    /// Fails when LiveKit is unreachable or refuses the call.
+    pub async fn rooms(&self) -> anyhow::Result<Vec<Room>> {
         let rooms: Rooms = self.call("ListRooms", "", json!({})).await?;
-        Ok(rooms.rooms.into_iter().map(|room| room.name).collect())
+        Ok(rooms.rooms)
     }
 
     /// # Errors
@@ -91,6 +100,17 @@ impl RoomService {
         });
         let body = json!({ "room": room, "identity": identity, "permission": permission });
         self.call_absent_ok("UpdateParticipant", room, body).await
+    }
+
+    /// Creates `room`, letting at most `max_participants` in at once. A room
+    /// that exists keeps the limit it was created with: LiveKit changes only
+    /// what it stores, not the room that runs.
+    ///
+    /// # Errors
+    /// Fails when LiveKit is unreachable or refuses the call.
+    pub async fn create_room(&self, room: &str, max_participants: u32) -> anyhow::Result<()> {
+        let body = json!({ "name": room, "max_participants": max_participants });
+        self.call::<Value>("CreateRoom", room, body).await.map(drop)
     }
 
     /// Ends a room, disconnecting everyone in it. Succeeds if it is not open.
