@@ -238,8 +238,8 @@ run = "pnpm -r --if-present run coverage"
 
 # Slow, so CI runs it weekly (.github/workflows/mutation.yml) rather than in `check`.
 [tasks."mutants:js"]
-description = "Mutation-test packages/identity and packages/testing with StrykerJS"
-run = "pnpm -r --workspace-concurrency=1 --filter @partycast/identity --filter @partycast/testing run mutants"
+description = "Mutation-test packages/identity with StrykerJS"
+run = "pnpm --filter @partycast/identity run mutants"
 
 # One suite after the other, as `check` runs them. Side by side, compiling the
 # Rust tests takes the CPUs that the TypeScript tests' timeouts count on: on

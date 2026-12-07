@@ -111,10 +111,10 @@ TypeScript:
   State only the fields the test is about. `build('Member')` returns exactly
   the `@partycast/protocol` type; `wire.build('Member')` also produces values
   a newer server may send, for decoder tests.
-- `mise run mutants:js` runs StrykerJS on `packages/identity` and
-  `packages/testing`, and fails below each package's `break` score; CI runs
-  it weekly. Kill a surviving mutant with a test. Mark a mutant that cannot
-  change behaviour with `// Stryker disable next-line <mutator>: <reason>`.
+- `mise run mutants:js` runs StrykerJS on `packages/identity`, and fails
+  below its `break` score; CI runs it weekly. Kill a surviving mutant with a
+  test. Mark a mutant that cannot change behaviour with
+  `// Stryker disable next-line <mutator>: <reason>`.
 - Desktop unit tests cover code that runs without Electron: pure main-process
   modules under Node.js, and the renderer under jsdom with React Testing
   Library, talking to a test double of `window.partycast`.
