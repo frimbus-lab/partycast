@@ -28,6 +28,9 @@
 # Windows: 49152 and up), so a port chosen there could be taken by one of them
 # before the server binds it. From 30000, a PartyCast host relays TURN
 # (docs/architecture.md), and voice tests bind LiveKit's media port publicly.
+# 10080 is skipped: the Fetch standard lists it as a bad port, so Node's fetch
+# ("bad port") and the desktop app (Chromium's net::ERR_UNSAFE_PORT) refuse to
+# reach a server there (issue #83).
 free_port() {
   local port limit=30000 ephemeral
   if [ -r /proc/sys/net/ipv4/ip_local_port_range ]; then
@@ -39,6 +42,7 @@ free_port() {
   fi
   for _ in $(seq 1 50); do
     port=$((10000 + RANDOM % (limit - 10000)))
+    [ "${port}" -ne 10080 ] || continue
     # Connecting succeeds only if something already listens there.
     if ! (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
       echo "${port}"

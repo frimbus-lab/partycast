@@ -108,23 +108,56 @@ check_registration() {
   echo "The desktop entry validates and handles partycast:// links."
 }
 
+# A new, empty profile directory the tester owns, so no launch sees what an earlier
+# one left behind.
+new_profile() {
+  local profile
+  profile="$(mktemp -d /tmp/profile.XXXXXX)"
+  chown tester: "${profile}"
+  echo "${profile}"
+}
+
+# True once the tester user has no process left, polling for at most `seconds`.
+tester_gone_within() {
+  local seconds="$1" _
+  for _ in $(seq $((seconds * 4))); do
+    pgrep -u tester >/dev/null || return 0
+    sleep 0.25
+  done
+  ! pgrep -u tester >/dev/null
+}
+
+# Stops every process of the tester user and returns only once none is left:
+# SIGTERM, then SIGKILL if any outlives a bounded wait. Signals return before the
+# processes exit, and an Electron app still writing to its profile would race the
+# next launch.
+stop_tester() {
+  pkill -u tester || true
+  tester_gone_within 15 && return 0
+  echo "The tester's processes outlived SIGTERM; sending SIGKILL." >&2
+  pkill -KILL -u tester || true
+  tester_gone_within 15 && return 0
+  ps -o pid,stat,args -u tester >&2 || true
+  fail "the tester user still has processes after SIGKILL"
+}
+
 # Starts `command` as an unprivileged user under Xvfb for a while; it must still be
 # running, say how it updates, and report no missing library. The container blocks the
 # user namespaces Chromium's sandbox needs, so it runs without it here.
 check_start() {
-  local expected="$1"
+  local expected="$1" profile pid
   shift
-  rm -rf /tmp/profile "${log}"
-  runuser -u tester -- bash -c "cd /tmp && exec xvfb-run -a $* --no-sandbox --user-data-dir=/tmp/profile" >"${log}" 2>&1 &
-  local pid=$!
+  profile="$(new_profile)"
+  rm -f "${log}"
+  runuser -u tester -- bash -c "cd /tmp && exec xvfb-run -a $* --no-sandbox --user-data-dir=${profile}" >"${log}" 2>&1 &
+  pid=$!
   sleep 20
   if ! kill -0 "${pid}" 2>/dev/null; then
     cat "${log}" >&2
     fail "$* exited during start"
   fi
-  pkill -u tester -f 'partycast|PartyCast|AppRun' || true
+  stop_tester
   wait "${pid}" || true
-  pkill -u tester || true
   grep -q 'error while loading shared libraries' "${log}" && fail "a library is missing: $(cat "${log}")"
   grep -q "^Install mode: ${expected}$" "${log}" || {
     cat "${log}" >&2
@@ -138,12 +171,14 @@ check_start() {
 # in the browser process, copied to child processes, and given with a value. It must
 # exit with an error naming the switch instead of starting.
 check_refuses_capture_switches() {
-  local switch status
+  local switch status profile
   for switch in use-fake-ui-for-media-stream use-fake-device-for-media-stream=device-count=2 \
     auto-accept-camera-and-microphone-capture; do
-    rm -rf /tmp/profile "${log}"
+    profile="$(new_profile)"
+    rm -f "${log}"
     status=0
-    runuser -u tester -- bash -c "cd /tmp && exec timeout 60 xvfb-run -a $* --no-sandbox --user-data-dir=/tmp/profile --${switch}" >"${log}" 2>&1 || status=$?
+    runuser -u tester -- bash -c "cd /tmp && exec timeout 60 xvfb-run -a $* --no-sandbox --user-data-dir=${profile} --${switch}" >"${log}" 2>&1 || status=$?
+    stop_tester
     if [ "${status}" -eq 0 ] || [ "${status}" -eq 124 ]; then
       cat "${log}" >&2
       fail "$* started with --${switch} (exit ${status})"
@@ -153,7 +188,6 @@ check_refuses_capture_switches() {
       fail "$* did not name --${switch%%=*} when it refused it"
     }
   done
-  pkill -u tester || true
   echo "$* refuses the switches that bypass the capture gate."
 }
 
@@ -162,7 +196,7 @@ snapshot() {
   find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /tmp -o -path /run \
     -o -path /var/cache -o -path /var/log -o -path /var/lib/apt -o -path /var/lib/dpkg \
     -o -path /var/lib/rpm -o -path /usr/lib/sysimage/rpm -o -path /var/lib/dnf \
-    -o -path /var/lib/pacman -o -path /home \) -prune -o -print | sort
+    -o -path /var/lib/pacman -o -path /home \) -prune -o -print | LC_ALL=C sort
 }
 
 distro="$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
@@ -175,6 +209,10 @@ check_libraries
 # Again with the test tools installed, so the scripts refresh the desktop database.
 pm_install_tools
 useradd --create-home tester
+# Log the tester in once before the snapshot: a login's own bookkeeping is the
+# distribution's, not the package's. Arch's runuser session runs pam_lastlog2
+# (system-login), which creates /var/lib/lastlog/lastlog2.db on the first login.
+runuser -u tester -- true
 pm_remove_app
 before="$(snapshot)"
 pm_install_app
@@ -196,7 +234,10 @@ fi
 pm_remove_app
 after="$(snapshot)"
 if [ "${before}" != "${after}" ]; then
-  diff <(echo "${before}") <(echo "${after}") >&2 || true
+  # comm is in coreutils, which every image has; Arch's has no diff.
+  echo "Paths that removing the package added (+) or took away (-):" >&2
+  LC_ALL=C comm -3 <(echo "${before}") <(echo "${after}") |
+    sed -e 's/^\t/+ /' -e 't' -e 's/^/- /' >&2
   fail "removing the package left files behind"
 fi
 for path in "${app}" /usr/bin/partycast /etc/apparmor.d/partycast /usr/share/applications/partycast.desktop; do
