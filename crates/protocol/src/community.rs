@@ -225,6 +225,14 @@ pub enum AuditAction {
     /// A member's phrase was removed, by a change that waited or by an
     /// admin; `targetId` is the member.
     RecoveryRemoved,
+    /// A member created a watch link (voice.md §8); `targetId` is the link.
+    /// Never the code.
+    WatchLinkCreated,
+    /// A watch link ended; `targetId` is the link, `detail` why: `ended` (its
+    /// member ended it), `replaced` (by their next one), `expired`,
+    /// `notSharing`, `permission` or `featureOff`. A link that ends because its
+    /// member was removed or its device revoked has no entry of its own.
+    WatchLinkEnded,
     /// An action added by a newer server.
     #[serde(other)]
     #[ts(skip)]
@@ -232,7 +240,7 @@ pub enum AuditAction {
 }
 
 impl AuditAction {
-    const NAMED: [Self; 27] = [
+    const NAMED: [Self; 29] = [
         Self::MemberJoined,
         Self::RoleChanged,
         Self::InvitationCreated,
@@ -260,6 +268,8 @@ impl AuditAction {
         Self::RecoveryApproved,
         Self::RecoveryReplaced,
         Self::RecoveryRemoved,
+        Self::WatchLinkCreated,
+        Self::WatchLinkEnded,
     ];
 
     /// The name used on the wire and in storage.
@@ -284,6 +294,14 @@ impl AuditAction {
             Self::PasswordRemoved => "passwordRemoved",
             Self::DeviceRevoked => "deviceRevoked",
             Self::DeviceAdded => "deviceAdded",
+            other => other.recovery_or_watch_name(),
+        }
+    }
+
+    /// [`AuditAction::as_str`] for the actions of devices' recovery, watch
+    /// links and newer servers.
+    const fn recovery_or_watch_name(self) -> &'static str {
+        match self {
             Self::RecoveryLinkCreated => "recoveryLinkCreated",
             Self::RecoveryLinkRevoked => "recoveryLinkRevoked",
             Self::MemberRecovered => "memberRecovered",
@@ -292,7 +310,9 @@ impl AuditAction {
             Self::RecoveryApproved => "recoveryApproved",
             Self::RecoveryReplaced => "recoveryReplaced",
             Self::RecoveryRemoved => "recoveryRemoved",
-            Self::Unknown => "unknown",
+            Self::WatchLinkCreated => "watchLinkCreated",
+            Self::WatchLinkEnded => "watchLinkEnded",
+            _ => "unknown",
         }
     }
 

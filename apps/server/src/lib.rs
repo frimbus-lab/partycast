@@ -48,6 +48,7 @@ pub mod token;
 pub mod updates;
 pub mod voice;
 pub mod wall_clock;
+pub mod watch;
 
 use anyhow::Context;
 use std::sync::Arc;
@@ -77,14 +78,13 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     let (tls_listener, renewal) = start_tls(&config).await?;
     let (livekit, supervisor) = start_media(&config)?;
     let state = http::AppState::new(&config, key, db, livekit.as_ref());
+    watch::start(&state).await?;
     let backups = backup::start(&config.data_dir, &config.backup, passphrase);
-    let reconciler = livekit
-        .is_some()
-        .then(|| tokio::spawn(voice::run_reconciler(state.clone())));
+    let [reconciler, ticker] = start_media_tasks(&state, livekit.is_some());
     let [update_checks, sweeper] = start_checks(&state);
     log_ready(&config, &state);
     let served = run_http(listener, tls_listener, state).await;
-    let tasks = [backups, reconciler, update_checks, renewal, sweeper];
+    let tasks = [backups, reconciler, ticker, update_checks, renewal, sweeper];
     for task in tasks.into_iter().flatten() {
         task.abort();
     }
@@ -94,6 +94,18 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         let _ = supervisor.await;
     }
     served
+}
+
+/// With media, starts the reconciliation with LiveKit and the watch links'
+/// tick.
+fn start_media_tasks(state: &http::AppState, media: bool) -> [Option<JoinHandle<()>>; 2] {
+    if !media {
+        return [None, None];
+    }
+    [
+        Some(tokio::spawn(voice::run_reconciler(state.clone()))),
+        Some(tokio::spawn(watch::run_ticker(state.clone()))),
+    ]
 }
 
 /// Starts the update checks, if configured, and the pairing relay's sweep.

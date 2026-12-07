@@ -7,9 +7,9 @@ use super::*;
 const ANA: Client = Client::Member(1);
 
 fn limit() -> impl Strategy<Value = Limit> {
-    use Limit::{Change, Connect, Landing, Message, Reaction, Read, SignIn};
+    use Limit::{Change, Connect, Landing, Message, Reaction, Read, SignIn, Watch};
     prop::sample::select(vec![
-        SignIn, Connect, Landing, Read, Message, Reaction, Change,
+        SignIn, Connect, Landing, Read, Message, Reaction, Change, Watch,
     ])
 }
 

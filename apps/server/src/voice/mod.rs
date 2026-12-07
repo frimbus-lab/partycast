@@ -105,6 +105,7 @@ impl Voice {
             metadata: &tag,
             sources: &sources,
             data: sends_data(member.role),
+            subscribe: true,
         };
         Ok(VoiceToken {
             token: auth::access_token(&self.api, participant, expires_at),
@@ -149,6 +150,44 @@ impl Voice {
             channel_id,
             identity,
         });
+    }
+
+    /// Asks LiveKit to disconnect `identity` from `room`, a watch room.
+    pub fn remove_from(&self, room: String, identity: String) {
+        self.queue(Job::RemoveFrom { room, identity });
+    }
+
+    /// Asks LiveKit to end `room`, a watch room.
+    pub fn delete_room(&self, room: String) {
+        self.queue(Job::DeleteRoom(room));
+    }
+
+    /// Whether `tag`, a participant's metadata, names key `key_id`.
+    pub(crate) fn tag_names(&self, tag: &str, key_id: u64) -> bool {
+        key_tag::names(self.api.secret.expose(), tag, key_id)
+    }
+
+    /// A fresh key tag for key `key_id` (§2).
+    ///
+    /// # Errors
+    /// Fails when no randomness is available.
+    pub(crate) fn key_tag(&self, key_id: u64) -> anyhow::Result<String> {
+        key_tag::tag(self.api.secret.expose(), key_id)
+    }
+
+    /// The media features the server offers.
+    pub(crate) const fn features(&self) -> MediaFeatures {
+        self.features
+    }
+
+    /// The server's LiveKit credentials, which sign access tokens.
+    pub(crate) const fn credentials(&self) -> &Credentials {
+        &self.api
+    }
+
+    /// The room listing, for the reconciliation of watch rooms.
+    pub(crate) const fn room_service(&self) -> &RoomService {
+        &self.rooms
     }
 
     fn queue(&self, job: Job) {

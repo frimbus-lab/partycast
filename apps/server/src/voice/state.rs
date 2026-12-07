@@ -83,6 +83,8 @@ pub struct VoiceStates {
     /// When a webhook last changed each member, so a listing taken before
     /// that cannot undo it.
     changed_at: HashMap<u64, Instant>,
+    /// Guests watching each member's live watch link (voice.md §8).
+    web_guests: HashMap<u64, u32>,
 }
 
 impl VoiceStates {
@@ -158,6 +160,20 @@ impl VoiceStates {
         let mut update = Update::default();
         self.change(member_id, &mut update, |states| {
             states.switches.insert(member_id, switches);
+            Vec::new()
+        });
+        update
+    }
+
+    /// The guests watching the member's watch link, `None` when they have
+    /// no live link. Announced if they are in voice.
+    pub fn set_web_guests(&mut self, member_id: u64, guests: Option<u32>) -> Update {
+        let mut update = Update::default();
+        self.change(member_id, &mut update, |states| {
+            match guests {
+                Some(guests) => states.web_guests.insert(member_id, guests),
+                None => states.web_guests.remove(&member_id),
+            };
             Vec::new()
         });
         update
@@ -268,6 +284,7 @@ impl VoiceStates {
             self_deaf: switches.self_deaf,
             video: !entry.session.cameras.is_empty(),
             screen: shows_screen(entry),
+            web_guests: self.web_guests.get(&member_id).copied(),
         })
     }
 

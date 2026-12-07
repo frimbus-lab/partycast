@@ -360,3 +360,28 @@ fn a_server_configured_with_open_refuses_to_start_and_says_why() {
         Ok(())
     });
 }
+
+#[test]
+fn watch_links_are_off_by_default_and_need_screen_sharing() {
+    Jail::expect_with(|jail| {
+        jail.create_file(
+            "partycast.toml",
+            "origin = \"https://a.example\"\ndata_dir = \"d\"\nserver_name = \"n\"\n[livekit]\n\
+             mode = \"external\"\nurl = \"http://livekit:7880\"\napi_key = \"k\"\n\
+             api_secret = \"hunter2-hunter2-hunter2-hunter2-0\"",
+        )?;
+        jail.set_env("PARTYCAST_MEDIA__VOICE", "true");
+        let load = || Config::load(Some("partycast.toml".as_ref()));
+        assert!(!load().map_err(|e| e.to_string())?.features().watch_links);
+        jail.set_env("PARTYCAST_MEDIA__WATCH_LINKS", "true");
+        let config = load().map_err(|e| e.to_string())?;
+        assert!(config.features().watch_links);
+        assert_eq!(config.media.watch_guests(), 10);
+        jail.set_env("PARTYCAST_MEDIA__WATCH_GUESTS", "51");
+        assert!(load().is_err(), "at most 50 guests");
+        jail.set_env("PARTYCAST_MEDIA__WATCH_GUESTS", "50");
+        jail.set_env("PARTYCAST_MEDIA__SCREEN_SHARE", "false");
+        assert!(load().is_err(), "watch links need screen sharing");
+        Ok(())
+    });
+}

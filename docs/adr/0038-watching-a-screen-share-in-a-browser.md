@@ -1,0 +1,160 @@
+# 38. Watching a screen share in a browser
+
+- **Status:** Accepted
+- **Date:** 2026-12-07
+- **Amends:** [`roadmap.md`](../roadmap.md), which listed "a browser guest
+  client" after 1.0: a watch-only part of it comes first
+
+## Context
+
+The owner asked, on 2026-12-07, that a member sharing a screen can invite
+people to watch it in a browser, with no install and no account (issue #85).
+Only the sharer needs the client. Guests are anonymous: whoever holds the
+link. They must see and hear the share and nothing else of the community:
+not the voice channel, its other members, their cameras or microphones, its
+chat, or other shares.
+
+Media flows through LiveKit (ADR 0006, ADR 0012). Inside one LiveKit room the
+server cannot choose what a participant receives. LiveKit 1.13.11 lets a
+participant with `canSubscribe` subscribe to any track of the room by its id;
+`pkg/rtc/room.go`, `Room.UpdateSubscriptions`, calls
+`participant.SubscribeToTrack` for every track id a client asks for, and
+`pkg/rtc/subscriptionmanager.go` refuses only when the subscriber lacks the
+grant altogether:
+
+```go
+func (m *SubscriptionManager) subscribe(sub *mediaTrackSubscription) error {
+	sub.logger.Debugw("executing subscribe")
+
+	if !m.params.Participant.CanSubscribe() {
+		return ErrNoSubscribePermission
+	}
+```
+
+The server-side `RoomService.UpdateSubscriptions` (`pkg/service/roommanager.go`)
+goes through the same `Room.UpdateSubscriptions`, so it cannot make a guest
+receive one track when the guest may not subscribe, and cannot stop one that
+may subscribe from asking for the rest. The only finer control is the
+publisher's own track permissions (the `ErrNoTrackPermission` path of the
+same file, "publisher did not grant subscriber permission"), which every
+member's client would have to set, and which clients that predate guests
+never would. A guest in the voice channel's room could receive everyone.
+
+## Decision
+
+### A room of its own
+
+- A **watch link** gets its own LiveKit room, the **watch room**,
+  `<fingerprint>-watch-<link id>`. The sharer's client publishes the share a
+  second time there, with its sound and the sharer's microphone; guests only
+  subscribe. Guests never join a voice room, and nothing else is published
+  in the watch room, so subscribing to everything there is subscribing to
+  the share.
+- Watch rooms are apart from voice rooms by name, and no rule of voice
+  applies to them: no voice state, no "one channel at a time", no share cap.
+  Voice rooms keep every rule: a participant there that is not a member with
+  the key tag of an enrolled key is removed, and a guest's identity
+  (`guest-` and 130 random bits) never parses as a member id.
+- The cost, accepted by the owner: the sharer's computer encodes and uploads
+  the share twice. The client keeps the second publication modest by default
+  (720p at 30 frames a second, with an option for more), and the share-health
+  notes count it. The host's LiveKit forwards one more copy per guest.
+
+### Who may do what
+
+- **Creating a link:** a signed-in member whose role may share a screen, who
+  shows a screen share in a voice channel now, for their own share only.
+  New members cannot (ADR 0024). A member has one live link; a new one ends
+  the old. The host turns the feature on (`[media] watch_links`, needing
+  `screen_share`), because guests use the host's bandwidth; it is off by
+  default.
+- **The code** is 130 random bits in unpadded lowercase base32. The server
+  keeps only its SHA-256 hash, returns it once, and looks it up by the hash.
+  It travels in the link's fragment, which browsers do not send, so it
+  reaches no access or proxy log; the page sends it only in a request body.
+  It never appears in a log, an audit entry, an error or debug output.
+- **The member's watch token** publishes only into their own link's room,
+  only `screen_share`, `screen_share_audio` and `microphone` (those their
+  role allows), subscribes to nothing and sends no data. It carries the key
+  tag of the device's key, as voice tokens do.
+- **A guest** gets, from an unauthenticated `POST /api/v1/watch-tokens` with
+  the code and a name, a token for that room alone that subscribes and grants
+  nothing else: `canPublish: false`, no sources, `canPublishData: false`,
+  `canUpdateOwnMetadata: false`, not `roomAdmin`, not `roomCreate`. A guest
+  can watch and hear the share and the member's microphone, and see the
+  member's nickname and the other guests' names, which LiveKit shows every
+  participant of a room. A guest cannot publish media or data, change their
+  name, join any other room, see the voice channel or anything of the
+  community, or stay past the link's end. The name is data, under the
+  nickname rules, and never logged.
+- **A link ends** when its member ends it or makes another, when nobody has
+  shared into its room for a reconnect's grace of 60 seconds (also when they
+  never start), after 24 hours, when the member leaves, is kicked or banned,
+  loses the permission, when the key that created it is revoked, and when
+  the host turns the feature off. Ending deletes the room, which disconnects
+  every guest.
+
+### What the server enforces, and what it trusts the client for
+
+The server enforces, without trusting any client:
+
+- the grants of both tokens, which LiveKit then enforces on every packet;
+- who is in a watch room: on every join it reports, LiveKit's webhook lets in
+  only the link's member, with the tag of the link's key and a grant that
+  only publishes, and guests whose grant publishes nothing, while fewer than
+  the cap are there; the reconciliation every 30 seconds removes anyone else,
+  and guests over the cap, joined last first. Tokens issued are not counted;
+  guests in the room are;
+- every reason a link ends, including the grace and the expiry, checked
+  every second, and rooms without a live link, deleted;
+- the rate limit per client address, the cap per link and one link per
+  member.
+
+It trusts the member's client, as it trusts it with the share itself, to
+publish into the watch room only the share that it shows in voice, and only
+the microphone the member has open in voice: LiveKit cannot compare two
+tracks' contents. A modified client could publish other video or sound there
+under the screen-share sources, to guests the member invited. It cannot reach
+any other room with that token, nor make guests receive anything of the voice
+channel.
+
+### What an anonymous client can make the server and LiveKit do
+
+- Without a code: `404` answers, 10 at once and then one every 6 seconds per
+  client address (ADR 0017 for addresses behind proxies). 130 bits cannot be
+  searched at that rate, or at any rate.
+- With a code: tokens at that rate, each a few hundred bytes of signing. At
+  most `watch_guests` of them (10 by default, at most 50) are admitted to the
+  room; LiveKit forwards one copy of one share to each, and removes the rest
+  as they join. Joining costs LiveKit a WebRTC connection per attempt, as any
+  participant's.
+- Nothing an anonymous client does reaches the database except the hash
+  lookup, or reaches any other room.
+
+### The sound of "the whole computer" on Windows
+
+A share of the whole computer's sound on Windows carries what the computer
+plays, which [ADR 0027](0027-one-applications-sound-from-a-capture-helper.md)
+found includes the voice call: guests would hear the other members of the
+voice channel through it. The invitation dialog says so whenever the share
+carries the whole computer's sound, and recommends one application's sound
+or none; the client work re-checks it against what the capture actually
+contains on Windows before release. One application's sound (ADR 0027)
+carries that application alone.
+
+## Consequences
+
+- Guests never join a voice room, so no client of before 0.5.0 sees them, and
+  nothing about voice changes for members who never use watch links. Clients
+  of before 0.5.0 ignore `watchLinks` in discovery and `webGuests` in voice
+  state, as they ignore every unknown value.
+- `webGuests` in `VoiceState` shows the channel how many guests watch, at
+  most once a second per member, so a flood of guests joining and leaving
+  cannot flood the channel's realtime streams.
+- The member's computer pays for a second encode and upload; the host pays
+  bandwidth per guest, which the hosting guide quantifies.
+- Guests see each other's names. Making them hidden in LiveKit would also
+  hide them from the member, who wants to see who watches.
+- The watch page and the member's client are separate work items (issue
+  #85); the protocol in [`spec/voice.md`](../spec/voice.md) §8 is what they
+  are built against.

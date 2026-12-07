@@ -23,6 +23,7 @@ fn voice(camera: bool, screen_share: bool) -> MediaConfig {
         voice: true,
         camera: Some(camera),
         screen_share: Some(screen_share),
+        ..MediaConfig::default()
     }
 }
 
@@ -135,4 +136,18 @@ async fn voice_channels_stay_but_refuse_joins_while_voice_is_off() {
         .act(&admin, Method::DELETE, &path, Value::Null)
         .await;
     assert_eq!(deleted.0, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn watch_links_are_advertised_only_when_the_host_turns_them_on() {
+    let off = Server::with_features(Some(&unreachable()), voice(true, true));
+    let listed = discovery(&off).await.media.unwrap().features.unwrap();
+    assert!(!listed.contains(&MediaFeature::WatchLinks), "{listed:?}");
+    let on = MediaConfig {
+        watch_links: true,
+        ..voice(true, true)
+    };
+    let on = Server::with_features(Some(&unreachable()), on);
+    let listed = discovery(&on).await.media.unwrap().features.unwrap();
+    assert!(listed.contains(&MediaFeature::WatchLinks), "{listed:?}");
 }

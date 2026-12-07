@@ -30,6 +30,12 @@ pub async fn run_reconciler(state: AppState) {
         if let Err(error) = reconcile(&state).await {
             tracing::warn!(error = format!("{error:#}"), "cannot list LiveKit's rooms");
         }
+        if let Err(error) = crate::watch::reconcile(&state).await {
+            tracing::warn!(
+                error = format!("{error:#}"),
+                "cannot list LiveKit's watch rooms"
+            );
+        }
     }
 }
 

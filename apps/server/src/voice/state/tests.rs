@@ -29,6 +29,7 @@ fn state(member_id: u64, channel_id: u64) -> VoiceState {
         self_deaf: false,
         video: false,
         screen: false,
+        web_guests: None,
     }
 }
 
@@ -260,4 +261,28 @@ fn a_removed_member_leaves_voice_and_is_disconnected() {
     let reconciled = states.reconcile(listed, now - Duration::from_secs(1));
     assert!(reconciled.changes.is_empty(), "{reconciled:?}");
     assert_eq!(states.remove(8, now), Update::default());
+}
+
+#[test]
+fn web_guests_show_in_the_voice_state_while_a_watch_link_is_live() {
+    let mut states = VoiceStates::default();
+    let now = Instant::now();
+    // Before the member joins voice there is nothing to announce...
+    assert_eq!(states.set_web_guests(7, Some(0)), Update::default());
+    // ...and their state carries the count once they join.
+    let joined = states.join(7, session(3, "PA_a", 1), now);
+    let watched = VoiceState {
+        web_guests: Some(0),
+        ..state(7, 3)
+    };
+    assert_eq!(joined.changes, [Change::Joined(watched)]);
+    let two = states.set_web_guests(7, Some(2));
+    let expected = VoiceState {
+        web_guests: Some(2),
+        ..state(7, 3)
+    };
+    assert_eq!(two.changes, [Change::Updated(expected)]);
+    assert_eq!(states.set_web_guests(7, Some(2)), Update::default());
+    let ended = states.set_web_guests(7, None);
+    assert_eq!(ended.changes, [Change::Updated(state(7, 3))]);
 }

@@ -35,6 +35,7 @@ fn access_tokens_grant_one_room_and_the_given_sources() {
             MediaSource::Unknown,
         ],
         data: true,
+        subscribe: true,
     };
     let token = access_token(&api, participant, 1000);
     let claims: Value = jwt::verify(&token, api.secret.expose()).unwrap();
@@ -61,6 +62,7 @@ fn a_member_who_may_publish_nothing_only_listens() {
         metadata: "",
         sources: &[],
         data: false,
+        subscribe: true,
     };
     let token = access_token(&api, listener, 1000);
     let claims: Value = jwt::verify(&token, api.secret.expose()).unwrap();

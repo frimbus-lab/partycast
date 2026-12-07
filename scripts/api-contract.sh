@@ -12,8 +12,10 @@ source scripts/lib/release-server.sh
 
 export PARTYCAST_SERVER_NAME="API contract test"
 # Voice is on, so voice tokens are issued; nothing listens at the LiveKit
-# URL, which token issuance never calls. The key is a throwaway.
+# URL, which token issuance never calls. The key is a throwaway. Watch links
+# are on too, so their endpoints answer more than `feature_disabled`.
 export PARTYCAST_MEDIA__VOICE=true
+export PARTYCAST_MEDIA__WATCH_LINKS=true
 export PARTYCAST_LIVEKIT__MODE=external
 PARTYCAST_LIVEKIT__URL="http://127.0.0.1:$(free_port)"
 export PARTYCAST_LIVEKIT__URL

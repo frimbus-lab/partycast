@@ -233,6 +233,7 @@ pub(super) async fn remove(
     if let Some(voice) = &state.voice {
         voice.perform(removed.voice);
     }
+    crate::watch::settle(state, id).await;
     discard(state, removed.unused).await;
     Ok(removed.ban)
 }

@@ -3620,6 +3620,171 @@
         ]
       }
     },
+    "/api/v1/watch-links": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Creates the member's watch link, ending their earlier one, for the screen\nshare they show in a voice channel now. The code is shown only here.",
+        "operationId": "createWatchLink",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The server does not offer watch links (`feature_disabled`), or the member's role may not share a screen (`forbidden`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The member shows no screen share in a voice channel (`not_sharing`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/watch-links/{id}": {
+      "delete": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Ends the member's own watch link, which disconnects every guest.",
+        "operationId": "endWatchLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The id of the member, channel, message or invitation.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link ended"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/watch-tokens": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "A guest's token to watch the screen share of a live watch link. No\nsession: the code is the credential. Unknown, malformed and ended codes\nget the same `404`.",
+        "operationId": "createWatchToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWatchToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name breaks the rules, or the request is malformed (`bad_request`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/FeatureDisabled"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The link is live, but as many guests watch as the server allows (`watch_full`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        }
+      }
+    },
     "/i/{code}": {
       "get": {
         "tags": [
@@ -3890,7 +4055,9 @@
               "recoveryChangeRequested",
               "recoveryApproved",
               "recoveryReplaced",
-              "recoveryRemoved"
+              "recoveryRemoved",
+              "watchLinkCreated",
+              "watchLinkEnded"
             ]
           },
           {
@@ -4212,6 +4379,24 @@
           }
         }
       },
+      "CreateWatchToken": {
+        "type": "object",
+        "description": "`POST /api/v1/watch-tokens`, without a session: a guest asks to watch.",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code from the link's fragment."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the member sees: trimmed, 1 to 32 characters, under the\nnickname rules."
+          }
+        }
+      },
       "CreatedDeviceInvitation": {
         "type": "object",
         "description": "A new device invitation. Its code is shown this once.",
@@ -4469,6 +4654,8 @@
               "file_too_large",
               "storage_full",
               "invalid_attachment",
+              "watch_full",
+              "not_sharing",
               "not_found",
               "internal"
             ]
@@ -4656,7 +4843,8 @@
             "enum": [
               "voice",
               "camera",
-              "screenShare"
+              "screenShare",
+              "watchLinks"
             ]
           },
           {
@@ -5674,6 +5862,86 @@
             "description": "A LiveKit access token for the channel's room. Opaque to clients."
           }
         }
+      },
+      "WatchLink": {
+        "type": "object",
+        "description": "`POST /api/v1/watch-links`: the member's new watch link, which ends any\nearlier one of theirs.",
+        "required": [
+          "id",
+          "code",
+          "endsAt",
+          "maxGuests",
+          "publish"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The link's secret, shown only here: 26 characters of unpadded\nlowercase base32. Guests open `<origin>/watch#<code>`."
+          },
+          "endsAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds: the link ends then at the latest.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "maxGuests": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many guests may watch at once.",
+            "minimum": 0
+          },
+          "publish": {
+            "$ref": "#/components/schemas/VoiceToken",
+            "description": "What the member publishes their share into the watch room with:\n`screenShare`, `screenShareAudio` and, if they may speak,\n`microphone`. Connect as for voice."
+          }
+        }
+      },
+      "WatchToken": {
+        "type": "object",
+        "description": "What a guest connects to the watch room with.",
+        "required": [
+          "token",
+          "expiresAt",
+          "identity",
+          "nickname",
+          "serverName"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds. Connect before then.",
+            "minimum": 0
+          },
+          "identity": {
+            "type": "string",
+            "description": "The guest's participant identity: `guest-` and random characters,\nnew for every token."
+          },
+          "livekitUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The LiveKit URL, when the host configured one. Absent: the server's\nown origin, with signaling under `/rtc`."
+          },
+          "nickname": {
+            "type": "string",
+            "description": "The sharing member's nickname on this server."
+          },
+          "serverName": {
+            "type": "string",
+            "description": "The server's name."
+          },
+          "token": {
+            "type": "string",
+            "description": "A LiveKit access token that only subscribes, in the watch room."
+          }
+        }
       }
     },
     "responses": {
@@ -5891,7 +6159,7 @@
     },
     {
       "name": "voice",
-      "description": "Joining voice channels"
+      "description": "Joining voice channels, and watch links"
     },
     {
       "name": "realtime",

@@ -50,6 +50,7 @@ const MEDIA_FEATURES: Readonly<Record<MediaFeature, true>> = {
   voice: true,
   camera: true,
   screenShare: true,
+  watchLinks: true,
 };
 
 const ROLES: Readonly<Record<Role, true>> = {

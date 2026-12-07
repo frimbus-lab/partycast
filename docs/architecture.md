@@ -64,7 +64,10 @@ Rules:
   tokens whose grants are limited to that room and to the sources the
   member's role may publish, learns who is in voice from webhooks and
   periodic listings, and enforces stream caps through grants and webhooks
-  ([`spec/voice.md`](spec/voice.md)).
+  ([`spec/voice.md`](spec/voice.md)). A watch link, when the host allows
+  them, has a room of its own beside the voice channel's, where the sharer
+  publishes their share again and browser guests only subscribe
+  ([ADR 0038](adr/0038-watching-a-screen-share-in-a-browser.md)).
 - **Configuration:** one TOML file, `/etc/partycast/partycast.toml` unless
   another is named, overridable by `PARTYCAST_*` environment variables.
   Unknown keys are errors.

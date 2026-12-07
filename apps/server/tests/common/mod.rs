@@ -8,11 +8,14 @@ pub mod attachments;
 pub mod avatars;
 pub mod devices;
 mod factories;
+pub mod fake_livekit;
 pub mod images;
 pub mod media;
 pub mod realtime;
 pub mod recovery;
+pub mod token_proxy;
 pub mod voice;
+pub mod watch;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};

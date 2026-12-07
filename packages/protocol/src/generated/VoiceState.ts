@@ -19,4 +19,10 @@ video: boolean,
 /**
  * The member shares their screen, as the media server reports.
  */
-screen: boolean, };
+screen: boolean, 
+/**
+ * Present while the member's watch link is live (voice.md §8): how
+ * many browser guests watch their share, 0 when nobody does. Changes at
+ * most once a second.
+ */
+webGuests?: number, };

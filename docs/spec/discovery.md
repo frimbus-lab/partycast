@@ -32,10 +32,18 @@ authentication. It is the first request a client makes to a server.
 | `server.key`, `server.fingerprint` | Server identity; see [`identity.md`](identity.md)                                                                             |
 | `server.softwareVersion`           | For diagnostics only. Clients MUST NOT enable or disable features based on it.                                                |
 | `media`                            | Present when the server offers voice ([`voice.md`](voice.md))                                                                 |
-| `media.features`                   | What it offers: `voice`, `camera`, `screenShare`, an open enum. Absent means none: show chat only.                            |
+| `media.features`                   | What it offers: `voice`, `camera`, `screenShare`, `watchLinks`, an open enum. Absent means none: show chat only.              |
 | `media.livekitUrl`                 | LiveKit URL for clients. When absent, clients use the server's own origin: the server proxies LiveKit signaling under `/rtc`. |
 | `access`                           | Allowed ways to join, an open enum: `invite`, `request`, `password`, `open`. An empty list means the server is closed.        |
 | `identity.features`                | Identity features the server offers, an open enum (below). Absent, like an absent `identity`, means none.                     |
+
+### Media features
+
+`voice`, `camera` and `screenShare` are voice channels and what members
+publish in them ([`voice.md`](voice.md) §6). `watchLinks` means members who
+share a screen may invite browser guests to watch it (voice.md §8); it is
+listed only with `screenShare`. Clients that predate a feature ignore it, as
+every client ignores unknown values of an open enum.
 
 ### Access modes
 

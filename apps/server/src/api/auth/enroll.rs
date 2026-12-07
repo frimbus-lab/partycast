@@ -42,6 +42,7 @@ pub(super) async fn sign_in(
     if let Some(livekit) = &state.voice {
         livekit.perform(voice);
     }
+    crate::watch::settle(state, session.member.id).await;
     Ok(session)
 }
 

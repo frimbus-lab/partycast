@@ -85,6 +85,7 @@ reference VPS (Phase 3's exit criterion).
 | Voice, per listener             | about 32–64 kbps down per speaker   | estimate: Opus with DTX                                   |
 | One screen share, per viewer    | 8, 12 or 20 Mbps up from the server | estimate: the share presets, forwarded once per viewer    |
 | A camera, per viewer            | up to about 1.5 Mbps                | estimate: 720p simulcast, the top layer                   |
+| A watch link, per guest         | about 2 Mbps up from the server     | estimate: the 720p, 30 fps publication guests receive     |
 
 The memory figures were measured once, on 2026-12-01: a static x86_64
 release build of the server, on a new data directory, in an Ubuntu 24.04
@@ -97,6 +98,29 @@ The server's upload is what to watch: five people watching one share at
 High is about 5 × 12 = 60 Mbps from the server. A 1 vCPU, 1 GB VPS is a
 reasonable start for a group of friends; choose its network plan by the
 streams you expect, not by CPU.
+
+### Watch links
+
+A member sharing a screen can invite people to watch it in a browser, with no
+account and no install, by a link (ADR 0038,
+[`spec/voice.md`](spec/voice.md) §8). Guests use your bandwidth, so the
+feature is off until you turn it on:
+
+```toml
+[media]
+voice = true
+watch_links = true
+# Guests who may watch one link at once: 1 to 50, 10 by default.
+watch_guests = 10
+```
+
+Watch links need screen sharing, and the server refuses to start with
+`watch_links` on and `screen_share` off. Every guest is one more copy of the
+stream that LiveKit sends, about 2 Mbps for the default 720p: ten guests on
+one link are about 20 Mbps of upload, on top of what the voice channel
+uses. A member has one link at a time; it ends when they end it or stop
+sharing for a minute, after 24 hours, or when you turn the feature off.
+Nothing changes in the ports above: guests reach LiveKit like members do.
 
 ## What setup does
 
@@ -362,23 +386,23 @@ The server reads one TOML file: `--config`, `PARTYCAST_CONFIG`, or
 variables override it (`__` separates sections, as in
 `PARTYCAST_BACKUP__KEEP`). Unknown keys are errors.
 
-| Key                                                               | Meaning                                                                                                                            |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `origin`                                                          | **Required.** The address members use, `https://chat.example.com`. Changing it voids every invitation.                             |
-| `server_name`                                                     | **Required.** The community's name.                                                                                                |
-| `data_dir`                                                        | **Required.** The data directory ([`spec/data.md`](spec/data.md)).                                                                 |
-| `listen`                                                          | Plain HTTP, `127.0.0.1:8480` by default. Never expose it directly.                                                                 |
-| `[tls]`                                                           | The server's own HTTPS with a Let's Encrypt certificate. Absent: plain HTTP for a reverse proxy.                                   |
-| `tls.listen`                                                      | `[::]:443` by default.                                                                                                             |
-| `tls.acme_email`                                                  | Optional contact for the CA.                                                                                                       |
-| `tls.acme_directory`                                              | Let's Encrypt's production directory by default; its staging directory for tests.                                                  |
-| `tls.acme_ca_file`                                                | A PEM CA to trust for a private ACME directory.                                                                                    |
-| `backup.passphrase_file`                                          | A file holding the backup passphrase. `PARTYCAST_BACKUP_PASSPHRASE(_FILE)` take precedence.                                        |
-| `backup.interval`, `keep`, `dir`                                  | `24h`, `7` and `<data_dir>/backups` by default.                                                                                    |
-| `[media]`, `[livekit]`                                            | Voice, cameras and screen sharing, and the LiveKit for them ([`deploy/docker/README.md#media`](../deploy/docker/README.md#media)). |
-| `client_ip_header`, `trusted_proxies`, `client_ip_header_sources` | Client addresses behind a proxy ([ADR 0017](adr/0017-trusted-proxies-for-client-addresses.md)).                                    |
-| `download_url`                                                    | Where the invitation page's download buttons lead.                                                                                 |
-| `update_check`                                                    | `true`: check GitHub Releases daily.                                                                                               |
+| Key                                                               | Meaning                                                                                                                                         |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `origin`                                                          | **Required.** The address members use, `https://chat.example.com`. Changing it voids every invitation.                                          |
+| `server_name`                                                     | **Required.** The community's name.                                                                                                             |
+| `data_dir`                                                        | **Required.** The data directory ([`spec/data.md`](spec/data.md)).                                                                              |
+| `listen`                                                          | Plain HTTP, `127.0.0.1:8480` by default. Never expose it directly.                                                                              |
+| `[tls]`                                                           | The server's own HTTPS with a Let's Encrypt certificate. Absent: plain HTTP for a reverse proxy.                                                |
+| `tls.listen`                                                      | `[::]:443` by default.                                                                                                                          |
+| `tls.acme_email`                                                  | Optional contact for the CA.                                                                                                                    |
+| `tls.acme_directory`                                              | Let's Encrypt's production directory by default; its staging directory for tests.                                                               |
+| `tls.acme_ca_file`                                                | A PEM CA to trust for a private ACME directory.                                                                                                 |
+| `backup.passphrase_file`                                          | A file holding the backup passphrase. `PARTYCAST_BACKUP_PASSPHRASE(_FILE)` take precedence.                                                     |
+| `backup.interval`, `keep`, `dir`                                  | `24h`, `7` and `<data_dir>/backups` by default.                                                                                                 |
+| `[media]`, `[livekit]`                                            | Voice, cameras, screen sharing and watch links, and the LiveKit for them ([`deploy/docker/README.md#media`](../deploy/docker/README.md#media)). |
+| `client_ip_header`, `trusted_proxies`, `client_ip_header_sources` | Client addresses behind a proxy ([ADR 0017](adr/0017-trusted-proxies-for-client-addresses.md)).                                                 |
+| `download_url`                                                    | Where the invitation page's download buttons lead.                                                                                              |
+| `update_check`                                                    | `true`: check GitHub Releases daily.                                                                                                            |
 
 With `[tls]`, the certificate and the ACME account are kept in
 `<data_dir>/keys/`, so backups carry them and a server restored on a new

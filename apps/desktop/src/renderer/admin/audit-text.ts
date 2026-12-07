@@ -92,6 +92,11 @@ const SENTENCES: Readonly<Record<string, (parts: Parts) => string>> = {
     actorId === targetId
       ? t('admin.audit.action.recoveryRemoved', { target: name(targetId) })
       : t('admin.audit.action.recoveryRemovedBy', { actor, target: name(targetId) }),
+  watchLinkCreated: ({ t, actor }) => t('admin.audit.action.watchLinkCreated', { actor }),
+  watchLinkEnded: ({ t, actor, actorId }) =>
+    actorId === undefined
+      ? t('admin.audit.action.watchLinkEndedByServer')
+      : t('admin.audit.action.watchLinkEnded', { actor }),
   serverUpdated: ({ t, actor, detail }) =>
     t(
       detail === 'welcomeChannel'

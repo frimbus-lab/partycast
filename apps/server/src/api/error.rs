@@ -259,6 +259,24 @@ impl ApiError {
         )
     }
 
+    /// The watch link is live but at its cap (voice.md §8).
+    pub fn watch_full() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::WatchFull,
+            "as many guests as this server allows already watch this share",
+        )
+    }
+
+    /// A watch link needs a screen share shown in voice (voice.md §8).
+    pub fn not_sharing() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::NotSharing,
+            "share your screen in a voice channel first",
+        )
+    }
+
     /// `what` names the missing resource, such as "channel".
     pub fn missing(what: &'static str) -> Self {
         Self::new(

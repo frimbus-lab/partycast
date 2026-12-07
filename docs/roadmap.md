@@ -38,7 +38,8 @@ decisions are in [`adr/`](adr); wire formats are in [`spec/`](spec).
 | Localization        | English and Brazilian Portuguese                                                                                        |
 
 **Not in 1.0:** federation, public server discovery, mobile apps, a browser
-client, direct messages, threads, bots, recording, transcoding, end-to-end
+client (beyond watching a screen share by link, which comes first, in 0.5.0:
+[ADR 0038](adr/0038-watching-a-screen-share-in-a-browser.md)), direct messages, threads, bots, recording, transcoding, end-to-end
 media encryption and PostgreSQL.
 
 ## Phases
@@ -175,6 +176,18 @@ paths are covered by end-to-end tests.
 **Exit:** ten cameras plus one 1080p60 share in one room without viewer frame
 drops on reference hardware, with server egress recorded in the sizing guide.
 
+### 0.5.0: Watching a share in a browser
+
+- A member sharing a screen invites people to watch it in a browser, with
+  no account and no install, by a link: a watch-only part of the browser
+  guest client listed after 1.0, moved forward by the owner on 2026-12-07
+  (issue #85, [ADR 0038](adr/0038-watching-a-screen-share-in-a-browser.md)).
+  Off unless the host turns it on.
+
+**Exit:** a browser guest watches and hears a share end to end against a real
+LiveKit, cannot publish, and is disconnected when the link ends; the feature
+passed a security review.
+
 ### Phase 7: macOS and Linux, then the public beta
 
 - macOS: ScreenCaptureKit, Core Audio process taps.
@@ -203,6 +216,7 @@ every installer is signed or has verified checksums.
 ## After 1.0
 
 Unordered candidates: a native capture and encode pipeline (only if
-measurements show Chromium is the bottleneck), a browser guest client, mobile
+measurements show Chromium is the bottleneck), a browser guest client that
+does more than watch a share by link (chat, speaking), mobile
 apps, an OIDC sign-in plugin, PostgreSQL, a bots and webhooks API, per-channel
 permissions, threads, direct messages, search, and TURN over TLS on port 443.

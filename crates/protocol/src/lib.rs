@@ -27,6 +27,7 @@ mod relay;
 mod server;
 mod version;
 mod voice;
+mod watch;
 
 pub use access::{PasswordAccess, ServerAccess, SetServerPassword};
 pub use attachments::{Attachment, AttachmentLimits};
@@ -64,6 +65,7 @@ pub use relay::{PairingEnd, PairingFrame, PairingSlotInfo, pairing_close};
 pub use server::{ServerProfile, UpdateServerProfile};
 pub use version::ServerVersion;
 pub use voice::{MediaSource, VoiceState, VoiceToken};
+pub use watch::{CreateWatchToken, WatchLink, WatchToken};
 
 /// The protocol major versions this build implements.
 pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };

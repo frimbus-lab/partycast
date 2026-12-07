@@ -46,6 +46,9 @@ pub enum Limit {
     Pairing,
     /// Posted sibling messages, per member: 60 a minute.
     Inbox,
+    /// Guests asking to watch a link, per client address: 10 a minute
+    /// (voice.md §8).
+    Watch,
 }
 
 impl Limit {
@@ -53,7 +56,7 @@ impl Limit {
     const fn rule(self) -> (u32, Duration) {
         match self {
             Self::SignIn => (20, Duration::from_secs(3)),
-            Self::Connect | Self::Pairing => (10, Duration::from_secs(6)),
+            Self::Connect | Self::Pairing | Self::Watch => (10, Duration::from_secs(6)),
             Self::Landing | Self::Inbox => (60, Duration::from_secs(1)),
             Self::Read => (60, Duration::from_millis(250)),
             Self::Message => (10, Duration::from_secs(1)),

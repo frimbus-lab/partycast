@@ -55,6 +55,19 @@ impl MediaServer {
         format!("http://127.0.0.1:{}", self.signaling.port)
     }
 
+    /// Where LiveKit's signaling listens.
+    pub fn signaling(&self) -> SocketAddr {
+        SocketAddr::from(([127, 0, 0, 1], self.signaling.port))
+    }
+
+    /// What LiveKit has logged so far.
+    pub async fn logs(&self) -> String {
+        let container = self.container.as_ref().expect("LiveKit started");
+        let mut logs = container.stdout_to_vec().await.unwrap();
+        logs.extend(container.stderr_to_vec().await.unwrap());
+        String::from_utf8_lossy(&logs).into_owned()
+    }
+
     /// How a PartyCast server with API key `key` reaches this LiveKit.
     pub fn for_server(&self, key: &str) -> LiveKit {
         LiveKit {
@@ -137,7 +150,16 @@ impl Participant {
         Self::start(url, key, room, options, "server initiated leave").await
     }
 
-    async fn start(url: &str, key: &str, room: &str, options: Vec<String>, ready: &str) -> Self {
+    /// Joins `room` through `url`, with the CLI's `options`, once it logs
+    /// `ready`. The CLI signs its own token with `key`, which a
+    /// [`super::token_proxy::TokenProxy`] at `url` may replace.
+    pub async fn start(
+        url: &str,
+        key: &str,
+        room: &str,
+        options: Vec<String>,
+        ready: &str,
+    ) -> Self {
         let Credentials { key, secret } = credentials(key);
         let mut command = vec!["--url".to_owned(), url.to_owned(), "room".to_owned()];
         command.push("join".to_owned());
@@ -154,6 +176,13 @@ impl Participant {
             .await
             .expect("the participant joins");
         Self { container }
+    }
+
+    /// What the CLI has logged so far.
+    pub async fn logs(&self) -> String {
+        let mut logs = self.container.stdout_to_vec().await.unwrap();
+        logs.extend(self.container.stderr_to_vec().await.unwrap());
+        String::from_utf8_lossy(&logs).into_owned()
     }
 
     /// Leaves the room the way a client does when it closes.

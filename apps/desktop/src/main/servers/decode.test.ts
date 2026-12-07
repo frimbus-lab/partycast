@@ -26,7 +26,7 @@ describe('decodeDiscovery', () => {
         },
         softwareVersion: body.server.softwareVersion.slice(0, 64),
         media: [...new Set(body.media?.features ?? [])].filter((feature) =>
-          ['voice', 'camera', 'screenShare'].includes(feature),
+          ['voice', 'camera', 'screenShare', 'watchLinks'].includes(feature),
         ),
         devices: (body.identity?.features ?? []).includes('devices'),
         pairing: (body.identity?.features ?? []).includes('pairing'),

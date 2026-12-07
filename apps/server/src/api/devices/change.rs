@@ -64,6 +64,7 @@ pub(super) async fn revoke(state: &AppState, revoke: Revoke) -> Result<(), ApiEr
     if let Some(livekit) = &state.voice {
         livekit.perform(voice);
     }
+    crate::watch::settle(state, revoke.member_id).await;
     Ok(())
 }
 

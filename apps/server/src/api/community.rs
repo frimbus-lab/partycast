@@ -85,6 +85,7 @@ async fn update_member(
     if let Some(service) = &state.voice {
         service.perform(voice);
     }
+    crate::watch::settle(&state, id).await;
     Ok(Json(member))
 }
 

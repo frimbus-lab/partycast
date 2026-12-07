@@ -201,8 +201,8 @@ cargo llvm-cov nextest --locked --workspace \
 
 # Docker pulls the LiveKit images pinned in apps/server/tests/common/media.rs.
 [tasks."test:livekit"]
-description = "Run the voice tests against a real LiveKit in containers (Linux, needs Docker)"
-run = "cargo nextest run --locked -p partycast-server -E 'binary(livekit)' --run-ignored only"
+description = "Run the voice and watch link tests against a real LiveKit in containers (Linux, needs Docker)"
+run = "cargo nextest run --locked -p partycast-server -E 'binary(livekit) | binary(livekit_watch)' --run-ignored only"
 
 [tasks."test:api"]
 description = "Fuzz every documented endpoint of a release server with Schemathesis (Linux, macOS)"
