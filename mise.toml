@@ -152,7 +152,7 @@ run = "shellcheck --external-sources scripts/*.sh scripts/lib/*.sh deploy/instal
 
 # The build stage's Rust image must carry the toolchain pinned above.
 [tasks."lint:docker"]
-description = "Lint the server's Dockerfiles and check that the source build uses this file's Rust and Node.js versions"
+description = "Lint the server's Dockerfiles and check that the source build uses this file's Rust, Node.js and pnpm versions"
 run = '''
 hadolint deploy/docker/Dockerfile deploy/docker/release.Dockerfile
 rust="$(sed -n 's/^rust = { version = "\([^"]*\)".*/\1/p' mise.toml)"
@@ -163,6 +163,11 @@ fi
 node="$(sed -n 's/^node = "\([^"]*\)"$/\1/p' mise.toml)"
 if ! grep -q "^FROM node:${node}-" deploy/docker/Dockerfile; then
   echo "deploy/docker/Dockerfile must build the watch page with node:${node}, the version in mise.toml" >&2
+  exit 1
+fi
+pnpm="$(sed -n 's/^pnpm = "\([^"]*\)"$/\1/p' mise.toml)"
+if ! grep -q "npm install --global pnpm@${pnpm}$" deploy/docker/Dockerfile; then
+  echo "deploy/docker/Dockerfile must install pnpm@${pnpm}, the version in mise.toml" >&2
   exit 1
 fi
 '''
