@@ -102,10 +102,22 @@ function withoutPartycast(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('PARTYCAST_')));
 }
 
-/** A loopback port from 10000 to 30000 that nothing listens on, as the scripts pick one. */
+/**
+ * The Fetch standard's one bad port from 10000 to 30000: Node's fetch and Chromium refuse
+ * to connect to it, so neither this file nor the app could reach a server there (#83).
+ */
+const BAD_PORT = 10_080;
+
+/**
+ * A loopback port from 10000 to 30000 that nothing listens on and that fetch may reach,
+ * as the scripts pick one (scripts/lib/release-server.sh).
+ */
 async function freePort(): Promise<number> {
   for (let tries = 0; tries < 50; tries += 1) {
     const port = 10_000 + Math.floor(Math.random() * 20_000);
+    if (port === BAD_PORT) {
+      continue;
+    }
     const taken = await new Promise<boolean>((resolve) => {
       const socket = connect(port, '127.0.0.1');
       socket.once('connect', () => {
