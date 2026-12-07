@@ -1,13 +1,11 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_DEVICES } from '../../shared/devices';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_LAYOUT,
   DEFAULT_NOTICES,
   DEFAULT_SETTINGS,
-  DEFAULT_UPDATES,
   DEFAULT_VOICE,
   DEFAULT_WINDOW,
   MAX_PROFILE_SERVERS,
@@ -15,7 +13,7 @@ import {
   SETTINGS_VERSION,
 } from '../../shared/settings';
 import { settings } from '../test-support/settings';
-import { LOST_SETTINGS, MIGRATIONS, readDocument, serializeDocument, upgrade } from './document';
+import { LOST_SETTINGS, OLDEST_VERSION, readDocument, serializeDocument } from './document';
 
 describe('settings.json', () => {
   it('uses the defaults when there is no file', () => {
@@ -33,7 +31,8 @@ describe('settings.json', () => {
     ['not an object', '[1]'],
     ['null', 'null'],
     ['without a version', '{"theme": "light"}'],
-    ['version 0, which only local storage had', JSON.stringify({ version: 0, theme: 'light' })],
+    ['from before the oldest release', JSON.stringify({ version: OLDEST_VERSION - 1 })],
+    ['version 0', JSON.stringify({ version: 0, theme: 'light' })],
     ['a fractional version', JSON.stringify({ version: 0.5 })],
   ])('cannot trust a file %s, and uses the defaults, none confirmed', (_, text) => {
     expect(readDocument(text)).toEqual({ settings: LOST_SETTINGS, state: 'unreadable' });
@@ -70,11 +69,11 @@ describe('settings.json', () => {
     expect(lost({ ...intact, nickname: 7 })).toEqual(['nickname']);
     expect(lost({ ...intact, picture: 'not a digest' })).toEqual(['picture']);
     expect(lost('not a profile')).toEqual(['nickname', 'picture']);
-    // A key missing is lost from the version that always wrote it on.
+    // A key missing is lost, in a file of any version read.
     expect(lost({ nickname: 'Ana', servers: {}, unconfirmed: [] })).toEqual(['picture']);
-    expect(lost({ nickname: 'Ana', servers: {} }, 4)).toEqual(['picture']);
-    expect(lost({ nickname: 'Ana' }, 3)).toEqual([]);
-    expect(lost({ picture: null }, 1)).toEqual(['nickname']);
+    expect(lost({ picture: null, servers: {}, unconfirmed: [] }, OLDEST_VERSION)).toEqual([
+      'nickname',
+    ]);
     // A mark that does not fit, or is missing from this version, covers every field.
     expect(lost({ ...intact, unconfirmed: 'yes' })).toEqual(['nickname', 'picture']);
     expect(lost({ ...intact, unconfirmed: undefined })).toEqual(['nickname', 'picture']);
@@ -92,8 +91,7 @@ describe('settings.json', () => {
       unconfirmed: [],
       servers: { 'https://a.example': OWN_FIELDS },
     });
-    expect(lost(damaged, 5).unconfirmed).toEqual([]);
-    expect(lost(damaged, 4).unconfirmed).toEqual([]);
+    expect(lost(damaged, OLDEST_VERSION).unconfirmed).toEqual([]);
   });
 
   it('marks every default field when the servers’ records are lost as a whole', () => {
@@ -120,11 +118,8 @@ describe('settings.json', () => {
     );
     expect(lost({ servers: many }).unconfirmed).toEqual(both);
     expect(lost({}).unconfirmed).toEqual(both);
-    expect(lost({}, 4).unconfirmed).toEqual(both);
-    expect(lost({ servers: [] }, 5).unconfirmed).toEqual(both);
-    expect(lost({ servers: 'garbage' }, 5).unconfirmed).toEqual(both);
-    // Before version 4, there were no servers' records to lose.
-    expect(lost({}, 3).unconfirmed).toEqual([]);
+    expect(lost({}, OLDEST_VERSION).unconfirmed).toEqual(both);
+    expect(lost({ servers: 'garbage' }, OLDEST_VERSION).unconfirmed).toEqual(both);
   });
 
   it('keeps every field of a server whose record is damaged its own', () => {
@@ -181,36 +176,11 @@ describe('settings.json', () => {
   });
 });
 
-describe('migrations', () => {
-  it('adds the devices in version 3, each "System default"', () => {
-    const v2 = {
-      version: 2,
-      locale: 'en',
-      appearance: DEFAULT_APPEARANCE,
-      profile: { nickname: '' },
-    };
-    expect(readDocument(JSON.stringify(v2)).settings.devices).toEqual(DEFAULT_DEVICES);
-  });
-
-  it('adds voice in version 4: voice activity, and no volumes yet', () => {
-    const v3 = { ...DEFAULT_SETTINGS, version: 3, voice: undefined };
-    expect(readDocument(JSON.stringify(v3)).settings.voice).toEqual(DEFAULT_VOICE);
-  });
-
-  it('turns on automatic updates and the tray in version 5, keeping everything else', () => {
-    const v4 = { ...DEFAULT_SETTINGS, locale: 'pt-BR', version: 4 };
-    const { updates: _, window: __, ...fields } = v4;
-    const loaded = readDocument(JSON.stringify(fields));
-    expect(loaded.state).toBe('migrated');
-    expect(loaded.settings).toEqual({ ...DEFAULT_SETTINGS, locale: 'pt-BR' });
-    expect(loaded.settings.updates).toEqual({ automatic: true });
-    expect(loaded.settings.window).toEqual({ closeToTray: true });
-  });
-
+describe('a file an older version wrote', () => {
   it('keeps a choice about updates or the tray that fits, and resets one that does not', () => {
     const updates = { automatic: false };
     const window = { closeToTray: 'yes' };
-    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: 5, updates, window });
+    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: OLDEST_VERSION, updates, window });
     const { settings } = readDocument(text);
     expect(settings.updates).toEqual({ automatic: false });
     expect(settings.window).toEqual(DEFAULT_WINDOW);
@@ -239,25 +209,6 @@ describe('migrations', () => {
     });
   });
 
-  it('turns version 1’s dark or light theme into the PartyCast theme of that scheme', () => {
-    const v1 = { version: 1, locale: 'en', theme: 'light', profile: { nickname: 'Ana' } };
-    expect(readDocument(JSON.stringify(v1))).toEqual({
-      settings: {
-        locale: 'en',
-        appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
-        profile: { ...DEFAULT_SETTINGS.profile, nickname: 'Ana' },
-        devices: DEFAULT_DEVICES,
-        voice: DEFAULT_VOICE,
-        updates: DEFAULT_UPDATES,
-        window: DEFAULT_WINDOW,
-        layout: DEFAULT_LAYOUT,
-        notices: DEFAULT_NOTICES,
-      },
-      state: 'migrated',
-    });
-    expect(upgrade({ theme: 'dark' }, 1).appearance.theme).toBe('partycast-dark');
-  });
-
   it('reads a file from before notices were kept as nothing dismissed', () => {
     const { notices: _, ...before } = DEFAULT_SETTINGS;
     const text = JSON.stringify({ version: SETTINGS_VERSION, ...before });
@@ -271,11 +222,11 @@ describe('migrations', () => {
 
   it('keeps the servers whose member list was hidden, dropping what does not fit', () => {
     const hidden = ['https://a.example', 'nope', 'https://a.example', 42, 'https://b.example'];
-    const stored = JSON.stringify({ version: 6, layout: { membersHidden: hidden } });
+    const stored = JSON.stringify({ version: OLDEST_VERSION, layout: { membersHidden: hidden } });
     expect(readDocument(stored).settings.layout).toEqual({
       membersHidden: ['https://a.example', 'https://b.example'],
     });
-    const damaged = JSON.stringify({ version: 6, layout: 'wide' });
+    const damaged = JSON.stringify({ version: OLDEST_VERSION, layout: 'wide' });
     expect(readDocument(damaged).settings.layout).toEqual(DEFAULT_LAYOUT);
   });
 
@@ -286,108 +237,25 @@ describe('migrations', () => {
     expect(readDocument(stored).settings.appearance.theme).toBe('partycast-dark');
   });
 
-  it('keeps in version 6 what a version 5 file decided for each server, field by field', () => {
-    const sent = { nickname: 'Ana', picture: null };
-    const servers = {
-      'https://a.example': { follows: false },
-      'https://b.example': { follows: true, sent },
-      'https://c.example': { follows: true, sent: null },
-      'https://d.example': 'garbage',
-    };
-    // Version 5 as the update settings wrote it: the earlier profile shape, then updates
-    // and the tray.
-    const updates = { automatic: false };
-    const window = { closeToTray: false };
-    const profile = { nickname: 'Ana', picture: null, servers };
-    const v5 = { ...DEFAULT_SETTINGS, version: 5, profile, updates, window };
-    const loaded = readDocument(JSON.stringify(v5));
-    expect(loaded.state).toBe('migrated');
-    expect(loaded.settings).toMatchObject({ updates, window });
-    expect(loaded.settings.profile).toEqual({
-      nickname: 'Ana',
-      picture: null,
-      unconfirmed: [],
-      servers: {
-        'https://a.example': OWN_FIELDS,
-        'https://b.example': { custom: [], sent },
-        'https://c.example': { custom: [], sent: {} },
-        'https://d.example': OWN_FIELDS,
-      },
-    });
-  });
-
-  it.each([
-    ['sent without its picture', { follows: true, sent: { nickname: 'Ana' } }],
-    ['nothing sent', { follows: true }],
-    ['a key version 5 never wrote', { follows: true, sent: null, mood: 'x' }],
-    ['its own profile, with a key it never had', { follows: false, sent: null }],
-    ['a nickname not normalized', { follows: true, sent: { nickname: ' Ana', picture: null } }],
-  ])('keeps every field of a version 5 record with %s its own', (_, record) => {
-    const profile = { nickname: 'Ana', picture: null, servers: { 'https://a.example': record } };
-    const text = JSON.stringify({ ...DEFAULT_SETTINGS, version: 5, profile });
-    expect(readDocument(text).settings.profile).toEqual({
-      ...profile,
-      servers: { 'https://a.example': OWN_FIELDS },
-      unconfirmed: [],
-    });
-  });
-
-  it('brings a version 4 profile with servers following the default to version 6', () => {
-    const digest = 'c'.repeat(64);
-    const sent = { nickname: 'Ana', picture: digest };
-    const servers = {
-      'https://a.example': { follows: true, sent },
-      'https://b.example': { follows: false },
-    };
-    const { updates: _, window: __, ...v4 } = { ...DEFAULT_SETTINGS, version: 4 };
-    const profile = { nickname: 'Ana', picture: digest, servers };
-    expect(readDocument(JSON.stringify({ ...v4, profile }))).toEqual({
+  it('gives every setting added since the oldest version its default', () => {
+    const { layout: _, notices: __, ...kept } = { ...DEFAULT_SETTINGS, locale: 'pt-BR' as const };
+    const voice = { inputMode: 'pushToTalk', pushToTalkKey: 'KeyV', volumes: {} };
+    const oldest = JSON.stringify({ version: OLDEST_VERSION, ...kept, voice });
+    expect(readDocument(oldest)).toEqual({
       settings: {
         ...DEFAULT_SETTINGS,
-        profile: {
-          nickname: 'Ana',
-          picture: digest,
-          unconfirmed: [],
-          servers: { 'https://a.example': { custom: [], sent }, 'https://b.example': OWN_FIELDS },
-        },
+        locale: 'pt-BR',
+        voice: { ...DEFAULT_VOICE, inputMode: 'pushToTalk', pushToTalkKey: 'KeyV' },
       },
       state: 'migrated',
     });
   });
 
-  it('passes on a version 5 file that already lists each server’s fields', () => {
-    // As a development build of this change wrote version 5, before the update settings
-    // took that number, with the mark for the whole profile it had then.
-    const servers = {
-      'https://a.example': { custom: ['nickname'], sent: { picture: null } },
-      'https://b.example': { custom: [], sent: { nickname: 'Ana' } },
-    };
-    const read = (profile: unknown) =>
-      readDocument(JSON.stringify({ ...DEFAULT_SETTINGS, version: 5, profile })).settings.profile;
-    const profile = { nickname: 'Ana', picture: null, servers };
-    const lost = read({ ...profile, unconfirmed: true });
-    expect(lost).toEqual({ ...profile, unconfirmed: ['nickname', 'picture'] });
-    expect(read({ ...profile, unconfirmed: false })).toEqual({ ...profile, unconfirmed: [] });
-    // Migrating what came out again changes nothing.
-    expect(read(lost)).toEqual(lost);
-  });
-
-  it('has one per version', () => {
-    expect(MIGRATIONS).toHaveLength(SETTINGS_VERSION);
-  });
-
-  it('brings local storage preferences (version 0) forward, keeping what fits', () => {
-    expect(upgrade({ locale: 'pt-BR', theme: 'light' }, 0)).toEqual({
-      locale: 'pt-BR',
-      appearance: { ...DEFAULT_APPEARANCE, theme: 'partycast-light' },
-      profile: DEFAULT_SETTINGS.profile,
-      devices: DEFAULT_DEVICES,
-      voice: DEFAULT_VOICE,
-      updates: DEFAULT_UPDATES,
-      window: DEFAULT_WINDOW,
-      layout: DEFAULT_LAYOUT,
-      notices: DEFAULT_NOTICES,
-    });
-    expect(upgrade({ locale: 'fr', theme: 7, extra: 'x' }, 0)).toEqual(DEFAULT_SETTINGS);
+  it.each(
+    Array.from({ length: SETTINGS_VERSION - OLDEST_VERSION }, (_, index) => OLDEST_VERSION + index),
+  )('rewrites a file of version %i as this version writes it', (version) => {
+    const loaded = readDocument(JSON.stringify({ version, ...DEFAULT_SETTINGS }));
+    expect(loaded).toEqual({ settings: DEFAULT_SETTINGS, state: 'migrated' });
+    expect(readDocument(serializeDocument(loaded.settings)).state).toBe('current');
   });
 });

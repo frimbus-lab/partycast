@@ -193,21 +193,3 @@ test('keeps the settings across restarts, in an owner-only file', async () => {
     await expect(page.getByLabel('Apelido padrão')).toHaveValue('Ana');
   });
 });
-
-test('imports the language and theme earlier versions kept in local storage, once', async () => {
-  await withApp(profile, (page) =>
-    page.evaluate(() =>
-      localStorage.setItem(
-        'partycast.preferences',
-        JSON.stringify({ locale: 'pt-BR', theme: 'light' }),
-      ),
-    ),
-  );
-  await withApp(profile, async (page) => {
-    await expect(page.getByRole('heading', { name: 'Recebeu um convite?' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
-    expect(await page.evaluate(() => localStorage.getItem('partycast.preferences'))).toBeNull();
-  });
-  const stored = JSON.parse(await readFile(join(profile, 'settings.json'), 'utf8'));
-  expect(stored).toMatchObject({ locale: 'pt-BR', appearance: { theme: 'partycast-light' } });
-});

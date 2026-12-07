@@ -43,7 +43,6 @@ import { NotificationSettingsClient } from './notifications/settings-client';
 import { cropToSquare } from './profile/crop';
 import { browserUrls, PictureCache } from './profile/pictures';
 import { ProfileSync } from './profile/sync';
-import { importLegacyPreferences } from './settings/legacy';
 import { SettingsClient } from './settings/settings-client';
 import { followDeviceSignals } from './store/device-signals';
 import { ServerConnections } from './store/server-connections';
@@ -117,7 +116,6 @@ installTestHooks(window.partycast.app.testHooks, window, testRooms).catch((error
 
 // The settings and themes load first, so the app opens in the chosen theme and language.
 Promise.all([services.settings.load(), services.appearance.load()])
-  .then(() => importLegacyPreferences(localStorageIfAvailable(), services.settings))
   .catch((error: unknown) => console.error('Could not load the settings', error))
   .finally(() =>
     createRoot(root).render(
@@ -126,11 +124,3 @@ Promise.all([services.settings.load(), services.appearance.load()])
       </StrictMode>,
     ),
   );
-
-function localStorageIfAvailable(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}

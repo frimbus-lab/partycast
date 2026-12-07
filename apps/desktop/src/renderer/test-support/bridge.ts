@@ -218,7 +218,6 @@ function fakeSettings() {
         change({ ...settings, ...update, ...(profile ? { profile } : {}) });
         return Promise.resolve(settings);
       }),
-      importLegacy: vi.fn<SettingsPort['importLegacy']>(() => Promise.resolve(settings)),
       onChange: vi.fn<SettingsPort['onChange']>((listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

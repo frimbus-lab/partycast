@@ -98,11 +98,6 @@ export interface DesktopApi {
     get(): Promise<Settings>;
     /** Applies a change and resolves with the settings as stored; rejects if it is not valid. */
     change(update: SettingsUpdate): Promise<Settings>;
-    /**
-     * Hands over the preferences the renderer kept in local storage before settings moved
-     * to the main process. They are imported only into a profile with no settings stored.
-     */
-    importLegacy(preferences: unknown): Promise<Settings>;
     /** Calls `listener` with the settings after each change, from any window. */
     onChange(listener: (settings: Settings) => void): () => void;
   };
@@ -267,7 +262,6 @@ export const IpcChannel = {
   updatesChanged: 'updates:changed',
   settingsGet: 'settings:get',
   settingsChange: 'settings:change',
-  settingsImportLegacy: 'settings:import-legacy',
   /** Main to renderer: the settings changed; carries them all. */
   settingsChanged: 'settings:changed',
   windowSetChrome: 'window:set-chrome',

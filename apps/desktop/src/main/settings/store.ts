@@ -3,7 +3,7 @@
 // subscriber (each window) the settings after each change.
 
 import type { Settings, SettingsUpdate } from '../../shared/settings';
-import { LOST_SETTINGS, readDocument, serializeDocument, upgrade } from './document';
+import { LOST_SETTINGS, readDocument, serializeDocument } from './document';
 import { changeSchema } from './schema';
 
 /** Where the settings are kept; the production adapter is a private file (setup.ts). */
@@ -25,8 +25,6 @@ export class SettingsStore {
     private readonly storage: SettingsStorage,
     /** What is known of the file. */
     private readonly file: {
-      /** No settings were ever stored, so preferences from local storage may be imported. */
-      fresh: boolean;
       /**
        * False while the file is from a newer version: changes then last this session
        * only. After a read that failed, false until the person confirms or sets a default
@@ -48,7 +46,6 @@ export class SettingsStore {
     });
     const { settings, state } = loaded;
     const store = new SettingsStore(settings, storage, {
-      fresh: state === 'missing',
       persist: state !== 'newer' && !failed,
       backUpFirst: failed,
     });
@@ -109,19 +106,6 @@ export class SettingsStore {
     });
   }
 
-  /**
-   * Imports the preferences the renderer kept in local storage (settings version 0),
-   * only while nothing has been stored yet; afterwards, resolves with the settings as
-   * they are. Whatever does not fit falls back to the default.
-   */
-  importLegacy(preferences: unknown): Promise<Settings> {
-    const document =
-      typeof preferences === 'object' && preferences !== null
-        ? (preferences as Readonly<Record<string, unknown>>)
-        : {};
-    return this.enqueue(() => (this.file.fresh ? upgrade(document, 0) : this.settings));
-  }
-
   private enqueue(next: () => Settings | Promise<Settings>): Promise<Settings> {
     const run = this.queue.then(async () => {
       const settings = await next();
@@ -131,7 +115,6 @@ export class SettingsStore {
           await this.write(settings);
           this.file.persist = true;
         }
-        this.file.fresh = false;
         this.settings = settings;
         this.emit();
       }

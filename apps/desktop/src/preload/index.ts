@@ -191,7 +191,6 @@ const api: DesktopApi = {
   settings: {
     get: () => invoke<Settings>(IpcChannel.settingsGet),
     change: (change) => invoke<Settings>(IpcChannel.settingsChange, change),
-    importLegacy: (preferences) => invoke<Settings>(IpcChannel.settingsImportLegacy, preferences),
     onChange: (listener) => {
       settingsListeners.add(listener);
       return () => settingsListeners.delete(listener);

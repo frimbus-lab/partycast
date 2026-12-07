@@ -47,7 +47,7 @@ export interface IpcServices {
   readonly presence: () => ClientStatus;
   readonly notifications: NotificationHandlers;
   /** Validates every change itself. */
-  readonly settings: Pick<SettingsStore, 'get' | 'change' | 'importLegacy'>;
+  readonly settings: Pick<SettingsStore, 'get' | 'change'>;
   /** Opens the logs folder; resolves whether it opened. */
   readonly openLogs: () => Promise<boolean>;
   /** Recolours the window showing `sender` with checked colours. */
@@ -258,7 +258,6 @@ function registerCaptureIpc(handle: Handle, services: IpcServices): void {
 function registerSettingsIpc(handle: Handle, { settings, setChrome }: IpcServices): void {
   handle(IpcChannel.settingsGet, () => settings.get());
   handle(IpcChannel.settingsChange, (change) => settings.change(change));
-  handle(IpcChannel.settingsImportLegacy, (preferences) => settings.importLegacy(preferences));
   handle(
     IpcChannel.windowSetChrome,
     (sender, chrome) => {
