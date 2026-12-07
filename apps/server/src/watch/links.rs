@@ -163,7 +163,9 @@ pub async fn guest_token(
         token,
         expires_at,
         identity,
-        livekit_url: state.livekit_url(),
+        // The page reaches LiveKit through this server's own origin, as the
+        // page's policy allows (`watch_page::policy`).
+        livekit_url: None,
         nickname,
         server_name: state.server_name().to_owned(),
     })

@@ -40,14 +40,13 @@ async fn the_server_serves_the_watch_page_with_its_policy() {
 }
 
 /// The page may connect only where the token endpoint sends it: the server
-/// itself, or the LiveKit its discovery document names (`media.livekitUrl`),
-/// which is the value the endpoint gives the page.
+/// itself, which the discovery document gives as the media address too.
 #[tokio::test]
-async fn the_policy_allows_the_livekit_the_discovery_document_names() {
+async fn the_policy_allows_only_the_server_the_page_connects_to() {
     let server = Server::new();
     let (_, _, discovery) = get(&server, "/.well-known/partycast").await;
     let discovery: serde_json::Value = serde_json::from_str(&discovery).unwrap();
-    let livekit_url = discovery["media"]["livekitUrl"].as_str();
+    assert_eq!(discovery["media"]["livekitUrl"], serde_json::Value::Null);
     let (_, headers, _) = get(&server, "/watch").await;
     let policy = headers[CONTENT_SECURITY_POLICY].to_str().unwrap();
     let connect = policy
@@ -55,13 +54,7 @@ async fn the_policy_allows_the_livekit_the_discovery_document_names() {
         .find_map(|directive| directive.strip_prefix("connect-src "))
         .unwrap();
     let own = common::ORIGIN.replacen("http", "ws", 1);
-    let mut expected = vec!["'self'".to_owned(), own];
-    if let Some(url) = livekit_url {
-        let host = url.split_once("://").unwrap().1.trim_end_matches('/');
-        expected.push(format!("wss://{host}"));
-        expected.push(format!("https://{host}"));
-    }
-    assert_eq!(connect, expected.join(" "), "{policy}");
+    assert_eq!(connect, format!("'self' {own}"), "{policy}");
 }
 
 #[tokio::test]

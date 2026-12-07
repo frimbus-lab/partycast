@@ -217,11 +217,6 @@ impl AppState {
         &self.discovery.server.name
     }
 
-    /// The LiveKit URL clients use, when it is not the server's own origin.
-    pub(crate) fn livekit_url(&self) -> Option<String> {
-        self.discovery.media.as_ref()?.livekit_url.clone()
-    }
-
     pub fn fingerprint(&self) -> &str {
         self.identity.fingerprint().as_str()
     }
@@ -339,6 +334,7 @@ fn discovery_document(config: &Config, key: &SigningKey, features: MediaFeatures
             software_version: env!("CARGO_PKG_VERSION").to_owned(),
         },
         media: features.voice.then(|| MediaInfo {
+            // Clients reach LiveKit through this server's own origin, under `/rtc`.
             livekit_url: None,
             features: Some(features.list()),
         }),
