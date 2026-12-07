@@ -56,6 +56,16 @@ export async function openGuest(browser: Browser, link: string): Promise<Page> {
   return page;
 }
 
+/**
+ * The guest leaves as a person closing the tab does: the page's `pagehide` leaves the room
+ * at once. Playwright's `close` alone skips it, and LiveKit would notice only when the
+ * connection times out.
+ */
+export async function leaveGuest(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.close();
+}
+
 /** How many watch, as the page shows it. */
 export const guestCount = (page: Page) => page.locator('#viewers-text');
 

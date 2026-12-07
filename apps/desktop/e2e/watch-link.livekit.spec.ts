@@ -20,6 +20,7 @@ import {
   guestCount,
   guestHeading,
   guestVideo,
+  leaveGuest,
   openGuest,
   sounds,
 } from './watch-guest';
@@ -84,7 +85,7 @@ test('a browser guest watches a share by its link, and stops when it ends', asyn
       });
       const link = await test.step('she invites guests to watch in a browser', () =>
         createLink(ana));
-      const guest = await openGuest(browser, link);
+      let guest = await openGuest(browser, link);
       await test.step('a guest watches her screen on the page, and hears her microphone', async () => {
         await expect(guestHeading(guest)).toHaveText('Ana’s screen on Desktop voice test', {
           timeout: MEDIA_TIMEOUT,
@@ -110,18 +111,21 @@ test('a browser guest watches a share by its link, and stops when it ends', asyn
         });
         await expect(guestCount(guest)).toHaveText('2 watching', { timeout: MEDIA_TIMEOUT });
         await expect(guestCount(second)).toHaveText('2 watching', { timeout: MEDIA_TIMEOUT });
-        await second.close();
+        await leaveGuest(second);
         await expect(dialog(ana).getByText('1 of 10 watching')).toBeVisible({
           timeout: MEDIA_TIMEOUT,
         });
         await expect(guestCount(guest)).toHaveText('1 watching', { timeout: MEDIA_TIMEOUT });
-        await guest.close();
+        await leaveGuest(guest);
         await expect(dialog(ana).getByText('Nobody is watching yet.')).toBeVisible({
           timeout: MEDIA_TIMEOUT,
         });
         await expect(member(bruno, 'Ana')).toContainText('On the web · 0', {
           timeout: MEDIA_TIMEOUT,
         });
+        // A guest again, for the link to end on.
+        guest = await openGuest(browser, link);
+        await expectPlaying(guest);
       });
       await test.step('stopping web watching ends the guest’s stream', async () => {
         await dialog(ana).getByRole('button', { name: 'Stop web watching' }).click();
