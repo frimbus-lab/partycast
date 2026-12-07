@@ -1,17 +1,19 @@
 // The one voice session of the app (docs/architecture.md): joining a voice channel with a
 // token from its server, the microphone and speakers chosen in the settings, mute, deafen
 // and the push-to-talk or push-to-mute key, everyone's volume, and who is speaking. Joining another channel, on
-// any server, leaves the current one. Views read it through `useSyncExternalStore`.
+// any server, leaves the current one, and ends a watch link with it (voice.md §8). Views
+// read it through `useSyncExternalStore`.
 
 import type { ServerFailure } from '../../shared/servers';
 import { Listeners } from '../app/listeners';
 import type { VoiceSwitches } from '../connection/standing';
 import { CameraControl, cameraAllowed, NO_CAMERA } from './camera-control';
-import { cameraDevice, roomDevices } from './devices';
+import { DeviceFollower } from './device-follow';
+import { cameraDevice } from './devices';
 import { gated } from './gated';
 import { memberIds } from './identities';
 import { MicrophoneControl } from './microphone-control';
-import type { RoomDevices, RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats } from './room';
+import type { RoomEnd, RoomEvents, RoomState, VoiceRoom, VoiceStats } from './room';
 import { ShareControl } from './share-control';
 import { NO_SHARE, type ShareQuality, shareAllowed } from './shares';
 import { mayPublish } from './sources';
@@ -25,6 +27,7 @@ import {
 } from './voice-view';
 import { applyGains, gainsOn } from './volumes';
 import { WatchControl } from './watch-control';
+import { WatchLinkControl } from './watch-link/watch-link-control';
 
 export type {
   VoiceDeps,
@@ -40,7 +43,7 @@ export class VoiceSession {
   private readonly listeners = new Listeners();
   private server: VoiceServer | undefined;
   private room: VoiceRoom | undefined;
-  private devices: RoomDevices | undefined;
+  private readonly devices: DeviceFollower;
   private gains = new Set<string>();
   private readonly microphone: MicrophoneControl;
   /** Each join and leave starts a new generation; later answers for an older one are dropped. */
@@ -49,6 +52,8 @@ export class VoiceSession {
   private readonly camera: CameraControl;
   /** Others' screen shares and cameras, and those the member watches. */
   readonly videos: WatchControl;
+  /** The member's watch link, for browser guests to watch their share. */
+  readonly watchLink: WatchLinkControl;
 
   constructor(private readonly deps: VoiceDeps) {
     const room = () => this.room;
@@ -60,6 +65,7 @@ export class VoiceSession {
         setShare: (change) => this.set({ share: { ...this.view.share, ...change } }),
         othersSharing: () => screenShares(this.view.watch.available),
         problem,
+        guestStats: () => this.watchLink.shareStats(),
       },
       deps,
     );
@@ -69,7 +75,7 @@ export class VoiceSession {
       setCamera: (change) => this.set({ camera: { ...this.view.camera, ...change } }),
       blur: () => this.deps.settings.get().voice.cameraBlur,
       problem,
-      opened: () => void this.followDevices(),
+      opened: () => void this.devices.follow(),
     });
     this.videos = new WatchControl({
       room,
@@ -87,8 +93,18 @@ export class VoiceSession {
       set: (change) => this.set(change),
       failed: (failed) => this.microphoneFailed(failed),
     });
+    const { microphone, camera, listeners } = this;
+    this.devices = new DeviceFollower({ ...deps, camera, microphone, room });
+    this.watchLink = new WatchLinkControl({
+      view: () => this.view,
+      subscribe: listeners.add,
+      server: () => this.server,
+      room,
+      microphone,
+      createRoom: deps.createWatchRoom,
+    });
     deps.settings.subscribe(() => this.settingsChanged());
-    deps.media.onChange(() => void this.followDevices());
+    deps.media.onChange(() => void this.devices.follow());
   }
 
   readonly getView = (): VoiceView => this.view;
@@ -136,9 +152,9 @@ export class VoiceSession {
     await this.teardown();
   }
 
-  /** Ends the current session, if any, without starting a new generation. */
+  /** Ends the current session, if any, and its watch link, without starting a new generation. */
   private async teardown(): Promise<void> {
-    await disconnect(this.finish(undefined));
+    await Promise.all([disconnect(this.finish(undefined)), this.watchLink.end()]);
   }
 
   /**
@@ -147,6 +163,7 @@ export class VoiceSession {
    * switches, with `problem` to show if there is one. Returns the room, to disconnect.
    */
   private finish(problem: VoiceProblem | undefined): VoiceRoom | undefined {
+    void this.watchLink.end();
     this.shares.abandon(problem !== undefined);
     this.camera.abandon();
     this.videos.end();
@@ -154,7 +171,7 @@ export class VoiceSession {
     const { room, server, view } = this;
     this.room = undefined;
     this.server = undefined;
-    this.devices = undefined;
+    this.devices.stop();
     server?.setVoice(undefined);
     // A push-to-mute key still held stays held for the next channel.
     const { selfMute, selfDeaf, keyMuting } = view;
@@ -204,7 +221,7 @@ export class VoiceSession {
   /** Turns the camera on with the one the settings choose, once connected. */
   async cameraOn(): Promise<void> {
     const { generation } = this;
-    const listed = (await this.listDevices()) ?? [];
+    const listed = (await this.devices.list()) ?? [];
     if (generation === this.generation && this.view.phase === 'connected') {
       await this.camera.start(cameraDevice(this.deps.settings.get(), listed));
     }
@@ -226,14 +243,12 @@ export class VoiceSession {
 
   /** Connects a room for this join; a leave or join overtaking it finds it as `this.room`. */
   private async connect(server: VoiceServer, token: string, generation: number): Promise<void> {
-    const listed = (await this.listDevices()) ?? [];
+    const devices = await this.devices.start();
     if (generation !== this.generation) {
       return;
     }
-    const devices = roomDevices(this.deps.settings.get(), listed);
     const room = this.deps.createRoom(this.roomEvents(generation), devices);
     this.room = room;
-    this.devices = devices;
     try {
       await room.connect(server.mediaUrl, token);
     } catch (error) {
@@ -348,44 +363,7 @@ export class VoiceSession {
     this.camera.blurChanged();
     this.applyGains();
     this.microphone.settingsChanged();
-    void this.followDevices();
-  }
-
-  /** Switches to the devices the settings and the connected devices now give. */
-  private async followDevices(): Promise<void> {
-    const room = this.room;
-    if (!room || !this.devices) {
-      return;
-    }
-    const known = await this.listDevices();
-    const settings = this.deps.settings.get();
-    const next = roomDevices(settings, known ?? []);
-    // A listing that failed says nothing about the camera: it is not unplugged.
-    if (room === this.room && known) {
-      const cameras = known.filter((device) => device.kind === 'camera');
-      this.camera.follow(
-        cameraDevice(settings, known),
-        cameras.map((d) => d.deviceId),
-      );
-    }
-    for (const kind of ['microphone', 'speaker'] as const) {
-      if (room === this.room && this.devices && next[kind] !== this.devices[kind]) {
-        this.devices = { ...this.devices, [kind]: next[kind] };
-        await room.switchDevice(kind, next[kind]).catch((error: unknown) => {
-          console.error(`Could not switch the ${kind}`, error);
-        });
-      }
-    }
-  }
-
-  /** The devices connected, or `undefined` when they could not be listed. */
-  private async listDevices() {
-    try {
-      return await this.deps.media.list();
-    } catch (error) {
-      console.error('Could not list the media devices', error);
-      return undefined;
-    }
+    void this.devices.follow();
   }
 
   private set(change: Partial<VoiceView>): void {

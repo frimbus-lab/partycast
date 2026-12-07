@@ -2,9 +2,10 @@
 # Runs the desktop voice end-to-end tests (`e2e/*livekit.spec.ts`) against a real LiveKit:
 # starts LiveKit in a container on free loopback ports with a throwaway key, a release
 # build of partycast-server with voice on in external mode, and the app, which joins a
-# voice channel with a fake microphone, shares the virtual display, and turns on a fake
-# camera. Linux only: the containers share the host's
-# network. Needs Docker and a display (e.g. xvfb-run). Extra arguments go to
+# voice channel with a fake microphone, shares the virtual display, turns on a fake
+# camera, and lets a browser guest watch the share by a watch link. Linux only: the
+# containers share the host's network. Needs Docker and a display (e.g. xvfb-run), and
+# Playwright's Chromium for the guest. Extra arguments go to
 # `playwright test`. E2E_REPEAT=<n> runs the tests n times, each time
 # against a fresh LiveKit and server (scripts/e2e-repeat.sh). Each attempt at a test
 # makes its own invitations, and every attempt after the first starts the server afresh
@@ -26,9 +27,22 @@ build_watch_page
 
 export PARTYCAST_SERVER_NAME="Desktop voice test"
 export PARTYCAST_MEDIA__VOICE=true
+# Watch links are off by default; the watch link spec needs them (docs/hosting.md).
+export PARTYCAST_MEDIA__WATCH_LINKS=true
 export PARTYCAST_LIVEKIT__MODE=external
 
 stop_livekit() { docker rm -f "${container}" >/dev/null 2>&1 || true; }
+
+# LiveKit advertises this machine's own interface address, not loopback, as
+# watch-livekit-e2e.sh explains: the watch link spec's guest is a browser page that asks
+# for no microphone, so Chromium hides its host candidates behind mDNS names and LiveKit
+# could reach it only through its address as a STUN server sees it, which behind a NAT
+# (GitHub's runners) fails. The app opens a microphone, so Chromium offers it its real
+# host addresses, and it reaches an interface address as it reached loopback.
+# VOICE_E2E_NODE_IP overrides it, for a machine whose route out is public: give it an
+# address that is not, such as a tailnet one.
+node_ip="${VOICE_E2E_NODE_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')}"
+[ -n "${node_ip}" ] || { echo "desktop-voice-e2e: no interface address for LiveKit" >&2; exit 1; }
 
 # Starts LiveKit in a container on free loopback ports, sending its webhooks to
 # the server that will listen on server_port, and waits until it answers.
@@ -43,7 +57,7 @@ bind_addresses: [\"127.0.0.1\"]
 rtc:
   tcp_port: 0
   udp_port: ${media_port}
-  node_ip: 127.0.0.1
+  node_ip: ${node_ip}
   use_external_ip: false
 keys:
   ${key}: ${secret}

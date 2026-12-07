@@ -41,6 +41,8 @@ export interface ServerHandlers {
   takeInvitation(): string | null;
   /** Copies `link`, but only if it is an invitation link of the joined server `origin`. */
   copyInvitationLink(origin: unknown, link: unknown): Result<null>;
+  /** Copies `link`, but only if it is a watch link of the joined server `origin`. */
+  copyWatchLink(origin: unknown, link: unknown): Result<null>;
 }
 
 /** Where copied text goes: the system clipboard, in production Electron's. */
@@ -75,7 +77,25 @@ export function serverHandlers(
       clipboard.writeText(link);
       return { ok: true, value: null };
     },
+    copyWatchLink: (origin, link) => {
+      const joined = service.list().some((server) => server.origin === origin);
+      if (!joined || typeof origin !== 'string' || !isWatchLink(origin, link)) {
+        return failure('invalid_request');
+      }
+      clipboard.writeText(link);
+      return { ok: true, value: null };
+    },
   };
+}
+
+/** `<origin>/watch#<code>`, the code 26 characters of lowercase base32 (voice.md §8). */
+function isWatchLink(origin: string, link: unknown): link is string {
+  const prefix = `${origin}/watch#`;
+  return (
+    typeof link === 'string' &&
+    link.startsWith(prefix) &&
+    /^[a-z2-7]{26}$/.test(link.slice(prefix.length))
+  );
 }
 
 /** Reaching a server by its address, and joining it with the password or a request. */

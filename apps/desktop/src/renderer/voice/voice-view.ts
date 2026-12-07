@@ -1,7 +1,7 @@
 // What the voice session is and shows: its ports, its phases and problems, and the view
 // the voice panel, the channel list and the screen shares read (voice-session.ts).
 
-import type { VoiceToken } from '@partycast/protocol';
+import type { VoiceToken, WatchLink } from '@partycast/protocol';
 import type { ServerFailure } from '../../shared/servers';
 import type { InputMode, Settings } from '../../shared/settings';
 import type { Clock } from '../connection/ports';
@@ -15,6 +15,7 @@ import type { CapturePort } from './share-control';
 import type { ShareProblem } from './share-failure';
 import { NO_SHARE, type ShareView } from './shares';
 import { NO_WATCH, type WatchView } from './videos';
+import type { WatchRoomFactory } from './watch-link/watch-room';
 
 /** What a voice session needs from a server's connection. */
 export interface VoiceServer {
@@ -25,6 +26,10 @@ export interface VoiceServer {
   setVoice(switches: VoiceSwitches | undefined): void;
   /** The server refused with `feature_disabled`. */
   voiceWithdrawn(): void;
+  /** Creates the member's watch link, ending any earlier one (voice.md §8). */
+  createWatchLink(): Promise<RestResult<WatchLink>>;
+  /** Ends the member's watch link `id`: `not_found` when it had ended already. */
+  endWatchLink(id: number): Promise<RestResult<unknown>>;
 }
 
 /** The settings, as the settings client offers them. */
@@ -43,6 +48,8 @@ export interface VoiceDeps {
   readonly clock?: Clock;
   /** One application's sound, for a window shared with it (ADR 0027). */
   readonly appSound: AppSoundPort;
+  /** The second LiveKit connection of a watch link, for browser guests (voice.md §8). */
+  readonly createWatchRoom: WatchRoomFactory;
 }
 
 export type VoicePhase = 'idle' | 'joining' | 'connected' | 'reconnecting';

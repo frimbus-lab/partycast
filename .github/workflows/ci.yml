@@ -251,6 +251,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm install --frozen-lockfile
       - run: scripts/ci-linux-display.sh
+      # Playwright's Chromium, for the browser guest of the watch link spec.
+      - run: pnpm --filter @partycast/desktop exec playwright install --with-deps chromium
       # The production app joins a voice channel on a release server and a LiveKit
       # container, pinned by digest, with Chromium's fake microphone.
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-voice

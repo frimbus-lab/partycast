@@ -162,6 +162,7 @@ function registerServerIpc(handle: Handle, servers: ServerHandlers): void {
   handle(IpcChannel.serversCopyInvitation, (origin, link) =>
     servers.copyInvitationLink(origin, link),
   );
+  handle(IpcChannel.serversCopyWatchLink, (origin, link) => servers.copyWatchLink(origin, link));
 }
 
 /** Sibling messages: inbox signals and notices; the handlers check every argument. */

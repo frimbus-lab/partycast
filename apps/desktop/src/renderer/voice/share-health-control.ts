@@ -1,5 +1,8 @@
 // Watching the member's own screen share while it is live: its statistics read on a slow
 // poll of the session's clock, turned into the one note worth showing (share-health.ts).
+// While a watch link is live, the share is encoded and sent a second time for browser
+// guests (voice.md §8), and what strains that encode strains the same computer and
+// connection: its strains count too.
 // The poll runs whether or not anything shows it, so the note is ready when the member
 // looks, and the main window is never throttled while hidden (docs/architecture.md).
 
@@ -16,6 +19,8 @@ export interface HealthHost {
   /** The note to show beside the share, or none. */
   setHealth(health: ShareStrain | undefined): void;
   readonly clock?: Clock | undefined;
+  /** The stats report of the share's second encode, for a watch link's guests, if any. */
+  guestStats?(): Promise<Iterable<unknown> | undefined>;
 }
 
 interface Poll {
@@ -66,16 +71,26 @@ export class ShareHealthControl {
 
   /** Reads one sample for `poll`, if it is still the share watched, and waits for the next. */
   private async read(poll: Poll): Promise<void> {
-    const report = await this.report(poll);
+    const [report, guests] = await Promise.all([this.report(poll), this.guestReport()]);
     if (poll !== this.poll) {
       return;
     }
-    const shown = report ? poll.note.next(strainsOf(report)) : poll.shown;
+    const strains = report ? [...strainsOf(report), ...strainsOf(guests ?? [])] : undefined;
+    const shown = strains ? poll.note.next(strains) : poll.shown;
     if (shown !== poll.shown) {
       poll.shown = shown;
       this.host.setHealth(shown);
     }
     this.schedule();
+  }
+
+  /** The second encode's stats report, if any; one that cannot be read says nothing. */
+  private async guestReport(): Promise<Iterable<unknown> | undefined> {
+    try {
+      return await (this.host.guestStats?.() ?? Promise.resolve(undefined));
+    } catch {
+      return undefined;
+    }
   }
 
   /** The share's stats report; `undefined` when it could not be read, said once a share. */

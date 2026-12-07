@@ -34,6 +34,7 @@ import { FakeMedia } from './media';
 import { FakeNetwork } from './network';
 import { FakeSockets } from './sockets';
 import { FakeRooms } from './voice-room';
+import { FakeWatchRooms } from './watch-room';
 
 export const ORIGIN = 'https://amigos.example.com';
 export const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
@@ -57,6 +58,8 @@ export interface TestServices extends Services {
   readonly media: FakeMedia;
   readonly network: FakeNetwork;
   readonly rooms: FakeRooms;
+  /** Every watch room the voice session made, newest last. */
+  readonly watchRooms: FakeWatchRooms;
   /** The sound cues played, none of them heard. */
   readonly cues: { readonly play: Mock<CuePort['play']> };
   /** Every HTTP request the connections make; none is answered unless a test says so. */
@@ -80,6 +83,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
   const settings = new SettingsClient(bridge.settings);
   const media = new FakeMedia();
   const rooms = new FakeRooms();
+  const watchRooms = new FakeWatchRooms();
   const connections = new ServerConnections(ports);
   const pendingWork = new PendingWork();
   return {
@@ -89,6 +93,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     clock,
     network,
     rooms,
+    watchRooms,
     connections,
     ...profileServices(connections, settings, { bridge, clock, pendingWork }),
     // A test's crop keeps the bytes: what they hold is the test's to choose.
@@ -98,6 +103,7 @@ export function testServices(locale: Locale = 'en', bridge = fakeBridge()): Test
     media,
     voice: new VoiceSession({
       createRoom: rooms.create,
+      createWatchRoom: watchRooms.create,
       media,
       settings,
       capture: bridge.capture,

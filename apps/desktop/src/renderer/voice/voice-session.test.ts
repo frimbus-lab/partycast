@@ -7,6 +7,7 @@ import { FakeAppSound } from '../test-support/app-sound';
 import { FakeCapture } from '../test-support/capture';
 import { FakeMedia } from '../test-support/media';
 import { FakeRooms } from '../test-support/voice-room';
+import { NO_WATCH_LINKS, noWatchRoom } from '../test-support/watch-room';
 import { type VoiceServer, VoiceSession } from './voice-session';
 
 const FINGERPRINT = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
@@ -35,6 +36,7 @@ function fakeServer(origin = 'https://amigos.example.com') {
     voiceToken: vi.fn<VoiceServer['voiceToken']>(() => Promise.resolve(answer)),
     setVoice: vi.fn<VoiceServer['setVoice']>(),
     voiceWithdrawn: vi.fn<VoiceServer['voiceWithdrawn']>(),
+    ...NO_WATCH_LINKS,
     answer: (next: TokenAnswer) => {
       answer = next;
     },
@@ -58,6 +60,7 @@ function setup() {
   const capture = new FakeCapture();
   const session = new VoiceSession({
     createRoom: rooms.create,
+    createWatchRoom: noWatchRoom,
     media,
     settings,
     capture,

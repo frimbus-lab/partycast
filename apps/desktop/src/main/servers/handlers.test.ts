@@ -132,3 +132,32 @@ describe('serverHandlers: copying invitation links', () => {
     expect(clipboard.writeText).not.toHaveBeenCalled();
   });
 });
+
+describe('serverHandlers: copying watch links', () => {
+  const WATCH = `${ORIGIN}/watch#thisisthewatchcodesecret27`;
+
+  it('copies a watch link of a joined server', async () => {
+    const { handlers, clipboard, link } = await setUp();
+    await handlers.join(link, 'Ana');
+    expect(handlers.copyWatchLink(ORIGIN, WATCH)).toEqual({ ok: true, value: null });
+    expect(clipboard.writeText).toHaveBeenCalledWith(WATCH);
+  });
+
+  it('copies nothing for a server this device has not joined, or another shape', async () => {
+    const { handlers, clipboard, link } = await setUp();
+    expect(handlers.copyWatchLink(ORIGIN, WATCH)).toEqual(INVALID);
+    await handlers.join(link, 'Ana');
+    for (const text of [
+      `${ORIGIN}/watch#THISISTHEWATCHCODESECRET27`,
+      `${ORIGIN}/watch#short`,
+      `${ORIGIN}/watch#thisisthewatchcodesecret27x`,
+      `https://elsewhere.example.com/watch#thisisthewatchcodesecret27`,
+      `${ORIGIN}/i/thisisthewatchcodesecret27`,
+      42,
+    ]) {
+      expect(handlers.copyWatchLink(ORIGIN, text)).toEqual(INVALID);
+    }
+    expect(handlers.copyWatchLink(42, WATCH)).toEqual(INVALID);
+    expect(clipboard.writeText).not.toHaveBeenCalled();
+  });
+});

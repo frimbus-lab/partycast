@@ -1,6 +1,11 @@
 // The member's microphone in a voice session: open exactly when `microphoneOpen` says,
 // one change at a time, following the push-to-talk or push-to-mute key (push-key.ts) and
 // letting the key go when the input mode changes. Failing to open it mutes the member.
+//
+// A watch link's room hears the same microphone (voice.md §8): it is a mirror of this one,
+// opened and closed by the same `microphoneOpen`, computed once for both, in the same
+// change, in the same order. It cannot be open while voice's is closed, since nothing
+// else opens it; failing to open it there leaves it closed there and changes nothing in voice.
 
 import type { InputMode } from '../../shared/settings';
 import { browserClock } from '../connection/browser';
@@ -8,6 +13,15 @@ import type { Clock } from '../connection/ports';
 import { type KeyChange, PushKey } from './push-key';
 import type { VoiceRoom } from './room';
 import { microphoneOpen, type VoiceSettingsSource, type VoiceView } from './voice-view';
+
+/** Another room that hears the member's microphone exactly when voice does. */
+export interface MicrophoneMirror {
+  setMicrophone(enabled: boolean): Promise<void>;
+  /** Uses another microphone from now on; a closed one stays closed. */
+  switchMicrophone(deviceId: string): Promise<void>;
+  /** Unpublishes the microphone altogether. */
+  dropMicrophone(): Promise<void>;
+}
 
 /** What the microphone control reads and changes of its voice session. */
 export interface MicrophoneHost {
@@ -25,6 +39,10 @@ export class MicrophoneControl {
   /** The input mode last seen, to let the key go when it changes. */
   private inputMode: InputMode;
   private changes: Promise<void> = Promise.resolve();
+  /** The watch room's microphone, while guests hear it. */
+  private mirrored: MicrophoneMirror | undefined;
+  /** The microphone voice uses now, `default` for the system's. */
+  private deviceId = 'default';
 
   constructor(private readonly host: MicrophoneHost) {
     const voice = () => host.settings.get().voice;
@@ -60,6 +78,34 @@ export class MicrophoneControl {
     this.key.cancel();
   }
 
+  /** The microphone voice uses now; a mirror switches to it too. */
+  get device(): string {
+    return this.deviceId;
+  }
+
+  deviceChanged(deviceId: string): void {
+    this.deviceId = deviceId;
+    const mirror = this.mirrored;
+    if (mirror) {
+      this.enqueue(() => mirror.switchMicrophone(deviceId), 'switch the guests’ microphone');
+    }
+  }
+
+  /**
+   * `mirror` follows the microphone from now on, from its state now; the one it replaces
+   * drops it after every change already asked of it. `undefined` asks nothing of voice.
+   */
+  mirror(mirror: MicrophoneMirror | undefined): void {
+    const previous = this.mirrored;
+    this.mirrored = mirror;
+    if (previous && previous !== mirror) {
+      this.enqueue(() => previous.dropMicrophone(), 'stop the guests’ microphone');
+    }
+    if (mirror) {
+      this.apply();
+    }
+  }
+
   settingsChanged(): void {
     const { inputMode } = this.host.settings.get().voice;
     if (inputMode !== this.inputMode) {
@@ -76,13 +122,27 @@ export class MicrophoneControl {
       return;
     }
     const enabled = microphoneOpen(this.host.view(), this.host.settings.get().voice.inputMode);
+    const mirror = this.mirrored;
+    const verb = enabled ? 'open' : 'close';
+    this.changes = this.changes.then(async () => {
+      await Promise.all([
+        room.setMicrophone(enabled).catch((error: unknown) => {
+          console.error(`Could not ${verb} the microphone`, error);
+          if (enabled) {
+            this.host.failed(room);
+          }
+        }),
+        mirror?.setMicrophone(enabled).catch((error: unknown) => {
+          console.error(`Could not ${verb} the microphone guests hear`, error);
+        }),
+      ]);
+    });
+  }
+
+  /** Runs `change` after every change asked before it. */
+  private enqueue(change: () => Promise<void>, what: string): void {
     this.changes = this.changes.then(() =>
-      room.setMicrophone(enabled).catch((error: unknown) => {
-        console.error(`Could not ${enabled ? 'open' : 'close'} the microphone`, error);
-        if (enabled) {
-          this.host.failed(room);
-        }
-      }),
+      change().catch((error: unknown) => console.error(`Could not ${what}`, error)),
     );
   }
 

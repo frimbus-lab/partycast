@@ -12,6 +12,7 @@ import { recoveryPtBR } from './recovery-pt-BR';
 import type { Dictionary } from './types';
 import { updatesPtBR } from './updates-pt-BR';
 import { voicePtBR } from './voice-pt-BR';
+import { watchLinkPtBR } from './watch-link-pt-BR';
 
 export const ptBR: Dictionary = {
   app: {
@@ -111,6 +112,7 @@ export const ptBR: Dictionary = {
   connection: connectionPtBR,
   attachments: attachmentsPtBR,
   voice: voicePtBR,
+  watchLink: watchLinkPtBR,
   updates: updatesPtBR,
   shell: {
     servers: 'Servidores',

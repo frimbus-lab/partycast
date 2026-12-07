@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { inVoice, tick } from '../test-support/voice-session';
+import { withLiveLink } from '../test-support/watch-link';
 import { APPEAR_SAMPLES, CLEAR_SAMPLES } from './share-health';
 import { HEALTH_INTERVAL_MS } from './share-health-control';
 
@@ -88,5 +89,34 @@ describe('the health of a live share', () => {
     room.shareReport = () => Promise.resolve(undefined);
     await read(APPEAR_SAMPLES * 2);
     expect(health()).toBeUndefined();
+  });
+});
+
+describe('the health of a share also sent to browser guests', () => {
+  /** A live watch link whose share reports `voice`, and the guests' copy `guests`. */
+  async function withGuests(voice: Iterable<unknown>, guests: Iterable<unknown> | undefined) {
+    const parts = await withLiveLink();
+    parts.room.shareReport = () => Promise.resolve(voice);
+    parts.watch.report = guests;
+    const read = async (samples: number) => {
+      for (let index = 0; index < samples; index += 1) {
+        parts.clock.advance(HEALTH_INTERVAL_MS);
+        await tick();
+      }
+    };
+    return { ...parts, read };
+  }
+
+  it('counts what strains the second encode', async () => {
+    const { read, session } = await withGuests(HARDWARE, SOFTWARE);
+    await read(APPEAR_SAMPLES);
+    expect(session.getView().share.health).toBe('software');
+  });
+
+  it('says nothing more when the second encode cannot be read', async () => {
+    const { read, session, watch } = await withGuests(HARDWARE, undefined);
+    watch.shareStats.mockRejectedValue(new Error('gone'));
+    await read(APPEAR_SAMPLES);
+    expect(session.getView().share.health).toBeUndefined();
   });
 });

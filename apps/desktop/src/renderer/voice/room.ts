@@ -69,6 +69,12 @@ export interface ScreenShare {
   readonly preset: SharePreset;
 }
 
+/** The capture tracks of the member's live share. */
+export interface ShareTracks {
+  readonly video?: MediaStreamTrack | undefined;
+  readonly audio?: MediaStreamTrack | undefined;
+}
+
 /** What the voice statistics section of the network panel shows. */
 export interface VoiceStats {
   /** Milliseconds to the media server and back. */
@@ -111,6 +117,11 @@ export interface VoiceRoom {
    * is going (share-health.ts); `undefined` while nothing is shared.
    */
   shareStats(): Promise<Iterable<unknown> | undefined>;
+  /**
+   * The tracks of the live share, its picture and its sound if it has any, for a watch
+   * link to publish copies of (voice.md §8); none while nothing is shared.
+   */
+  shareTracks(): ShareTracks;
   /**
    * Publishes `track`, one application's sound (ADR 0027), as the live share's audio, or
    * takes it down with `undefined`; rejects when it cannot be published.

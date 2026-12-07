@@ -85,7 +85,7 @@ reference VPS (Phase 3's exit criterion).
 | Voice, per listener             | about 32–64 kbps down per speaker   | estimate: Opus with DTX                                   |
 | One screen share, per viewer    | 8, 12 or 20 Mbps up from the server | estimate: the share presets, forwarded once per viewer    |
 | A camera, per viewer            | up to about 1.5 Mbps                | estimate: 720p simulcast, the top layer                   |
-| A watch link, per guest         | about 2 Mbps up from the server     | estimate: the 720p, 30 fps publication guests receive     |
+| A watch link, per guest         | up to 3 Mbps up from the server     | the client's cap for the 720p, 30 fps copy guests receive |
 
 The memory figures were measured once, on 2026-12-01: a static x86_64
 release build of the server, on a new data directory, in an Ubuntu 24.04
@@ -116,9 +116,11 @@ watch_guests = 10
 
 Watch links need screen sharing, and the server refuses to start with
 `watch_links` on and `screen_share` off. Every guest is one more copy of the
-stream that LiveKit sends, about 2 Mbps for the default 720p: ten guests on
-one link are about 20 Mbps of upload, on top of what the voice channel
-uses. A member has one link at a time; it ends when they end it or stop
+stream that LiveKit sends, up to 3 Mbps for the default 720p: ten guests on
+one link are up to 30 Mbps of upload, on top of what the voice channel
+uses. A member who chooses the share's full quality for guests sends each of
+them the share's own 8, 12 or 20 Mbps instead. A member has one link at a
+time; it ends when they end it or stop
 sharing for a minute, after 24 hours, or when you turn the feature off.
 Nothing changes in the ports above: guests reach LiveKit like members do.
 

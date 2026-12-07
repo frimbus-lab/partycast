@@ -58,6 +58,7 @@ export default defineConfig({
         'src/renderer/markdown/{browser-highlighting,highlight-worker}.ts',
         // WebRTC through livekit-client; the voice end-to-end tests drive it against LiveKit.
         'src/renderer/voice/livekit-{activity,room,shares,videos}.ts',
+        'src/renderer/voice/watch-link/livekit-watch-room.ts',
         // Background blur's worker, insertable streams and canvases, which jsdom lacks; the
         // voice end-to-end test runs them, and blur-health.ts and the camera are tested.
         'src/renderer/voice/blur/{worker-blur,blur-worker,compose}.ts',
@@ -66,7 +67,7 @@ export default defineConfig({
         'src/renderer/voice/web-audio-cues.ts',
         'src/renderer/voice/app-audio/{track,worklet}.ts',
         // The voice view check draws videos on canvases; the visual suite renders it.
-        'src/renderer/dev/{VoiceViewCheck.tsx,demo-room.ts}',
+        'src/renderer/dev/{VoiceViewCheck.tsx,demo-room.ts,WatchLinkCheck.tsx}',
         'src/renderer/test-setup.ts',
         '**/*.d.ts',
       ],

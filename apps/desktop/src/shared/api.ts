@@ -333,6 +333,7 @@ export const IpcChannel = {
   /** Main to renderer: a pairing link is waiting for `linkingTakeLink`. */
   linkingLinkAvailable: 'linking:link-available',
   serversCopyInvitation: 'servers:copy-invitation',
+  serversCopyWatchLink: 'servers:copy-watch-link',
   recoveryOpen: 'recovery:open',
   recoveryTake: 'recovery:take',
   recoveryInspect: 'recovery:inspect',

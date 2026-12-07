@@ -5,7 +5,7 @@
 // rather than leaving a half-updated store. React reads the state through
 // `useSyncExternalStore`.
 
-import type { ClientStatus, VoiceToken } from '@partycast/protocol';
+import type { ClientStatus, VoiceToken, WatchLink } from '@partycast/protocol';
 import type { ServerSession, ServerSummary } from '../../shared/servers';
 import type { AttemptGate } from '../connection/attempts';
 import type { DeliveredFrame } from '../connection/frames';
@@ -199,6 +199,16 @@ export class ServerConnection {
   /** A LiveKit token for voice channel `channelId` (voice.md §2). */
   voiceToken(channelId: number): Promise<RestResult<VoiceToken>> {
     return this.rest.request<VoiceToken>('POST', `/channels/${channelId}/voice-token`);
+  }
+
+  /** Creates the member's watch link, ending any earlier one (voice.md §8). */
+  createWatchLink(): Promise<RestResult<WatchLink>> {
+    return this.rest.request<WatchLink>('POST', '/watch-links');
+  }
+
+  /** Ends the member's watch link `id`; `not_found` when it had ended already. */
+  endWatchLink(id: number): Promise<RestResult<unknown>> {
+    return this.rest.request<unknown>('DELETE', `/watch-links/${id}`);
   }
 
   /**

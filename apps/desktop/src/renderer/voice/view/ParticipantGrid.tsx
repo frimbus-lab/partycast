@@ -15,6 +15,7 @@ import { HeadphonesOffIcon, MicrophoneOffIcon } from '../../ui/voice-icons';
 import { useVoiceView } from '../hooks';
 import { videoKey } from '../videos';
 import type { VoiceView } from '../voice-view';
+import { WebGuestsMark } from '../watch-link/WebGuestsMark';
 import { memberName, standalone, videoLabel } from './labels';
 import type { ViewServer } from './VoiceView';
 import { WatchVideoButton } from './WatchVideoButton';
@@ -55,7 +56,9 @@ function peopleIn(server: ViewServer, view: VoiceView): VoiceState[] {
     return people;
   }
   const { selfMute, selfDeaf, camera, share } = view;
-  const self = {
+  const self: VoiceState = {
+    // How many guests watch the member's own share, as the server announces it.
+    ...pick(voice.get(me.id)),
     memberId: me.id,
     channelId,
     selfMute: selfMute || selfDeaf || view.listenOnly,
@@ -64,6 +67,11 @@ function peopleIn(server: ViewServer, view: VoiceView): VoiceState[] {
     screen: share.state === 'on',
   };
   return [self, ...people];
+}
+
+/** The count of guests in `state`, if it has one. */
+function pick(state: VoiceState | undefined): Pick<VoiceState, 'webGuests'> {
+  return state?.webGuests === undefined ? {} : { webGuests: state.webGuests };
 }
 
 /** Columns for `count` cards: one, two up to four, then wider as more join. */
@@ -120,6 +128,7 @@ function ParticipantCard({ person, server, start }: CardProps) {
       {!me && view.watch.available.has(videoKey('screen', person.memberId)) ? (
         <CardLive server={server} memberId={person.memberId} name={name} />
       ) : null}
+      <WebGuestsMark count={person.webGuests} className="voice-card__web" />
       <CardLabel person={person} name={name} flags={{ me, speaking }} />
     </li>
   );

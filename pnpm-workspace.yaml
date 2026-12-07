@@ -12,14 +12,14 @@ minimumReleaseAge: 4320
 catalog:
   "@biomejs/biome": 2.6.8
   "@fast-check/vitest": 0.6.0
-  # The watch page's font (apps/watch), PartyCast's UI font, at apps/desktop's version.
+  # PartyCast's UI font, in the app and the watch page (apps/watch).
   "@fontsource-variable/figtree": 5.3.0
   # Background blur's segmenter (ADR 0037). Held at 0.10.35, the last release without
   # 1.x's usage metrics sent to Google; renovate.json keeps it below 1.0.
   "@mediapipe/tasks-vision": 0.10.35
   # ChaCha20-Poly1305 for packages/identity: Electron's BoringSSL has no such cipher in node:crypto.
   "@noble/ciphers": 2.4.0
-  # Playwright for the watch page's browser tests (apps/watch), at apps/desktop's version.
+  # Playwright, for the app's and the watch page's browser tests.
   "@playwright/test": 1.65.1
   "@stryker-mutator/core": 10.1.1
   "@stryker-mutator/vitest-runner": 10.1.1
@@ -29,10 +29,10 @@ catalog:
   jsdom: 31.0.1
   # QR codes as an SVG path, for linking a device from User Settings → Devices.
   lean-qr: 2.7.4
-  # WebRTC for the watch page (apps/watch), at the version apps/desktop pins.
+  # WebRTC, for voice in the app and for the watch page (apps/watch).
   livekit-client: 2.25.0
   typescript: 7.0.2
-  # The watch page's bundler (apps/watch), at the version apps/desktop pins.
+  # The bundler of the app's renderer and of the watch page.
   vite: 8.4.0
   vitest: 5.1.2
 
