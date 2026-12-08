@@ -8,9 +8,8 @@ import { join } from 'node:path';
 
 import { recoveryPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { FIRST_DELAY_MS } from '../devices/queue';
 import { memberPublicKey } from '../member-keys';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import { FakeServer } from '../test-support/fake-server';
 import { clock, FakeScreens, phraseDevice } from '../test-support/phrase';
 import { settle } from '../test-support/siblings';

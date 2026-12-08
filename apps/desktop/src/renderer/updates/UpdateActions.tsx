@@ -5,6 +5,7 @@
 import { installsByHand, type UpdateStatus } from '../../shared/updates';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 
 /** The label of the next step, or `undefined` when there is none. */
 type Step = 'updates.restart' | 'updates.download' | 'updates.update';
@@ -30,23 +31,18 @@ export function UpdateActions({ status }: { status: UpdateStatus }) {
   return (
     <div className="user-settings__actions">
       {step === undefined ? null : (
-        <button
-          type="button"
-          className="button button--small"
-          disabled={working}
-          onClick={() => void updates.update()}
-        >
+        <Button small disabled={working} onClick={() => void updates.update()}>
           {t(step)}
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
-        className="button button--small button--quiet"
+      <Button
+        variant="quiet"
+        small
         disabled={working || status.mode === 'none'}
         onClick={() => void updates.check()}
       >
         {t('updates.check')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -56,12 +52,8 @@ function ReleasesButton() {
   const { t } = useI18n();
   const { updates } = useServices();
   return (
-    <button
-      type="button"
-      className="button button--small"
-      onClick={() => void updates.openReleaseNotes()}
-    >
+    <Button small onClick={() => void updates.openReleaseNotes()}>
       {t('updates.openReleases')}
-    </button>
+    </Button>
   );
 }

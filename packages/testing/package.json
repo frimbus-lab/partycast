@@ -12,7 +12,6 @@
   "scripts": {
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "mutants": "stryker run",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
@@ -21,8 +20,6 @@
     "fast-check": "catalog:"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "catalog:",
-    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "ajv": "8.20.0",

@@ -1,6 +1,7 @@
 // A button of the secure window that answers the view with one reply.
 
 import type { PhraseReply } from '../../shared/phrase-window';
+import { Button } from '../ui/buttons';
 
 export type Reply = (answer: PhraseReply) => void;
 
@@ -13,13 +14,9 @@ export interface ReplyButtonProps {
 
 export function ReplyButton({ label, answer, reply, kind }: ReplyButtonProps) {
   return (
-    <button
-      type="button"
-      className={kind ? `button button--${kind}` : 'button'}
-      onClick={() => reply(answer)}
-    >
+    <Button variant={kind} onClick={() => reply(answer)}>
       {label}
-    </button>
+    </Button>
   );
 }
 

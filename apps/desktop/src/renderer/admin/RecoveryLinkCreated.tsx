@@ -6,6 +6,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
+import { DialogButtons } from '../ui/Dialog';
+import { ErrorNote, Field } from '../ui/fields';
 import { COPIED_MS } from './InviteDialog';
 import type { CreatedRecoveryLink } from './recovery-api';
 import { useDateTime } from './useDateTime';
@@ -28,18 +31,16 @@ export function RecoveryLinkCreated({ target, created, done }: RecoveryLinkCreat
   return (
     <>
       {created.link === undefined ? (
-        <p className="note note--error" role="alert">
-          {t('recoveryLinks.unverified')}
-        </p>
+        <ErrorNote>{t('recoveryLinks.unverified')}</ErrorNote>
       ) : (
         <CreatedLink origin={target.origin} link={created.link} />
       )}
       <CreatedNotes name={name} created={created} />
-      <div className="button-row dialog__buttons">
-        <button ref={doneButton} type="button" className="button button--primary" onClick={done}>
+      <DialogButtons>
+        <Button ref={doneButton} variant="primary" onClick={done}>
           {t('recoveryLinks.done')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </>
   );
 }
@@ -71,21 +72,20 @@ function CreatedLink({ origin, link }: { origin: string; link: string }) {
   useEffect(() => button.current?.focus(), []);
   return (
     <div className="created-link">
-      <label className="field-label" htmlFor={id}>
-        {t('recoveryLinks.link')}
-      </label>
-      <div className="created-link__row">
-        <input
-          id={id}
-          className="text-input origin created-link__input"
-          value={link}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button ref={button} type="button" className="button button--primary" onClick={copy}>
-          {t(state === 'copied' ? 'admin.invite.copied' : 'admin.invite.copy')}
-        </button>
-      </div>
+      <Field id={id} label={t('recoveryLinks.link')}>
+        <div className="created-link__row">
+          <input
+            id={id}
+            className="text-input origin created-link__input"
+            value={link}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button ref={button} variant="primary" onClick={copy}>
+            {t(state === 'copied' ? 'admin.invite.copied' : 'admin.invite.copy')}
+          </Button>
+        </div>
+      </Field>
       <p className={state === 'failed' ? 'field-error' : 'field-hint'} aria-live="polite">
         {state === 'failed' ? t('admin.invite.copyFailed') : null}
         {state === 'copied' ? t('recoveryLinks.copyCleared') : null}

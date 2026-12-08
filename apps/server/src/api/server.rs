@@ -19,7 +19,6 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{BadRequest, Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
-use crate::realtime::Hub;
 use crate::{audit, channels, server_profile};
 
 pub fn routes() -> OpenApiRouter<AppState> {
@@ -45,8 +44,7 @@ async fn get_server(
 async fn current(state: &AppState) -> Result<ServerProfile, ApiError> {
     let limits = state.attachment_limits();
     state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(server_profile::get(connection, limits)?))
+        .read(move |connection| Ok(server_profile::get(connection, limits)?))
         .await
 }
 
@@ -146,40 +144,40 @@ async fn apply(
 ) -> Result<Json<ServerProfile>, ApiError> {
     let (now, limits) = (unix_time(), state.attachment_limits());
     let (profile, unused) = state
-        .write(move |connection, hub| {
-            change_profile(connection, hub, (actor_id, &change, limits), now)
-        })
+        .transact(
+            move |transaction| change_profile(transaction, (actor_id, &change, limits), now),
+            |hub, (before, after, unused)| {
+                let server = after.clone();
+                if before.welcome_channel_id != after.welcome_channel_id {
+                    hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
+                } else if before != after {
+                    hub.broadcast(|seq| ServerFrame::ServerUpdated { seq, server });
+                }
+                (after, unused)
+            },
+        )
         .await?;
     discard(state, unused.into_iter().collect()).await;
     Ok(Json(profile))
 }
 
-/// Applies `change` in one transaction and announces it. Returns the profile
-/// and the replaced icon, if nothing shows it any more.
+/// Applies `change`. Returns the profile as it was and as it is, to announce
+/// what changed, and the replaced icon, if nothing shows it any more.
 fn change_profile(
-    connection: &mut Connection,
-    hub: &Hub,
+    connection: &Connection,
     (actor_id, change, limits): (u64, &Change, Option<AttachmentLimits>),
     now: i64,
-) -> Result<(ServerProfile, Option<String>), ApiError> {
-    let transaction = connection.transaction()?;
-    let role = current_role(&transaction, actor_id)?;
+) -> Result<(ServerProfile, ServerProfile, Option<String>), ApiError> {
+    let role = current_role(connection, actor_id)?;
     if !permissions::allows(role, Permission::ManageServer) {
         return Err(ApiError::forbidden());
     }
-    let before = server_profile::get(&transaction, limits)?;
-    let unused = change_icon(&transaction, before.icon.as_deref(), &change.icon)?;
-    change_welcome(&transaction, before.welcome_channel_id, change.welcome)?;
-    let after = server_profile::get(&transaction, limits)?;
-    record(&transaction, actor_id, (&before, &after), now)?;
-    transaction.commit()?;
-    let server = after.clone();
-    if before.welcome_channel_id != after.welcome_channel_id {
-        hub.welcome_changed(|seq| ServerFrame::ServerUpdated { seq, server });
-    } else if before != after {
-        hub.broadcast(|seq| ServerFrame::ServerUpdated { seq, server });
-    }
-    Ok((after, unused))
+    let before = server_profile::get(connection, limits)?;
+    let unused = change_icon(connection, before.icon.as_deref(), &change.icon)?;
+    change_welcome(connection, before.welcome_channel_id, change.welcome)?;
+    let after = server_profile::get(connection, limits)?;
+    record(connection, actor_id, (&before, &after), now)?;
+    Ok((before, after, unused))
 }
 
 /// Sets or removes the icon, a stored avatar, if it changes. Returns the old

@@ -10,9 +10,8 @@ import {
   recoveryPublicKeys,
 } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { FIRST_DELAY_MS } from '../devices/queue';
 import { memberPublicKey } from '../member-keys';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
 import { clock, type PhraseDevice, phraseDevice } from '../test-support/phrase';

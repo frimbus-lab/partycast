@@ -5,44 +5,23 @@
 import { vi } from 'vitest';
 
 import type { DeviceLinkingApi, LinkingState } from '../../shared/device-linking';
-
-export type FakeLinking = {
-  [K in keyof DeviceLinkingApi]: ReturnType<typeof vi.fn<DeviceLinkingApi[K]>>;
-};
+import { type FakeGroup, fakeEvent } from './bridge-spies';
 
 const unused = () => Promise.reject(new Error('not stubbed'));
 
 export function fakeLinking() {
   type Api = DeviceLinkingApi;
-  const states = new Set<(state: LinkingState) => void>();
-  const links = new Set<(link: string) => void>();
-  const port: FakeLinking = {
+  const states = fakeEvent<(state: LinkingState) => void>();
+  const links = fakeEvent<(link: string) => void>();
+  const port: FakeGroup<'linking'> = {
     start: vi.fn<Api['start']>(unused),
     join: vi.fn<Api['join']>(unused),
     cancel: vi.fn<Api['cancel']>(() => Promise.resolve()),
     state: vi.fn<Api['state']>(() => Promise.resolve(null)),
-    onChange: vi.fn<Api['onChange']>((listener) => {
-      states.add(listener);
-      return () => states.delete(listener);
-    }),
+    onChange: states.on,
     retry: vi.fn<Api['retry']>(unused),
     takeLink: vi.fn<Api['takeLink']>(() => Promise.resolve(null)),
-    onLink: vi.fn<Api['onLink']>((listener) => {
-      links.add(listener);
-      return () => links.delete(listener);
-    }),
+    onLink: links.on,
   };
-  return {
-    port,
-    change: (state: LinkingState) => {
-      for (const listener of states) {
-        listener(state);
-      }
-    },
-    deliver: (link: string) => {
-      for (const listener of links) {
-        listener(link);
-      }
-    },
-  };
+  return { port, change: states.emit, deliver: links.emit };
 }

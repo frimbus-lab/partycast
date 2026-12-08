@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 import { settle } from '../app/settle';
 import { useI18n } from '../i18n/context';
 import type { JoinChoices } from '../profile/custom';
+import { Button } from '../ui/buttons';
 import type { Refusal } from './recover-text';
 
 /** The nickname is the member's own on this server, never replaced by a default. */
@@ -33,13 +34,9 @@ export function RecoveredPanel({ recovered: { session, already }, open }: Recove
         {already ? t('recover.alreadyBody', words) : t('recover.doneBody', words)}
       </p>
       <div className="button-row">
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() => open(session, RECOVERED)}
-        >
+        <Button variant="primary" onClick={() => open(session, RECOVERED)}>
           {t('recover.open', { community: session.server.name })}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -67,13 +64,11 @@ export function RefusedPanel({ refusal, preview, on }: RefusedProps) {
           <LeaveButton preview={preview} left={on.left} />
         ) : null}
         {refusal.retry ? (
-          <button type="button" className="button button--primary" onClick={on.retry}>
+          <Button variant="primary" onClick={on.retry}>
             {t('join.retry')}
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="button" onClick={on.another}>
-          {t('join.tryAnother')}
-        </button>
+        <Button onClick={on.another}>{t('join.tryAnother')}</Button>
       </div>
     </section>
   );
@@ -90,8 +85,8 @@ function LeaveButton({ preview, left }: { preview: RecoveryPreview; left(): Prom
     }
   };
   return (
-    <button type="button" className="button button--danger" onClick={() => void leave()}>
+    <Button variant="danger" onClick={() => void leave()}>
       {t('recover.leave', { community: preview.name })}
-    </button>
+    </Button>
   );
 }

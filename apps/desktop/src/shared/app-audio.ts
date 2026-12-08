@@ -78,7 +78,6 @@ export interface AppAudioChunk {
 export const APP_AUDIO_SAMPLE_RATE = 48_000;
 export const APP_AUDIO_CHANNELS = 2;
 export const FLAG_DISCONTINUITY = 1;
-export const FLAG_SILENT = 2;
 
 /** The message the preload script posts to the window with the sound's port. */
 export const APP_AUDIO_PORT_MESSAGE = 'partycast:app-audio-port';

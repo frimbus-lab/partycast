@@ -7,7 +7,7 @@ import type { Role } from '@partycast/protocol';
 
 import type { ServerPhrase, ServerPhraseState } from '../../shared/recovery-phrase';
 import type { Result } from '../../shared/servers';
-import type { QueueClock } from '../devices/queue';
+import type { QueueClock } from '../retry-queue';
 import type { ServerEntry } from '../servers/registry';
 import type { PhraseState } from './wire';
 

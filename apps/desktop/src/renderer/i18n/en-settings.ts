@@ -8,7 +8,6 @@ export const enSettings = {
   settings: {
     title: 'User Settings',
     open: 'User Settings',
-    sectionsLabel: 'Settings sections',
     close: 'Close settings',
     escape: 'Esc',
     appGroup: 'App Settings',

@@ -9,6 +9,7 @@ import { useId } from 'react';
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
 import type { ServerState } from '../../store/server-state';
+import { Button, TextButton } from '../../ui/buttons';
 import { SpeakerIcon } from '../../ui/voice-icons';
 import { useVoiceView } from '../hooks';
 import { MAX_WATCHED } from '../videos';
@@ -68,13 +69,13 @@ function ViewHeader({ server }: { server: ViewServer }) {
       </h2>
       {view.watch.watching.length > 0 ? <AlsoLive server={server} /> : null}
       {view.watch.previewHidden ? <PreviewToggle /> : null}
-      <button
-        type="button"
-        className="button button--small voice-view__back"
+      <Button
+        small
+        className="voice-view__back"
         onClick={() => navigation.showVoice(server.origin, false)}
       >
         {t('voice.view.back')}
-      </button>
+      </Button>
     </header>
   );
 }
@@ -89,13 +90,9 @@ function ViewNotes({ strained }: { strained: { rate: number } | undefined }) {
       {refused ? (
         <p className="note voice-view__note">
           {t('voice.watch.full', { count: MAX_WATCHED })}{' '}
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => voice.videos.dismissRefusal()}
-          >
+          <TextButton onClick={() => voice.videos.dismissRefusal()}>
             {t('voice.view.dismiss')}
-          </button>
+          </TextButton>
         </p>
       ) : null}
       {strained ? (

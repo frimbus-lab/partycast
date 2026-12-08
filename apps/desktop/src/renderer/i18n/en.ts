@@ -166,7 +166,6 @@ export const en = {
     edited: '(edited)',
     editedAt: 'Edited {date}',
     silent: 'Sent without notifications',
-    replyTo: 'Reply to {name}',
     replyDeleted: 'Original message deleted',
     replyLoading: 'Loading the original message…',
     replyUnavailable: 'The original message could not be loaded',
@@ -298,9 +297,7 @@ export const en = {
     menu: 'Open the message’s menu',
   },
   presence: {
-    online: 'Online',
     idle: 'Idle',
-    offline: 'Offline',
   },
   roles: {
     owner: 'Owner',

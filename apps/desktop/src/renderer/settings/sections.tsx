@@ -15,11 +15,12 @@ import { LOCALES } from '../i18n/translate';
 import { ShortcutList } from '../keyboard/ShortcutList';
 import { DevicesSection } from '../my-devices/DevicesSection';
 import { PhraseGroup } from '../my-phrase/PhraseGroup';
+import { Button } from '../ui/buttons';
 import { Select } from '../ui/controls';
+import { Field, FieldError } from '../ui/fields';
 import { useUpdateStatus } from '../updates/background';
 import { UpdatesSection } from '../updates/UpdatesSection';
 import { WindowSection } from '../updates/WindowSection';
-import { FieldError } from './FieldError';
 import { NotificationsSection } from './NotificationsSection';
 import { ProfileSection } from './ProfileSection';
 import { useSettingChange } from './useSettingChange';
@@ -68,21 +69,22 @@ function LanguageSection() {
   const system = t(`languages.${systemLocale(systemLanguages)}`);
   return (
     <div className="user-settings__field" data-setting="language">
-      <label className="field-label" htmlFor="settings-language">
-        {t('settings.language.label')}
-      </label>
-      <Select
-        id="settings-language"
-        value={settings.locale}
-        onChange={({ target }) => isLocaleChoice(target.value) && change({ locale: target.value })}
-      >
-        <option value="system">{t('settings.language.system', { language: system })}</option>
-        {LOCALES.map((choice) => (
-          <option key={choice} value={choice} lang={choice}>
-            {t(`languages.${choice}`)}
-          </option>
-        ))}
-      </Select>
+      <Field id="settings-language" label={t('settings.language.label')}>
+        <Select
+          id="settings-language"
+          value={settings.locale}
+          onChange={({ target }) =>
+            isLocaleChoice(target.value) && change({ locale: target.value })
+          }
+        >
+          <option value="system">{t('settings.language.system', { language: system })}</option>
+          {LOCALES.map((choice) => (
+            <option key={choice} value={choice} lang={choice}>
+              {t(`languages.${choice}`)}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {failed ? <FieldError text={t('settings.language.failed')} /> : null}
     </div>
   );
@@ -169,9 +171,9 @@ function LogsGroup() {
         {t('settings.advanced.logs')}
       </h2>
       <p className="field-hint">{t('settings.advanced.logsHint')}</p>
-      <button type="button" className="button button--small" onClick={openLogs}>
+      <Button small onClick={openLogs}>
         {t('settings.advanced.openLogs')}
-      </button>
+      </Button>
       {failed ? <FieldError text={t('settings.advanced.logsFailed')} /> : null}
     </section>
   );

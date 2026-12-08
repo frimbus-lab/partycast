@@ -1,14 +1,11 @@
 // The on-disk format of the sibling outbox, `sibling-outbox.json` in the profile. It holds
 // only sealed messages, which no one but their recipient can open, and where to post them.
 
-import { isDeviceId, isFingerprint, isOrigin } from '@partycast/identity';
+import { z } from 'zod';
 
-import { isRecord } from '../linking/channel';
-import { isWireInteger } from '../linking/messages';
+import { documentFormat } from '../document';
+import { base64url, deviceId, fingerprint, origin, wireInteger } from '../document-fields';
 import { MAX_SEALED_TEXT } from './wire';
-
-const VERSION = 1;
-const B64U = /^[A-Za-z0-9_-]+$/;
 
 /** One sealed message waiting to be posted on one server. */
 export interface Posting {
@@ -30,52 +27,22 @@ export interface Posting {
   readonly nextAt: number;
 }
 
-/** The outbox is not one this version can read: damaged, or from a newer version. */
-export class UnrecognizedOutboxError extends Error {
-  override readonly name = 'UnrecognizedOutboxError';
-}
+const posting: z.ZodType<Posting> = z.object({
+  id: base64url.length(22),
+  to: deviceId,
+  origin,
+  fingerprint,
+  sealed: base64url.max(MAX_SEALED_TEXT),
+  createdAt: wireInteger,
+  attempts: wireInteger,
+  full: wireInteger,
+  nextAt: wireInteger,
+});
 
-export function serializeOutbox(postings: readonly Posting[]): string {
-  return `${JSON.stringify({ version: VERSION, postings })}\n`;
-}
-
-export function parseOutbox(text: string): Posting[] {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new UnrecognizedOutboxError('The sibling outbox is not JSON');
-  }
-  const { version, postings } = isRecord(value) ? value : {};
-  if (version !== VERSION || !Array.isArray(postings) || !postings.every(isPosting)) {
-    throw new UnrecognizedOutboxError('Unrecognized sibling outbox');
-  }
-  return postings.map(pick);
-}
-
-function pick(posting: Posting): Posting {
-  const { id, to, origin, fingerprint, sealed, createdAt, attempts, full, nextAt } = posting;
-  return { id, to, origin, fingerprint, sealed, createdAt, attempts, full, nextAt };
-}
-
-function isPosting(value: unknown): value is Posting {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const { id, to, origin, fingerprint, sealed, createdAt, attempts, full, nextAt } = value;
-  return (
-    typeof id === 'string' &&
-    B64U.test(id) &&
-    id.length === 22 &&
-    typeof to === 'string' &&
-    isDeviceId(to) &&
-    typeof origin === 'string' &&
-    isOrigin(origin) &&
-    typeof fingerprint === 'string' &&
-    isFingerprint(fingerprint) &&
-    typeof sealed === 'string' &&
-    sealed.length <= MAX_SEALED_TEXT &&
-    B64U.test(sealed) &&
-    [createdAt, attempts, full, nextAt].every(isWireInteger)
-  );
-}
+/** `sibling-outbox.json`. */
+export const outboxFile = documentFormat<{ readonly postings: readonly Posting[] }>({
+  name: 'sibling outbox',
+  version: 1,
+  schema: z.object({ postings: z.array(posting) }),
+  compact: true,
+});

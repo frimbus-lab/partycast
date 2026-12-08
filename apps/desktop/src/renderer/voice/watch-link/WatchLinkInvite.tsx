@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
+import { Button } from '../../ui/buttons';
 import type { VoiceView } from '../voice-view';
 import { useOffersWatchLinks, useWatchLink } from './hooks';
 import { WatchLinkDialog } from './WatchLinkDialog';
@@ -29,14 +30,14 @@ export function WatchLinkInvite({ view }: { view: VoiceView }) {
   };
   return (
     <>
-      <button
-        type="button"
-        className="button button--small watch-link__open"
+      <Button
+        small
+        className="watch-link__open"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         {label}
-      </button>
+      </Button>
       <EndedNote link={link} />
       {open ? <WatchLinkDialog close={close} /> : null}
     </>

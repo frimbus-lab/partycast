@@ -45,12 +45,11 @@ async fn list(
 ) -> Result<Json<Vec<Channel>>, ApiError> {
     let member_id = session.member.id;
     let list = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             let sight = Sight::of(connection, member_id)?;
             let mut list = channels::list(connection)?;
             list.retain(|channel| sight.sees(channel.id));
-            Ok::<_, ApiError>(list)
+            Ok(list)
         })
         .await?;
     Ok(Json(list))
@@ -82,24 +81,24 @@ async fn create(
     let name = new_channel_name(&request, state.features)?;
     let now = unix_time();
     let channel = state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            let channel = channels::create(&transaction, &name, request.kind, now)?;
-            record(
-                &transaction,
-                actor,
-                AuditAction::ChannelCreated,
-                &channel,
-                now,
-            )?;
-            transaction.commit()?;
-            let created = channel.clone();
-            hub.broadcast(|seq| ServerFrame::ChannelCreated {
-                seq,
-                channel: created,
-            });
-            Ok(channel)
-        })
+        .transact(
+            move |transaction| {
+                let channel = channels::create(transaction, &name, request.kind, now)?;
+                record(
+                    transaction,
+                    actor,
+                    AuditAction::ChannelCreated,
+                    &channel,
+                    now,
+                )?;
+                Ok(channel)
+            },
+            |hub, created| {
+                let channel = created.clone();
+                hub.broadcast(|seq| ServerFrame::ChannelCreated { seq, channel });
+                created
+            },
+        )
         .await?;
     Ok((StatusCode::CREATED, Json(channel)))
 }
@@ -131,25 +130,25 @@ async fn update(
     session.require(Permission::ManageChannels)?;
     let request = checked_update(request)?;
     let channel = state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            let channel = channels::update(&transaction, id, &request)?;
-            let channel = channel.ok_or_else(|| ApiError::missing("channel"))?;
-            record(
-                &transaction,
-                actor,
-                AuditAction::ChannelUpdated,
-                &channel,
-                now,
-            )?;
-            transaction.commit()?;
-            let updated = channel.clone();
-            hub.broadcast(|seq| ServerFrame::ChannelUpdated {
-                seq,
-                channel: updated,
-            });
-            Ok(channel)
-        })
+        .transact(
+            move |transaction| {
+                let channel = channels::update(transaction, id, &request)?;
+                let channel = channel.ok_or_else(|| ApiError::missing("channel"))?;
+                record(
+                    transaction,
+                    actor,
+                    AuditAction::ChannelUpdated,
+                    &channel,
+                    now,
+                )?;
+                Ok(channel)
+            },
+            |hub, updated| {
+                let channel = updated.clone();
+                hub.broadcast(|seq| ServerFrame::ChannelUpdated { seq, channel });
+                updated
+            },
+        )
         .await?;
     Ok(Json(channel))
 }
@@ -292,23 +291,25 @@ async fn mark_read(
         return Err(ApiError::bad_request("messageId must be a message id"));
     }
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            visible_channel(&transaction, member_id, id)?;
-            let before = channels::read_state(&transaction, member_id, id)?;
-            channels::mark_read(&transaction, member_id, id, request.message_id)?;
-            let read_state = channels::read_state(&transaction, member_id, id)?;
-            transaction.commit()?;
-            // Only progress is announced, so repeating a mark costs nothing.
-            if let Some(read_state) = read_state.filter(|after| before.as_ref() != Some(after)) {
-                // The member's other devices clear their unread badges.
-                hub.notify(member_id, |seq| ServerFrame::ReadStateUpdated {
-                    seq,
-                    read_state,
-                });
-            }
-            Ok(())
-        })
+        .transact(
+            move |transaction| {
+                visible_channel(transaction, member_id, id)?;
+                let before = channels::read_state(transaction, member_id, id)?;
+                channels::mark_read(transaction, member_id, id, request.message_id)?;
+                let after = channels::read_state(transaction, member_id, id)?;
+                // Only progress is announced, so repeating a mark costs nothing.
+                Ok(after.filter(|after| before.as_ref() != Some(after)))
+            },
+            move |hub, progress| {
+                if let Some(read_state) = progress {
+                    // The member's other devices clear their unread badges.
+                    hub.notify(member_id, |seq| ServerFrame::ReadStateUpdated {
+                        seq,
+                        read_state,
+                    });
+                }
+            },
+        )
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -326,12 +327,11 @@ async fn read_states(
 ) -> Result<Json<Vec<ReadState>>, ApiError> {
     let member_id = session.member.id;
     let list = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             let sight = Sight::of(connection, member_id)?;
             let mut list = channels::read_states(connection, member_id)?;
             list.retain(|read| sight.sees(read.channel_id));
-            Ok::<_, ApiError>(list)
+            Ok(list)
         })
         .await?;
     Ok(Json(list))

@@ -1,7 +1,7 @@
 # Installs one PartyCast Windows installer silently for the current user, checks that the
 # installed executable is built for the expected architecture, starts it and checks that
 # it is still running after a while, then uninstalls it and checks that its folder is
-# gone. Runs on a disposable CI runner (ci.yml, desktop-build.yml, release-desktop.yml);
+# gone. Runs on a disposable CI runner (ci.yml, release-desktop.yml);
 # on a machine that already has PartyCast installed it would replace that copy.
 #
 # Usage: pwsh scripts/windows-package-test.ps1 -Installer <file.exe> -Arch <x64|arm64>

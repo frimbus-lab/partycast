@@ -8,8 +8,8 @@
 
 import type { NoticeRetry } from '../../shared/sibling-sync';
 import type { DeviceDirectory } from '../devices/directory';
-import { delay, type QueueClock } from '../devices/queue';
 import { enrollOn } from '../linking/guest';
+import { delay, type QueueClock } from '../retry-queue';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
 import type { ServerService } from '../servers/service';
@@ -32,7 +32,7 @@ export interface JoinerPorts {
   readonly sealCode: (code: string) => string;
   readonly openCode: (sealed: string) => string | undefined;
   readonly clock: Pick<QueueClock, 'now'>;
-  /** Tells every window the servers and devices may have changed. */
+  /** Tells the main window the servers and devices may have changed. */
   readonly changed: () => void;
 }
 

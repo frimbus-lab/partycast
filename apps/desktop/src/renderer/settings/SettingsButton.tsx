@@ -3,23 +3,16 @@
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { IconButton } from '../ui/buttons';
 import { GearIcon } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
 
 export function SettingsButton() {
   const { t } = useI18n();
   const { overlays } = useServices();
   const label = t('settings.open');
   return (
-    <Tooltip content={label}>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={label}
-        onClick={() => overlays.openSettings()}
-      >
-        <GearIcon />
-      </button>
-    </Tooltip>
+    <IconButton label={label} onClick={() => overlays.openSettings()}>
+      <GearIcon />
+    </IconButton>
   );
 }

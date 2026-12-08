@@ -58,10 +58,6 @@ export class SettingsClient {
     return run;
   }
 
-  importLegacy(preferences: unknown): Promise<Settings> {
-    return this.bridge.importLegacy(preferences).then((settings) => this.set(settings));
-  }
-
   /**
    * Takes settings the main process reported. A change comes back twice, as the answer to
    * `change` and in the broadcast to every window; equal settings change nothing, so

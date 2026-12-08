@@ -14,7 +14,8 @@ import { type LinkSnapshot, recent, summarize } from '../connection/link-stats';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import type { ServerConnection } from '../store/server-connection';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
 import { VoiceStatsSection } from '../voice/VoiceStats';
 import { PanelSection, type Row } from './PanelSection';
 import { Sparkline } from './Sparkline';
@@ -35,7 +36,7 @@ export function NetworkPanel({ connection, close }: NetworkPanelProps) {
   const title = t('connection.panel.title', { name: server.name });
   return (
     <Dialog options={{ label: title, close, className: 'network-panel' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p className="network-panel__state">{stateLine(t, snapshot, now)}</p>
       <LatencySection snapshot={snapshot} now={now} />
       <PanelSection
@@ -44,11 +45,11 @@ export function NetworkPanel({ connection, close }: NetworkPanelProps) {
       />
       <VoiceStatsSection origin={server.origin} />
       <PanelSection title={t('connection.panel.server')} rows={serverRows(t, connection, probe)} />
-      <div className="button-row dialog__buttons">
-        <button type="button" className="button button--small" onClick={close} data-autofocus>
+      <DialogButtons>
+        <Button small onClick={close} data-autofocus>
           {t('connection.panel.close')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </Dialog>
   );
 }

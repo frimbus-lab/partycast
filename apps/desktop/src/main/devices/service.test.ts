@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeviceAction, LinkedDevice } from '../../shared/linked-devices';
 import { memberPublicKey } from '../member-keys';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import type { ApiRequest } from '../servers/network';
 import { deviceServiceFor, NOW_MS } from '../test-support/device-service';
 import { FakeServer } from '../test-support/fake-server';
-import { FIRST_DELAY_MS } from './queue';
 
 const AMIGOS = 'https://amigos.example.com';
 const GAMES = 'https://games.example.com';

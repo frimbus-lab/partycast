@@ -44,7 +44,7 @@ export interface GuestPorts {
   readonly servers: Pick<ServerService, 'enroll'>;
   /** Applies the bundle's profile and settings, once the relay is left. */
   readonly apply: (bundle: Bundle, picture: Uint8Array | undefined) => Promise<void>;
-  /** Tells every window the device list changed. */
+  /** Tells the main window the device list changed. */
   readonly changed: () => void;
 }
 

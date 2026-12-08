@@ -14,6 +14,7 @@ import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { useServerExit } from '../shell/useServerExit';
 import type { ServerConnection } from '../store/server-connection';
+import { Button } from '../ui/buttons';
 import { useConnectionView, useNow } from './useConnectionView';
 
 export function ConnectionBanner({ connection }: { connection: ServerConnection }) {
@@ -54,9 +55,9 @@ function BannerBody({ notice, connection }: BodyProps) {
     <div className="connection-banner connection-banner--stopped">
       <p className="connection-banner__text">{stoppedText(t, notice.failure, name)}</p>
       {kind === 'incompatible' ? null : (
-        <button type="button" className="button button--small" onClick={retry}>
+        <Button small onClick={retry}>
           {t(kind === 'session' ? 'connection.banner.signIn' : 'connection.banner.reconnect')}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -71,14 +72,9 @@ function RemovedBody({ text, origin }: { text: string; origin: string }) {
       <p className="connection-banner__text">
         {text} {forget.notice}
       </p>
-      <button
-        type="button"
-        className="button button--small"
-        disabled={forget.pending}
-        onClick={forget.run}
-      >
+      <Button small disabled={forget.pending} onClick={forget.run}>
         {t('shell.forget')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -126,9 +122,9 @@ function TroubleBody({ notice, name, retry }: TroubleProps) {
         )}
       </p>
       {offline ? null : (
-        <button type="button" className="button button--small" onClick={retry}>
+        <Button small onClick={retry}>
           {t('connection.banner.retryNow')}
-        </button>
+        </Button>
       )}
     </div>
   );

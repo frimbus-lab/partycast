@@ -6,11 +6,11 @@
 // what was dismissed.
 
 import type { Role } from '@partycast/protocol';
+import { z } from 'zod';
 
-import { isPhraseNudge, PHRASE_NUDGES, type PhraseNudge } from '../../shared/recovery-phrase';
-import type { DirectoryStorage } from '../devices/directory';
+import { PHRASE_NUDGES, type PhraseNudge } from '../../shared/recovery-phrase';
+import { type Document, type DocumentStorage, documentFormat, openDocument } from '../document';
 
-const VERSION = 1;
 const WEEK_S = 7 * 24 * 60 * 60;
 const MODERATORS: ReadonlySet<Role> = new Set(['moderator', 'admin', 'owner']);
 
@@ -32,6 +32,17 @@ interface NudgeFile {
   readonly dismissed: readonly PhraseNudge[];
 }
 
+/** Anything unreadable starts again, in place, which only shows suggestions again. */
+const nudgeFile = documentFormat<NudgeFile>({
+  name: 'recovery nudges',
+  version: 1,
+  schema: z.object({
+    firstRunAt: z.int(),
+    dismissed: z.array(z.enum(PHRASE_NUDGES)).transform((nudges) => [...new Set(nudges)]),
+  }),
+  replaceDamaged: true,
+});
+
 /** The suggestion for `facts`, or `null`. */
 export function nudgeFor(facts: NudgeFacts, kept: NudgeFile): PhraseNudge | null {
   if (facts.hasPhrase) {
@@ -51,16 +62,16 @@ export function nudgeFor(facts: NudgeFacts, kept: NudgeFile): PhraseNudge | null
 export class PhraseNudges {
   private constructor(
     private kept: NudgeFile,
-    private readonly storage: DirectoryStorage,
+    private readonly document: Document<NudgeFile>,
   ) {}
 
-  static async open(storage: DirectoryStorage, now: number): Promise<PhraseNudges> {
-    const kept = parse(await storage.read());
-    const nudges = new PhraseNudges(kept ?? { firstRunAt: now, dismissed: [] }, storage);
-    if (!kept) {
-      await nudges.write();
+  static async open(storage: DocumentStorage, now: number): Promise<PhraseNudges> {
+    const document = await openDocument(storage, nudgeFile);
+    const kept = document.stored ?? { firstRunAt: now, dismissed: [] };
+    if (!document.stored) {
+      await document.write(kept);
     }
-    return nudges;
+    return new PhraseNudges(kept, document);
   }
 
   current(facts: NudgeFacts): PhraseNudge | null {
@@ -70,29 +81,7 @@ export class PhraseNudges {
   async dismiss(nudge: PhraseNudge): Promise<void> {
     if (!this.kept.dismissed.includes(nudge)) {
       this.kept = { ...this.kept, dismissed: [...this.kept.dismissed, nudge] };
-      await this.write();
+      await this.document.write(this.kept);
     }
-  }
-
-  private write(): Promise<void> {
-    return this.storage.write(`${JSON.stringify({ version: VERSION, ...this.kept }, null, 2)}\n`);
-  }
-}
-
-/** The file's contents; anything unreadable starts again, which only shows suggestions again. */
-function parse(text: string | undefined): NudgeFile | undefined {
-  try {
-    const value = text === undefined ? undefined : (JSON.parse(text) as Record<string, unknown>);
-    const { version, firstRunAt, dismissed } = value ?? {};
-    const valid =
-      version === VERSION &&
-      Number.isSafeInteger(firstRunAt) &&
-      Array.isArray(dismissed) &&
-      dismissed.every(isPhraseNudge);
-    return valid
-      ? { firstRunAt: firstRunAt as number, dismissed: [...new Set(dismissed)] }
-      : undefined;
-  } catch {
-    return undefined;
   }
 }

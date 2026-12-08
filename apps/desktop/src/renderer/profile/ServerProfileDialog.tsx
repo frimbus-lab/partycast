@@ -18,11 +18,12 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { nicknameMessage } from '../join/useJoin';
-import { FieldError } from '../settings/FieldError';
 import { Avatar } from '../shell/Avatar';
 import { useSettings } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { pngBlob, removeMyPicture, setMyPicture, updateMe } from './api';
 import { isCustom, setCustom, undoCustom } from './custom';
 import { PictureOrInitials } from './PictureOrInitials';
@@ -41,15 +42,15 @@ export function ServerProfileDialog({ connection, close }: ServerProfileProps) {
   const title = t('profile.title', { server: connection.server.name });
   return (
     <Dialog options={{ label: title, close, className: 'server-profile' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <NicknameField connection={connection} me={me} />
       <PictureField connection={connection} me={me} />
       <SyncNotice origin={connection.server.origin} />
-      <div className="button-row dialog__buttons">
-        <button type="button" className="button button--small" onClick={close}>
+      <DialogButtons>
+        <Button small onClick={close}>
           {t('profile.done')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </Dialog>
   );
 }
@@ -117,9 +118,9 @@ function NicknameField({ connection, me }: FieldProps) {
       ) : (
         <div className="button-row">
           <p className="field-hint">{follows}</p>
-          <button type="button" className="button button--small" onClick={() => setEditing(true)}>
+          <Button small onClick={() => setEditing(true)}>
             {t('profile.setNickname')}
-          </button>
+          </Button>
         </div>
       )}
     </FieldSection>
@@ -178,9 +179,9 @@ function PictureButtons({ state: { field, hasPicture }, change }: PictureButtons
   const reset = field.profile.picture ? t('profile.useDefault') : t('profile.useDefaultNone');
   return (
     <div className="button-row">
-      <button type="button" className="button button--small" onClick={() => void change.choose()}>
+      <Button small onClick={() => void change.choose()}>
         {field.custom ? t('settings.profile.choosePicture') : t('profile.choosePicture')}
-      </button>
+      </Button>
       {field.custom && hasPicture ? (
         <QuietButton label={t('settings.profile.removePicture')} onClick={change.remove} />
       ) : null}
@@ -215,14 +216,9 @@ interface QuietButtonProps {
 
 function QuietButton({ label, disabled = false, onClick }: QuietButtonProps) {
   return (
-    <button
-      type="button"
-      className="button button--small button--quiet"
-      disabled={disabled}
-      onClick={() => void onClick()}
-    >
+    <Button variant="quiet" small disabled={disabled} onClick={() => void onClick()}>
       {label}
-    </button>
+    </Button>
   );
 }
 

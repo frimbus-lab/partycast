@@ -11,6 +11,8 @@ import { TextField, useAutoFocus } from '../app/TextField';
 import { useI18n } from '../i18n/context';
 import { usableNickname } from '../profile/custom';
 import { useSettings } from '../store/hooks';
+import { Button } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { JoinPicture } from './JoinPicture';
 import { type JoinWay, joinFailureMessage } from './join-failure';
 import { Ticket, type TicketFace } from './Ticket';
@@ -152,9 +154,9 @@ function JoinButton({ joining, password }: { joining: boolean; password: boolean
   const { t } = useI18n();
   return (
     <>
-      <button type="submit" className="button button--primary button--wide" disabled={joining}>
+      <Button type="submit" variant="primary" className="button--wide" disabled={joining}>
         {joining ? t('join.joining') : t('join.submit')}
-      </button>
+      </Button>
       {password ? null : <p className="fine-print">{t('join.noAccount')}</p>}
     </>
   );
@@ -170,11 +172,7 @@ function OutcomeNote({ outcome, way }: { outcome: Outcome; way: JoinWay }) {
     );
   }
   if (outcome.kind === 'failed') {
-    return (
-      <p className="note note--error" role="alert">
-        {joinFailureMessage(t, outcome.failure, way)}
-      </p>
-    );
+    return <ErrorNote>{joinFailureMessage(t, outcome.failure, way)}</ErrorNote>;
   }
   return null;
 }

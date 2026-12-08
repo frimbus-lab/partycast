@@ -6,16 +6,13 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, dialog, net } from 'electron';
 
-import type { Result } from '../../shared/servers';
+import type { contract } from '../../shared/api';
+import type { HandlersOf } from '../../shared/bridge-contract';
 import { saveAttachment } from './save';
 
-export interface AttachmentHandlers {
-  save(request: unknown): Promise<Result<null>>;
-}
+export type AttachmentHandlers = ReturnType<typeof attachmentHandlers>;
 
-export function attachmentHandlers(
-  joined: () => readonly { origin: string }[],
-): AttachmentHandlers {
+export function attachmentHandlers(joined: () => readonly { origin: string }[]) {
   return {
     save: (request) =>
       saveAttachment(request, {
@@ -23,7 +20,7 @@ export function attachmentHandlers(
         choosePath,
         fetch: (url, init) => net.fetch(url, init),
       }),
-  };
+  } satisfies HandlersOf<(typeof contract)['attachments']>;
 }
 
 async function choosePath(name: string): Promise<string | undefined> {

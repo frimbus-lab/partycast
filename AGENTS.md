@@ -11,13 +11,13 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
 
 - Run commands through `mise` (`mise tasks` lists them). `mise run check` is
   CI's Check job; it must pass before you hand work back.
-- Push code only after `mise run ci:local` passes on the commits you push. It
-  runs every Linux CI job those commits select (`scripts/ci-changes.sh`), in
-  CI's order, and ends with a per-job summary; resume after a fix with
-  `mise run ci:local -- --from <job>`. A docs-only push is the one exception.
-  Windows jobs cannot run locally: push a Windows-sensitive change (paths,
-  processes, file locking, the installer) as a draft pull request first and
-  wait for its Windows jobs.
+- CI on GitHub gates a push. Before pushing, run the cheap checks for what you
+  changed (`scripts/pre-push.sh` picks them: drift, the linters for the kinds
+  of file changed, the affected unit tests), then push a draft pull request
+  and let its jobs validate the rest. `mise run ci:<job>` is a Linux job as CI
+  runs it, and `mise run ci:local` runs the ones your commits select, for
+  chasing a failure here. A Windows-sensitive change (paths, processes, file
+  locking, the installer) stays a draft until its Windows jobs pass.
 - An end-to-end test that fails only sometimes is a flake to fix, not to
   rerun: `mise run e2e:stress -- <spec file>` repeats it under CPU contention.
   The nightly flake hunt files each flaky test as a `flaky` issue.
@@ -32,7 +32,7 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
   `mise run coverage:js` enforces coverage thresholds, and `mise run mutants:js`
   runs mutation testing.
 - Rust tests use factories, not fixed fixtures: `server.new_member()`,
-  `new_channel` and `new_message` in `apps/server/tests/common` create real
+  `new_channel` and `new_message` in `apps/server/tests/suite/common` create real
   data through the API, and a test sets only the fields it depends on. Check
   rules from `docs/spec` with `proptest` properties. `mise run coverage:rust`
   enforces the coverage floor; `mise run test:api` (Schemathesis) and
@@ -73,12 +73,19 @@ until `apps/desktop/licenses/<package>` holds its texts (RELEASING.md).
 After any implementation, review it for:
 
 - Functions longer than 30 lines; clippy enforces this for Rust
-  (`clippy.toml`).
-- Source files longer than 400 lines; `mise run lint:size` enforces this for
-  Rust and TypeScript, generated protocol types excepted.
+  (`clippy.toml`). A function that is one flat list (a command dispatch, a
+  router, a struct literal) keeps its shape under
+  `#[expect(clippy::too_many_lines, reason = "...")]`; do not cut it in two.
+- Source files longer than 400 lines of code; `mise run lint:size` enforces
+  this for Rust and TypeScript. Blank and comment lines do not count, a test
+  file may reach 800, and generated protocol types and translation
+  dictionaries are exempt. Split a file where a concept ends, never only to
+  get under the limit.
 - Logic duplicated more than twice; extract it.
 - `any` in TypeScript; use real types.
-- Components with more than 3 props that belong in one object.
+- Props bundled into an object that is not one thing (`options`, `on`,
+  `text`); pass props flat, and group only what is a value of its own, such
+  as a member or a message.
 - Async operations without error handling.
 - Secrets in logs or `Debug` output; key material is redacted (see
   `SecretSeed`).

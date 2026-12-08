@@ -10,8 +10,8 @@ import { release } from 'node:os';
 import { join } from 'node:path';
 
 import { app, type BrowserWindow, MessageChannelMain } from 'electron';
-import { IpcChannel } from '../../shared/api';
-import { APP_AUDIO_PORT_MESSAGE, type AppAudioStatus } from '../../shared/app-audio';
+import { APP_AUDIO_PORT_MESSAGE } from '../../shared/app-audio';
+import type { ToMainWindow } from '../bridge';
 import { spawnHelper } from './helper-process';
 import type { HelperRunPorts } from './helper-run';
 import { type AppAudioChannel, AppAudioService } from './service';
@@ -61,13 +61,15 @@ function channelTo(window: BrowserWindow | undefined): AppAudioChannel {
 }
 
 /** The service for the main window, stopped when the app quits (and, by index.ts, when the window's page crashes). */
-export function startAppAudio(mainWindow: () => BrowserWindow | undefined): AppAudioService {
+export function startAppAudio(
+  mainWindow: () => BrowserWindow | undefined,
+  toMainWindow: ToMainWindow,
+): AppAudioService {
   const service = new AppAudioService({
     unavailable: () => helperUnavailable(platform()),
     helper: helperPorts,
     channel: () => channelTo(mainWindow()),
-    status: (status: AppAudioStatus) =>
-      mainWindow()?.webContents.send(IpcChannel.appAudioStatus, status),
+    status: (status) => toMainWindow('appAudio:onStatus', status),
     now: () => Date.now(),
     log: (message) => console.info(message),
   });

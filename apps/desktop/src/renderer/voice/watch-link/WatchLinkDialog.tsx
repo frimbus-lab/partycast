@@ -7,7 +7,9 @@ import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
 import { failureMessage } from '../../i18n/failures';
 import type { Translate } from '../../i18n/types';
-import { Dialog } from '../../ui/Dialog';
+import { Button } from '../../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../../ui/Dialog';
+import { ErrorNote } from '../../ui/fields';
 import { useVoiceView } from '../hooks';
 import { useWatchLink } from './hooks';
 import { WatchChoices } from './WatchChoices';
@@ -20,7 +22,7 @@ export function WatchLinkDialog({ close }: { close: () => void }) {
   const title = t('watchLink.title');
   return (
     <Dialog options={{ label: title, close, className: 'watch-link-dialog' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       {watch.link.state === 'live' ? (
         <LivePanel link={watch.link} choices={watch.choices} close={close} />
       ) : (
@@ -63,14 +65,14 @@ function InviteButtons({ creating, close }: { creating: boolean; close: () => vo
     });
   };
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" onClick={close}>
+    <DialogButtons>
+      <Button variant="quiet" onClick={close}>
         {t('watchLink.cancel')}
-      </button>
-      <button type="button" className="button button--primary" disabled={creating} onClick={create}>
+      </Button>
+      <Button variant="primary" disabled={creating} onClick={create}>
         {t(creating ? 'watchLink.creating' : 'watchLink.create')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
@@ -86,9 +88,7 @@ function LinkNote({ link }: { link: WatchLinkState }) {
   }
   if (link.state === 'failed') {
     return (
-      <p className="note note--error watch-link-dialog__note" role="alert">
-        {failureText(t, link.failure)}
-      </p>
+      <ErrorNote className="watch-link-dialog__note">{failureText(t, link.failure)}</ErrorNote>
     );
   }
   return null;

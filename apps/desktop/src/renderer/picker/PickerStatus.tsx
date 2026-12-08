@@ -7,6 +7,7 @@ import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 
 import type { ShareFailure } from '../../shared/share-progress';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 import { ShareFailedIcon, WorkingIcon } from '../ui/voice-icons';
 import { PickerHeader } from './SharePicker';
 
@@ -97,26 +98,20 @@ function StatusFooter({ summary, actions, failure }: StatusFooterProps) {
       <p className="picker__summary">{summary}</p>
       <div className="button-row">
         {(!failed || retry) && (
-          <button
-            ref={cancel}
-            type="button"
-            className="button button--quiet"
-            onClick={actions.cancel}
-          >
+          <Button ref={cancel} variant="quiet" onClick={actions.cancel}>
             {t('voice.picker.cancel')}
-          </button>
+          </Button>
         )}
         {failed && (
-          <button
+          <Button
             ref={next}
-            type="button"
-            className="button button--primary"
+            variant="primary"
             aria-describedby={failure}
             disabled={retry && !actions.again}
             onClick={retry ? actions.again : actions.cancel}
           >
             {t(retry ? 'voice.picker.again' : 'voice.picker.close')}
-          </button>
+          </Button>
         )}
       </div>
     </footer>

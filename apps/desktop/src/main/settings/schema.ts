@@ -80,47 +80,26 @@ const profile: z.ZodType<ProfileSettings> = z.strictObject({
   unconfirmed: fieldList,
 });
 
-/** A server's record as version 5 kept it: following the default, or its own profile. */
-export const v5ServerProfile = z.discriminatedUnion('follows', [
-  z.strictObject({ follows: z.literal(false) }),
-  z.strictObject({
-    follows: z.literal(true),
-    sent: z.strictObject({ nickname, picture: digest.nullable() }).nullable(),
-  }),
-]);
+/** How each default field is stored. */
+const DEFAULT_FIELDS = { nickname, picture: digest.nullable() } as const;
+
+/** The servers' records as a whole; each record is checked apart. */
+const SERVERS = z
+  .record(origin, z.unknown())
+  .refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS);
 
 /**
- * How each default field is stored, and the version from which a file missing it is taken
- * to have lost it. The picture came within version 4, so a version 4 file from before it
- * is taken to have lost one; it had none, so keeping it changes nothing.
+ * The default fields a stored profile lost (ADR 0016): each one that is missing or does
+ * not fit. Losing the servers' records as a whole loses every field, as a server whose
+ * picture was its own could then be taken for one that follows the default. One damaged
+ * record loses none: that server keeps every field its own.
  */
-const DEFAULT_FIELDS = {
-  nickname: { schema: nickname, since: 1 },
-  picture: { schema: digest.nullable(), since: 4 },
-} as const;
-
-/** The servers' records as a whole, which also came within version 4; each record apart. */
-const SERVERS = {
-  schema: z
-    .record(origin, z.unknown())
-    .refine((entries) => Object.keys(entries).length <= MAX_PROFILE_SERVERS),
-  since: 4,
-} as const;
-
-/**
- * The default fields a stored profile of `version` lost (ADR 0016): each one there that
- * does not fit, or missing from a version that has it. Losing the servers' records as a
- * whole loses every field, as a server whose picture was its own could then be taken
- * for one that follows the default. One damaged record loses none: that server keeps
- * every field its own.
- */
-export function damagedFields(stored: unknown, version: number): ProfileField[] {
+export function damagedFields(stored: unknown): ProfileField[] {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return [...PROFILE_FIELDS];
   }
   const fields = stored as Readonly<Record<string, unknown>>;
-  const lost = (key: string, { schema, since }: { schema: z.ZodType; since: number }) =>
-    key in fields ? !schema.safeParse(fields[key]).success : version >= since;
+  const lost = (key: string, schema: z.ZodType) => !schema.safeParse(fields[key]).success;
   if (lost('servers', SERVERS)) {
     return [...PROFILE_FIELDS];
   }

@@ -38,7 +38,7 @@ export interface HostPorts extends InvitationPorts {
   readonly compare: ConfirmComparison;
   /** The profile, settings and picture to share, read when the bundle is built. */
   readonly share: () => Promise<SharedProfile>;
-  /** Tells every window the device list changed. */
+  /** Tells the main window the device list changed. */
   readonly changed: () => void;
   /** Tells this device's other siblings of the device it linked (ADR 0032). */
   readonly announce?: (device: BundleDevice) => Promise<void>;

@@ -1,6 +1,6 @@
 // Changes the member made to messages that the server has not reflected yet, laid over the
-// timeline so they show at once. Pure: the hook in `useOverlay.ts` feeds it the requests'
-// answers and the realtime events.
+// timeline so they show at once. Pure: `pending-changes.ts` feeds it the requests' answers,
+// and the channel's chat (`channel-chat.ts`) the realtime events.
 //
 // - A change shows from the moment it starts.
 // - A refused change is dropped, so the message is shown as the server has it again.

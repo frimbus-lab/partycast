@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use partycast_identity::StepUp;
 use partycast_protocol::{PutRecoverySnapshot, Recovery, SetRecovery};
-use rusqlite::{Connection, Transaction};
+use rusqlite::Connection;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -46,10 +46,7 @@ async fn read(
 ) -> Result<Json<Recovery>, ApiError> {
     let (member_id, key_id, now) = (session.member.id, session.key.id, state.now());
     let recovery = state
-        .db
-        .call(move |connection| {
-            Ok::<_, ApiError>(recovery::view(connection, member_id, Some(key_id), now)?)
-        })
+        .read(move |connection| Ok(recovery::view(connection, member_id, Some(key_id), now)?))
         .await?;
     Ok(Json(recovery))
 }
@@ -133,18 +130,21 @@ async fn ask(
 ) -> Result<(StatusCode, Json<Recovery>), ApiError> {
     let (member_id, key_id, now) = (session.member.id, session.key.id, state.now());
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            still_signed_in(&transaction, member_id, key_id)?;
-            let outcome =
-                recovery::request(&transaction, (member_id, key_id), new, now)?.map_err(refused)?;
-            let recovery = announce(transaction, hub, (member_id, key_id), now)?;
-            let status = match outcome {
-                Outcome::Immediate => StatusCode::OK,
-                Outcome::Waits => StatusCode::ACCEPTED,
-            };
-            Ok((status, Json(recovery)))
-        })
+        .transact(
+            move |transaction| {
+                still_signed_in(transaction, member_id, key_id)?;
+                let asked = recovery::request(transaction, (member_id, key_id), new, now)?;
+                let outcome = asked.map_err(refused)?;
+                Ok((outcome, views(transaction, (member_id, key_id), now)?))
+            },
+            move |hub, (outcome, views)| {
+                let status = match outcome {
+                    Outcome::Immediate => StatusCode::OK,
+                    Outcome::Waits => StatusCode::ACCEPTED,
+                };
+                (status, Json(announce(hub, member_id, views)))
+            },
+        )
         .await
 }
 
@@ -178,13 +178,15 @@ async fn approve(
     let (member_id, key_id, now) = (session.member.id, session.key.id, state.now());
     let checker = state.clone();
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            still_signed_in(&transaction, member_id, key_id)?;
-            verify_approval(&transaction, (&checker, &session, &proof), now)?;
-            recovery::approve(&transaction, (member_id, key_id), now)?.map_err(refused)?;
-            Ok(Json(announce(transaction, hub, (member_id, key_id), now)?))
-        })
+        .transact(
+            move |transaction| {
+                still_signed_in(transaction, member_id, key_id)?;
+                verify_approval(transaction, (&checker, &session, &proof), now)?;
+                recovery::approve(transaction, (member_id, key_id), now)?.map_err(refused)?;
+                Ok(views(transaction, (member_id, key_id), now)?)
+            },
+            move |hub, views| Json(announce(hub, member_id, views)),
+        )
         .await
 }
 
@@ -225,15 +227,19 @@ async fn cancel(
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let (member_id, key_id, now) = (session.member.id, session.key.id, state.now());
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            still_signed_in(&transaction, member_id, key_id)?;
-            if !recovery::cancel(&transaction, member_id, now)? {
-                return Err(ApiError::missing("pending change"));
-            }
-            announce(transaction, hub, (member_id, key_id), now)?;
-            Ok(StatusCode::NO_CONTENT)
-        })
+        .transact(
+            move |transaction| {
+                still_signed_in(transaction, member_id, key_id)?;
+                if !recovery::cancel(transaction, member_id, now)? {
+                    return Err(ApiError::missing("pending change"));
+                }
+                Ok(views(transaction, (member_id, key_id), now)?)
+            },
+            move |hub, views| {
+                announce(hub, member_id, views);
+                StatusCode::NO_CONTENT
+            },
+        )
         .await
 }
 
@@ -262,30 +268,34 @@ async fn put_snapshot(
         .ok_or_else(|| ApiError::bad_request("sealed is base64url of 1 byte to 64 KiB"))?;
     let (member_id, key_id, now) = (session.member.id, session.key.id, state.now());
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            still_signed_in(&transaction, member_id, key_id)?;
-            recovery::put_snapshot(&transaction, member_id, &sealed, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(StatusCode::NO_CONTENT)
+        .commit(move |transaction| {
+            still_signed_in(transaction, member_id, key_id)?;
+            recovery::put_snapshot(transaction, member_id, &sealed, now)?;
+            Ok(StatusCode::NO_CONTENT)
         })
         .await
 }
 
-/// Commits a change to member `member_id`'s phrase and announces it to
-/// their connections. Returns the phrase as key `key_id` sees it.
-pub(super) fn announce(
-    transaction: Transaction<'_>,
-    hub: &Hub,
+/// A member's phrase after a change: as the key that made it sees it, and
+/// what [`shared_view`] gives.
+type Views = (Recovery, (Recovery, Vec<u64>));
+
+/// Member `member_id`'s phrase as a change leaves it, read in the change's
+/// transaction for [`announce`] once it is committed.
+fn views(
+    connection: &Connection,
     (member_id, key_id): (u64, u64),
     now: i64,
-) -> Result<Recovery, ApiError> {
-    let seen = recovery::view(&transaction, member_id, Some(key_id), now)?;
-    let (shared, approvers) = shared_view(&transaction, member_id, now)?;
-    transaction.commit()?;
+) -> rusqlite::Result<Views> {
+    let seen = recovery::view(connection, member_id, Some(key_id), now)?;
+    Ok((seen, shared_view(connection, member_id, now)?))
+}
+
+/// Announces a committed change to member `member_id`'s phrase to their
+/// connections. Returns the phrase as the key that made the change sees it.
+fn announce(hub: &Hub, member_id: u64, (seen, (shared, approvers)): Views) -> Recovery {
     hub.recovery_updated(member_id, shared, approvers);
-    Ok(seen)
+    seen
 }
 
 /// Member `member_id`'s phrase as every connection receives it, and the

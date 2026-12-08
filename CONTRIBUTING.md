@@ -29,18 +29,23 @@ mise run check
 
 ### Before you push
 
-Run `mise run ci:local` before every push that changes code. It asks
-`scripts/ci-changes.sh`, the script CI uses, which jobs your commits select,
-runs those Linux jobs one at a time in CI's order (with `CI=1`, and the
-desktop suites on a virtual display, as in CI), and prints each job's result
-and duration. Each job's output is also kept in `target/ci-local/<job>.log`.
-`mise run ci:local -- --all` runs every Linux job, and
-`mise run ci:local -- --from desktop` resumes at a job after a fix. A
-docs-only change can skip it.
+CI on GitHub is the gate: run the cheap checks for what you changed, push, and
+open a draft pull request for CI to validate. `scripts/pre-push.sh` picks those
+checks, and the optional hooks below run it on every push. Mark the pull
+request ready once "All green" passes.
+
+Each Linux job of CI is one task, `mise run ci:<job>`, which runs on your
+machine as it does on a runner (`mise tasks` lists them and what each needs).
+`mise run ci:local` runs them for you when you would rather not wait for a
+runner: it asks `scripts/ci-changes.sh`, the script CI uses, which jobs your
+commits select, runs those one at a time in CI's order (with `CI=1`), and
+prints each job's result and duration. Each job's output is also kept in
+`target/ci-local/<job>.log`. `mise run ci:local -- --all` runs every Linux
+job, and `mise run ci:local -- --from desktop` resumes at a job after a fix.
 
 The Windows jobs cannot run locally. For a change that may behave differently
-on Windows (paths, processes, file locking, the installer), open a draft pull
-request first and let its Windows jobs pass before you ask for review.
+on Windows (paths, processes, file locking, the installer), let the draft's
+Windows jobs pass before you ask for review.
 
 Optional git hooks catch the common failures earlier: `mise run hooks:install`
 adds them, and `mise run hooks:uninstall` removes them.
@@ -51,7 +56,7 @@ adds them, and `mise run hooks:uninstall` removes them.
   the unit tests those changes affect (Vitest's `--changed` in each package,
   nextest on the changed crates and the crates that depend on them). It falls
   back to the full `test:js` or `test:rust` when it cannot tell what a change
-  affects. It skips coverage and the slower jobs, which `ci:local` runs.
+  affects. It skips coverage and the slower jobs, which CI runs.
 
 Skip a hook once with `git commit --no-verify` or `git push --no-verify`, or
 set `LEFTHOOK=0`.
@@ -75,7 +80,7 @@ cargo-mutants; CI's weekly mutation run covers everyone else.
 
 - Use factories, not fixed fixtures. Server integration tests create data
   through the real API with `server.new_member()`, `new_channel(&admin)` and
-  `new_message(&author)` from `apps/server/tests/common`, setting only the
+  `new_message(&author)` from `apps/server/tests/suite/common`, setting only the
   fields the test depends on. Generated values come from the proptest
   strategies of `partycast-protocol`'s `arbitrary` feature.
 - State rules from `docs/spec` as `proptest` properties, and turn any failure
@@ -111,10 +116,10 @@ TypeScript:
   State only the fields the test is about. `build('Member')` returns exactly
   the `@partycast/protocol` type; `wire.build('Member')` also produces values
   a newer server may send, for decoder tests.
-- `mise run mutants:js` runs StrykerJS on `packages/identity` and
-  `packages/testing`, and fails below each package's `break` score; CI runs
-  it weekly. Kill a surviving mutant with a test. Mark a mutant that cannot
-  change behaviour with `// Stryker disable next-line <mutator>: <reason>`.
+- `mise run mutants:js` runs StrykerJS on `packages/identity`, and fails
+  below its `break` score; CI runs it weekly. Kill a surviving mutant with a
+  test. Mark a mutant that cannot change behaviour with
+  `// Stryker disable next-line <mutator>: <reason>`.
 - Desktop unit tests cover code that runs without Electron: pure main-process
   modules under Node.js, and the renderer under jsdom with React Testing
   Library, talking to a test double of `window.partycast`.
@@ -126,8 +131,10 @@ TypeScript:
   touch a real profile.
 - Visual scenarios (`apps/desktop/e2e/*visual.spec.ts`, also part of
   `mise run test:desktop`) screenshot first run, joining, failures, the
-  shell, chat and its message actions in both themes and both languages, against a test community with
-  fixed data and key; its origin is masked, since its port varies. Emoji come
+  shell, chat and its message actions against a test community with fixed
+  data and key, each scenario twice: PartyCast Classic in English and
+  PartyCast Light in Portuguese, so every theme and language is rendered
+  without every pair of them; its origin is masked, since its port varies. Emoji come
   from the system's colour emoji font, Noto Color Emoji on Linux
   (`fonts-noto-color-emoji`), which the suites check for first. Baselines live
   in `apps/desktop/e2e/__screenshots__` and are rendered on Linux, as in CI;
@@ -155,12 +162,13 @@ TypeScript:
   container and a release server with voice on, joins a voice channel from
   the app with Chromium's fake microphone, and shares the display and a fake
   camera between two apps. Run it on a 24-bit display, as CI does
-  (`xvfb-run -a -s "-screen 0 1920x1080x24"`).
+  (`scripts/on-display.sh mise run test:desktop-voice`).
 
 ## Code standards
 
 - Functions stay under about 30 lines, and Rust code is clippy-pedantic clean.
-- Source files stay under 400 lines (`mise run lint:size`).
+- Source files stay under 400 lines of code, and test files under 800
+  (`mise run lint:size`); blank and comment lines do not count.
 - The desktop renderer and shared code never import Electron or Node.js
   built-ins, and `packages/protocol` has no dependencies; Biome enforces both.
 - TypeScript has no `any`, and every async operation handles its errors.

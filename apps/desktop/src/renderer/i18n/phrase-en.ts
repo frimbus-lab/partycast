@@ -6,7 +6,6 @@ export const phraseEn = {
     title: 'Recovery phrase',
     cancel: 'Cancel',
     close: 'Close',
-    back: 'Back',
     intro: {
       heading: 'Your recovery phrase',
       what: 'Twelve words, written on paper, bring you back on every server you belong to if you ever lose all your devices.',

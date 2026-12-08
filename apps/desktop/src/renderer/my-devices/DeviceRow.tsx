@@ -11,6 +11,7 @@ import { useServices } from '../app/services';
 import { TextField } from '../app/TextField';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
+import { Button, TextButton } from '../ui/buttons';
 import type { DeviceActions } from './DevicesSection';
 import { aloneOn, canSignOut, deviceFacts, deviceName } from './device-text';
 
@@ -87,19 +88,18 @@ function RowButtons({ row: { device, name, list }, actions, rename }: RowButtons
   const busy = actions.busy !== null;
   return (
     <span className="user-settings__actions my-device__buttons">
-      <button
-        type="button"
-        className="button button--small"
+      <Button
+        small
         aria-label={t('myDevices.renameLabel', { device: name })}
         disabled={busy}
         onClick={rename}
       >
         {t('myDevices.rename')}
-      </button>
+      </Button>
       {canSignOut(device, list) ? (
-        <button
-          type="button"
-          className="button button--small button--danger"
+        <Button
+          variant="danger"
+          small
           aria-label={device.current ? undefined : t('myDevices.signOutLabel', { device: name })}
           disabled={busy}
           onClick={() => void actions.signOut(device)}
@@ -107,7 +107,7 @@ function RowButtons({ row: { device, name, list }, actions, rename }: RowButtons
           {actions.busy === device.ref
             ? t('myDevices.working')
             : t(device.current ? 'myDevices.signOutThis' : 'myDevices.signOut')}
-        </button>
+        </Button>
       ) : null}
     </span>
   );
@@ -149,12 +149,12 @@ function RenameButtons({ busy, close }: { busy: boolean; close(): void }) {
   const { t } = useI18n();
   return (
     <div className="user-settings__actions">
-      <button type="submit" className="button button--small button--primary" disabled={busy}>
+      <Button type="submit" variant="primary" small disabled={busy}>
         {t('myDevices.save')}
-      </button>
-      <button type="button" className="button button--small button--quiet" onClick={close}>
+      </Button>
+      <Button variant="quiet" small onClick={close}>
         {t('myDevices.cancel')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -227,9 +227,9 @@ function ShareButton({ server }: { server: DeviceOnServer }) {
   };
   return (
     <>
-      <button type="button" className="text-button" onClick={() => void share()}>
+      <TextButton onClick={() => void share()}>
         {t('myDevices.share', { server: server.name })}
-      </button>
+      </TextButton>
       <span className="my-device__said" role="status">
         {said ? words[said] : null}
       </span>

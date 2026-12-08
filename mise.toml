@@ -115,8 +115,8 @@ run = "scripts/scan-secrets.sh"
 
 # zizmor runs its online audits too when GH_TOKEN or ZIZMOR_GITHUB_TOKEN is set.
 [tasks."lint:actions"]
-description = "Lint and security-audit the GitHub Actions workflows"
-run = ["actionlint", "zizmor --persona=pedantic ."]
+description = "Lint and security-audit the GitHub Actions workflows, and check ci.yml's jobs against scripts/ci-changes.sh"
+run = ["actionlint", "zizmor --persona=pedantic .", "scripts/ci-changes.sh --check"]
 
 [tasks."notices:capture"]
 description = "Write the license texts of the crates the Windows capture helper links to <output>"
@@ -143,7 +143,7 @@ description = "Check spelling in code and docs (_typos.toml)"
 run = "typos"
 
 [tasks."lint:size"]
-description = "Fail if a Rust or TypeScript source file exceeds 400 lines"
+description = "Fail if a Rust or TypeScript file exceeds 400 lines of code (800 for tests)"
 run = "scripts/check-file-size.sh"
 
 [tasks."lint:shell"]
@@ -184,11 +184,86 @@ run = "lefthook install"
 description = "Remove the git hooks"
 run = "lefthook uninstall"
 
-# Picks the jobs with scripts/ci-changes.sh, as CI does. Extra arguments:
-# `-- --all` runs every Linux job, `-- --from <job>` resumes at one.
+# Picks the jobs with scripts/ci-changes.sh, as CI does, and runs each one's
+# `ci:<job>` task below. Extra arguments: `-- --all` runs every Linux job,
+# `-- --from <job>` resumes at one.
 [tasks."ci:local"]
 description = "Run the Linux CI jobs this branch's changes select, in CI's order, and summarize them (Linux)"
 run = "scripts/ci-local.sh"
+
+# One task per Linux job of .github/workflows/ci.yml, named after the job in
+# scripts/ci-changes.sh: everything the job runs once its tools are installed.
+# The workflow and `ci:local` both run these and nothing else, so a job has one
+# definition. What needs root is the runner's setup and stays in the workflow:
+# scripts/ci-linux-display.sh, rpmbuild and bsdtar, and the system libraries of
+# Playwright's browsers, which `--with-deps` installs on GitHub's runners only.
+[tasks."ci:check"]
+description = "CI's Check job: install the dependencies, then `check`"
+run = ["mise run setup", "mise run check"]
+
+# CI only: `ci:local` leaves it out, since there each job builds into the same
+# target directory.
+[tasks."ci:server"]
+description = "CI's Release server job: build partycast-server with and without the watch page, and the protocol client, into target/ci-server for the jobs that drive them"
+run = ["pnpm install --frozen-lockfile", "scripts/ci-server.sh target/ci-server"]
+
+[tasks."ci:smoke"]
+description = "CI's Smoke job: `smoke`"
+run = "mise run smoke"
+
+[tasks."ci:image"]
+description = "CI's Container image job: `test:image` (needs Docker)"
+run = "mise run test:image"
+
+[tasks."ci:livekit"]
+description = "CI's LiveKit job: `test:livekit` (needs Docker)"
+run = "mise run test:livekit"
+
+[tasks."ci:api"]
+description = "CI's API contract job: `test:api`"
+run = "mise run test:api"
+
+[tasks."ci:desktop"]
+description = "CI's Desktop job: `test:electron-crypto`, then `test:desktop` on a virtual display (needs xvfb-run)"
+run = [
+  "pnpm install --frozen-lockfile",
+  "mise run test:electron-crypto",
+  "scripts/on-display.sh mise run test:desktop",
+]
+
+[tasks."ci:desktop-server"]
+description = "CI's Desktop with server job: `test:desktop-server` on a virtual display (needs xvfb-run)"
+run = ["pnpm install --frozen-lockfile", "scripts/on-display.sh mise run test:desktop-server"]
+
+# Playwright's Chromium is the browser guest of the watch link spec.
+[tasks."ci:desktop-voice"]
+description = "CI's Desktop voice job: `test:desktop-voice` on a virtual display, with Playwright's Chromium installed (needs Docker and xvfb-run)"
+run = [
+  "pnpm install --frozen-lockfile",
+  "pnpm --filter @partycast/desktop exec playwright install ${GITHUB_ACTIONS:+--with-deps} chromium",
+  "scripts/on-display.sh mise run test:desktop-voice",
+]
+
+[tasks."ci:watch"]
+description = "CI's Watch page job: `test:watch`, then `test:watch-livekit`, with Playwright's Chromium, Firefox and WebKit installed (needs Docker)"
+run = [
+  "pnpm install --frozen-lockfile",
+  "pnpm --filter @partycast/watch exec playwright install ${GITHUB_ACTIONS:+--with-deps} chromium firefox webkit",
+  "mise run test:watch",
+  "mise run test:watch-livekit",
+]
+
+# The first two lines change nothing on a fresh runner: there, no earlier build
+# left packages behind, and new files are not group-writable.
+[tasks."ci:package"]
+description = "CI's Package (Linux) job: build the AppImage, deb, rpm and pacman packages and install each in a container of its distribution (needs Docker, rpmbuild and bsdtar)"
+run = '''
+rm -rf apps/desktop/dist
+umask 022
+pnpm install --frozen-lockfile
+pnpm --filter @partycast/desktop package
+scripts/linux-package-test.sh
+'''
 
 [vars]
 # Line coverage of the Rust workspace may not drop below this percentage
@@ -209,10 +284,10 @@ cargo llvm-cov nextest --locked --workspace \
   --fail-under-lines {{vars.rust_line_coverage_floor}}
 '''
 
-# Docker pulls the LiveKit images pinned in apps/server/tests/common/media.rs.
+# Docker pulls the LiveKit images pinned in apps/server/tests/suite/common/media.rs.
 [tasks."test:livekit"]
 description = "Run the voice and watch link tests against a real LiveKit in containers (Linux, needs Docker)"
-run = "cargo nextest run --locked -p partycast-server -E 'binary(livekit) | binary(livekit_watch)' --run-ignored only"
+run = "cargo nextest run --locked -p partycast-server -E 'test(/^livekit(_watch)?::/)' --run-ignored only"
 
 [tasks."test:api"]
 description = "Fuzz every documented endpoint of a release server with Schemathesis (Linux, macOS)"
@@ -238,8 +313,8 @@ run = "pnpm -r --if-present run coverage"
 
 # Slow, so CI runs it weekly (.github/workflows/mutation.yml) rather than in `check`.
 [tasks."mutants:js"]
-description = "Mutation-test packages/identity and packages/testing with StrykerJS"
-run = "pnpm -r --workspace-concurrency=1 --filter @partycast/identity --filter @partycast/testing run mutants"
+description = "Mutation-test packages/identity with StrykerJS"
+run = "pnpm --filter @partycast/identity run mutants"
 
 # One suite after the other, as `check` runs them. Side by side, compiling the
 # Rust tests takes the CPUs that the TypeScript tests' timeouts count on: on

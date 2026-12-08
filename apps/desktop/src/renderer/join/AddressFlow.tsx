@@ -10,8 +10,11 @@ import type { AddressPreview, ServerFailure } from '../../shared/servers';
 import { useServices } from '../app/services';
 import { settle } from '../app/settle';
 import { TextField, useAutoFocus } from '../app/TextField';
+import { usePending } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Button } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import type { JoinFlowEvents } from './JoinFlow';
 import { JoinForm } from './JoinForm';
 import { Ticket } from './Ticket';
@@ -64,18 +67,14 @@ function AddressForm({ failure, reached, back }: AddressFormProps) {
       <p className="lede">{t('joinAddress.lede')}</p>
       <AddressFields form={form} />
       <div className="button-row">
-        <button type="submit" className="button button--primary" disabled={form.pending}>
+        <Button type="submit" variant="primary" disabled={form.pending}>
           {t(form.pending ? 'joinAddress.reaching' : 'joinAddress.submit')}
-        </button>
-        <button type="button" className="button button--quiet" onClick={back}>
+        </Button>
+        <Button variant="quiet" onClick={back}>
           {t('joinAddress.back')}
-        </button>
+        </Button>
       </div>
-      {form.failure ? (
-        <p className="note note--error" role="alert">
-          {failureMessage(t, form.failure)}
-        </p>
-      ) : null}
+      {form.failure ? <ErrorNote>{failureMessage(t, form.failure)}</ErrorNote> : null}
     </form>
   );
 }
@@ -86,21 +85,19 @@ function useAddressForm(reached: (preview: AddressPreview) => void, initial?: Se
   const [address, setAddress] = useState('');
   const [fingerprint, setFingerprint] = useState('');
   const [empty, setEmpty] = useState(false);
-  const [pending, setPending] = useState(false);
+  const { pending, run } = usePending();
   const [failure, setFailure] = useState(initial);
   const input = useAutoFocus();
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     setEmpty(address.trim() === '');
     if (address.trim() === '') {
       input.current?.focus();
       return;
     }
-    setPending(true);
     setFailure(undefined);
-    const result = await settle(bridge.servers.reach(address, fingerprint), 'reach the server');
-    setPending(false);
-    return result.ok ? reached(result.value) : setFailure(result);
+    const reach = () => settle(bridge.servers.reach(address, fingerprint), 'reach the server');
+    run(reach, (result) => (result.ok ? reached(result.value) : setFailure(result)));
   };
   const fields = { address, setAddress, fingerprint, setFingerprint, empty, input };
   return { ...fields, pending, failure, submit };
@@ -188,9 +185,9 @@ function InvitationOnly({ preview, addServer }: { preview: AddressPreview; addSe
       <p className="note" role="status">
         {t('joinAddress.invitationOnly', { community: preview.name })}
       </p>
-      <button type="button" className="button button--primary" onClick={addServer}>
+      <Button variant="primary" onClick={addServer}>
         {t('joinAddress.useInvitation')}
-      </button>
+      </Button>
     </Ticket>
   );
 }

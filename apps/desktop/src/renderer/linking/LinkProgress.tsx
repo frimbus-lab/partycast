@@ -4,6 +4,7 @@
 
 import type { LinkingState, LinkServerProgress } from '../../shared/device-linking';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 import { phaseText, serverText } from './linking-text';
 
 export interface LinkProgressProps {
@@ -47,13 +48,9 @@ function ServerLine({
       {retryable ? (
         <>
           <span className="field-hint">{t('linkGuest.keyInUse', { server: server.name })}</span>
-          <button
-            type="button"
-            className="button button--small"
-            onClick={() => retry(server.origin)}
-          >
+          <Button small onClick={() => retry(server.origin)}>
             {t('linkGuest.retry')}
-          </button>
+          </Button>
         </>
       ) : null}
     </li>

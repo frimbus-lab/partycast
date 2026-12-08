@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/release-server.sh
 source scripts/lib/release-server.sh
 
-# The LiveKit release apps/server/tests/common/media.rs pins; keep the two in step.
+# The LiveKit release apps/server/tests/suite/common/media.rs pins; keep the two in step.
 image="livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20"
 key="partycast-e2e"
 # A throwaway secret for a LiveKit that lives on loopback for this run only.
@@ -84,7 +84,7 @@ run_voice() {
   # What a test needs to make its invitations and start the server afresh
   # (e2e/server-process.ts); invitations never leave Playwright.
   PARTYCAST_E2E_SERVER_PIDFILE="${work}/server.pid" \
-    PARTYCAST_E2E_SERVER_BIN="${PWD}/${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
+    PARTYCAST_E2E_SERVER_BIN="${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
     pnpm --filter @partycast/desktop exec playwright test --project=voice "$@" ||
     { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; status=1; }
   stop_current_server

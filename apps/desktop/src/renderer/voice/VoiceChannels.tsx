@@ -16,6 +16,7 @@ import { Avatar } from '../shell/Avatar';
 import { offersVoice } from '../store/server-offers';
 import type { ServerState } from '../store/server-state';
 import { inChannel } from '../store/voice-state';
+import { IconButton } from '../ui/buttons';
 import { PlusIcon } from '../ui/icons';
 import { Menu, type MenuPlacement } from '../ui/Menu';
 import { Tooltip } from '../ui/Tooltip';
@@ -74,16 +75,13 @@ function VoiceHeading({ admin, titleId }: { admin: Administration; titleId: stri
         {t('voice.channels')}
       </h2>
       {canManageChannels(admin.me) ? (
-        <Tooltip content={label}>
-          <button
-            type="button"
-            className="icon-button channels-heading__add"
-            aria-label={label}
-            onClick={() => admin.open({ kind: 'createChannel', voice: true })}
-          >
-            <PlusIcon />
-          </button>
-        </Tooltip>
+        <IconButton
+          className="channels-heading__add"
+          label={label}
+          onClick={() => admin.open({ kind: 'createChannel', voice: true })}
+        >
+          <PlusIcon />
+        </IconButton>
       ) : null}
     </div>
   );

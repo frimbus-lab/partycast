@@ -105,5 +105,3 @@ export const themeDocumentSchema = z
     radii: radiusSchema.exactOptional(),
   })
   .meta({ title: 'PartyCast theme', description: 'A PartyCast theme: design tokens, not CSS.' });
-
-export type ThemeDocument = z.output<typeof themeDocumentSchema>;

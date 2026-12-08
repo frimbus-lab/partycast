@@ -5,22 +5,23 @@
 import type { Member, RecoveryLinkInfo } from '@partycast/protocol';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { formerName } from '../chat/names';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { EmptyState } from '../ui/placeholders';
 import { ConfirmButtons } from './ConfirmButtons';
-import { FailureNote, Loading } from './Feedback';
+import { Loading } from './Feedback';
 import { RecoveryLinkDialog } from './RecoveryLinkDialog';
+import { RevokeButton } from './RevokeButton';
 import { revokeRecoveryLink } from './recovery-api';
 import { canMakeRecoveryLink } from './roles';
 import type { AdminServer, TabProps } from './server';
 import { type Loaded, useRecoveryLinks } from './useAdminData';
 import { useDateTime } from './useDateTime';
-import { useRequest } from './useRequest';
 
 export interface RecoveryLinksProps extends TabProps {
   readonly links: { readonly list: Loaded<RecoveryLinkInfo[]>; reload(): void };
@@ -71,7 +72,7 @@ function RecoveryLinkRow({ server, link, settled }: RowProps) {
       <div className="admin-list__row">
         <span className="admin-list__name">{name}</span>
         <span className="admin-list__meta">{linkFacts(t, server, link, dateTime)}</span>
-        {mayRevoke ? <RevokeButton name={name} revoke={() => setConfirming(true)} /> : null}
+        {mayRevoke ? <RevokeLink name={name} revoke={() => setConfirming(true)} /> : null}
       </div>
       {confirming ? (
         <RevokeDialog
@@ -83,17 +84,12 @@ function RecoveryLinkRow({ server, link, settled }: RowProps) {
   );
 }
 
-function RevokeButton({ name, revoke }: { name: string; revoke(): void }) {
+function RevokeLink({ name, revoke }: { name: string; revoke(): void }) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
-      className="button button--small button--danger admin-list__revoke"
-      aria-label={t('recoveryLinks.revokeLabel', { name })}
-      onClick={revoke}
-    >
+    <RevokeButton label={t('recoveryLinks.revokeLabel', { name })} onClick={revoke}>
       {t('recoveryLinks.revoke')}
-    </button>
+    </RevokeButton>
   );
 }
 
@@ -136,9 +132,9 @@ function RevokeDialog({ revoke: { server, link, name }, on }: RevokeProps) {
     t('recoveryLinks.revokeFailed', { reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close: on.close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{t('recoveryLinks.revokeBody')}</p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
       <ConfirmButtons
         pending={request.pending}
         words={{ act: t('recoveryLinks.revoke'), acting: t('recoveryLinks.revoking') }}

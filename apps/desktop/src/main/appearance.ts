@@ -3,8 +3,10 @@
 // and checks every file before keeping it. A theme to export is checked like an imported
 // one, so nothing but a valid theme document is ever written.
 
-import type { CustomFont, FontImport } from '../shared/fonts';
-import type { ThemeImport, ThemeSummary } from '../shared/themes/theme';
+import type { contract } from '../shared/api';
+import type { HandlersOf } from '../shared/bridge-contract';
+import type { FontImport } from '../shared/fonts';
+import type { ThemeImport } from '../shared/themes/theme';
 import { MAX_FONT_BYTES } from './fonts/font-file';
 import type { FontLibrary } from './fonts/library';
 import { BASE_THEMES } from './themes/builtins';
@@ -21,21 +23,14 @@ export interface AppearancePorts {
   /** The file's bytes, or `tooLarge` past `maxBytes`, without reading more. */
   readFile(path: string, maxBytes: number): Promise<Uint8Array | 'tooLarge'>;
   writeFile(path: string, text: string): Promise<void>;
-  /** Tells every window the themes or fonts changed. */
+  /** Tells the main window the themes or fonts changed. */
   changed(kind: 'themes' | 'fonts'): void;
 }
 
-export interface AppearanceHandlers {
-  themes(): ThemeSummary[];
-  importTheme(): Promise<ThemeImport>;
-  exportTheme(theme: unknown): Promise<boolean>;
-  removeTheme(id: unknown): Promise<boolean>;
-  fonts(): readonly CustomFont[];
-  importFont(): Promise<FontImport>;
-  removeFont(id: unknown): Promise<boolean>;
-}
+/** The handlers of `window.partycast.themes` and `window.partycast.fonts`. */
+export type AppearanceHandlers = ReturnType<typeof appearanceHandlers>;
 
-export function appearanceHandlers(ports: AppearancePorts): AppearanceHandlers {
+export function appearanceHandlers(ports: AppearancePorts) {
   const after =
     <T>(kind: 'themes' | 'fonts', changed: (result: T) => boolean) =>
     (result: T) => {
@@ -44,16 +39,18 @@ export function appearanceHandlers(ports: AppearancePorts): AppearanceHandlers {
       }
       return result;
     };
-  return {
-    themes: () => ports.themes.list(),
-    importTheme: () => importTheme(ports).then(after('themes', (result) => result.ok)),
-    exportTheme: (theme) => exportTheme(ports, theme),
-    removeTheme: (id) =>
-      ports.themes.remove(id).then(after('themes', (removed: boolean) => removed)),
-    fonts: () => ports.fonts.list(),
-    importFont: () => importFont(ports).then(after('fonts', (result) => result.ok)),
-    removeFont: (id) => ports.fonts.remove(id).then(after('fonts', (removed: boolean) => removed)),
-  };
+  const themes = {
+    list: () => ports.themes.list(),
+    import: () => importTheme(ports).then(after('themes', (result) => result.ok)),
+    export: (theme) => exportTheme(ports, theme),
+    remove: (id) => ports.themes.remove(id).then(after('themes', (removed: boolean) => removed)),
+  } satisfies HandlersOf<(typeof contract)['themes']>;
+  const fonts = {
+    list: () => ports.fonts.list(),
+    import: () => importFont(ports).then(after('fonts', (result) => result.ok)),
+    remove: (id) => ports.fonts.remove(id).then(after('fonts', (removed: boolean) => removed)),
+  } satisfies HandlersOf<(typeof contract)['fonts']>;
+  return { themes, fonts };
 }
 
 async function importTheme(ports: AppearancePorts): Promise<ThemeImport> {

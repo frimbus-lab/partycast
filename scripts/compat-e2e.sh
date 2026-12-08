@@ -29,7 +29,9 @@ trap 'git worktree remove --force "${old}" 2>/dev/null || true; git worktree pru
 git worktree add --detach "${old}" "${tag}"
 
 # The old script builds the server of its own tree. Instead, it gets this tree's,
-# at the relative path it expects, and a build_release_server that only names it.
+# at the relative path it expects, and a build_release_server that only names it:
+# relative to the old tree for a release whose script puts ${PWD} before it, and
+# absolute for a later one, whose script takes the path as it is.
 mkdir -p "${old}/target/release"
 cp "${binary}" "${old}/target/release/partycast-server"
 cat >>"${old}/scripts/lib/release-server.sh" <<'OVERRIDE'
@@ -37,6 +39,7 @@ cat >>"${old}/scripts/lib/release-server.sh" <<'OVERRIDE'
 # Added by compat-e2e.sh: the server under test is already built, from a newer tree.
 build_release_server() {
   server=target/release/partycast-server
+  grep -q '"${PWD}/${server}"' scripts/desktop-server-e2e.sh || server="${PWD}/${server}"
 }
 OVERRIDE
 

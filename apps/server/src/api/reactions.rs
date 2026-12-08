@@ -100,20 +100,22 @@ async fn change_reaction(
     }
     let now = unix_time();
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            visible_message(&transaction, member_id, id)?;
-            if add {
-                if !messages::react(&transaction, id, &emoji, member_id, now)? {
-                    return Err(ApiError::reaction_limit());
+        .transact(
+            move |transaction| {
+                visible_message(transaction, member_id, id)?;
+                if add {
+                    if !messages::react(transaction, id, &emoji, member_id, now)? {
+                        return Err(ApiError::reaction_limit());
+                    }
+                } else {
+                    messages::unreact(transaction, id, &emoji, member_id)?;
                 }
-            } else {
-                messages::unreact(&transaction, id, &emoji, member_id)?;
-            }
-            let message = messages::get(&transaction, id)?.ok_or(ApiError::missing("message"))?;
-            transaction.commit()?;
-            updated(hub, &message);
-            Ok(message)
-        })
+                messages::get(transaction, id)?.ok_or(ApiError::missing("message"))
+            },
+            |hub, message| {
+                updated(hub, &message);
+                message
+            },
+        )
         .await
 }

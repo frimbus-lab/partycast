@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use partycast_protocol::{AuditAction, Member, ServerFrame, UpdateProfile};
-use rusqlite::{Connection, Transaction};
+use rusqlite::Transaction;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -18,7 +18,6 @@ use crate::db::unix_time;
 use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{BadRequest, NicknameTaken, NotFound, RateLimited};
-use crate::realtime::Hub;
 use crate::text::normalize_name;
 use crate::{members, nicknames};
 
@@ -137,7 +136,19 @@ async fn remove_avatar(
 /// removes the bytes of a picture that no member shows any more.
 async fn apply(state: &AppState, id: u64, change: Profile) -> Result<Json<Member>, ApiError> {
     let changed = state
-        .write(move |connection, hub| change_profile(connection, hub, id, &change))
+        .transact(
+            move |transaction| change_profile(transaction, id, &change),
+            |hub, changed| {
+                if changed.differs {
+                    let updated = changed.member.clone();
+                    hub.broadcast(|seq| ServerFrame::MemberUpdated {
+                        seq,
+                        member: updated,
+                    });
+                }
+                changed
+            },
+        )
         .await?;
     discard(state, changed.unused.into_iter().collect()).await;
     Ok(Json(changed.member))
@@ -157,22 +168,22 @@ enum AvatarChange {
     Remove,
 }
 
-/// What a change did: the member as stored, and the picture it replaced if no
+/// What a change did: the member as stored, whether that differs from
+/// before, which everyone is then told, and the picture it replaced if no
 /// member shows it any more, whose bytes can go.
 #[derive(Debug)]
 struct Changed {
     member: Member,
+    differs: bool,
     unused: Option<String>,
 }
 
 fn change_profile(
-    connection: &mut Connection,
-    hub: &Hub,
+    transaction: &Transaction<'_>,
     id: u64,
     change: &Profile,
 ) -> Result<Changed, ApiError> {
-    let transaction = connection.transaction()?;
-    let before = members::get(&transaction, id)?.ok_or_else(ApiError::unauthorized)?;
+    let before = members::get(transaction, id)?.ok_or_else(ApiError::unauthorized)?;
     let nickname = change
         .nickname
         .as_ref()
@@ -181,25 +192,24 @@ fn change_profile(
     if nickname.is_none() && !new_avatar {
         return Ok(Changed {
             member: before,
+            differs: false,
             unused: None,
         });
     }
     if let Some(nickname) = nickname {
-        rename(&transaction, &before, nickname)?;
+        rename(transaction, &before, nickname)?;
     }
     let unused = if new_avatar {
-        set_avatar(&transaction, &before, &change.avatar)?
+        set_avatar(transaction, &before, &change.avatar)?
     } else {
         None
     };
-    let member = members::get(&transaction, id)?.ok_or_else(ApiError::unauthorized)?;
-    transaction.commit()?;
-    let updated = member.clone();
-    hub.broadcast(|seq| ServerFrame::MemberUpdated {
-        seq,
-        member: updated,
-    });
-    Ok(Changed { member, unused })
+    let member = members::get(transaction, id)?.ok_or_else(ApiError::unauthorized)?;
+    Ok(Changed {
+        member,
+        differs: true,
+        unused,
+    })
 }
 
 /// Whether `change` makes a difference to the picture `before` shows.

@@ -15,6 +15,8 @@ import {
 } from '../../shared/phrase-window';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
+import { Button } from '../ui/buttons';
+import { Field, FieldError } from '../ui/fields';
 import { CancelButton } from './ReplyButton';
 import { WordField } from './WordField';
 
@@ -55,11 +57,7 @@ export function EnterScreen({
         ))}
       </div>
       {recovering ? <ServerFields {...{ address, setAddress, signOut, setSignOut }} /> : null}
-      {view.problem ? (
-        <p className="field-error" role="alert">
-          {problemText(t, view.problem)}
-        </p>
-      ) : null}
+      {view.problem ? <FieldError text={problemText(t, view.problem)} /> : null}
       <Actions purpose={view.purpose} reply={reply} />
     </form>
   );
@@ -107,18 +105,17 @@ function AddressField({ address, setAddress }: Pick<ServerFieldsProps, 'address'
   const id = useId();
   return (
     <div className="phrase__field">
-      <label className="field-label" htmlFor={`${id}-address`}>
-        {t('phrase.enter.address')}
-      </label>
-      <input
-        id={`${id}-address`}
-        className="text-input"
-        type="text"
-        value={address}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(event) => setAddress(event.target.value)}
-      />
+      <Field id={`${id}-address`} label={t('phrase.enter.address')}>
+        <input
+          id={`${id}-address`}
+          className="text-input"
+          type="text"
+          value={address}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => setAddress(event.target.value)}
+        />
+      </Field>
       <p className="field-hint">{t('phrase.enter.addressHint')}</p>
     </div>
   );
@@ -135,9 +132,9 @@ function Actions({
   const submit = { recover: 'recover', check: 'check', current: 'continue' } as const;
   return (
     <div className="button-row">
-      <button type="submit" className="button button--primary">
+      <Button type="submit" variant="primary">
         {t(`phrase.enter.${submit[purpose]}`)}
-      </button>
+      </Button>
       <CancelButton label={t('phrase.cancel')} reply={reply} />
     </div>
   );

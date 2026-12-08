@@ -5,15 +5,13 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { DirectoryStorage } from '../devices/directory';
+import { type Document, type DocumentStorage, openDocument } from '../document';
 import { Serial } from '../serial';
 import {
-  parseNotices,
+  noticesFile,
   type StoredInvitation,
   type StoredLeft,
   type StoredNotice,
-  serializeNotices,
-  UnrecognizedNoticesError,
 } from './notices-file';
 
 export const MAX_NOTICES = 200;
@@ -27,23 +25,14 @@ export class SiblingNotices {
 
   private constructor(
     private notices: readonly StoredNotice[],
-    private readonly storage: DirectoryStorage,
+    private readonly document: Document<{ readonly notices: readonly StoredNotice[] }>,
     private readonly onChange: () => void,
   ) {}
 
-  static async open(storage: DirectoryStorage, onChange: () => void): Promise<SiblingNotices> {
-    const text = await storage.read();
-    let notices: StoredNotice[] = [];
-    try {
-      notices = text === undefined ? [] : parseNotices(text);
-    } catch (error) {
-      if (!(error instanceof UnrecognizedNoticesError)) {
-        throw error;
-      }
-      console.warn(`${error.message}; setting them aside`);
-      await storage.setAside();
-    }
-    return new SiblingNotices(notices, storage, onChange);
+  /** Loads the notices; a damaged file is set aside, and what it held is lost. */
+  static async open(storage: DocumentStorage, onChange: () => void): Promise<SiblingNotices> {
+    const document = await openDocument(storage, noticesFile);
+    return new SiblingNotices(document.stored?.notices ?? [], document, onChange);
   }
 
   list(): readonly StoredNotice[] {
@@ -88,7 +77,7 @@ export class SiblingNotices {
   ): Promise<void> {
     return this.serial.run(async () => {
       const notices = bounded(next(this.notices), now);
-      await this.storage.write(serializeNotices(notices));
+      await this.document.write({ notices });
       this.notices = notices;
       this.onChange();
     });

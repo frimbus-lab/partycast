@@ -103,8 +103,7 @@ fn is_image_type(headers: &HeaderMap) -> bool {
 /// Refuses an upload while the member has too many pictures they do not show.
 async fn check_unused(state: &AppState, member: u64) -> Result<(), ApiError> {
     let unused = state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(records::unused_uploads(connection, member)?))
+        .read(move |connection| Ok(records::unused_uploads(connection, member)?))
         .await?;
     if unused >= MAX_UNUSED_UPLOADS {
         return Err(ApiError::too_many_uploads());
@@ -238,8 +237,7 @@ async fn get_avatar(
 /// Fails with `not_found` unless `digest` names a stored picture.
 async fn known_avatar(state: &AppState, digest: String) -> Result<(), ApiError> {
     let known = state
-        .db
-        .call(move |connection| is_avatar(connection, &digest))
+        .read(move |connection| is_avatar(connection, &digest))
         .await?;
     if known {
         Ok(())

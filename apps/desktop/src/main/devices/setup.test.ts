@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { proveStepUp, signMemberContext } from '../member-keys';
 import { ServerRegistry } from '../servers/registry';
+import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
-import { MemoryStorage } from '../test-support/servers';
 import { openDevices } from './setup';
 
 let profile: string;
@@ -23,7 +23,7 @@ afterEach(async () => {
 
 async function open() {
   const seed = new Uint8Array(32).fill(7);
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   const opened = await openDevices({
     profile,
     identity: {

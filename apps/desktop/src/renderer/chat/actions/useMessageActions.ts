@@ -1,18 +1,17 @@
 // What the member does to the messages of one channel: edit their own, delete (their
-// own, or anyone's as a moderator), and open a message's menu. Each change shows at once
-// through the overlay and is undone, with a notice, if the server refuses it.
+// own, or anyone's as a moderator), react, and open a message's menu. The channel's chat
+// (`channel-chat.ts`) makes each change, shown at once and undone with a notice if the
+// server refuses it; this holds what is open meanwhile: the editor, the question before a
+// deletion, the menu and the reaction picker.
 
 import type { Message } from '@partycast/protocol';
-import { useCallback, useMemo, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
-import type { Clock } from '../../connection/ports';
-import type { ServerConnection } from '../../store/server-connection';
+import { useServices } from '../../app/services';
 import type { MenuPlacement } from '../../ui/Menu';
+import type { ActionNotice, ChannelChat, ChatSnapshot } from '../channel-chat';
 import type { PendingMessage } from '../outbox';
-import { deleteMessage, editMessage } from './message-api';
 import type { Overlay } from './optimistic';
-import { type Failure, type OverlayModel, useOverlay } from './useOverlay';
-import { type Reacting, useReacting } from './useReacting';
 
 /** Where an edit started, so focus goes back there when it ends. */
 export type EditOrigin = 'composer' | 'message';
@@ -20,14 +19,6 @@ export type EditOrigin = 'composer' | 'message';
 export interface Editing {
   readonly id: number;
   readonly from: EditOrigin;
-}
-
-export type ActionKind = 'edit' | 'delete' | 'react';
-
-/** A change the server refused, shown until dismissed or replaced. */
-export interface ActionNotice {
-  readonly action: ActionKind;
-  readonly failure: Failure;
 }
 
 export type MenuTarget =
@@ -48,6 +39,17 @@ export interface FocusPort {
   message(id: number, neighbour?: boolean): void;
 }
 
+export interface Reacting {
+  /** The message whose reaction picker is open. */
+  readonly picking: Message | undefined;
+  /** The emoji the toolbar adds in one click: the one the member added last. */
+  readonly quickReaction: string;
+  openPicker(message: Message): void;
+  closePicker(): void;
+  /** Adds the member's `emoji` to `message` as shown, or removes it if they reacted with it. */
+  toggleReaction(message: Message, emoji: string): void;
+}
+
 export interface MessageActions extends Reacting {
   readonly overlay: Overlay;
   readonly editing: Editing | undefined;
@@ -66,90 +68,81 @@ export interface MessageActions extends Reacting {
   closeMenu(): void;
 }
 
-export interface ActionSource {
-  readonly connection: ServerConnection;
-  readonly channelId: number;
-  readonly clock: Clock;
-  readonly focus: FocusPort;
-}
-
-export function useMessageActions(source: ActionSource): MessageActions {
-  const overlay = useOverlay(source);
-  const [notice, setNotice] = useState<ActionNotice>();
+export function useMessageActions(
+  chat: ChannelChat,
+  { overlay, notice }: Pick<ChatSnapshot, 'overlay' | 'notice'>,
+  focus: FocusPort,
+): MessageActions {
   const [menu, setMenu] = useState<OpenMenu>();
-  const editing = useEditing(source, overlay, setNotice);
-  const deleting = useDeleting(source, overlay, setNotice);
-  const reactionFailed = useCallback(
-    (failure: Failure) => setNotice({ action: 'react', failure }),
-    [],
-  );
-  const reacting = useReacting(source, overlay, reactionFailed);
-  return useMemo(
-    () => ({
-      ...editing,
-      ...deleting,
-      ...reacting,
-      overlay: overlay.overlay,
-      notice,
-      menu,
-      dismissNotice: () => setNotice(undefined),
-      openMenu: setMenu,
-      closeMenu: () => setMenu(undefined),
-    }),
-    [editing, deleting, reacting, overlay.overlay, notice, menu],
-  );
+  return {
+    ...useEditing(chat, focus),
+    ...useDeleting(chat, focus),
+    ...useReacting(chat),
+    overlay,
+    notice,
+    menu,
+    dismissNotice: chat.dismissNotice,
+    openMenu: setMenu,
+    closeMenu: () => setMenu(undefined),
+  };
 }
 
-type SetNotice = (notice: ActionNotice | undefined) => void;
-
-function useEditing(source: ActionSource, overlay: OverlayModel, setNotice: SetNotice) {
+function useEditing(chat: ChannelChat, focus: FocusPort) {
   const [editing, setEditing] = useState<Editing>();
-  return useMemo(() => {
-    const stopEdit = () => {
-      setEditing(undefined);
-      if (editing?.from === 'composer') {
-        source.focus.composer();
-      } else if (editing) {
-        source.focus.message(editing.id);
+  const stopEdit = () => {
+    setEditing(undefined);
+    if (editing?.from === 'composer') {
+      focus.composer();
+    } else if (editing) {
+      focus.message(editing.id);
+    }
+  };
+  return {
+    editing,
+    startEdit: (id: number, from: EditOrigin) => setEditing({ id, from }),
+    stopEdit,
+    saveEdit: (message: Message, content: string) => {
+      stopEdit();
+      if (content !== message.content) {
+        chat.edit(message, content);
       }
-    };
-    return {
-      editing,
-      startEdit: (id: number, from: EditOrigin) => setEditing({ id, from }),
-      stopEdit,
-      saveEdit: (message: Message, content: string) => {
-        stopEdit();
-        if (content === message.content) {
-          return;
-        }
-        const request = () => editMessage(source.connection.rest, message.id, content);
-        const failed = (failure: Failure) => setNotice({ action: 'edit', failure });
-        overlay.run(message.id, { kind: 'edit', content }, request, failed);
-      },
-    };
-  }, [editing, source, overlay, setNotice]);
+    },
+  };
 }
 
-function useDeleting(source: ActionSource, overlay: OverlayModel, setNotice: SetNotice) {
+function useDeleting(chat: ChannelChat, focus: FocusPort) {
   const [confirming, setConfirming] = useState<Message>();
-  return useMemo(() => {
-    const remove = (message: Message) => {
-      source.focus.message(message.id, true);
-      const request = () => deleteMessage(source.connection.rest, message.id);
-      const failed = (failure: Failure) => setNotice({ action: 'delete', failure });
-      overlay.run(message.id, { kind: 'delete' }, request, failed);
-    };
-    return {
-      confirming,
-      requestDelete: (message: Message, skipConfirm: boolean) =>
-        skipConfirm ? remove(message) : setConfirming(message),
-      confirmDelete: () => {
-        setConfirming(undefined);
-        if (confirming) {
-          remove(confirming);
-        }
-      },
-      cancelDelete: () => setConfirming(undefined),
-    };
-  }, [confirming, source, overlay, setNotice]);
+  const remove = (message: Message) => {
+    focus.message(message.id, true);
+    chat.remove(message);
+  };
+  return {
+    confirming,
+    requestDelete: (message: Message, skipConfirm: boolean) =>
+      skipConfirm ? remove(message) : setConfirming(message),
+    confirmDelete: () => {
+      setConfirming(undefined);
+      if (confirming) {
+        remove(confirming);
+      }
+    },
+    cancelDelete: () => setConfirming(undefined),
+  };
+}
+
+/**
+ * Reactions: toggling the member's own, the quick reaction (the one added last, in one
+ * click), and the picker for adding one.
+ */
+function useReacting(chat: ChannelChat): Reacting {
+  const [picking, setPicking] = useState<Message>();
+  const { recentReaction } = useServices();
+  const quickReaction = useSyncExternalStore(recentReaction.subscribe, recentReaction.get);
+  return {
+    picking,
+    quickReaction,
+    openPicker: setPicking,
+    closePicker: () => setPicking(undefined),
+    toggleReaction: chat.react,
+  };
 }

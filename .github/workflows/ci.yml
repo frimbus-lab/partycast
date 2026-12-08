@@ -4,11 +4,17 @@ name: CI
 # - Pull requests are the gate. Check (Linux) always runs; the other jobs run
 #   only when their paths change (scripts/ci-changes.sh), so a docs-only pull
 #   request runs Check alone. "All green" is the one required check.
+# - A Linux job is one task: after its tools are installed it runs
+#   `mise run ci:<job>` (mise.toml), which `mise run ci:local` runs too. Only
+#   what needs the runner stays here: packages installed as root, artifacts,
+#   and the variables that describe the runner.
+# - The release server is built once (Release server) for the jobs that drive
+#   it, which run its binaries instead of compiling.
 # - Windows is the main desktop target: Test and Desktop (Windows) gate pull
 #   requests too.
 # - Every push to main runs every job again, so a merge that passed on an
-#   older main is caught. Pushes to main also build the Windows installer
-#   (desktop-build.yml); macOS and the Linux packages build nightly when main
+#   older main is caught, and keeps the unsigned Windows installers and Linux
+#   packages it built, 14 days, to download. macOS builds nightly when main
 #   has changed (nightly.yml); mutation testing runs weekly (mutation.yml).
 # - A pull request that changes how the desktop app is packaged (its
 #   electron-builder.yml, build resources, Electron version, or the package
@@ -43,12 +49,14 @@ jobs:
     name: Changed paths
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The jobs of scripts/ci-changes.sh; `mise run lint:actions` fails if the two differ.
     outputs:
       test: ${{ steps.filter.outputs.test }}
+      server: ${{ steps.filter.outputs.server }}
       smoke: ${{ steps.filter.outputs.smoke }}
-      api: ${{ steps.filter.outputs.api }}
       image: ${{ steps.filter.outputs.image }}
       livekit: ${{ steps.filter.outputs.livekit }}
+      api: ${{ steps.filter.outputs.api }}
       desktop: ${{ steps.filter.outputs.desktop }}
       desktop_server: ${{ steps.filter.outputs.desktop_server }}
       desktop_voice: ${{ steps.filter.outputs.desktop_voice }}
@@ -93,17 +101,47 @@ jobs:
             aqua:hadolint/hadolint github:EmbarkStudios/cargo-about
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: mise run setup
-      - run: mise run check
+      - run: mise run ci:check
       # zizmor's online audits (impostor commits, known-vulnerable actions)
       # need a token; it is given to this step alone, never to build scripts.
       - run: mise exec -- zizmor --persona=pedantic .
         env:
           ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
 
+  # partycast-server as scripts/lib/release-server.sh builds it, without the
+  # watch page (Smoke, API contract) and with it (the desktop and watch page
+  # jobs), and the protocol client, built once for the jobs that need them.
+  # Those jobs name the binaries in RELEASE_SERVER_BIN and PROTOCOL_CLIENT_BIN,
+  # which stay unset outside CI, where each script builds its own.
+  server:
+    name: Release server (Linux)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Node.js and pnpm build the watch page that one of the servers embeds.
+          install_args: rust node pnpm
+          cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: mise run ci:server
+      # For this run's jobs only. An artifact does not keep the executable bit,
+      # so each job that downloads it sets the bit again.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+          if-no-files-found: error
+          retention-days: 1
+
   smoke:
     name: Smoke (Linux)
-    needs: changes
+    needs: [changes, server]
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -115,9 +153,16 @@ jobs:
         with:
           install_args: rust
           cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+      - run: chmod +x target/ci-server/*
       # A release server driven by the protocol client, with a memory check.
-      - run: mise run smoke
+      - run: mise run ci:smoke
+        env:
+          RELEASE_SERVER_BIN: target/ci-server/partycast-server
+          PROTOCOL_CLIENT_BIN: target/ci-server/protocol_client
 
   image:
     name: Container image (Linux)
@@ -137,7 +182,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Builds deploy/docker/Dockerfile without a registry or BuildKit cache
       # export, and drives a hardened container of it with the protocol client.
-      - run: mise run test:image
+      - run: mise run ci:image
 
   livekit:
     name: LiveKit (Linux)
@@ -155,12 +200,12 @@ jobs:
           cache: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The runner's Docker starts LiveKit and its CLI, pinned by digest in
-      # apps/server/tests/common/media.rs, with two servers sharing LiveKit.
-      - run: mise run test:livekit
+      # apps/server/tests/suite/common/media.rs, with two servers sharing LiveKit.
+      - run: mise run ci:livekit
 
   api:
     name: API contract (Linux)
-    needs: changes
+    needs: [changes, server]
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -172,9 +217,16 @@ jobs:
         with:
           install_args: rust uv pipx:schemathesis
           cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+      - run: chmod +x target/ci-server/*
       # Schemathesis fuzzes a release server against docs/spec/openapi.json.
-      - run: mise run test:api
+      - run: mise run ci:api
+        env:
+          RELEASE_SERVER_BIN: target/ci-server/partycast-server
+          PROTOCOL_CLIENT_BIN: target/ci-server/protocol_client
 
   desktop:
     name: Desktop (Linux)
@@ -190,11 +242,9 @@ jobs:
         with:
           install_args: node pnpm
           cache: true
-      - run: pnpm install --frozen-lockfile
       - run: scripts/ci-linux-display.sh
-      - run: mise run test:electron-crypto
       # No keyring on the runner: the app must report an unprotected seed.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop
+      - run: mise run ci:desktop
         env:
           PARTYCAST_EXPECT_SEED_PROTECTION: none
       # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
@@ -208,7 +258,7 @@ jobs:
 
   desktop-server:
     name: Desktop with server (Linux)
-    needs: changes
+    needs: [changes, server]
     if: needs.changes.outputs.desktop_server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -220,11 +270,17 @@ jobs:
         with:
           install_args: rust node pnpm
           cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+      - run: chmod +x target/ci-server/*
       - run: scripts/ci-linux-display.sh
       # The production app joins a release server and uses the session from its renderer.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-server
+      - run: mise run ci:desktop-server
+        env:
+          RELEASE_SERVER_BIN: target/ci-server/partycast-server-watch
+          PROTOCOL_CLIENT_BIN: target/ci-server/protocol_client
       # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -236,7 +292,7 @@ jobs:
 
   desktop-voice:
     name: Desktop voice (Linux)
-    needs: changes
+    needs: [changes, server]
     if: needs.changes.outputs.desktop_voice == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -248,14 +304,19 @@ jobs:
         with:
           install_args: rust node pnpm
           cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+      - run: chmod +x target/ci-server/*
       - run: scripts/ci-linux-display.sh
-      # Playwright's Chromium, for the browser guest of the watch link spec.
-      - run: pnpm --filter @partycast/desktop exec playwright install --with-deps chromium
       # The production app joins a voice channel on a release server and a LiveKit
-      # container, pinned by digest, with Chromium's fake microphone.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" mise run test:desktop-voice
+      # container, pinned by digest, with Chromium's fake microphone. Playwright's
+      # Chromium is the browser guest of the watch link spec.
+      - run: mise run ci:desktop-voice
+        env:
+          RELEASE_SERVER_BIN: target/ci-server/partycast-server-watch
+          PROTOCOL_CLIENT_BIN: target/ci-server/protocol_client
       # Playwright's failure screenshots, diffs and error context, to diagnose flakes.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -270,7 +331,7 @@ jobs:
   # screenshots, and a real LiveKit room watched through it.
   watch:
     name: Watch page (Linux)
-    needs: changes
+    needs: [changes, server]
     if: needs.changes.outputs.watch == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -282,13 +343,17 @@ jobs:
         with:
           install_args: rust node pnpm
           cache: true
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: pnpm install --frozen-lockfile
-      # The browsers of the pinned Playwright and the libraries they need.
-      - run: pnpm --filter @partycast/watch exec playwright install --with-deps chromium firefox webkit
-      - run: mise run test:watch
-      # LiveKit runs in a container, pinned by digest, on the runner's Docker.
-      - run: mise run test:watch-livekit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-server
+          path: target/ci-server
+      - run: chmod +x target/ci-server/*
+      # The browsers of the pinned Playwright and the libraries they need, then
+      # the page's tests, and a LiveKit container, pinned by digest, for the last.
+      - run: mise run ci:watch
+        env:
+          RELEASE_SERVER_BIN: target/ci-server/partycast-server-watch
+          PROTOCOL_CLIENT_BIN: target/ci-server/protocol_client
       # Playwright's failure screenshots, diffs and error context.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -316,9 +381,23 @@ jobs:
           cache: true
       # rpmbuild for the rpm, bsdtar for the pacman package.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm libarchive-tools
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @partycast/desktop package
-      - run: scripts/linux-package-test.sh
+      - run: mise run ci:package
+      # Outside a pull request, the packages are kept to download:
+      # partycast-linux-<version>-<short sha>.
+      - id: artifact
+        if: github.event_name != 'pull_request'
+        run: node scripts/ci-artifact-name.mjs linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.rpm
+            apps/desktop/dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
 
   # Both Windows installers; the x64 one is installed and started here, the arm64 one
   # on Windows on Arm (package-windows-arm64).
@@ -354,12 +433,18 @@ jobs:
       - shell: bash
         run: node scripts/release-files.mjs windows "$(node -p "require('./apps/desktop/package.json').version")"
       - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item apps/desktop/dist/*-win-x64.exe).FullName -Arch x64
+      # partycast-windows-<version>-<short sha>, with both installers: for the Windows on
+      # Arm job, and outside a pull request kept 14 days to download.
+      - id: artifact
+        run: node scripts/ci-artifact-name.mjs windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-windows-arm64
-          path: apps/desktop/dist/*-win-arm64.exe
+          name: ${{ steps.artifact.outputs.name }}
+          path: apps/desktop/dist/*.exe
           if-no-files-found: error
-          retention-days: 1
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 14 }}
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
 
   package-windows-arm64:
     name: Package (Windows on Arm)
@@ -375,7 +460,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: package-windows-arm64
+          name: ${{ needs.package-windows.outputs.artifact }}
           path: installer
       - run: ./scripts/windows-package-test.ps1 -Installer (Get-Item installer/*-win-arm64.exe).FullName -Arch arm64
 
@@ -454,6 +539,7 @@ jobs:
       [
         changes,
         check,
+        server,
         smoke,
         image,
         livekit,

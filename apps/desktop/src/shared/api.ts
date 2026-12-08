@@ -1,29 +1,49 @@
-/** Contract between the Electron main process and the renderer, exposed as `window.partycast`. */
+// The contract between the Electron main process and the app's main window, exposed to
+// the page as `window.partycast`. Each entry is a call or an event (`bridge-contract.ts`);
+// the page's API, the main process's handlers and events, and the channel names all derive
+// from it. The renderer is untrusted (ADR 0008): the argument types here are what the page
+// is offered, and the main process checks every argument it gets.
 
 import type { ClientStatus } from '@partycast/protocol';
-import type { ShareAbandoned } from './api-guards';
-import type { AppAudioOpened, AppAudioStatus } from './app-audio';
+import {
+  isClientStatus,
+  isShareAbandoned,
+  type ShareAbandoned,
+  testHooksAllowed,
+} from './api-guards';
+import { type AppAudioOpened, type AppAudioStatus, isAppAudioStatus } from './app-audio';
 import type { SaveAttachment } from './attachments';
+import {
+  awaited,
+  type BridgeApi,
+  type Contract,
+  call,
+  type EventChannel,
+  type EventPayload,
+  event,
+  windowCall,
+} from './bridge-contract';
 import type { PickOptions, PickResult } from './capture';
-import type { DeviceLinkingApi } from './device-linking';
+import { linkingContract } from './device-linking';
 import type { CustomFont, FontImport } from './fonts';
-import type { LinkedDevicesApi } from './linked-devices';
+import { devicesContract } from './linked-devices';
 import type { Locale } from './locale';
-import type {
-  NotificationRequest,
-  NotificationSettings,
-  NotificationTarget,
-  SettingsChange,
+import {
+  isNotificationTarget,
+  type NotificationRequest,
+  type NotificationSettings,
+  type NotificationTarget,
+  type SettingsChange,
 } from './notifications';
 import type { PicturePick } from './profile';
-import type { RecoveryApi } from './recovery';
-import type { RecoveryPhraseApi } from './recovery-phrase';
+import { recoveryContract } from './recovery';
+import { recoveryPhraseContract } from './recovery-phrase';
 import type { Result } from './servers';
-import type { ServersApi } from './servers-api';
+import { serversContract } from './servers-api';
 import type { ProfileField, Settings, SettingsUpdate } from './settings';
 import type { ShareSettled } from './share-progress';
 import type { Theme, ThemeImport, ThemeSummary } from './themes/theme';
-import type { MediaActivity, TrayCommand, UpdateStatus } from './updates';
+import { isTrayCommand, type MediaActivity, type TrayCommand, type UpdateStatus } from './updates';
 import type { WindowChrome } from './window-chrome';
 
 export * from './api-guards';
@@ -41,317 +61,217 @@ export interface IdentityStatus {
   readonly protection: SeedProtection;
 }
 
-export interface DesktopApi {
-  readonly app: {
+/**
+ * The bridge: a group for each part of `window.partycast`, an entry for each call the page
+ * may make and each event it may hear. A group that has its own module is declared there.
+ */
+export const contract = {
+  /** The app itself: its language, links, logs, live media, the tray and quitting. */
+  app: {
     /** The language the renderer shows, so native dialogs speak it too. */
-    setLocale(locale: Locale): Promise<void>;
+    setLocale: call<[locale: Locale]>(),
     /**
      * Opens a link from a message in the system browser. The main process checks that it
      * is exactly a link the message formatting produces (`https`, no credentials, bounded
      * length), asks first when its host is internationalized, and resolves whether it opened.
      */
-    openExternal(url: string): Promise<boolean>;
+    openExternal: call<[url: string], boolean>(),
     /** Calls `listener` each time the system wakes from sleep, so connections check in. */
-    onResume(listener: () => void): () => void;
+    onResume: event(),
     /** Opens the folder with the app's logs in the system file manager; resolves whether it did. */
-    openLogs(): Promise<boolean>;
+    openLogs: call<[], boolean>(),
     /**
      * Tells the main process what media is live, for the tray while the window is hidden
      * (ADR 0008) and so an update never restarts the app during a call.
      */
-    reportMedia(activity: MediaActivity): Promise<void>;
+    reportMedia: call<[activity: MediaActivity]>(),
     /** Calls `listener` with each Mute or Deafen chosen in the tray menu. */
-    onTrayCommand(listener: (command: TrayCommand) => void): () => void;
+    onTrayCommand: event<[command: TrayCommand]>(isTrayCommand),
     /**
      * Calls `listener` before the app quits, to leave voice; the app quits once every
      * listener's promise settles, or after a few seconds.
      */
-    onBeforeQuit(listener: () => Promise<void>): () => void;
+    onBeforeQuit: awaited(),
     /**
      * Whether the renderer may expose hooks for the end-to-end tests: only a build that is
      * not packaged (`app.isPackaged`), so an installed app never has them.
      */
-    testHooks(): Promise<boolean>;
-  };
+    testHooks: call<[], boolean>(testHooksAllowed),
+  },
   /**
    * This version and newer ones (ADR 0014). Releases come only from GitHub; the main
    * process checks, downloads and installs, and the renderer only asks.
    */
-  readonly updates: {
-    status(): Promise<UpdateStatus>;
+  updates: {
+    status: call<[], UpdateStatus>(),
     /** Looks for a newer release now; resolves with the status after the check. */
-    check(): Promise<UpdateStatus>;
+    check: call<[], UpdateStatus>(),
     /**
      * "Update": downloads and restarts into the newer release, or restarts into a
      * downloaded one; where the app cannot install itself, opens the release page.
      */
-    update(): Promise<void>;
+    update: call(),
     /** Opens the newest release's page on GitHub, or the releases list. */
-    openReleaseNotes(): Promise<void>;
-    onChange(listener: (status: UpdateStatus) => void): () => void;
-  };
+    openReleaseNotes: call(),
+    /** Calls `listener` with the status after each change; the main process made it. */
+    onChange: event<[status: UpdateStatus]>(),
+  },
   /**
    * This device's settings, stored by the main process, which validates every change
-   * and tells every window the settings after it.
+   * and tells the main window the settings after it.
    */
-  readonly settings: {
-    get(): Promise<Settings>;
+  settings: {
+    get: call<[], Settings>(),
     /** Applies a change and resolves with the settings as stored; rejects if it is not valid. */
-    change(update: SettingsUpdate): Promise<Settings>;
-    /**
-     * Hands over the preferences the renderer kept in local storage before settings moved
-     * to the main process. They are imported only into a profile with no settings stored.
-     */
-    importLegacy(preferences: unknown): Promise<Settings>;
-    /** Calls `listener` with the settings after each change, from any window. */
-    onChange(listener: (settings: Settings) => void): () => void;
-  };
+    change: call<[update: SettingsUpdate], Settings>(),
+    /** Calls `listener` with the settings after each change, whoever made it. */
+    onChange: event<[settings: Settings]>(),
+  },
   /**
    * The built-in themes and those the person imported. Importing and exporting ask the
    * person for the file in a native dialog; the main process checks every theme.
    */
-  readonly themes: {
-    list(): Promise<readonly ThemeSummary[]>;
+  themes: {
+    list: call<[], readonly ThemeSummary[]>(),
     /** Asks for a theme file and imports it; contrast problems come back as warnings. */
-    import(): Promise<ThemeImport>;
+    import: call<[], ThemeImport>(),
     /** Asks where to save `theme` as a file; resolves whether it was saved. */
-    export(theme: Theme): Promise<boolean>;
+    export: call<[theme: Theme], boolean>(),
     /** Removes an imported theme; built-in ones stay. */
-    remove(id: string): Promise<boolean>;
-    /** Calls `listener` whenever a theme was imported or removed, in any window. */
-    onChange(listener: () => void): () => void;
-  };
+    remove: call<[id: string], boolean>(),
+    /** Calls `listener` whenever a theme was imported or removed. */
+    onChange: event(),
+  },
   /** Fonts the person added from local files, served on `app://fonts`. */
-  readonly fonts: {
-    list(): Promise<readonly CustomFont[]>;
+  fonts: {
+    list: call<[], readonly CustomFont[]>(),
     /** Asks for a WOFF2, TrueType or OpenType file and adds it, after checking it. */
-    import(): Promise<FontImport>;
-    remove(id: string): Promise<boolean>;
-    onChange(listener: () => void): () => void;
-  };
+    import: call<[], FontImport>(),
+    remove: call<[id: string], boolean>(),
+    /** Calls `listener` whenever a font was added or removed. */
+    onChange: event(),
+  },
   /**
    * The default profile (ADR 0011): the main process asks for a picture file and checks
    * its header, the renderer crops it, and the main process keeps the result. Setting a
    * field confirms it if it was lost (ADR 0016).
    */
-  readonly profile: {
+  profile: {
     /** Sets the default nickname, normalized as joining would; empty for none. */
-    setNickname(nickname: string): Promise<Settings>;
+    setNickname: call<[nickname: string], Settings>(),
     /** Asks for a picture file; resolves with its bytes for the renderer to crop. */
-    pickPicture(): Promise<PicturePick>;
+    pickPicture: call<[], PicturePick>(),
     /** Keeps a cropped 512-pixel PNG as the default picture; rejects anything else. */
-    setPicture(png: Uint8Array): Promise<Settings>;
-    removePicture(): Promise<Settings>;
+    setPicture: call<[png: Uint8Array], Settings>(),
+    removePicture: call<[], Settings>(),
     /** Keeps the lost default fields named as they are now, and uses them again. */
-    confirm(fields: readonly ProfileField[]): Promise<Settings>;
+    confirm: call<[fields: readonly ProfileField[]], Settings>(),
     /**
      * The default picture's PNG, or `null` if there is none; given a digest, only while
      * that picture is the default.
      */
-    picture(digest?: string): Promise<Uint8Array | null>;
-  };
+    picture: call<[digest?: string | undefined], Uint8Array | null>(),
+  },
   /**
    * Screen sharing. The main process shows its own picker window; only what the person
    * chooses there can be captured, by the `getDisplayMedia()` call that follows.
    */
-  readonly capture: {
+  capture: {
     /**
      * Asks the person what to share; `audio` says whether the server lets them share
      * audio. Answers as they press Go live; the picker then shows the share starting
      * until `settled` (ADR 0036).
      */
-    pick(options: PickOptions): Promise<PickResult>;
+    pick: call<[options: PickOptions], PickResult>(),
     /**
      * How the share started from the last choice went, once: live closes the picker; a
      * failure shows why there, and resolves with what the person does next, a new choice
      * or none. Resolves `null` when the picker was no longer waiting, so the failure is
      * the app's to show.
      */
-    settled(result: ShareSettled): Promise<PickResult | null>;
+    settled: windowCall<[result: ShareSettled], PickResult | null>(),
     /** The share is no longer wanted: closes the picker and forgets a choice made in it. */
-    cancel(): Promise<void>;
+    cancel: call(),
     /** Calls `listener` when the main process calls off the share starting. */
-    onAbandoned(listener: (reason: ShareAbandoned) => void): () => void;
-  };
+    onAbandoned: event<[reason: ShareAbandoned]>(isShareAbandoned),
+  },
   /**
    * One application's sound (ADR 0027): after `capture.pick` answered `app`, starts
    * capturing that window's sound, once. Its samples arrive on a `MessagePort` the
    * preload script posts to the page (`APP_AUDIO_PORT_MESSAGE`); nothing here names what
    * to capture.
    */
-  readonly appAudio: {
-    open(): Promise<AppAudioOpened>;
+  appAudio: {
+    open: windowCall<[], AppAudioOpened>(),
     /** Stops the sound, if any. */
-    close(): Promise<void>;
+    close: windowCall(),
     /** Calls `listener` as the capture starts or fails. */
-    onStatus(listener: (status: AppAudioStatus) => void): () => void;
-  };
+    onStatus: event<[status: AppAudioStatus]>(isAppAudioStatus),
+  },
   /**
    * Files sent with messages (ADR 0025). The main process checks the server is joined,
    * sanitizes the name, asks where to save in a native dialog and downloads the file
    * there; it never opens or runs it. Resolves `cancelled` when the person cancels.
    */
-  readonly attachments: {
-    save(request: SaveAttachment): Promise<Result<null>>;
-  };
+  attachments: {
+    save: call<[request: SaveAttachment], Result<null>>(),
+  },
   /** The window this page is in. */
-  readonly window: {
+  window: {
     /** The theme's colours for the native window buttons and the window background. */
-    setChrome(chrome: WindowChrome): Promise<void>;
-  };
+    setChrome: windowCall<[chrome: WindowChrome]>(),
+  },
   /** Whether the person is at this device: `idle` after inactivity, a lock or sleep. */
-  readonly presence: {
-    status(): Promise<ClientStatus>;
+  presence: {
+    /** The status now; `online` if the main process answers anything the protocol lacks. */
+    status: call<[], ClientStatus>((status) => (isClientStatus(status) ? status : 'online')),
     /** Calls `listener` with each change of status. */
-    onChange(listener: (status: ClientStatus) => void): () => void;
-  };
+    onChange: event<[status: ClientStatus]>(isClientStatus),
+  },
   /**
    * System notifications, shown by the main process, and this device's notification
    * settings, which it stores. The main process checks every request against them again.
    */
-  readonly notifications: {
-    settings(): Promise<NotificationSettings>;
+  notifications: {
+    settings: call<[], NotificationSettings>(),
     /** Applies a change and resolves with the settings as stored. */
-    update(change: SettingsChange): Promise<NotificationSettings>;
+    update: call<[change: SettingsChange], NotificationSettings>(),
     /** Asks for a notification; resolves whether the settings allowed it. */
-    show(request: NotificationRequest): Promise<boolean>;
+    show: call<[request: NotificationRequest], boolean>(),
     /** The unread-mention count on the dock or taskbar, where the system shows one. */
-    setBadge(count: number): Promise<void>;
+    setBadge: call<[count: number]>(),
     /** Calls `listener` with the message a clicked notification was about. */
-    onOpen(listener: (target: NotificationTarget) => void): () => void;
-  };
-  readonly identity: {
-    status(): Promise<IdentityStatus>;
-    /** The `ed25519:` public key this device presents to the server with `fingerprint`. */
-    memberPublicKey(fingerprint: string): Promise<string>;
-  };
+    onOpen: event<[target: NotificationTarget]>(isNotificationTarget),
+  },
+  identity: {
+    status: call<[], IdentityStatus>(),
+  },
   /**
    * The person's devices across servers (ADR 0031): listed, renamed and revoked by the
    * main process, which confirms each change in a native dialog; see `linked-devices.ts`.
    */
-  readonly devices: LinkedDevicesApi;
+  devices: devicesContract,
   /** Linking a new device through a server's pairing relay (ADR 0030); see `device-linking.ts`. */
-  readonly linking: DeviceLinkingApi;
+  linking: linkingContract,
   /**
    * Recovering a membership with an admin's recovery link (ADR 0034), and copying one an
    * admin made; see `recovery.ts`. Codes stay in the main process.
    */
-  readonly recovery: RecoveryApi;
+  recovery: recoveryContract,
   /** The recovery phrase (ADR 0033); see `recovery-phrase.ts`. No word or key comes here. */
-  readonly recoveryPhrase: RecoveryPhraseApi;
+  recoveryPhrase: recoveryPhraseContract,
   /**
    * Servers this device has joined. The main process signs in, pins fingerprints and
    * keeps the network allowlist; the renderer gets session tokens to call each server.
    */
-  readonly servers: ServersApi;
-}
+  servers: serversContract,
+} satisfies Contract;
 
-export const IpcChannel = {
-  appSetLocale: 'app:set-locale',
-  appOpenExternal: 'app:open-external',
-  /** Main to renderer: the system woke from sleep. */
-  appResumed: 'app:resumed',
-  appOpenLogs: 'app:open-logs',
-  appReportMedia: 'app:report-media',
-  /** Main to renderer: a Mute or Deafen from the tray; carries the command. */
-  appTrayCommand: 'app:tray-command',
-  /** Main to renderer: the app is quitting; leave voice, then answer `appVoiceLeft`. */
-  appBeforeQuit: 'app:before-quit',
-  appVoiceLeft: 'app:voice-left',
-  appTestHooks: 'app:test-hooks',
-  updatesStatus: 'updates:status',
-  updatesCheck: 'updates:check',
-  updatesUpdate: 'updates:update',
-  updatesOpenReleaseNotes: 'updates:open-release-notes',
-  /** Main to renderer: the update status changed; carries it. */
-  updatesChanged: 'updates:changed',
-  settingsGet: 'settings:get',
-  settingsChange: 'settings:change',
-  settingsImportLegacy: 'settings:import-legacy',
-  /** Main to renderer: the settings changed; carries them all. */
-  settingsChanged: 'settings:changed',
-  windowSetChrome: 'window:set-chrome',
-  profileSetNickname: 'profile:set-nickname',
-  profilePickPicture: 'profile:pick-picture',
-  profileSetPicture: 'profile:set-picture',
-  profileRemovePicture: 'profile:remove-picture',
-  profilePicture: 'profile:picture',
-  profileConfirm: 'profile:confirm',
-  themesList: 'themes:list',
-  themesImport: 'themes:import',
-  themesExport: 'themes:export',
-  themesRemove: 'themes:remove',
-  /** Main to renderer: a theme was imported or removed. */
-  themesChanged: 'themes:changed',
-  fontsList: 'fonts:list',
-  fontsImport: 'fonts:import',
-  fontsRemove: 'fonts:remove',
-  /** Main to renderer: a font was added or removed. */
-  fontsChanged: 'fonts:changed',
-  presenceStatus: 'presence:status',
-  /** Main to renderer: the presence status changed; carries the new status. */
-  presenceChanged: 'presence:changed',
-  notificationsSettings: 'notifications:settings',
-  notificationsUpdate: 'notifications:update',
-  notificationsShow: 'notifications:show',
-  notificationsBadge: 'notifications:badge',
-  /** Main to renderer: a notification was clicked; carries its target. */
-  notificationOpen: 'notifications:open',
-  identityStatus: 'identity:status',
-  memberPublicKey: 'identity:member-public-key',
-  serversList: 'servers:list',
-  serversInspect: 'servers:inspect',
-  serversJoin: 'servers:join',
-  serversReach: 'servers:reach',
-  serversJoinByAddress: 'servers:join-by-address',
-  serversSignIn: 'servers:sign-in',
-  serversProbe: 'servers:probe',
-  serversForget: 'servers:forget',
-  serversLeave: 'servers:leave',
-  invitationTake: 'invitation:take',
-  devicesList: 'devices:list',
-  devicesRename: 'devices:rename',
-  devicesRevoke: 'devices:revoke',
-  devicesSignOut: 'devices:sign-out',
-  devicesUpdated: 'devices:updated',
-  devicesRevoked: 'devices:revoked',
-  devicesInbox: 'devices:inbox',
-  devicesNotices: 'devices:notices',
-  devicesRetryNotice: 'devices:retry-notice',
-  devicesDismissNotice: 'devices:dismiss-notice',
-  devicesShareServer: 'devices:share-server',
-  /** Main to renderer: the device list may have changed. */
-  devicesChanged: 'devices:changed',
-  linkingStart: 'linking:start',
-  linkingJoin: 'linking:join',
-  linkingCancel: 'linking:cancel',
-  linkingState: 'linking:state',
-  linkingRetry: 'linking:retry',
-  linkingTakeLink: 'linking:take-link',
-  /** Main to renderer: the pairing's state changed; carries a `LinkingState`. */
-  linkingChanged: 'linking:changed',
-  /** Main to renderer: a pairing link is waiting for `linkingTakeLink`. */
-  linkingLinkAvailable: 'linking:link-available',
-  serversCopyInvitation: 'servers:copy-invitation',
-  serversCopyWatchLink: 'servers:copy-watch-link',
-  recoveryOpen: 'recovery:open',
-  recoveryTake: 'recovery:take',
-  recoveryInspect: 'recovery:inspect',
-  recoveryRedeem: 'recovery:redeem',
-  recoveryDiscard: 'recovery:discard',
-  recoveryCopyLink: 'recovery:copy-link',
-  /** Main to renderer: a recovery link is waiting for `recoveryTake`. */
-  recoveryAvailable: 'recovery:available',
-  attachmentsSave: 'attachments:save',
-  capturePick: 'capture:pick',
-  captureCancel: 'capture:cancel',
-  captureSettled: 'capture:settled',
-  /** Main to renderer: the share starting was called off; carries a `ShareAbandoned`. */
-  captureAbandoned: 'capture:abandoned',
-  appAudioOpen: 'app-audio:open',
-  appAudioClose: 'app-audio:close',
-  /** Main to renderer: how the application's sound goes; carries an `AppAudioStatus`. */
-  appAudioStatus: 'app-audio:status',
-  /** Main to renderer: an invitation is waiting for `invitationTake`. */
-  invitationAvailable: 'invitation:available',
-} as const;
+/** What the page finds at `window.partycast`. */
+export type DesktopApi = BridgeApi<typeof contract>;
+
+/** The channel of each event the main process sends the main window. */
+export type AppEvent = EventChannel<typeof contract>;
+
+/** What the event on `Channel` carries, as arguments. */
+export type AppEventPayload<Channel extends AppEvent> = EventPayload<typeof contract, Channel>;

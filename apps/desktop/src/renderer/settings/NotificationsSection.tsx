@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/context';
 import type { EntryContext } from '../notifications/menu-entries';
 import { useEntryContext } from '../shell/ShellMenus';
 import type { ServerConnection } from '../store/server-connection';
+import { Button } from '../ui/buttons';
 import { Select } from '../ui/controls';
 
 export function NotificationsSection() {
@@ -90,13 +91,9 @@ function Muted({
   return (
     <span className="notification-settings__muted">
       {label}
-      <button
-        type="button"
-        className="button button--small button--quiet"
-        onClick={() => change({ scope: { origin }, muteUntil: null })}
-      >
+      <Button variant="quiet" small onClick={() => change({ scope: { origin }, muteUntil: null })}>
         {t('notifications.unmute')}
-      </button>
+      </Button>
     </span>
   );
 }

@@ -53,21 +53,23 @@ async fn post(
         .ok_or_else(|| ApiError::bad_request("sealed is base64url of 1 byte to 64 KiB"))?;
     let (from_key, to_key) = (session.key.id, request.to_key);
     let id = state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            super::devices::still_signed_in(&transaction, member_id, from_key)?;
-            let post = Post {
-                member_id,
-                from_key,
-                to_key,
-                sealed: &sealed,
-            };
-            let message = inbox::post(&transaction, post, unix_time())?.map_err(refused)?;
-            transaction.commit()?;
-            let id = message.id;
-            hub.inbox((member_id, to_key), message);
-            Ok(id)
-        })
+        .transact(
+            move |transaction| {
+                super::devices::still_signed_in(transaction, member_id, from_key)?;
+                let post = Post {
+                    member_id,
+                    from_key,
+                    to_key,
+                    sealed: &sealed,
+                };
+                inbox::post(transaction, post, unix_time())?.map_err(refused)
+            },
+            move |hub, message| {
+                let id = message.id;
+                hub.inbox((member_id, to_key), message);
+                id
+            },
+        )
         .await?;
     Ok((StatusCode::CREATED, Json(PostedInboxMessage { id })))
 }
@@ -92,8 +94,7 @@ async fn list(
 ) -> Result<Json<Vec<InboxMessage>>, ApiError> {
     let key_id = session.key.id;
     let messages = state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(inbox::list(connection, key_id, unix_time())?))
+        .read(move |connection| Ok(inbox::list(connection, key_id, unix_time())?))
         .await?;
     Ok(Json(messages))
 }

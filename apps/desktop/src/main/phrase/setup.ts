@@ -8,12 +8,12 @@ import { join } from 'node:path';
 import { verifyRecoveryChange } from '@partycast/identity';
 
 import type { PhraseProgress } from '../../shared/recovery-phrase';
-import type { DeviceDirectory, DirectoryStorage } from '../devices/directory';
+import type { DeviceDirectory } from '../devices/directory';
 import type { RecoveryKeys } from '../devices/directory-file';
-import type { QueueClock } from '../devices/queue';
 import type { DeviceSessions } from '../devices/sessions';
-import { privateStorage } from '../devices/setup';
 import type { StepUpService } from '../devices/step-up';
+import { type DocumentStorage, privateStorage } from '../document';
+import type { QueueClock } from '../retry-queue';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerService } from '../servers/service';
 import type { MemberSigner } from '../servers/sign-in';
@@ -44,7 +44,7 @@ export async function openTrust(options: {
   readonly directory: DeviceDirectory;
   readonly late: LateTrust;
   readonly clock?: QueueClock;
-  readonly storage?: (name: string) => DirectoryStorage;
+  readonly storage?: (name: string) => DocumentStorage;
 }): Promise<RecoveryTrust> {
   const { late } = options;
   const storage =
@@ -82,7 +82,7 @@ export interface OpenPhraseOptions {
   readonly serversChanged: () => void;
   readonly progress: (progress: PhraseProgress) => void;
   readonly clock?: QueueClock;
-  readonly storage?: (name: string) => DirectoryStorage;
+  readonly storage?: (name: string) => DocumentStorage;
 }
 
 interface Opened {
@@ -90,7 +90,7 @@ interface Opened {
   readonly servers: PhraseServers;
   readonly clock: QueueClock;
   readonly now: () => number;
-  readonly storage: (name: string) => DirectoryStorage;
+  readonly storage: (name: string) => DocumentStorage;
 }
 
 /** The recovery phrase's service and handlers, with its queue started. */

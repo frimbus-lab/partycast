@@ -8,6 +8,7 @@ import { useState } from 'react';
 import type { PhraseNudge } from '../../shared/recovery-phrase';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { Button, TextButton } from '../ui/buttons';
 import { usePhraseAction, usePhraseStatus } from './usePhrase';
 
 export function PhraseBanner() {
@@ -36,17 +37,15 @@ function Banner({ nudge, notNow }: { nudge: PhraseNudge; notNow(): void }) {
       aria-label={t('myPhrase.heading')}
     >
       <p>{t(`myPhrase.nudge.${nudge}`)}</p>
-      <button
-        type="button"
-        className="button button--small button--primary"
+      <Button
+        variant="primary"
+        small
         disabled={action.running !== null}
         onClick={() => action.run('create')}
       >
         {t('myPhrase.create')}
-      </button>
-      <button type="button" className="text-button" onClick={notNow}>
-        {t('myPhrase.notNow')}
-      </button>
+      </Button>
+      <TextButton onClick={notNow}>{t('myPhrase.notNow')}</TextButton>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 // Linking as the bridge offers it: one pairing at a time, as host or guest, its progress
-// sent to every window, and cancelling. Device invitations a server refused as
+// sent to the main window, and cancelling. Device invitations a server refused as
 // `keyInUse` stay here, in memory, so the person can leave that other membership and try
 // again; they are never written down, logged or sent to the renderer.
 
@@ -18,7 +18,7 @@ import { PairingEnded } from './relay';
 export interface LinkingPorts {
   readonly host: HostPorts;
   readonly guest: GuestPorts;
-  /** Tells every window the state changed. */
+  /** Tells the main window the state changed. */
   readonly notify: (state: LinkingState) => void;
 }
 

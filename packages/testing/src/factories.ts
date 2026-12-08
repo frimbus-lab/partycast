@@ -38,7 +38,6 @@ function factories<M extends Models>(strict: boolean): Factories<M> {
 /** Checks that every overridden field exists, which catches misspelt and removed fields. */
 function overrideEntries(name: SchemaName, overrides: unknown): [string, unknown][] {
   const entries = isSchema(overrides) ? Object.entries(overrides) : [];
-  // Stryker disable next-line OptionalChaining: unreachable, the compiler has already found `name`
   const properties = components[name]?.properties;
   for (const [key] of entries) {
     if (!isSchema(properties) || !Object.hasOwn(properties, key)) {

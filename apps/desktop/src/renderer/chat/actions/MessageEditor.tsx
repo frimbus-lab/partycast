@@ -5,6 +5,7 @@ import type { Message } from '@partycast/protocol';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/context';
+import { TextButton } from '../../ui/buttons';
 import { checkMessage } from '../composer/message-rules';
 import { problemText } from '../composer/useComposer';
 import { MentionList, mentionField } from '../mentions/MentionList';
@@ -44,13 +45,8 @@ function EditorHint({ on }: { on: { save(): void; cancel(): void } }) {
   const { t } = useI18n();
   return (
     <p className="editor__hint">
-      {t('chat.editHint')}{' '}
-      <button type="button" className="text-button" onClick={on.cancel}>
-        {t('chat.cancel')}
-      </button>{' '}
-      <button type="button" className="text-button" onClick={on.save}>
-        {t('chat.save')}
-      </button>
+      {t('chat.editHint')} <TextButton onClick={on.cancel}>{t('chat.cancel')}</TextButton>{' '}
+      <TextButton onClick={on.save}>{t('chat.save')}</TextButton>
     </p>
   );
 }
