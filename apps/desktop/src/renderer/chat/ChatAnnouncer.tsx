@@ -10,7 +10,6 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { announcement } from './announce';
 import { ArrivalQueue } from './arrival-queue';
-import { liveEvent } from './live';
 import { useTypingText } from './TypingIndicator';
 import { useChatModel } from './useChat';
 
@@ -48,7 +47,7 @@ export function ChatAnnouncer() {
 
 /** Others' new messages in this channel, spoken in batches (`arrival-queue.ts`). */
 function useArrivalAnnouncements(): Spoken | undefined {
-  const { connection, channel, state } = useChatModel();
+  const { onEvent, state } = useChatModel();
   const { t, locale } = useI18n();
   const { clock } = useServices();
   const [spoken, setSpoken] = useState<Spoken>();
@@ -60,14 +59,12 @@ function useArrivalAnnouncements(): Spoken | undefined {
       setSpoken((before) => ({ serial: (before?.serial ?? 0) + 1, lines }));
       return lines;
     });
-    const stop = connection.onFrame((frame) => {
-      queue.heard(liveEvent(frame, channel.id), latest.current);
-    });
+    const stop = onEvent((event) => queue.heard(event, latest.current));
     return () => {
       stop();
       queue.stop();
     };
-  }, [connection, channel.id, clock]);
+  }, [onEvent, clock]);
   return spoken;
 }
 
