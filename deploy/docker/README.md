@@ -58,7 +58,7 @@ variable.
 | `PARTYCAST_BACKUP_*`                 | Scheduled backups. See [Backups](#backups).                                                               |
 | `PARTYCAST_UPDATE_CHECK`             | `true`: check GitHub Releases for new versions at start and daily. See [Updating](#updating).             |
 | `PARTYCAST_ATTACHMENTS__*`           | Limits for files sent with messages. See [Attachments](#attachments).                                     |
-| `RUST_LOG`                           | Log filter, `info` by default. Logs go to stderr.                                                         |
+| `RUST_LOG`                           | Log filter: a level (`debug`), or `target=level` pairs separated by commas. `info` by default, to stderr. |
 
 ## Attachments
 

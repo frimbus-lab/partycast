@@ -8,8 +8,7 @@ use partycast_protocol::Role;
 use partycast_server::archive::{self, Manifest, Passphrase};
 use partycast_server::config::Storage;
 use partycast_server::invitations::NewInvitation;
-use partycast_server::{Config, db, health, keys};
-use tracing_subscriber::EnvFilter;
+use partycast_server::{Config, db, health, keys, logging};
 
 mod cli_backup;
 mod cli_recovery;
@@ -155,11 +154,7 @@ struct Lifetime(Option<i64>);
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    // Logs go to stderr so commands like `invite create` print only their result.
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .init();
+    logging::init();
     let config = cli.config.or_else(default_config);
     run(cli.command, config.as_deref()).await
 }

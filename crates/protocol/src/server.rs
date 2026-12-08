@@ -2,49 +2,50 @@
 //! beyond the name the host configures (`docs/spec/chat.md` §8).
 
 use serde::{Deserialize, Deserializer, Serialize};
-use ts_rs::TS;
 
 /// `GET /api/v1/server`, and the `serverUpdated` realtime event.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct ServerProfile {
     /// SHA-256 of the server's icon, served at `GET /api/v1/avatars/{digest}`.
     /// Absent: no icon; clients show the name's initials.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     #[cfg_attr(feature = "openapi", schema(pattern = "^[0-9a-f]{64}$"))]
     pub icon: Option<String>,
     /// The text channel new members land in, and the only one they see.
     /// Absent: none; new members wait for approval without a channel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub welcome_channel_id: Option<u64>,
     /// What the server accepts as attachments. Absent: it takes none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub attachments: Option<crate::AttachmentLimits>,
 }
 
 /// `PATCH /api/v1/server`: changes only what is present. Needs admin.
 /// `DELETE /api/v1/server/icon` removes the icon; `"icon": null` is refused.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct UpdateServerProfile {
     /// The digest `POST /api/v1/avatars` returned.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     #[cfg_attr(feature = "openapi", schema(pattern = "^[0-9a-f]{64}$"))]
     pub icon: Option<String>,
     /// A text channel to make the welcome channel, or `null` for none.
     #[serde(default, skip_serializing_if = "Option::is_none", with = "nullable")]
-    #[ts(optional, type = "number | null")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number | null"))]
     #[cfg_attr(feature = "openapi", schema(value_type = Option<u64>, minimum = 1))]
     pub welcome_channel_id: Option<Option<u64>>,
 }

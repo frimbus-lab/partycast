@@ -6,7 +6,6 @@
 //! the same trees.
 
 use serde::Serialize;
-use ts_rs::TS;
 
 mod emphasis;
 mod inline;
@@ -22,13 +21,14 @@ const MAX_LANGUAGE: usize = 32;
 const BLANK: [char; 2] = [' ', '\t'];
 
 /// One block of a message.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-#[ts(export, rename = "MarkdownBlock")]
+#[cfg_attr(feature = "ts", ts(export, rename = "MarkdownBlock"))]
 pub enum Block {
     /// Consecutive lines of text, separated by `lineBreak` nodes.
     Paragraph { children: Vec<Inline> },
@@ -37,20 +37,21 @@ pub enum Block {
     /// A fenced code block, shown verbatim.
     CodeBlock {
         #[serde(skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        #[cfg_attr(feature = "ts", ts(optional))]
         language: Option<String>,
         code: String,
     },
 }
 
 /// A piece of a line.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-#[ts(export, rename = "MarkdownInline")]
+#[cfg_attr(feature = "ts", ts(export, rename = "MarkdownInline"))]
 pub enum Inline {
     /// Literal text. Never empty, and never next to another `text` node.
     Text {
@@ -82,20 +83,21 @@ pub enum Inline {
     /// `<@id>`. Shown as a mention only if `id` is in the message's
     /// `mentions`; otherwise as the literal text.
     Mention {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         id: u64,
     },
     /// `<t:unix>` or `<t:unix:style>`, shown in the reader's time zone.
     Time {
-        #[ts(type = "number")]
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         unix: u64,
         style: TimeStyle,
     },
 }
 
 /// How a time token is shown, in the reader's locale.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum TimeStyle {
     /// `t`: 16:20
     #[serde(rename = "t")]

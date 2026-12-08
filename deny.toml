@@ -13,17 +13,19 @@ ignore = [
   # via ed25519-dalek); PartyCast builds on stable with neither. Drop this once a fixed
   # release has aged past the three-day window and Cargo.lock takes it.
   { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only; built on stable without it" },
-  # serde_json before 1.0.157 trusts a map that claims to be a `RawValue`: one deserialized
-  # into `Value` or `Map` can skip validation or overflow the stack. axum turns `raw_value`
-  # on, but the server reads requests into typed structs and never into `Value`. 1.0.157 is
-  # inside the three-day window until 2026-12-10T03:08Z: take it with
-  # `cargo update -p serde_json` then, and drop all three entries.
-  { id = "RUSTSEC-2026-0649", reason = "no untrusted JSON is read into Value or RawValue; fix has not aged yet" },
-  { id = "RUSTSEC-2026-0650", reason = "no untrusted JSON is read into Value or RawValue; fix has not aged yet" },
-  # The same release fixes this one: a map with a `bool` key type, read from JSON whose
-  # key starts with a non-ASCII character, builds an error message that is not UTF-8.
-  # No type in the workspace is a map keyed by `bool`.
-  { id = "RUSTSEC-2026-0659", reason = "no map keyed by bool is deserialized; fix has not aged yet" },
+  # serde_json before 1.0.157, two advisories about its `RawValue` marker key. A crafted map
+  # can pass as a `RawValue` (0649): nothing here deserializes one. Parsing a `Value` from
+  # hostile JSON can overflow the stack (0650): requests are parsed into typed structs, and
+  # the only `Value` the server parses is an answer of its own LiveKit (livekit/rooms.rs).
+  # 1.0.157 is inside the three-day window until 2026-12-10T03:08Z: take it with
+  # `cargo update -p serde_json` then, and drop both entries.
+  { id = "RUSTSEC-2026-0649", reason = "no RawValue is deserialized; the fix has not aged yet" },
+  { id = "RUSTSEC-2026-0650", reason = "no Value is parsed from client input; the fix has not aged yet" },
+  # serde_json before 1.0.156: deserializing JSON text straight into a map with `bool` keys
+  # is undefined behaviour for a key that starts with a non-ASCII character. No type here
+  # has such a map (`rg 'Map<bool'` finds none). The same `cargo update -p serde_json` on
+  # 2026-12-10 clears it: drop this entry with the two above.
+  { id = "RUSTSEC-2026-0659", reason = "no map with bool keys is deserialized; the fix has not aged yet" },
 ]
 
 [licenses]
