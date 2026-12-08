@@ -2,38 +2,38 @@
 //! and moderators can list and revoke (ADR 0029, 0031, `docs/spec/chat.md` §11).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// One of a member's keys on this server, as `GET /api/v1/me/devices` lists
 /// it. The public key itself is never listed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct Device {
     /// The key's stable id on this server, the subject of step-up proofs.
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     /// The name the person gave the device. Absent: none, as for keys that
     /// predate devices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub label: Option<String>,
     pub enrolled_via: EnrolledVia,
     /// Unix seconds.
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub added_at: u64,
     /// The id of the key whose device invitation enrolled this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub added_by: Option<u64>,
     /// The day of the key's last sign-in: Unix seconds at 00:00 UTC.
     /// Absent: it has not signed in since the server started recording it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "number")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub last_seen_at: Option<u64>,
     /// Whether this is the key of the session asking.
     pub current: bool,
@@ -41,11 +41,12 @@ pub struct Device {
 
 /// How a key became one of the member's. An open enum: a value added by a
 /// newer server reads as `unknown`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum EnrolledVia {
     /// The member joined with this key.
     Join,
@@ -97,11 +98,12 @@ impl EnrolledVia {
 }
 
 /// `PATCH /api/v1/me/devices/{id}`: renames one of the member's devices.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct UpdateDevice {
     /// 1 to 32 characters, under the nickname rules. The step-up proof signs
     /// it exactly as sent.

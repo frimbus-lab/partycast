@@ -27,6 +27,7 @@ pub mod keys;
 mod landing;
 pub mod limits;
 pub mod livekit;
+pub mod logging;
 pub mod media;
 pub mod members;
 pub mod messages;

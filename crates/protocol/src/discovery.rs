@@ -1,50 +1,52 @@
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// `GET /.well-known/partycast`: everything a client needs before signing in.
 ///
 /// Clients fetch this first, check `server.fingerprint` against the value pinned
 /// from the invitation link, and pick the highest protocol version both support.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct Discovery {
     pub protocol: ProtocolRange,
     pub server: ServerInfo,
     /// Present when the server offers voice; `media.features` lists what.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub media: Option<MediaInfo>,
     /// How new members may join. Empty means the server is not accepting anyone.
     pub access: Vec<AccessMode>,
     /// The identity features the server offers, such as devices. Absent
     /// from servers that predate them, which offer none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub identity: Option<IdentityInfo>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct IdentityInfo {
     /// What the server offers beyond signing in with one key. Absent means
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub features: Option<Vec<IdentityFeature>>,
 }
 
 /// An identity feature a server offers (`docs/spec/discovery.md`, identity features).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum IdentityFeature {
     /// A member's keys are listed as devices, which the member and
     /// moderators may rename and revoke (`docs/spec/chat.md` §11).
@@ -63,25 +65,27 @@ pub enum IdentityFeature {
     Recovery,
     /// A feature added by a newer server. Clients ignore it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
 /// Inclusive range of protocol major versions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct ProtocolRange {
     pub min: u16,
     pub max: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct ServerInfo {
     /// Community name shown to people joining.
     pub name: String,
@@ -93,30 +97,32 @@ pub struct ServerInfo {
     pub software_version: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct MediaInfo {
     /// LiveKit server URL for clients. Absent means this server's own origin,
     /// which proxies LiveKit signaling under `/rtc`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub livekit_url: Option<String>,
     /// The media features the server offers. Absent from servers that
     /// predate it, which offer none: clients show chat only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub features: Option<Vec<MediaFeature>>,
 }
 
 /// A media feature a host may turn on (`docs/spec/voice.md` §6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum MediaFeature {
     /// Voice channels and microphones.
     Voice,
@@ -129,15 +135,16 @@ pub enum MediaFeature {
     WatchLinks,
     /// A feature added by a newer server. Clients ignore it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum AccessMode {
     /// An invitation link or code is required.
     Invite,
@@ -149,7 +156,7 @@ pub enum AccessMode {
     Open,
     /// A mode added by a newer server. Clients ignore it; servers never send it.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
