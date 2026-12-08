@@ -59,6 +59,31 @@ done
 export PARTYCAST_LIVEKIT__URL="http://127.0.0.1:${signaling_port}"
 export PARTYCAST_LIVEKIT__API_KEY="${key}"
 export PARTYCAST_LIVEKIT__API_SECRET="${secret}"
+echo "DIAG node_ip=${node_ip} signaling=${signaling_port} media=${media_port}"
+ip -4 addr || true
+ip route || true
+ip -4 route get "${node_ip}" || true
+sudo nft list ruleset 2>/dev/null | head -60 || true
+sudo iptables -S 2>/dev/null | head -40 || true
+ss -ulnp 2>/dev/null | head -30 || true
+curl -s --max-time 5 https://api.ipify.org || true; echo " <- public address"
+# A UDP packet from an unbound socket to this machine's own interface address, as the
+# browser sends LiveKit its checks.
+python3 - "${node_ip}" <<'PY' || true
+import socket, sys
+ip = sys.argv[1]
+server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+server.bind((ip, 0))
+server.settimeout(3)
+port = server.getsockname()[1]
+client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+client.sendto(b"ping", (ip, port))
+try:
+    data, source = server.recvfrom(16)
+    print("DIAG udp self-test: received", data, "from", source, "on", ip, port)
+except Exception as error:
+    print("DIAG udp self-test FAILED:", error, "on", ip, port)
+PY
 start_release_server "${server_port}"
 trap 'stop_release_server; stop_livekit' EXIT
 scripts/check-watch-page.sh "${origin}"
