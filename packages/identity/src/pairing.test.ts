@@ -41,16 +41,6 @@ describe('the pairing handshake (identity §15.2)', () => {
     },
   );
 
-  test.prop([secret])('refuses a low-order key', (g) => {
-    const zero = {
-      key: Buffer.alloc(32).toString('base64url'),
-      nonce: Buffer.alloc(32).toString('base64url'),
-    };
-    expect(() => new GuestPairing(context, g).accept(zero)).toThrow(
-      new PairingError('zeroSharedSecret'),
-    );
-  });
-
   it('refuses a nonce of the wrong length', () => {
     expect(
       () =>

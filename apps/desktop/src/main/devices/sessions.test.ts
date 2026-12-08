@@ -154,7 +154,7 @@ describe('DeviceSessions', () => {
 
   it('still says so when the registry cannot be saved', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { sessions, onRevoked } = await setUp();
+    const { onRevoked } = await setUp();
     const failing = new DeviceSessions({
       network: new FakeServer(ORIGIN),
       sign: () => ({ key: '', signature: '' }),
@@ -165,6 +165,5 @@ describe('DeviceSessions', () => {
     await failing.signedOut(ORIGIN);
     expect(error).toHaveBeenCalled();
     expect(onRevoked).toHaveBeenCalledWith(ORIGIN);
-    expect(sessions).toBeDefined();
   });
 });

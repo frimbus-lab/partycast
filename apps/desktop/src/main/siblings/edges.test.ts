@@ -84,9 +84,22 @@ describe('redeeming an invitation, at its edges', () => {
       await device.registry.save({ origin, fingerprint, key, name, addedAt: 9 });
     });
     expect(b.sync.notices()).toMatchObject([{ status: 'pinConflict' }]);
-    const { b: c, games } = await invited(() => undefined);
-    expect(c.registry.get(GAMES)).toBeDefined();
+    const refusing = await pair();
+    await refusing.a.sync.shareServer(GAMES);
+    refusing.games.answers.session = async () => ({
+      status: 403,
+      body: { error: 'invitation_invalid', message: '' },
+    });
+    await sendAndReceive(refusing.b, refusing.amigos);
+    expect(refusing.b.sync.notices()).toMatchObject([{ status: 'failed' }]);
+    expect(refusing.b.registry.get(GAMES)).toBeUndefined();
+  });
+
+  it('joins with an invitation the server takes, and uses it up', async () => {
+    const { b, games } = await invited(() => undefined);
+    expect(b.registry.get(GAMES)).toBeDefined();
     expect(games.linking.invitations.size).toBe(1);
+    expect([...games.linking.invitations.values()]).toMatchObject([{ used: true }]);
   });
 
   it('says invalid for a notice that is not an invitation', async () => {
@@ -103,17 +116,25 @@ describe('redeeming an invitation, at its edges', () => {
 });
 
 describe('receiving, at its edges', () => {
-  it('reads nothing on a server it has not joined, is signed out of, or that lacks inbox', async () => {
+  const inboxRequests = (server: FakeServer) =>
+    server.received.devices.filter((r) => String((r as { url: string }).url).includes('inbox'));
+
+  it('reads nothing on a server it has not joined, or that lacks inbox', async () => {
     const { b, amigos } = await pair();
     b.sync.inbox('https://nowhere.example.com');
     amigos.inboxFeature = false;
     await receive(b, amigos);
-    expect(
-      amigos.received.devices.filter((r) => String((r as { url: string }).url).includes('inbox')),
-    ).toEqual([]);
+    expect(inboxRequests(amigos)).toEqual([]);
+  });
+
+  it('reads nothing on a server it is signed out of', async () => {
+    const { b, amigos } = await pair();
+    await receive(b, amigos);
+    const before = inboxRequests(amigos).length;
+    expect(before).toBeGreaterThan(0);
     await b.registry.patch(AMIGOS, { signedOut: true });
-    b.sync.inbox(AMIGOS);
-    await settle();
+    await receive(b, amigos);
+    expect(inboxRequests(amigos)).toHaveLength(before);
   });
 
   it('carries on when the list fails or a message cannot be applied', async () => {
@@ -153,7 +174,6 @@ describe('receiving, at its edges', () => {
 
   it('ignores an older rename and a revocation from before the device was linked', async () => {
     const { a, b, amigos } = await pair();
-    const now = Math.floor(Date.now() / 1000);
     await a.sync.renamed(a.self.deviceId, 'New');
     await sendAndReceive(b, amigos);
     vi.setSystemTime(Date.now() - 10_000);
@@ -166,7 +186,6 @@ describe('receiving, at its edges', () => {
     await sendAndReceive(b, amigos);
     expect(b.directory.find(a.self.deviceId)?.label).toBe('New');
     expect(b.directory.signKeyOf(a.self.deviceId)).toBe(a.self.signKey);
-    expect(now).toBeGreaterThan(0);
   });
 });
 

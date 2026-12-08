@@ -91,7 +91,10 @@ async fn shared_bytes_stay_while_another_message_uses_them() {
         .create()
         .await;
     let path = format!("/messages/{}", message.id);
-    server.act(&ana, Method::DELETE, &path, Value::Null).await;
+    let (status, _) = server.act(&ana, Method::DELETE, &path, Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _, _) = download(&server, &ana, first.id, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "the deleted message's file");
     let (status, _, body) = download(&server, &ana, second.id, None).await;
     assert_eq!((status, body), (StatusCode::OK, bytes));
 }

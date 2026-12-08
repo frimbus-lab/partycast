@@ -23,6 +23,7 @@ pub struct PairingSlotInfo {
 /// A frame on `/api/v1/pairing/{slot}`: JSON text tagged by `type`.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", ts(export))]
 pub enum PairingFrame {
@@ -62,6 +63,7 @@ impl std::fmt::Debug for PairingFrame {
 /// Why the relay ended a pairing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", ts(export))]
 pub enum PairingEnd {

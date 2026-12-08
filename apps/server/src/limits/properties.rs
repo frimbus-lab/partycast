@@ -6,11 +6,57 @@ use super::*;
 
 const ANA: Client = Client::Member(1);
 
+/// Every limit. Adding one without listing it here stops this from compiling.
 fn limit() -> impl Strategy<Value = Limit> {
-    use Limit::{Change, Connect, Landing, Message, Reaction, Read, SignIn, Watch};
-    prop::sample::select(vec![
-        SignIn, Connect, Landing, Read, Message, Reaction, Change, Watch,
-    ])
+    use Limit::{
+        Attachment, Change, Connect, Download, Inbox, Landing, Message, Pairing, Reaction, Read,
+        SignIn, Upload, Watch,
+    };
+    let all = vec![
+        SignIn, Connect, Landing, Read, Message, Reaction, Change, Upload, Attachment, Download,
+        Pairing, Inbox, Watch,
+    ];
+    for limit in &all {
+        match limit {
+            SignIn | Connect | Landing | Read | Message | Reaction | Change | Upload
+            | Attachment | Download | Pairing | Inbox | Watch => {}
+        }
+    }
+    prop::sample::select(all)
+}
+
+/// How long a client that used up its burst waits for `count` more requests, taking each
+/// one as soon as the limiter says it may.
+fn time_to_earn(limit: Limit, count: usize) -> Duration {
+    let (limiter, start) = (Limiter::default(), Instant::now());
+    let mut now = start;
+    for _ in 0..count {
+        now += drain(&limiter, limit, now);
+    }
+    now - start
+}
+
+/// The rates the specifications promise, which the properties below cannot see: they read
+/// each limit's burst and interval from the code under test.
+#[test]
+fn the_documented_rates_hold() {
+    // ADR 0030: ten pairing connections a minute, so a slot's 40 bits cannot be searched.
+    // voice.md §8: ten guests a minute ask to watch a link. Sixty sibling messages a
+    // minute. Twenty sign-in requests, then one every three seconds.
+    let a_minute_earns = [
+        (Limit::Pairing, 10),
+        (Limit::Watch, 10),
+        (Limit::Inbox, 60),
+        (Limit::SignIn, 20),
+    ];
+    for (limit, count) in a_minute_earns {
+        let off = time_to_earn(limit, count).abs_diff(Duration::from_secs(60));
+        assert!(
+            off < Duration::from_millis(1),
+            "{limit:?} is off by {off:?}"
+        );
+    }
+    assert_eq!(Limit::SignIn.rule().0, 20);
 }
 
 /// Takes requests until one is refused, and returns its wait.

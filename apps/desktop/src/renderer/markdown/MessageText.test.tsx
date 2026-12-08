@@ -183,11 +183,16 @@ describe('MessageText', () => {
     expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('reveals a spoiler from the keyboard', () => {
+  it('reveals a spoiler when its button is activated, and moves the focus onto the text', () => {
     show('||secret||', { locale: 'pt-BR' });
     const button = screen.getByRole('button', { name: 'Spoiler, oculto. Ative para revelar.' });
+    // Hidden from assistive technology until then: the button's name is all there is.
+    expect(screen.getByText('secret').closest('[aria-hidden="true"]')).not.toBeNull();
     button.focus();
     fireEvent.click(button);
-    expect(screen.getByText('secret')).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+    const revealed = screen.getByText('secret');
+    expect(revealed.closest('[aria-hidden="true"]')).toBeNull();
+    expect(document.activeElement).toBe(revealed);
   });
 });

@@ -46,6 +46,19 @@ describe('strict factories', () => {
     }
   });
 
+  it('give the values of a list distinct ids, unless the id is overridden', () => {
+    // Drawn one by one, 60 ids from a generator that favours small numbers all but always
+    // repeat one.
+    for (const name of ['Member', 'Message', 'Attachment'] as const) {
+      const ids = buildList(name, 60).map((value) => value.id);
+      expect(new Set(ids).size, name).toBe(60);
+    }
+    expect(buildList('Member', 3, { id: 7 }).map((member) => member.id)).toEqual([7, 7, 7]);
+    // A schema without an id: nothing to tell its values apart by.
+    expect(buildList('ReadState', 60)).toHaveLength(60);
+    expect(buildList('Role', 60)).toHaveLength(60);
+  });
+
   it('refuse overrides for fields the schema does not have', () => {
     const misspelt = { rank: 'owner' } as unknown as Partial<Member>;
     expect(() => build('Member', misspelt)).toThrow(
@@ -70,19 +83,19 @@ describe('wire factories', () => {
 });
 
 describe('reproducible builds', () => {
-  let firstInTest: Message | undefined;
-
   it('draw a different value on every call, and the same ones on replay', () => {
     const drawn = [build('Message'), build('Message'), buildList('Message', 2)];
     expect(drawn[0]).not.toEqual(drawn[1]);
     resetSeeds();
     expect([build('Message'), build('Message'), buildList('Message', 2)]).toEqual(drawn);
-    resetSeeds();
-    firstInTest = build('Message');
   });
 
+  // The tests above drew values: had the sequence not restarted before this test, its
+  // first value would not be the one a restart gives.
   it('restart the sequence in every test, from a base FC_SEED can replay', () => {
-    expect(build('Message')).toEqual(firstInTest);
+    const first = build('Message');
+    resetSeeds();
+    expect(build('Message')).toEqual(first);
     expect(Number.isSafeInteger(baseSeed)).toBe(true);
   });
 });

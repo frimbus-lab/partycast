@@ -78,3 +78,32 @@ export const authContext: fc.Arbitrary<AuthContext> = fc.record({
   clientNonce: nonce,
   issuedAt: fc.maxSafeNat(),
 });
+
+/**
+ * `text` as it is, or with one character replaced, inserted or removed: input next to a
+ * valid one, which random strings all but never are. For properties of what a parser
+ * accepts.
+ */
+export const nearly = (text: fc.Arbitrary<string>): fc.Arbitrary<string> =>
+  fc
+    .tuple(
+      text,
+      fc.nat(),
+      fc.constantFrom('same', 'replace', 'insert', 'remove'),
+      fc.constantFrom(...'aZ9/#:.-_%@? '),
+    )
+    .map(([value, index, change, char]) => {
+      const at = index % (value.length + 1);
+      if (change === 'same') {
+        return value;
+      }
+      const rest = value.slice(change === 'insert' ? at : at + 1);
+      return `${value.slice(0, at)}${change === 'remove' ? '' : char}${rest}`;
+    });
+
+/** Two values, equal half the time: two independent draws all but never are. */
+export const pair = <T>(one: fc.Arbitrary<T>): fc.Arbitrary<[T, T]> =>
+  fc.oneof(
+    fc.tuple(one, one),
+    one.map((value): [T, T] => [value, value]),
+  );

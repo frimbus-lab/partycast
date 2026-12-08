@@ -124,9 +124,11 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
     const { elements, renderer } = page(language);
     renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false });
     elements.volume.focus();
-    renderer.render({ kind: 'watching', show: SHOW, soundBlocked: false });
-    renderer.render({ kind: 'reconnecting', show: SHOW, soundBlocked: false });
-    expect(document.activeElement).toBe(elements.volume);
+    // Every stage state to every other, a paused share that resumes included.
+    for (const kind of ['watching', 'paused', 'watching', 'reconnecting', 'waiting'] as const) {
+      renderer.render({ kind, show: SHOW, soundBlocked: false });
+      expect(document.activeElement, kind).toBe(elements.volume);
+    }
   });
 
   it('names the server once known, and only then', () => {

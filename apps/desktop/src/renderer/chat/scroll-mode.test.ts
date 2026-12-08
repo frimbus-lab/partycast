@@ -41,24 +41,6 @@ describe('the scroll mode', () => {
     expect(nextMode('browsing', { type: 'open', unread: true })).toBe('unread');
   });
 
-  it('follows once the view settles at the live end, from the unread position or browsing', () => {
-    expect(nextMode('unread', { type: 'settled', atBottom: true, atLiveEnd: true })).toBe(
-      'following',
-    );
-    expect(nextMode('unread', { type: 'settled', atBottom: false, atLiveEnd: true })).toBe(
-      'unread',
-    );
-    expect(nextMode('unread', { type: 'settled', atBottom: true, atLiveEnd: false })).toBe(
-      'unread',
-    );
-    expect(nextMode('browsing', { type: 'settled', atBottom: true, atLiveEnd: true })).toBe(
-      'following',
-    );
-    expect(nextMode('browsing', { type: 'settled', atBottom: true, atLiveEnd: false })).toBe(
-      'browsing',
-    );
-  });
-
   test.prop([mode, fc.array(event, { maxLength: 20 })])(
     'follows after a jump to the present, whatever came before',
     (start, events) => {

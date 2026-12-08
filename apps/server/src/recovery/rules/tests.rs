@@ -122,6 +122,70 @@ proptest! {
     }
 }
 
+/// A first phrase asked for at `at` by key 1.
+fn asked(at: i64) -> Pending {
+    Pending {
+        action: Action::Set,
+        commitment: Some(Commitment([7; 32])),
+        at,
+        by_key: 1,
+    }
+}
+
+// The properties above draw their times from ranges millions of seconds wide, which all but
+// never land on the second a rule turns. These pin each of those seconds.
+
+#[test]
+fn a_wait_ends_on_its_last_second() {
+    let pending = asked(DAY);
+    let due = pending.effective_at();
+    assert_eq!(due, DAY + WAIT);
+    assert!(!pending.is_due(due - 1));
+    assert!(pending.is_due(due));
+    let phrase = Phrase {
+        pending: Some(pending.clone()),
+        ..Phrase::default()
+    };
+    assert_eq!(phrase.clone().at(due - 1), phrase);
+    let applied = phrase.at(due + DAY);
+    assert_eq!(applied.created_at, Some(due), "from the end of its wait");
+    assert_eq!(applied, Phrase::applied(pending, due));
+}
+
+#[test]
+fn approval_ends_with_the_wait() {
+    let pending = asked(100 * DAY);
+    let due = pending.effective_at();
+    let old = pending.at - WAIT;
+    assert!(may_approve(&pending, (2, old), Some(old), due - 1));
+    assert!(!may_approve(&pending, (2, old), Some(old), due));
+}
+
+#[test]
+fn approving_keys_are_seven_days_old_to_the_second() {
+    let pending = asked(100 * DAY);
+    let now = pending.at;
+    let old = now - WAIT;
+    assert!(may_approve(&pending, (2, old), Some(old), now));
+    assert!(!may_approve(&pending, (2, old + 1), Some(old), now));
+    assert!(!may_approve(&pending, (2, old), Some(old + 1), now));
+    assert!(!may_approve(&pending, (2, old), None, now));
+}
+
+#[test]
+fn a_lone_key_counts_from_seven_days_ago_or_from_joining() {
+    let now = 100 * DAY;
+    let since = now - WAIT;
+    assert!(only_key((since, 0), 0, &[since], now));
+    assert!(!only_key((since + 1, 0), 0, &[], now));
+    assert!(!only_key((since, 0), 0, &[since + 1], now));
+    assert!(!only_key((since, 0), 1, &[], now));
+    // A member who joined within the seven days: the key they joined with.
+    let joined = now - DAY;
+    assert!(only_key((joined, joined), 0, &[], now));
+    assert!(!only_key((joined + 1, joined), 0, &[], now));
+}
+
 #[test]
 fn commitments_round_trip_and_never_show_in_debug() {
     let text = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";

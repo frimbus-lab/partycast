@@ -167,13 +167,29 @@ describe('RestClient behind a proxy, and with a deadline', () => {
     expect(await setup([busy]).client.get('/me')).toEqual({ ok: false, reason: 'busy' });
   });
 
-  it('gives up on a request with a deadline as unreachable', async () => {
-    const { client, requests } = setup([]);
+  it('gives up on a request as unreachable once its deadline passes', async () => {
+    // A server that never answers: only the request's own signal ends the wait, so a
+    // deadline that was dropped leaves this test waiting until it times out.
+    const signals: (AbortSignal | undefined)[] = [];
+    const fetch: HttpFetch = (_url, init) => {
+      signals.push(init.signal);
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      });
+    };
+    const clock = new FakeClock();
+    const signIn = vi.fn(() => Promise.resolve(session('token-1')));
+    const keeper = new SessionKeeper(ORIGIN, signIn, clock, { token: 't', expiresAt: 2 ** 40 });
+    const client = new RestClient({ origin: ORIGIN, fetch, session: keeper, clock });
     const result = await client.request('POST', '/x', { a: 1 }, { timeoutMs: 5 });
     expect(result).toEqual({ ok: false, reason: 'unreachable' });
-    expect(requests[0]?.[1].signal).toBeInstanceOf(AbortSignal);
+    expect(signals[0]?.reason).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('sets no deadline on a request that asks for none', async () => {
+    const { client, requests } = setup([]);
     await client.get('/me');
-    expect(requests[1]?.[1].signal).toBeUndefined();
+    expect(requests[0]?.[1].signal).toBeUndefined();
   });
 });
 

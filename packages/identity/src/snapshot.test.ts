@@ -39,6 +39,20 @@ describe('recovery snapshots (identity §14.6)', () => {
     expect(plaintext.subarray(json.length).every((byte) => byte === 0x20)).toBe(true);
   });
 
+  it('counts bytes, not characters, and adds nothing to a full step', () => {
+    const named = (name: string): RecoverySnapshot => ({
+      v: 1,
+      writtenAt: 0,
+      servers: [{ origin: '', fingerprint: '', key: '', name }],
+    });
+    const empty = JSON.stringify(named('')).length;
+    const padded = (name: string) => snapshotPlaintext(named(name)).length;
+    expect(padded('x'.repeat(SNAPSHOT_STEP - empty - 1))).toBe(SNAPSHOT_STEP);
+    expect(padded('x'.repeat(SNAPSHOT_STEP - empty))).toBe(SNAPSHOT_STEP);
+    expect(padded('x'.repeat(SNAPSHOT_STEP - empty + 1))).toBe(2 * SNAPSHOT_STEP);
+    expect(padded('é'.repeat(SNAPSHOT_STEP / 2))).toBe(2 * SNAPSHOT_STEP);
+  });
+
   test.prop([seed, snapshot])('seal and open for the server they were written to', (box, s) => {
     const wire = sealSnapshot(boxPublicKey(box), SERVER, s);
     expect(openSnapshot(box, SERVER, wire)).toEqual(s);

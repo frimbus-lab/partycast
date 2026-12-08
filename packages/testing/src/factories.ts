@@ -13,7 +13,10 @@ export interface Factories<M extends Models> {
   arbitrary<N extends SchemaName>(name: N, overrides?: Overrides<M[N]>): fc.Arbitrary<M[N]>;
   /** One value of schema `name`, with `overrides` applied. */
   build<N extends SchemaName>(name: N, overrides?: Overrides<M[N]>): M[N];
-  /** `count` values of schema `name`, each with `overrides` applied. */
+  /**
+   * `count` values of schema `name`, each with `overrides` applied. Values with an `id`
+   * have distinct ones, as in any list a server sends, unless `overrides` sets the id.
+   */
   buildList<N extends SchemaName>(name: N, count: number, overrides?: Overrides<M[N]>): M[N][];
 }
 
@@ -28,11 +31,27 @@ function factories<M extends Models>(strict: boolean): Factories<M> {
     if (!Number.isSafeInteger(count) || count < 0) {
       throw new RangeError(`count must be a non-negative integer, not ${count}`);
     }
-    return fc.sample(arbitrary(name, overrides), { numRuns: count, seed: nextSeed() });
+    const values = arbitrary(name, overrides);
+    if (count < 2 || !generatesId(name, overrides)) {
+      return fc.sample(values, { numRuns: count, seed: nextSeed() });
+    }
+    // fast-check favours small numbers, so 20 members drawn one by one repeat an id in one
+    // list out of four: a test would meet two members with one id by chance.
+    const list = fc.uniqueArray(values, { minLength: count, maxLength: count, selector: idOf });
+    return fc.sample(list, { numRuns: 1, seed: nextSeed() })[0] as M[N][];
   };
   const build = <N extends SchemaName>(name: N, overrides?: Overrides<M[N]>) =>
     buildList(name, 1, overrides)[0] as M[N];
   return { arbitrary, build, buildList };
+}
+
+const idOf = (value: unknown): unknown => (value as { readonly id: unknown }).id;
+
+/** Whether values of schema `name` get a generated `id`: it has one, not overridden. */
+function generatesId(name: SchemaName, overrides: unknown): boolean {
+  const properties = components[name]?.properties;
+  const overridden = isSchema(overrides) && Object.hasOwn(overrides, 'id');
+  return isSchema(properties) && Object.hasOwn(properties, 'id') && !overridden;
 }
 
 /** Checks that every overridden field exists, which catches misspelt and removed fields. */

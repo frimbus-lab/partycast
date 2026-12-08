@@ -2,8 +2,8 @@ name: Mutation testing
 
 # Policy: slow, so it runs weekly and on demand rather than on every pull
 # request (ADR 0009); see ci.yml for the rest of the CI policy. A surviving
-# mutant in core logic is a bug to fix with a test. It runs on GitHub-hosted
-# runners.
+# mutant in core logic is a bug to fix with a test. A failed scheduled run opens
+# an issue. It runs on GitHub-hosted runners.
 on:
   schedule:
     - cron: "17 4 * * 1"
@@ -77,3 +77,25 @@ jobs:
           path: mutants.out/
           if-no-files-found: error
           retention-days: 14
+
+  # A scheduled run gates no pull request, so a failure here is easy to miss: it opens an
+  # issue, or comments on the one already open (scripts/scheduled-failure-issue.sh).
+  report:
+    name: Report a failed scheduled run
+    needs: [mutants-js, mutants-rust]
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # to check out the script
+      issues: write # to open, reopen and comment on the issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: scripts/scheduled-failure-issue.sh "Mutation testing"

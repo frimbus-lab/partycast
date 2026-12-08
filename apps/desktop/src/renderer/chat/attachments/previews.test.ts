@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RestResult } from '../../connection/rest';
 import type { ServerConnection } from '../../store/server-connection';
-import { MAX_PREVIEWS, PreviewCache } from './previews';
+import { MAX_PREVIEW_BYTES } from './image-header';
+import { MAX_PREVIEWS, PREVIEW_TIMEOUT_MS, PreviewCache } from './previews';
 
 const ORIGIN = 'https://amigos.example';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -43,6 +44,8 @@ describe('image previews', () => {
     expect(previews.get(ORIGIN, 1)).toEqual({ state: 'ready', url: 'blob:1' });
     previews.load(ORIGIN, 1);
     expect(getBlob).toHaveBeenCalledTimes(1);
+    // An untrusted server's file: never more bytes than a preview may be, nor without end.
+    expect(getBlob).toHaveBeenCalledWith('/attachments/1', MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT_MS);
     expect((urls.create.mock.calls[0] as unknown as [Blob])[0].type).toBe('image/png');
     expect(heard).toHaveBeenCalledTimes(1);
   });

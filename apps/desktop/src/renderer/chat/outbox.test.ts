@@ -217,11 +217,14 @@ describe('outbox reconciliation', () => {
 
   it('ignores echoes of other members’ messages, and when no one is signed in', () => {
     const outbox = sending(queued(emptyOutbox, 'hi', 'a', 0), 'a', 0);
+    // Inside the echo window, so only the author, the reader and the text tell them apart.
     const theirs = build('Message', {
       attachments: undefined,
       authorId: 2,
       content: 'hi',
+      createdAt: 0,
     });
+    expect(echoed(outbox, { ...theirs, authorId: ME }, ME).pending).toEqual([]);
     expect(echoed(outbox, theirs, ME)).toBe(outbox);
     expect(echoed(outbox, { ...theirs, authorId: ME }, undefined)).toBe(outbox);
     expect(echoed(outbox, { ...theirs, authorId: ME, content: 'other' }, ME)).toBe(outbox);
