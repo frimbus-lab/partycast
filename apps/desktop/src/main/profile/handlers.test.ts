@@ -121,13 +121,18 @@ describe('the default nickname', () => {
 });
 
 describe('the picture files', () => {
-  it('refuses a source past the size limit, and names no file but by digest', async () => {
+  it('refuses a source past the size limit, and reads no file but by digest', async () => {
     expect(checkSource(pngHeader(10, 10, MAX_SOURCE_BYTES))).toEqual({
       ok: false,
       problem: 'tooLarge',
     });
     const files = pictureFiles(dir);
-    expect(await files.read('../settings.json')).toBeUndefined();
+    // A file beside the pictures' directory, which only a name with `..` reaches.
+    await writeFile(join(dir, 'outside.png'), pngHeader(512, 512));
+    const digest = await files.keep(pngHeader(512, 512));
+    expect(await files.read(digest)).toBeDefined();
+    expect(await files.read('../outside')).toBeUndefined();
+    expect(await files.read(digest.toUpperCase())).toBeUndefined();
     expect(await files.read('0'.repeat(64))).toBeUndefined();
     await files.prune(null);
   });

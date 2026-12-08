@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { boxPublicKey, deriveSiblingBoxKey, siblingPublicKeys } from '@partycast/identity';
+import {
+  deriveSiblingBoxKey,
+  openSiblingMessage,
+  SiblingError,
+  siblingPublicKeys,
+} from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FIRST_DELAY_MS } from '../devices/queue';
@@ -276,15 +281,26 @@ describe('a hostile server', () => {
     expect(lists()).toBe(2);
   });
 
-  it('cannot read what was sealed, which carries no server name in the clear', async () => {
+  it('seals a message so only its recipient opens it, with nothing of it in the clear', async () => {
     const { a, b, amigos } = await pair();
     await a.sync.recoveryChanged(RECOVERY);
     await settle();
-    const [message] = waiting(amigos, b);
-    const text = Buffer.from(message?.sealed ?? '', 'base64url').toString('latin1');
-    expect(text).not.toContain('games.example.com');
+    const sealed = waiting(amigos, b)[0]?.sealed ?? '';
+    const text = Buffer.from(sealed, 'base64url').toString('latin1');
     expect(text).not.toContain(a.self.deviceId);
-    const wrongKey = deriveSiblingBoxKey(randomBytes(32));
-    expect(boxPublicKey(wrongKey)).not.toBe(b.self.boxKey);
+    expect(text).not.toContain(RECOVERY.key);
+    const open = (seed: Uint8Array) =>
+      openSiblingMessage(
+        {
+          boxKey: deriveSiblingBoxKey(seed),
+          deviceId: b.self.deviceId,
+          server: amigos.fingerprint,
+        },
+        sealed,
+        (id) => (id === a.self.deviceId ? a.self.signKey : undefined),
+        () => false,
+      );
+    expect(open(b.seed).body).toEqual({ recovery: RECOVERY });
+    expect(() => open(randomBytes(32))).toThrow(SiblingError);
   });
 });
