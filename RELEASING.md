@@ -143,7 +143,8 @@ reads as configuration.
   same way, against the running container.
 - **End-to-end tests:** the scripts that build a release server for the
   desktop's server and voice suites and for the watch page's own tests build
-  the page first (`build_watch_page` in `scripts/lib/release-server.sh`).
+  the page first (`build_watch_page` in `scripts/lib/release-server.sh`). CI
+  builds that server once for all of them (`scripts/ci-server.sh`).
 
 To build a server with the page by hand:
 

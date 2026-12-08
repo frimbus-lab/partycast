@@ -3,7 +3,7 @@
 # the given spec files 10 times while pinned to two CPUs with taskset, the
 # contention that exposes timing races, then reports each test that failed as
 # flaky (some runs) or failing (every run). The builds run before the pinning.
-# Linux only; needs xvfb-run, and Docker for `*.livekit.spec.ts`.
+# Linux only; needs xvfb-run (scripts/on-display.sh), and Docker for `*.livekit.spec.ts`.
 #
 # Usage: scripts/e2e-stress.sh [--repeat <n>] [--cpus <list>] [spec...]
 #   spec          a file in apps/desktop/e2e, by name or path; defaults to the
@@ -72,7 +72,7 @@ for project in app visual server voice; do
   read -r -a list <<<"${files[${project}]}"
   echo "e2e:stress: ${project}: ${list[*]}, ${repeat} runs each, on CPUs ${cpus}"
   before="$(wc -l <"${outcomes}")"
-  taskset -c "${cpus}" xvfb-run -a -s "-screen 0 1920x1080x24" \
+  taskset -c "${cpus}" scripts/on-display.sh \
     scripts/e2e-repeat.sh "${project}" "${repeat}" "${list[@]}" || true
   if [ "$(wc -l <"${outcomes}")" -eq "${before}" ]; then
     echo "e2e:stress: the ${project} project recorded no results; see its output above" >&2

@@ -29,18 +29,23 @@ mise run check
 
 ### Before you push
 
-Run `mise run ci:local` before every push that changes code. It asks
-`scripts/ci-changes.sh`, the script CI uses, which jobs your commits select,
-runs those Linux jobs one at a time in CI's order (with `CI=1`, and the
-desktop suites on a virtual display, as in CI), and prints each job's result
-and duration. Each job's output is also kept in `target/ci-local/<job>.log`.
-`mise run ci:local -- --all` runs every Linux job, and
-`mise run ci:local -- --from desktop` resumes at a job after a fix. A
-docs-only change can skip it.
+CI on GitHub is the gate: run the cheap checks for what you changed, push, and
+open a draft pull request for CI to validate. `scripts/pre-push.sh` picks those
+checks, and the optional hooks below run it on every push. Mark the pull
+request ready once "All green" passes.
+
+Each Linux job of CI is one task, `mise run ci:<job>`, which runs on your
+machine as it does on a runner (`mise tasks` lists them and what each needs).
+`mise run ci:local` runs them for you when you would rather not wait for a
+runner: it asks `scripts/ci-changes.sh`, the script CI uses, which jobs your
+commits select, runs those one at a time in CI's order (with `CI=1`), and
+prints each job's result and duration. Each job's output is also kept in
+`target/ci-local/<job>.log`. `mise run ci:local -- --all` runs every Linux
+job, and `mise run ci:local -- --from desktop` resumes at a job after a fix.
 
 The Windows jobs cannot run locally. For a change that may behave differently
-on Windows (paths, processes, file locking, the installer), open a draft pull
-request first and let its Windows jobs pass before you ask for review.
+on Windows (paths, processes, file locking, the installer), let the draft's
+Windows jobs pass before you ask for review.
 
 Optional git hooks catch the common failures earlier: `mise run hooks:install`
 adds them, and `mise run hooks:uninstall` removes them.
@@ -51,7 +56,7 @@ adds them, and `mise run hooks:uninstall` removes them.
   the unit tests those changes affect (Vitest's `--changed` in each package,
   nextest on the changed crates and the crates that depend on them). It falls
   back to the full `test:js` or `test:rust` when it cannot tell what a change
-  affects. It skips coverage and the slower jobs, which `ci:local` runs.
+  affects. It skips coverage and the slower jobs, which CI runs.
 
 Skip a hook once with `git commit --no-verify` or `git push --no-verify`, or
 set `LEFTHOOK=0`.
@@ -157,7 +162,7 @@ TypeScript:
   container and a release server with voice on, joins a voice channel from
   the app with Chromium's fake microphone, and shares the display and a fake
   camera between two apps. Run it on a 24-bit display, as CI does
-  (`xvfb-run -a -s "-screen 0 1920x1080x24"`).
+  (`scripts/on-display.sh mise run test:desktop-voice`).
 
 ## Code standards
 

@@ -6,7 +6,7 @@
 # `--changed` in each package, and nextest on the changed crates and every
 # crate that depends on them. Without a merge base with origin/main, or after
 # a workspace-wide change, it runs the full test:js or test:rust instead. It
-# skips coverage and the slower jobs; `mise run ci:local` runs all of CI.
+# skips coverage and the slower jobs, which CI runs on the pull request.
 # Skip it once with `git push --no-verify` or `LEFTHOOK=0 git push`.
 set -euo pipefail
 cd "$(dirname "$0")/.."

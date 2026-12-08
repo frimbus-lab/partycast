@@ -84,7 +84,7 @@ run_voice() {
   # What a test needs to make its invitations and start the server afresh
   # (e2e/server-process.ts); invitations never leave Playwright.
   PARTYCAST_E2E_SERVER_PIDFILE="${work}/server.pid" \
-    PARTYCAST_E2E_SERVER_BIN="${PWD}/${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
+    PARTYCAST_E2E_SERVER_BIN="${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
     pnpm --filter @partycast/desktop exec playwright test --project=voice "$@" ||
     { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; status=1; }
   stop_current_server

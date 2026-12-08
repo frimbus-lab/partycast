@@ -11,9 +11,15 @@
 #   start_release_server "${port}" # or on a port the script already chose
 #   build_protocol_client          # or: only build the client, setting `client`
 #
+# RELEASE_SERVER_BIN and PROTOCOL_CLIENT_BIN name a server and a client built
+# earlier, to run instead of building this tree's: CI builds them once for
+# every job that drives them (scripts/ci-server.sh). Unset, each script builds
+# its own. Neither name is PARTYCAST_*, which the server would read as
+# configuration.
+#
 # start_release_server sets these variables for the calling script:
-#   server  path of the partycast-server binary
-#   client  path of the protocol_client example (`--print-token <link>`)
+#   server  absolute path of the partycast-server binary
+#   client  absolute path of the protocol_client example (`--print-token <link>`)
 #   port    the port it listens on
 #   origin  http://localhost:<port>, also exported as PARTYCAST_ORIGIN
 #   work    a temporary directory, removed on exit; the data dir is work/data
@@ -71,7 +77,10 @@ free_ports() {
 
 # Builds the watch page and points the server's build at it (apps/server/build.rs).
 # WATCH_PAGE_DIST is not PARTYCAST_*, which the server would read as configuration.
+# Does nothing for a server built earlier (RELEASE_SERVER_BIN), which nothing
+# can be embedded in any more: name one that was built with the page.
 build_watch_page() {
+  if [ -n "${RELEASE_SERVER_BIN:-}" ]; then return 0; fi
   pnpm --filter @partycast/watch build
   export WATCH_PAGE_DIST="${PWD}/apps/watch/dist"
 }
@@ -79,16 +88,44 @@ build_watch_page() {
 # Builds the server alone, so that it has exactly the features of a release,
 # and then the protocol client, whose dev-dependencies enable test features.
 build_release_server() {
-  cargo build --locked --release -p partycast-server --bin partycast-server
-  server=target/release/partycast-server
+  build_server_binary
   build_protocol_client
 }
 
-# Builds only the protocol client and sets `client`, for a script whose server
-# runs elsewhere, such as test-image.sh's container.
+# Builds only the server and sets `server`, or sets it to RELEASE_SERVER_BIN.
+build_server_binary() {
+  if [ -n "${RELEASE_SERVER_BIN:-}" ]; then
+    server="$(prebuilt RELEASE_SERVER_BIN)" || return 1
+    return 0
+  fi
+  cargo build --locked --release -p partycast-server --bin partycast-server
+  server="${PWD}/target/release/partycast-server"
+}
+
+# Builds only the protocol client and sets `client`, or sets it to
+# PROTOCOL_CLIENT_BIN, for a script whose server runs elsewhere, such as
+# test-image.sh's container.
 build_protocol_client() {
+  if [ -n "${PROTOCOL_CLIENT_BIN:-}" ]; then
+    client="$(prebuilt PROTOCOL_CLIENT_BIN)" || return 1
+    return 0
+  fi
   cargo build --locked --release -p partycast-server --example protocol_client
-  client=target/release/examples/protocol_client
+  client="${PWD}/target/release/examples/protocol_client"
+}
+
+# Prints the absolute path of the binary that the variable named `$1` holds,
+# or fails if that is not a file this user can run.
+prebuilt() {
+  local path="${!1}"
+  if [ ! -f "${path}" ] || [ ! -x "${path}" ]; then
+    echo "$1=${path} is not an executable file" >&2
+    return 1
+  fi
+  case "${path}" in
+    /*) echo "${path}" ;;
+    *) echo "${PWD}/${path}" ;;
+  esac
 }
 
 # Starts the server on the port given, or on one free_port picks. A picked port

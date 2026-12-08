@@ -11,13 +11,13 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
 
 - Run commands through `mise` (`mise tasks` lists them). `mise run check` is
   CI's Check job; it must pass before you hand work back.
-- Push code only after `mise run ci:local` passes on the commits you push. It
-  runs every Linux CI job those commits select (`scripts/ci-changes.sh`), in
-  CI's order, and ends with a per-job summary; resume after a fix with
-  `mise run ci:local -- --from <job>`. A docs-only push is the one exception.
-  Windows jobs cannot run locally: push a Windows-sensitive change (paths,
-  processes, file locking, the installer) as a draft pull request first and
-  wait for its Windows jobs.
+- CI on GitHub gates a push. Before pushing, run the cheap checks for what you
+  changed (`scripts/pre-push.sh` picks them: drift, the linters for the kinds
+  of file changed, the affected unit tests), then push a draft pull request
+  and let its jobs validate the rest. `mise run ci:<job>` is a Linux job as CI
+  runs it, and `mise run ci:local` runs the ones your commits select, for
+  chasing a failure here. A Windows-sensitive change (paths, processes, file
+  locking, the installer) stays a draft until its Windows jobs pass.
 - An end-to-end test that fails only sometimes is a flake to fix, not to
   rerun: `mise run e2e:stress -- <spec file>` repeats it under CPU contention.
   The nightly flake hunt files each flaky test as a `flaky` issue.
