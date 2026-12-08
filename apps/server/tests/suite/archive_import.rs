@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use partycast_protocol::Role;
 use partycast_server::archive::{self, Manifest};
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::archive::{Member, entries, pack_with, passphrase, unpack};

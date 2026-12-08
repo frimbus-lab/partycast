@@ -1,14 +1,16 @@
 //! Setup shared by the integration tests, and a client that signs in the way
 //! the app does.
 
-#![allow(dead_code, reason = "each test binary uses a different part")]
-
 pub mod archive;
 pub mod attachments;
 pub mod avatars;
 pub mod devices;
 mod factories;
 pub mod fake_livekit;
+#[expect(
+    dead_code,
+    reason = "the unit tests of avatars include this file and use the rest"
+)]
 pub mod images;
 pub mod media;
 pub mod realtime;

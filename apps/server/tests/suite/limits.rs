@@ -13,7 +13,7 @@ use partycast_server::{http, keys};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 
 use common::{Client, Server, error, expected};
 

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-mod common;
+use crate::common;
 
 use common::media::{MediaServer, Participant, WEBHOOK_KEY, eventually};
 use common::realtime::listen;

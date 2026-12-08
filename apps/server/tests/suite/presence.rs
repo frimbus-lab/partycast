@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::realtime::{Socket, connect, listen, next, quiet, send};

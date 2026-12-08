@@ -6,7 +6,7 @@ use std::process::Output;
 
 use partycast_protocol::Role;
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::archive::{PASSPHRASE, entries};

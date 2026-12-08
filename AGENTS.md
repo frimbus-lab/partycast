@@ -32,7 +32,7 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
   `mise run coverage:js` enforces coverage thresholds, and `mise run mutants:js`
   runs mutation testing.
 - Rust tests use factories, not fixed fixtures: `server.new_member()`,
-  `new_channel` and `new_message` in `apps/server/tests/common` create real
+  `new_channel` and `new_message` in `apps/server/tests/suite/common` create real
   data through the API, and a test sets only the fields it depends on. Check
   rules from `docs/spec` with `proptest` properties. `mise run coverage:rust`
   enforces the coverage floor; `mise run test:api` (Schemathesis) and

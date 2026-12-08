@@ -4,7 +4,7 @@ use partycast_protocol::Role;
 use partycast_server::archive;
 use rusqlite::Connection;
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::archive::passphrase;

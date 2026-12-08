@@ -13,7 +13,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite;
 
-mod common;
+use crate::common;
 
 /// Serves `router` on a random loopback port.
 async fn serve(router: Router) -> SocketAddr {

@@ -9,7 +9,7 @@ use partycast_protocol::{Role, close};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-mod common;
+use crate::common;
 
 use common::devices::{Linked, signed_in};
 use common::realtime::{close_code, connect, listen, next_event};

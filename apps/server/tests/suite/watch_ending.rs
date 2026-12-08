@@ -12,7 +12,7 @@ use partycast_server::watch::{reconcile, start, sweep};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-mod common;
+use crate::common;
 
 use common::watch::Watching;
 use common::{error, expected, livekit};

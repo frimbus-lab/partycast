@@ -1,5 +1,5 @@
 //! The media switches of `docs/spec/voice.md` §6: what each combination
-//! advertises, grants and refuses. `tests/livekit.rs` checks the enabled
+//! advertises, grants and refuses. `tests/suite/livekit.rs` checks the enabled
 //! ones against a real LiveKit.
 
 use axum::body::Body;
@@ -11,7 +11,7 @@ use partycast_server::media::MediaConfig;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 
 use common::realtime::{connect, listen};
 use common::voice::event;

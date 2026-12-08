@@ -15,7 +15,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 
-mod common;
+use crate::common;
 
 use common::media::{MediaServer, Participant, eventually};
 use common::realtime::{Socket, connect, listen, quiet, serve};

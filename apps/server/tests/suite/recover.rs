@@ -2,7 +2,7 @@
 //! enrolled, other devices signed out unless asked otherwise, and every
 //! refusal looks the same, so nobody learns whether a commitment exists.
 
-mod common;
+use crate::common;
 
 use axum::http::{Method, StatusCode};
 use common::devices::Linked;

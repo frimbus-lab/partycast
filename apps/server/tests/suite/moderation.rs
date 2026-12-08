@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-mod common;
+use crate::common;
 
 use common::realtime::{Socket, close_code, connect, listen, next_event, open, send};
 use common::{Client, Device, Server, error, expected, join};

@@ -11,7 +11,7 @@ use image::ImageFormat;
 use partycast_protocol::{Attachment, Message, Role};
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::attachments::{download, upload, upload_request};
 use common::images::{picture, png_claiming};

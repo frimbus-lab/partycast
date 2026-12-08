@@ -8,7 +8,7 @@ use partycast_server::health;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-mod common;
+use crate::common;
 
 /// Runs the binary's `healthcheck` with the server's `listen` set to `listen`.
 async fn healthcheck(listen: &str) -> Output {

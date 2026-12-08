@@ -10,7 +10,7 @@ use partycast_server::db;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, TestRunner};
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::archive::{

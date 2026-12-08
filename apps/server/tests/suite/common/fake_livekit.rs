@@ -1,6 +1,6 @@
 //! A stand-in for LiveKit's `RoomService`, for tests that check which calls
 //! the server makes without running LiveKit: it lists the rooms a test gives
-//! it and records every call. `tests/livekit.rs` checks the same flows
+//! it and records every call. `tests/suite/livekit.rs` checks the same flows
 //! against the real LiveKit.
 
 use std::collections::BTreeMap;

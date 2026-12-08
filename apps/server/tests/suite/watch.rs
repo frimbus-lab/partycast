@@ -1,6 +1,6 @@
 //! Watch links against `docs/spec/voice.md` §8: creating them, and guests
-//! asking to watch. `tests/watch_ending.rs` covers how links end,
-//! `tests/watch_rooms.rs` what may be in a watch room, and `tests/livekit.rs`
+//! asking to watch. `tests/suite/watch_ending.rs` covers how links end,
+//! `tests/suite/watch_rooms.rs` what may be in a watch room, and `tests/suite/livekit.rs`
 //! the same against the real LiveKit.
 
 use axum::http::{Method, StatusCode};
@@ -8,7 +8,7 @@ use partycast_protocol::{Role, WatchToken};
 use partycast_server::livekit::jwt;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::watch::Watching;
 use common::{Server, credentials, error, expected};

@@ -8,7 +8,7 @@ use data_encoding::BASE64URL_NOPAD;
 use partycast_protocol::Role;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::devices::Linked;
 use common::realtime::{connect, listen, next_event, quiet};

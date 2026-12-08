@@ -7,7 +7,7 @@ use axum::http::{Method, StatusCode};
 use partycast_protocol::Role;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::{Client, Server, error, expected, profile as profile_with};
 

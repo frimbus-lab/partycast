@@ -13,7 +13,7 @@ use partycast_server::config::AttachmentsConfig;
 use partycast_server::db::Database;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::archive::passphrase;
 use common::attachments::{download, upload};

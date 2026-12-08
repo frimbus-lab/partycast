@@ -1,5 +1,5 @@
 //! Voice channels against `docs/spec/voice.md`, with LiveKit's webhooks
-//! signed in the test. `tests/livekit.rs` runs the same flows against a real
+//! signed in the test. `tests/suite/livekit.rs` runs the same flows against a real
 //! LiveKit.
 
 use std::time::Duration;
@@ -9,7 +9,7 @@ use partycast_protocol::{Role, VoiceToken};
 use partycast_server::livekit::jwt;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::realtime::{Socket, connect, listen, next, quiet, send};
 use common::voice::{event, tagged, track_event};

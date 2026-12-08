@@ -2,7 +2,7 @@
 //! once and which wait seven days, approval by a second device, cancelling,
 //! and step-up proofs. Time moves on the server's clock, never by sleeping.
 
-mod common;
+use crate::common;
 
 use axum::http::{Method, StatusCode};
 use common::devices::Linked;

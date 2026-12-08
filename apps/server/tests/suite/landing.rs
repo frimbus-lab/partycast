@@ -13,7 +13,7 @@ use partycast_server::{Config, http, keys};
 use rstest::rstest;
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 
 use common::Server;
 

@@ -7,7 +7,7 @@ use partycast_protocol::Role;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::{Device, Server, error, expected, join};
 

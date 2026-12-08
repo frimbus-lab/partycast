@@ -8,7 +8,7 @@ use partycast_protocol::{AccessMode, Role, arbitrary};
 use partycast_server::password::{Password, host};
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::{Client, Device, Server, error, expected, join, password_join};
 

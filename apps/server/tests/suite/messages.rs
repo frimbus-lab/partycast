@@ -5,7 +5,7 @@ use partycast_protocol::Role;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::{Client, Server, error, expected};
 

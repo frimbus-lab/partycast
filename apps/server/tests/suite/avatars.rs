@@ -8,7 +8,7 @@ use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, RETRY_AFTER};
 use image::{ImageFormat, Rgb, RgbImage};
 use serde_json::json;
 
-mod common;
+use crate::common;
 
 use common::avatars::{blob_path, get_avatar, upload, upload_request, uploaded};
 use common::images::{encode, picture};

@@ -2,7 +2,7 @@ use image::{ImageEncoder, Rgba};
 
 use super::*;
 
-#[path = "../../tests/common/images.rs"]
+#[path = "../../tests/suite/common/images.rs"]
 mod images;
 
 use images::{jpeg_claiming, jpeg_with_orientation, png_claiming, webp_claiming};

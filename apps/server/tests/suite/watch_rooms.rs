@@ -8,7 +8,7 @@ use partycast_server::watch::{reconcile, sweep};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-mod common;
+use crate::common;
 
 use common::Client;
 use common::fake_livekit::listed;

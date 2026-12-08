@@ -11,7 +11,7 @@ use partycast_server::db::{self, Database};
 use proptest::prelude::*;
 use rusqlite::Connection;
 
-mod common;
+use crate::common;
 
 use common::Server;
 use common::archive::{
@@ -224,9 +224,9 @@ fn version_3_database() -> Vec<u8> {
     let file = tempfile::NamedTempFile::new().unwrap();
     let connection = Connection::open(file.path()).unwrap();
     for migration in [
-        include_str!("../src/migrations/0001_members.sql"),
-        include_str!("../src/migrations/0002_chat.sql"),
-        include_str!("../src/migrations/0003_audit.sql"),
+        include_str!("../../src/migrations/0001_members.sql"),
+        include_str!("../../src/migrations/0002_chat.sql"),
+        include_str!("../../src/migrations/0003_audit.sql"),
     ] {
         connection.execute_batch(migration).unwrap();
     }

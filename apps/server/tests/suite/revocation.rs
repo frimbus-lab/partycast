@@ -8,7 +8,7 @@ use partycast_protocol::{Device, Role, close};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-mod common;
+use crate::common;
 
 use common::devices::Linked;
 use common::realtime::{Socket, close_code, connect, listen, next_event, open, quiet, send};

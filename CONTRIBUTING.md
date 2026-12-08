@@ -80,7 +80,7 @@ cargo-mutants; CI's weekly mutation run covers everyone else.
 
 - Use factories, not fixed fixtures. Server integration tests create data
   through the real API with `server.new_member()`, `new_channel(&admin)` and
-  `new_message(&author)` from `apps/server/tests/common`, setting only the
+  `new_message(&author)` from `apps/server/tests/suite/common`, setting only the
   fields the test depends on. Generated values come from the proptest
   strategies of `partycast-protocol`'s `arbitrary` feature.
 - State rules from `docs/spec` as `proptest` properties, and turn any failure

@@ -284,10 +284,10 @@ cargo llvm-cov nextest --locked --workspace \
   --fail-under-lines {{vars.rust_line_coverage_floor}}
 '''
 
-# Docker pulls the LiveKit images pinned in apps/server/tests/common/media.rs.
+# Docker pulls the LiveKit images pinned in apps/server/tests/suite/common/media.rs.
 [tasks."test:livekit"]
 description = "Run the voice and watch link tests against a real LiveKit in containers (Linux, needs Docker)"
-run = "cargo nextest run --locked -p partycast-server -E 'binary(livekit) | binary(livekit_watch)' --run-ignored only"
+run = "cargo nextest run --locked -p partycast-server -E 'test(/^livekit(_watch)?::/)' --run-ignored only"
 
 [tasks."test:api"]
 description = "Fuzz every documented endpoint of a release server with Schemathesis (Linux, macOS)"

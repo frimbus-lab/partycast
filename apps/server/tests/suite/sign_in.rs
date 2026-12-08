@@ -6,7 +6,7 @@ use partycast_server::invitations::NewInvitation;
 use partycast_server::keys;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::{Device, Server, error, expected, join};
 

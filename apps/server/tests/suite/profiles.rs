@@ -8,7 +8,7 @@ use partycast_protocol::Role;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 
 use common::avatars::{blob_path, get_avatar, upload, uploaded};
 use common::images::picture;

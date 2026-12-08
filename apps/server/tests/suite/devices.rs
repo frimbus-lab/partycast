@@ -7,7 +7,7 @@ use partycast_identity::StepUp;
 use partycast_protocol::{EnrolledVia, Role};
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 
 use common::devices::{Linked, signed_in};
 use common::realtime::{connect, listen, next_event};

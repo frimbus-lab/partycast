@@ -6,7 +6,7 @@ use partycast_protocol::{Discovery, PROTOCOL};
 use partycast_server::{http, keys};
 use tower::ServiceExt;
 
-mod common;
+use crate::common;
 
 async fn get(state: http::AppState, path: &str) -> (StatusCode, Vec<u8>) {
     let request = Request::get(path).body(Body::empty()).unwrap();
