@@ -88,10 +88,6 @@ describe('the stream meter', () => {
 });
 
 describe('a strained downlink', () => {
-  it('needs two videos or more', () => {
-    expect(strained({ bitrate: 30e6, available: 1e6, loss: 0.5 }, 1)).toBe(false);
-  });
-
   it('is past 85% of the estimate, or losing more than 2%', () => {
     expect(strained({ bitrate: 17e6, available: 20e6 }, 2)).toBe(false);
     expect(strained({ bitrate: 17.1e6, available: 20e6 }, 2)).toBe(true);
@@ -99,7 +95,8 @@ describe('a strained downlink', () => {
     expect(strained({ bitrate: 17e6, loss: 0.03 }, 3)).toBe(true);
   });
 
-  test.prop([fc.nat(), fc.nat({ max: 1 })])('never with one video', (bitrate, loss) => {
+  const loss = fc.double({ min: 0, max: 1, noNaN: true });
+  test.prop([fc.nat(), loss])('needs two videos or more', (bitrate, loss) => {
     expect(strained({ bitrate, available: 1, loss }, 1)).toBe(false);
   });
 });

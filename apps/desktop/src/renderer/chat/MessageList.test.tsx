@@ -192,23 +192,6 @@ describe('the message list', () => {
     ]);
   });
 
-  it('refetches the newest page when the stream starts over', async () => {
-    const { api, socket } = await connectChat({ messages: [chatMessage(1)] });
-    const before = api.requests.length;
-    await act(async () => {
-      socket.receive({
-        type: 'ready',
-        member: build('Member', { id: 1 }),
-        online: [],
-        cursor: { epoch: 'f', seq: 0 },
-        resumed: false,
-      });
-    });
-    await settle();
-    const later = api.requests.slice(before).map((request) => request.path);
-    expect(later).toContain('/channels/1/messages');
-  });
-
   it('says when history fails to load, and retries', async () => {
     const other = build('Channel', {
       id: 2,

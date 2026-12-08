@@ -54,7 +54,6 @@ const row = (id: number) =>
 describe('the quick switcher', () => {
   it('opens on Ctrl+K, finds channels fuzzily with unread first, and jumps to one', async () => {
     await connectChat({ channels, readStates, messages });
-    const before = document.activeElement;
     key({ key: 'k', ctrlKey: true });
     const dialog = screen.getByRole('dialog', { name: 'Switch to a channel, server or setting' });
     const field = within(dialog).getByRole('combobox', { name: 'Channel, server or setting' });
@@ -78,10 +77,12 @@ describe('the quick switcher', () => {
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(current()).toBe('clips');
+    const opener = document.activeElement;
     key({ key: 'k', ctrlKey: true });
+    expect(document.activeElement).not.toBe(opener);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(before).toBeDefined();
+    expect(document.activeElement).toBe(opener);
   });
 
   it('leaves Enter to an input method while it composes', async () => {
@@ -116,14 +117,18 @@ describe('the quick switcher', () => {
 
 describe('keyboard navigation', () => {
   it('moves to the next and previous unread channel with Alt+Shift and the arrows', async () => {
-    await connectChat({ channels, readStates, messages });
+    // Two unread channels, clips and game-night, so the two directions lead to different ones.
+    const unread = readStates.map((state) =>
+      state.channelId === 2 ? { ...state, lastReadId: 10 } : state,
+    );
+    await connectChat({ channels, readStates: unread, messages });
     expect(current()).toBe('general');
-    key({ key: 'ArrowDown', altKey: true, shiftKey: true });
-    await settle();
-    expect(current()).toBe('game-night1');
     key({ key: 'ArrowUp', altKey: true, shiftKey: true });
     await settle();
     expect(current()).toBe('game-night1');
+    key({ key: 'ArrowDown', altKey: true, shiftKey: true });
+    await settle();
+    expect(current()).toMatch(/^clips/);
   });
 
   it('leaves Alt+Shift and the arrows to the composer, which selects text with them', async () => {

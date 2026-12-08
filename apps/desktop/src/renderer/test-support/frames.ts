@@ -2,7 +2,7 @@
 // generated sequences touch the same members and channels again and again.
 
 import { fc } from '@fast-check/vitest';
-import type { ServerFrame, VoiceState } from '@partycast/protocol';
+import type { PresenceStatus, ServerFrame, VoiceState } from '@partycast/protocol';
 import { arbitrary } from '@partycast/testing';
 
 import type { ServerEvent } from '../connection/frames';
@@ -36,10 +36,16 @@ export const voiceState: fc.Arbitrary<VoiceState> = fc.record({
   screen: fc.boolean(),
 });
 
+const status = fc.constantFrom<PresenceStatus>('online', 'idle', 'offline');
+
 export const serverEvent: fc.Arbitrary<ServerEvent> = fc.oneof(
   fc.record({ type: fc.constant('memberJoined' as const), seq, member }),
   fc.record({ type: fc.constant('memberUpdated' as const), seq, member }),
-  fc.record({ type: fc.constant('presence' as const), seq, memberId: id, online: fc.boolean() }),
+  // `status` is absent from servers that predate idle presence.
+  fc.record(
+    { type: fc.constant('presence' as const), seq, memberId: id, online: fc.boolean(), status },
+    { requiredKeys: ['type', 'seq', 'memberId', 'online'] },
+  ),
   fc.record({ type: fc.constant('channelCreated' as const), seq, channel }),
   fc.record({ type: fc.constant('channelUpdated' as const), seq, channel }),
   fc.record({ type: fc.constant('channelDeleted' as const), seq, channelId: id }),
@@ -54,14 +60,19 @@ export const serverEvent: fc.Arbitrary<ServerEvent> = fc.oneof(
 );
 
 export const ready = (resumed = false, cursorSeq = 0) =>
-  fc.record({
-    type: fc.constant('ready' as const),
-    member,
-    online: fc.uniqueArray(id),
-    cursor: fc.record({ epoch: fc.constantFrom('one', 'two'), seq: fc.constant(cursorSeq) }),
-    resumed: fc.constant(resumed),
-    voice: fc.array(voiceState, { maxLength: 4 }),
-  }) satisfies fc.Arbitrary<ServerFrame>;
+  fc.record(
+    {
+      type: fc.constant('ready' as const),
+      member,
+      online: fc.uniqueArray(id),
+      // Any member's status, whether or not `online` lists them: a client trusts neither.
+      presences: fc.array(fc.record({ memberId: id, status }), { maxLength: 6 }),
+      cursor: fc.record({ epoch: fc.constantFrom('one', 'two'), seq: fc.constant(cursorSeq) }),
+      resumed: fc.constant(resumed),
+      voice: fc.array(voiceState, { maxLength: 4 }),
+    },
+    { requiredKeys: ['type', 'member', 'online', 'cursor', 'resumed', 'voice'] },
+  ) satisfies fc.Arbitrary<ServerFrame>;
 
 /** Events with strictly increasing `seq`, as one server stream delivers them. */
 export const eventStream = fc
