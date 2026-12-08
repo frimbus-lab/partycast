@@ -86,7 +86,8 @@ describe('isOrigin (identity spec §2)', () => {
     expect(isOrigin(text)).toBe(true);
   });
 
-  test.prop([originParts])('accepts only text already in WHATWG serialized form', (parts) => {
+  // A check of the generator above, not of `isOrigin`: what it calls an origin is one.
+  test.prop([originParts])('is tested with text already in WHATWG serialized form', (parts) => {
     // Hosts with an `xn--` label need valid Punycode, which the spec does not check.
     fc.pre(!/(^|\.)xn--/.test(parts.host));
     const text = formatOrigin(parts);
