@@ -106,10 +106,11 @@ run_once() {
 for filter in "" "  ips:
     includes: [\"${node_ip}/32\"]"; do
   passed=0; failed=0; outcomes=""
-  for start in 1 2 3 4 5 6 7 8 9 10; do
+  if [ -z "${filter}" ]; then starts=25; else starts=45; fi
+  for start in $(seq 1 "${starts}"); do
     start_livekit "${filter}"
     if run_once; then passed=$((passed + 1)); outcomes="${outcomes}P"; else failed=$((failed + 1)); outcomes="${outcomes}F"; fi
   done
   if [ -z "${filter}" ]; then label="every interface (as today)"; else label="node address only"; fi
-  echo "DIAG EXPERIMENT ${label}: ${passed} passed, ${failed} failed of 10 LiveKit starts: ${outcomes}"
+  echo "DIAG EXPERIMENT ${label}: ${passed} passed, ${failed} failed of ${starts} LiveKit starts: ${outcomes}"
 done
