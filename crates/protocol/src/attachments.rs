@@ -2,17 +2,17 @@
 //! message by `SendMessage.attachments` (`docs/spec/chat.md` §10).
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// A file the server stores for a message, or for one being written.
 /// `GET /api/v1/attachments/{id}` serves its bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct Attachment {
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub id: u64,
     /// The file's name, as the server sanitized it: 1 to 128 characters,
@@ -22,31 +22,32 @@ pub struct Attachment {
     /// the uploader claimed. `application/octet-stream` when unknown.
     pub media_type: String,
     /// Bytes.
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub size: u64,
     /// Pixels, for PNG, JPEG, GIF and WebP images whose header the server
     /// read. Only these are served inline.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]
     pub height: Option<u32>,
 }
 
 /// What a server accepts as attachments, in `ServerProfile`. Absent from
 /// servers without attachments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct AttachmentLimits {
     /// Largest file, in bytes; 0 when the host turned uploads off.
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub max_file_size: u64,
     /// Most files one message may carry.
     #[cfg_attr(feature = "openapi", schema(minimum = 1))]

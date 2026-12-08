@@ -43,13 +43,14 @@ allowBuilds:
 
 # Security overrides for transitive dependencies with no fixed release upstream.
 # electron-builder 26 pulls minimatch 9 and 10, which are affected by
-# GHSA-g3hv-75wg-m249 (fixed only in 11.0.1). Remove once electron-builder
-# depends on a fixed version.
+# GHSA-g3hv-75wg-m249 (fixed only in 11.0.1); 11.0.6 to 11.0.9 are in turn
+# affected by GHSA-3924-r96c-gp9w. Remove once electron-builder depends on a
+# fixed version.
 # typed-rest-client 2 (through @stryker-mutator/core 10) pins qs 6.15.1, which
 # has four denial-of-service advisories fixed by 6.16.1. Remove once Stryker
 # depends on typed-rest-client 3.
 overrides:
-  "minimatch@>=7.0.0 <11.0.1": 11.0.9
+  "minimatch@>=7.0.0 <11.0.10": 11.0.10
   "qs@<6.16.1": 6.17.1
   # lowlight 3.3.0 asks for highlight.js ~11.11.0; 11.12.0 fixes two grammar ReDoS
   # (c/cpp #4362, xml) that hostile chat messages could otherwise trigger. Remove once
