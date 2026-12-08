@@ -7,11 +7,17 @@ use std::fmt::Debug;
 use partycast_protocol::{
     AccessMode, ApiError, Attachment, AttachmentLimits, AuditAction, AuditEntry, Ban, Challenge,
     ChallengeRequest, Channel, ChannelKind, ClientFrame, ClientStatus, CreateBan, CreateChannel,
-    CreateInvitation, CreatedInvitation, Cursor, Discovery, EditMessage, ErrorCode, Invitation,
-    JoinRequest, MarkRead, MediaFeature, MediaInfo, MediaSource, Member, MemberPresence, Message,
-    PresenceStatus, ProtocolRange, Reaction, ReadState, Role, SendMessage, ServerFrame, ServerInfo,
-    ServerProfile, Session, SessionRequest, UpdateChannel, UpdateMember, UpdateServerProfile,
-    VoiceState, VoiceToken,
+    CreateDeviceInvitation, CreateInvitation, CreateRecoveryLink, CreateWatchToken,
+    CreatedDeviceInvitation, CreatedInvitation, CreatedRecoveryLink, Cursor, Device, Discovery,
+    EditMessage, EnrollRequest, EnrolledVia, ErrorCode, IdentityFeature, IdentityInfo,
+    InboxMessage, Invitation, JoinRequest, MarkRead, MediaFeature, MediaInfo, MediaSource, Member,
+    MemberPresence, Message, PairingEnd, PairingFrame, PairingSlotInfo, PasswordAccess,
+    PendingRecovery, PostInboxMessage, PostedInboxMessage, PresenceStatus, ProtocolRange,
+    PutRecoverySnapshot, Reaction, ReadState, RecoverRequest, RecoveredSession, Recovery,
+    RecoveryAction, RecoveryLinkInfo, Role, SendMessage, ServerAccess, ServerFrame, ServerInfo,
+    ServerProfile, ServerVersion, Session, SessionRequest, SetRecovery, SetServerPassword,
+    UpdateChannel, UpdateDevice, UpdateMember, UpdateProfile, UpdateServerProfile, UploadedAvatar,
+    VoiceState, VoiceToken, WatchLink, WatchToken,
 };
 use proptest::prelude::*;
 use serde::Serialize;
@@ -57,6 +63,9 @@ where
 
 macro_rules! wire_types {
     ($($test:ident: $type:ty),* $(,)?) => {
+        /// The types below, by name, for `every_exported_type_round_trips`.
+        const ROUND_TRIPPED: &[&str] = &[$(stringify!($type)),*];
+
         proptest! {$(
             #[test]
             fn $test(value in any::<$type>(), extra in json_value()) {
@@ -82,12 +91,23 @@ wire_types! {
     client_status: ClientStatus,
     create_ban: CreateBan,
     create_channel: CreateChannel,
+    create_device_invitation: CreateDeviceInvitation,
     create_invitation: CreateInvitation,
+    create_recovery_link: CreateRecoveryLink,
+    create_watch_token: CreateWatchToken,
+    created_device_invitation: CreatedDeviceInvitation,
     created_invitation: CreatedInvitation,
+    created_recovery_link: CreatedRecoveryLink,
     cursor: Cursor,
+    device: Device,
     discovery: Discovery,
     edit_message: EditMessage,
+    enroll_request: EnrollRequest,
+    enrolled_via: EnrolledVia,
     error_code: ErrorCode,
+    identity_feature: IdentityFeature,
+    identity_info: IdentityInfo,
+    inbox_message: InboxMessage,
     invitation: Invitation,
     join_request: JoinRequest,
     mark_read: MarkRead,
@@ -97,22 +117,78 @@ wire_types! {
     member: Member,
     member_presence: MemberPresence,
     message: Message,
+    pairing_end: PairingEnd,
+    pairing_frame: PairingFrame,
+    pairing_slot_info: PairingSlotInfo,
+    password_access: PasswordAccess,
+    pending_recovery: PendingRecovery,
+    post_inbox_message: PostInboxMessage,
+    posted_inbox_message: PostedInboxMessage,
     presence_status: PresenceStatus,
     protocol_range: ProtocolRange,
+    put_recovery_snapshot: PutRecoverySnapshot,
     reaction: Reaction,
     read_state: ReadState,
+    recover_request: RecoverRequest,
+    recovered_session: RecoveredSession,
+    recovery: Recovery,
+    recovery_action: RecoveryAction,
+    recovery_link_info: RecoveryLinkInfo,
     role: Role,
     send_message: SendMessage,
+    server_access: ServerAccess,
     server_frame: ServerFrame,
     server_info: ServerInfo,
     server_profile: ServerProfile,
+    server_version: ServerVersion,
     session: Session,
     session_request: SessionRequest,
+    set_recovery: SetRecovery,
+    set_server_password: SetServerPassword,
     update_channel: UpdateChannel,
+    update_device: UpdateDevice,
     update_member: UpdateMember,
+    update_profile: UpdateProfile,
     update_server_profile: UpdateServerProfile,
+    uploaded_avatar: UploadedAvatar,
     voice_state: VoiceState,
     voice_token: VoiceToken,
+    watch_link: WatchLink,
+    watch_token: WatchToken,
+}
+
+/// Types the protocol exports to clients that have no round trip here, each with its reason.
+const NOT_ROUND_TRIPPED: &[&str] = &[
+    // The parsed form of a message's text, which only ever leaves the parser: never read
+    // back. `markdown_roundtrip.rs` and the vectors cover it.
+    "MarkdownBlock",
+    "MarkdownInline",
+    "TimeStyle",
+];
+
+/// ADR 0009 promises that every wire type round-trips. The types clients get are the files
+/// of `packages/protocol/src/generated`, so a type added there and forgotten above fails
+/// here, by name.
+#[test]
+fn every_exported_type_round_trips() {
+    let generated = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../packages/protocol/src/generated"
+    );
+    let mut missing: Vec<String> = std::fs::read_dir(generated)
+        .expect("the generated types are committed")
+        .map(|entry| entry.expect("a readable directory").file_name())
+        .filter_map(|name| name.to_str()?.strip_suffix(".ts").map(str::to_owned))
+        .filter(|name| !ROUND_TRIPPED.contains(&name.as_str()))
+        .filter(|name| !NOT_ROUND_TRIPPED.contains(&name.as_str()))
+        .collect();
+    missing.sort();
+    assert_eq!(
+        missing,
+        Vec::<String>::new(),
+        "add these to wire_types!, or to NOT_ROUND_TRIPPED with the reason"
+    );
+    assert!(ROUND_TRIPPED.len() > 70, "the list of types was read");
 }
 
 /// Any string parses: as the variant that writes exactly that string, or as
@@ -152,10 +228,14 @@ open_enums! {
     unknown_audit_actions_parse: AuditAction,
     unknown_channel_kinds_parse: ChannelKind,
     unknown_client_statuses_parse: ClientStatus,
+    unknown_enrollment_ways_parse: EnrolledVia,
     unknown_error_codes_parse: ErrorCode,
+    unknown_identity_features_parse: IdentityFeature,
     unknown_media_features_parse: MediaFeature,
     unknown_media_sources_parse: MediaSource,
+    unknown_pairing_ends_parse: PairingEnd,
     unknown_presence_statuses_parse: PresenceStatus,
+    unknown_recovery_actions_parse: RecoveryAction,
     unknown_roles_parse: Role,
 }
 
@@ -180,6 +260,11 @@ proptest! {
     #[test]
     fn unknown_client_frames_parse(frame in any::<ClientFrame>(), extra in json_value()) {
         prop_assert_eq!(parse::<ClientFrame>(renamed(&frame, extra))?, ClientFrame::Unknown);
+    }
+
+    #[test]
+    fn unknown_pairing_frames_parse(frame in any::<PairingFrame>(), extra in json_value()) {
+        prop_assert_eq!(parse::<PairingFrame>(renamed(&frame, extra))?, PairingFrame::Unknown);
     }
 }
 
