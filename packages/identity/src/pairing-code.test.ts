@@ -8,7 +8,7 @@ import {
   parsePairingInvite,
   parsePairingSlot,
 } from './pairing-code';
-import { bytes, fingerprintText, originParts } from './test-support/arbitraries';
+import { bytes, fingerprintText, nearly, originParts } from './test-support/arbitraries';
 
 const loopback = (host: string) =>
   host === 'localhost' || host === '[::1]' || host.startsWith('127.');
@@ -51,7 +51,14 @@ describe('short codes and app links', () => {
     },
   );
 
-  test.prop([fc.string()])(
+  const invites = fc
+    .tuple(linkable, bytes(5), fingerprintText, fc.boolean())
+    .map(([parts, b, fingerprint, short]) => {
+      const invite = { relay: `${parts.scheme}://${authority(parts)}`, slot: pairingSlot(b) };
+      return (short ? formatShortCode(invite) : formatPairingLink(invite, fingerprint)) ?? '';
+    });
+
+  test.prop([fc.oneof(fc.string(), nearly(invites))])(
     'parse nothing that does not name a canonical relay and slot',
     (text) => {
       const invite = parsePairingInvite(text);
