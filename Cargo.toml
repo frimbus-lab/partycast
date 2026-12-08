@@ -18,7 +18,8 @@ anyhow = "1.0.105"
 # The server password (ADR 0035): Argon2id in PHC string form.
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
 axum = { version = "0.8.9", features = ["macros"] }
-clap = { version = "4.6.10", features = ["derive", "env"] }
+# Without `color` and `suggestions`: plain help text, and six fewer crates.
+clap = { version = "4.6.10", default-features = false, features = ["derive", "env", "error-context", "help", "std", "usage"] }
 crc32fast = "1.5.6"
 chacha20poly1305 = "0.11.0"
 data-encoding = "2.11.1"
@@ -79,7 +80,10 @@ tokio-tungstenite = "0.30.0"
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["cors", "trace"] }
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# Plain text to stderr, filtered by `filter::Targets`. Without `env-filter`
+# (a regex engine) and `ansi`; `tracing-log` keeps the records of crates that
+# log through `log`.
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "smallvec", "std", "tracing-log"] }
 ts-rs = "12.0.1"
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
