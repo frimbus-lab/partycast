@@ -6,11 +6,11 @@
 
 import { app, type BrowserWindow, session } from 'electron';
 
-import { IpcChannel } from '../shared/api';
 import type { Locale } from '../shared/locale';
 import { platform, startAppAudio } from './app-audio/electron';
 import { appAudioSupport } from './app-audio/support';
 import type { Appearance } from './appearance-electron';
+import type { ToMainWindow } from './bridge';
 import { startScreenCapture } from './capture';
 import { appAudioByMainWindow, settledByMainWindow } from './capture/main-window-only';
 import { type ScreenPicker, START_TIMEOUT_MS } from './capture/picker';
@@ -24,11 +24,12 @@ export interface SharingOptions {
   readonly rendererOrigin: string;
   readonly rendererUrl: string;
   readonly mainWindow: () => BrowserWindow | undefined;
+  readonly toMainWindow: ToMainWindow;
 }
 
 export function startSharing(options: SharingOptions) {
-  const { locale, settings, appearance, mainWindow } = options;
-  const appAudio = startAppAudio(mainWindow);
+  const { locale, settings, appearance, mainWindow, toMainWindow } = options;
+  const appAudio = startAppAudio(mainWindow, toMainWindow);
   const capture = startScreenCapture({
     session: session.defaultSession,
     trustedOrigin: options.rendererOrigin,
@@ -43,7 +44,7 @@ export function startSharing(options: SharingOptions) {
       appAudio: (audioAllowed) => appAudioSupport(platform(), audioAllowed),
       appChoice: { arm: (choice) => appAudio.arm(choice), disarm: () => appAudio.disarm() },
     },
-    abandoned: (reason) => mainWindow()?.webContents.send(IpcChannel.captureAbandoned, reason),
+    abandoned: (reason) => toMainWindow('capture:onAbandoned', reason),
     ...startTimeout(),
   });
   const main = () => mainWindow()?.webContents;

@@ -18,9 +18,10 @@ import { BASE_THEMES, BUILT_IN_FILES } from '../../shared/themes/builtin-files';
 import { resolveTheme, type ThemeInput } from '../../shared/themes/resolve';
 import type { ThemeSummary } from '../../shared/themes/theme';
 import type { TrayCommand, UpdateStatus } from '../../shared/updates';
-import { type FakeLinking, fakeLinking } from './bridge-linking';
-import { type FakeRecoveryPhrase, fakeRecoveryPhrase } from './bridge-phrase';
-import { fakeRecovery, type RecoveryPort } from './bridge-recovery';
+import { fakeLinking } from './bridge-linking';
+import { fakeRecoveryPhrase } from './bridge-phrase';
+import { fakeRecovery } from './bridge-recovery';
+import { type FakeGroup, fakeEvent } from './bridge-spies';
 import { FakeCapture } from './capture';
 import { HEALTHY_PROBE } from './network';
 import { fakeBackground, fakeUpdates } from './updates';
@@ -34,7 +35,6 @@ type WindowPort = DesktopApi['window'];
 type ThemesPort = DesktopApi['themes'];
 type ProfilePort = DesktopApi['profile'];
 type FontsPort = DesktopApi['fonts'];
-type UpdatesPort = DesktopApi['updates'];
 type DevicesPort = DesktopApi['devices'];
 
 /** The built-in themes, resolved as the main process resolves them (it validates them too). */
@@ -45,45 +45,23 @@ export const BUILT_IN_SUMMARIES: readonly ThemeSummary[] = Object.values(BUILT_I
   },
 );
 
-export interface FakeBridge extends DesktopApi {
-  readonly app: { [K in keyof App]: ReturnType<typeof vi.fn<App[K]>> };
-  readonly presence: { [K in keyof Presence]: ReturnType<typeof vi.fn<Presence[K]>> };
-  readonly notifications: {
-    [K in keyof Notifications]: ReturnType<typeof vi.fn<Notifications[K]>>;
-  };
-  readonly identity: {
-    [K in keyof DesktopApi['identity']]: ReturnType<typeof vi.fn<DesktopApi['identity'][K]>>;
-  };
-  readonly servers: { [K in keyof Servers]: ReturnType<typeof vi.fn<Servers[K]>> };
-  readonly devices: { [K in keyof DevicesPort]: ReturnType<typeof vi.fn<DevicesPort[K]>> };
+/** Every group of the bridge's contract (shared/api.ts), each member a spy. */
+type FakeGroups = { readonly [Name in keyof DesktopApi]: FakeGroup<Name> };
+
+export interface FakeBridge extends FakeGroups {
+  readonly capture: FakeCapture;
   /** Tells the `devices.onChange` listeners the list may have changed, as the preload does. */
   changeDevices(): void;
-  readonly linking: FakeLinking;
   /** Reports a pairing's new state to the `linking.onChange` listeners. */
   changeLinking(state: LinkingState): void;
   /** Delivers an opened pairing link to the `linking.onLink` listeners. */
   deliverPairingLink(link: string): void;
-  readonly recovery: { [K in keyof RecoveryPort]: ReturnType<typeof vi.fn<RecoveryPort[K]>> };
   /** Delivers a recovery link's handle to the `recovery.onLink` listeners. */
   deliverRecovery(handle: string): void;
-  readonly recoveryPhrase: FakeRecoveryPhrase;
   /** Tells the `recoveryPhrase.onChange` listeners the status may have changed. */
   changePhrase(): void;
   /** Reports the secure window's progress to the `recoveryPhrase.onProgress` listeners. */
   progressPhrase(progress: PhraseProgress): void;
-  readonly settings: { [K in keyof SettingsPort]: ReturnType<typeof vi.fn<SettingsPort[K]>> };
-  readonly window: { [K in keyof WindowPort]: ReturnType<typeof vi.fn<WindowPort[K]>> };
-  readonly capture: FakeCapture;
-  readonly appAudio: {
-    [K in keyof DesktopApi['appAudio']]: ReturnType<typeof vi.fn<DesktopApi['appAudio'][K]>>;
-  };
-  readonly themes: { [K in keyof ThemesPort]: ReturnType<typeof vi.fn<ThemesPort[K]>> };
-  readonly profile: { [K in keyof ProfilePort]: ReturnType<typeof vi.fn<ProfilePort[K]>> };
-  readonly fonts: { [K in keyof FontsPort]: ReturnType<typeof vi.fn<FontsPort[K]>> };
-  readonly updates: { [K in keyof UpdatesPort]: ReturnType<typeof vi.fn<UpdatesPort[K]>> };
-  readonly attachments: {
-    save: ReturnType<typeof vi.fn<DesktopApi['attachments']['save']>>;
-  };
   /** Reports a new update status to the `updates.onChange` listeners. */
   changeUpdates(status: UpdateStatus): void;
   /** Plays a Mute or Deafen chosen in the tray. */
@@ -109,7 +87,7 @@ export function fakeBridge(): FakeBridge {
   const servers = fakeServers();
   const devices = fakeDevices();
   const notifications = fakeNotifications();
-  const resumeListeners = new Set<() => void>();
+  const resumes = fakeEvent<() => void>();
   const settings = fakeSettings();
   const updates = fakeUpdates();
   const background = fakeBackground();
@@ -133,10 +111,7 @@ export function fakeBridge(): FakeBridge {
       ...background.port,
       setLocale: vi.fn<App['setLocale']>(() => Promise.resolve()),
       openExternal: vi.fn<App['openExternal']>(() => Promise.resolve(true)),
-      onResume: vi.fn<App['onResume']>((listener) => {
-        resumeListeners.add(listener);
-        return () => resumeListeners.delete(listener);
-      }),
+      onResume: resumes.on,
       openLogs: vi.fn<App['openLogs']>(() => Promise.resolve(true)),
     },
     settings: settings.port,
@@ -182,31 +157,22 @@ export function fakeBridge(): FakeBridge {
     changeDevices: devices.change,
     changePresence: presence.change,
     clickNotification: notifications.click,
-    resume: () => {
-      for (const listener of resumeListeners) {
-        listener();
-      }
-    },
+    resume: resumes.emit,
   };
 }
 
-/** The settings port: changes stored and reported as the main process would. */
 /**
  * The settings port as the main process answers it: a change is validated, stored, and
- * then both answered and broadcast to every window, the broadcast arriving on its own;
+ * then both answered and sent to the window as an event, which arrives on its own;
  * the default picture is the main process's to set, so a change keeps the stored one.
  */
 function fakeSettings() {
   let settings: Settings = DEFAULT_SETTINGS;
-  const listeners = new Set<(settings: Settings) => void>();
+  const changes = fakeEvent<(settings: Settings) => void>();
   const change = (next: Settings) => {
     settings = next;
     const broadcast = settings;
-    queueMicrotask(() => {
-      for (const listener of listeners) {
-        listener(broadcast);
-      }
-    });
+    queueMicrotask(() => changes.emit(broadcast));
   };
   return {
     port: {
@@ -217,10 +183,7 @@ function fakeSettings() {
         change({ ...settings, ...update, ...(profile ? { profile } : {}) });
         return Promise.resolve(settings);
       }),
-      onChange: vi.fn<SettingsPort['onChange']>((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
+      onChange: changes.on,
     },
     change,
     current: () => settings,
@@ -261,7 +224,7 @@ function fakeProfile(settings: ReturnType<typeof fakeSettings>) {
 /** The notifications port: stored settings applied as the main process would. */
 function fakeNotifications() {
   let settings: NotificationSettings = emptySettings;
-  const listeners = new Set<(target: NotificationTarget) => void>();
+  const opens = fakeEvent<(target: NotificationTarget) => void>();
   return {
     port: {
       settings: vi.fn<Notifications['settings']>(() => Promise.resolve(settings)),
@@ -271,22 +234,15 @@ function fakeNotifications() {
       }),
       show: vi.fn<Notifications['show']>(() => Promise.resolve(true)),
       setBadge: vi.fn<Notifications['setBadge']>(() => Promise.resolve()),
-      onOpen: vi.fn<Notifications['onOpen']>((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
+      onOpen: opens.on,
     },
-    click: (target: NotificationTarget) => {
-      for (const listener of listeners) {
-        listener(target);
-      }
-    },
+    click: opens.emit,
   };
 }
 
 /** The servers port, with no server joined; `deliver` plays an opened invitation. */
 function fakeServers() {
-  const listeners = new Set<(link: string) => void>();
+  const invitations = fakeEvent<(link: string) => void>();
   return {
     port: {
       list: vi.fn<Servers['list']>(() => Promise.resolve([])),
@@ -301,16 +257,9 @@ function fakeServers() {
       takeInvitation: vi.fn<Servers['takeInvitation']>(() => Promise.resolve(null)),
       copyInvitationLink: vi.fn<Servers['copyInvitationLink']>(unused),
       copyWatchLink: vi.fn<Servers['copyWatchLink']>(unused),
-      onInvitation: vi.fn<Servers['onInvitation']>((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
+      onInvitation: invitations.on,
     },
-    deliver: (link: string) => {
-      for (const listener of listeners) {
-        listener(link);
-      }
-    },
+    deliver: invitations.emit,
   };
 }
 
@@ -330,7 +279,7 @@ const THIS_DEVICE: LinkedDevice = {
  * if the person said no, until a test stubs another answer.
  */
 function fakeDevices() {
-  const listeners = new Set<() => void>();
+  const changes = fakeEvent<() => void>();
   const declined = () => Promise.resolve({ outcome: 'declined' } as const);
   return {
     port: {
@@ -338,10 +287,7 @@ function fakeDevices() {
       rename: vi.fn<DevicesPort['rename']>(declined),
       revoke: vi.fn<DevicesPort['revoke']>(declined),
       signOut: vi.fn<DevicesPort['signOut']>(declined),
-      onChange: vi.fn<DevicesPort['onChange']>((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
+      onChange: changes.on,
       updated: vi.fn<DevicesPort['updated']>(() => Promise.resolve()),
       revoked: vi.fn<DevicesPort['revoked']>(() => Promise.resolve(true)),
       inbox: vi.fn<DevicesPort['inbox']>(() => Promise.resolve()),
@@ -350,30 +296,19 @@ function fakeDevices() {
       dismissNotice: vi.fn<DevicesPort['dismissNotice']>(() => Promise.resolve(false)),
       shareServer: vi.fn<DevicesPort['shareServer']>(() => Promise.resolve('nothing')),
     },
-    change: () => {
-      for (const listener of listeners) {
-        listener();
-      }
-    },
+    change: changes.emit,
   };
 }
 
 /** The presence port: `online` until a test reports a change. */
 function fakePresence() {
-  const listeners = new Set<(status: ClientStatus) => void>();
+  const changes = fakeEvent<(status: ClientStatus) => void>();
   return {
     port: {
       status: vi.fn<Presence['status']>(() => Promise.resolve('online')),
-      onChange: vi.fn<Presence['onChange']>((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
+      onChange: changes.on,
     },
-    change: (status: ClientStatus) => {
-      for (const listener of listeners) {
-        listener(status);
-      }
-    },
+    change: changes.emit,
   };
 }
 

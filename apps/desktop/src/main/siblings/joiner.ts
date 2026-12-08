@@ -32,7 +32,7 @@ export interface JoinerPorts {
   readonly sealCode: (code: string) => string;
   readonly openCode: (sealed: string) => string | undefined;
   readonly clock: Pick<QueueClock, 'now'>;
-  /** Tells every window the servers and devices may have changed. */
+  /** Tells the main window the servers and devices may have changed. */
   readonly changed: () => void;
 }
 

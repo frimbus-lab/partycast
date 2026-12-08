@@ -1,6 +1,6 @@
 // The settings store of the main process: loads `settings.json`, applies changes one at
 // a time, in order, each validated and written before it takes effect, and tells every
-// subscriber (each window) the settings after each change.
+// subscriber (the main window, through index.ts) the settings after each change.
 
 import type { Settings, SettingsUpdate } from '../../shared/settings';
 import { LOST_SETTINGS, readDocument, serializeDocument } from './document';

@@ -3,6 +3,7 @@
 // renderer an opaque handle; it checks the server against the link's fingerprint, asks
 // in a native dialog, and redeems the code with `enroll` (joining §5).
 
+import { type ApiOf, call, type Group, taking } from './bridge-contract';
 import type { Result, ServerSession } from './servers';
 
 /** The community a recovery link points to, checked against the link's fingerprint. */
@@ -29,30 +30,32 @@ export interface Recovered {
   readonly already: boolean;
 }
 
-export interface RecoveryApi {
+export const recoveryContract = {
   /**
    * Keeps a pasted recovery link in the main process and resolves its handle, or `null`
    * when `link` is not one (identity §13).
    */
-  open(link: string): Promise<string | null>;
+  open: call<[link: string], string | null>(),
   /** The handle of the link the app was opened with, once; `null` when there is none. */
-  take(): Promise<string | null>;
+  take: call<[], string | null>(),
   /** Calls `listener` with the handle of each link opened while the app runs. */
-  onLink(listener: (handle: string) => void): () => void;
+  onLink: taking('take'),
   /** The community, checked against the link's fingerprint. Signs nothing. */
-  inspect(handle: string): Promise<Result<RecoveryPreview>>;
+  inspect: call<[handle: string], Result<RecoveryPreview>>(),
   /**
    * Asks in a native dialog, then redeems the link with this device's key and `label`
    * (empty for none), and saves the server. `invalid_nickname` is a label that breaks
    * the nickname rules.
    */
-  redeem(handle: string, label: string): Promise<Result<Recovered>>;
+  redeem: call<[handle: string, label: string], Result<Recovered>>(),
   /** Forgets the link, when the person leaves its screen. */
-  discard(handle: string): Promise<void>;
+  discard: call<[handle: string]>(),
   /**
    * Copies a new recovery link to the system clipboard: only `<origin>/r/<code>#<fingerprint>`
    * with the fingerprint pinned for the joined server `origin`. The main process clears
    * the clipboard a while later if it still holds the link.
    */
-  copyLink(origin: string, link: string): Promise<Result<null>>;
-}
+  copyLink: call<[origin: string, link: string], Result<null>>(),
+} satisfies Group;
+
+export type RecoveryApi = ApiOf<typeof recoveryContract>;

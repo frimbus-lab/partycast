@@ -1,16 +1,16 @@
 // Starts the updater (ADR 0014): picks the release feed for this copy of the app (GitHub,
 // the e2e suite's fake, or none in development), restores what it remembers, tells
-// every window each status, updates at launch behind the updater window, and checks
+// the main window each status, updates at launch behind the updater window, and checks
 // every few hours. Covered by the e2e suite.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { app, BrowserWindow, shell } from 'electron';
+import { app, shell } from 'electron';
 
-import { IpcChannel } from '../../shared/api';
 import type { UpdaterWindowRequest } from '../../shared/updater-window';
 import { checksForUpdates, RELEASES_URL, releaseUrl } from '../../shared/updates';
+import type { ToMainWindow } from '../bridge';
 import type { IpcServices } from '../ipc';
 import { readOptionalFile, writePrivateFile } from '../private-file';
 import { type ControllerPorts, UpdateController, type UpdaterPort } from './controller';
@@ -25,6 +25,8 @@ const timers = { setTimeout, clearTimeout };
 
 export interface UpdatesOptions {
   readonly profile: string;
+  /** Tells the main window each status. */
+  readonly toMainWindow: ToMainWindow;
   readonly automatic: () => boolean;
   readonly busy: () => boolean;
   /** Leaves voice before the app quits to install. */
@@ -85,7 +87,7 @@ export async function startUpdates(options: UpdatesOptions): Promise<Updates> {
   };
 }
 
-/** The launch window; it and every other window hear each status. */
+/** The launch window; it and the main window hear each status. */
 function launchWindow(
   options: UpdatesOptions,
   controller: UpdateController,
@@ -100,9 +102,7 @@ function launchWindow(
   });
   controller.subscribe((status) => {
     window.send(status);
-    for (const open of BrowserWindow.getAllWindows()) {
-      open.webContents.send(IpcChannel.updatesChanged, status);
-    }
+    options.toMainWindow('updates:onChange', status);
   });
   return window;
 }

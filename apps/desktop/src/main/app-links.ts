@@ -2,16 +2,18 @@
 // pairing links and recovery links. Each tells the main window when one waits; a link
 // opened while the window is hidden in the tray shows it.
 
-import { IpcChannel } from '../shared/api';
 import { PairingLinks } from './linking/links';
 import { RecoveryLinks } from './recovery/links';
 import { InvitationInbox } from './servers/invitation-inbox';
 
-/** The three inboxes; `notify` shows the window and sends it the channel named. */
-export function appLinkInboxes(notify: (channel: string) => void) {
+/** The event that tells the main window a link waits, for it to take (shared/api.ts). */
+type LinkWaits = 'servers:onInvitation' | 'linking:onLink' | 'recovery:onLink';
+
+/** The three inboxes; `notify` shows the window and sends it the event named. */
+export function appLinkInboxes(notify: (event: LinkWaits) => void) {
   return {
-    inbox: new InvitationInbox(() => notify(IpcChannel.invitationAvailable)),
-    pairingLinks: new PairingLinks(() => notify(IpcChannel.linkingLinkAvailable)),
-    recoveryLinks: new RecoveryLinks(() => notify(IpcChannel.recoveryAvailable)),
+    inbox: new InvitationInbox(() => notify('servers:onInvitation')),
+    pairingLinks: new PairingLinks(() => notify('linking:onLink')),
+    recoveryLinks: new RecoveryLinks(() => notify('recovery:onLink')),
   };
 }

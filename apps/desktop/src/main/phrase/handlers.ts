@@ -2,31 +2,14 @@
 // The renderer is untrusted: the only arguments are a suggestion and an origin, both
 // checked, and every answer is a typed outcome or state with no secret in it.
 
-import { isOrigin } from '@partycast/identity';
-
-import {
-  type ChangeOutcome,
-  type FlowOutcome,
-  isPhraseNudge,
-  type PhraseStatus,
-} from '../../shared/recovery-phrase';
+import type { HandlersOf } from '../../shared/bridge-contract';
+import { isPhraseNudge, type recoveryPhraseContract } from '../../shared/recovery-phrase';
+import { isOriginText } from '../ipc-args';
 import type { RecoveryPhraseService } from './service';
 
-export interface PhraseHandlers {
-  status(): Promise<PhraseStatus>;
-  create(): Promise<FlowOutcome>;
-  recover(): Promise<FlowOutcome>;
-  check(): Promise<FlowOutcome>;
-  remove(): Promise<ChangeOutcome>;
-  confirmChange(): Promise<ChangeOutcome>;
-  declineChange(): Promise<ChangeOutcome>;
-  approve(): Promise<ChangeOutcome>;
-  cancelPending(): Promise<ChangeOutcome>;
-  dismissNudge(nudge: unknown): Promise<void>;
-  updated(origin: unknown): Promise<void>;
-}
+export type PhraseHandlers = ReturnType<typeof phraseHandlers>;
 
-export function phraseHandlers(service: RecoveryPhraseService): PhraseHandlers {
+export function phraseHandlers(service: RecoveryPhraseService) {
   return {
     status: () => service.status(),
     create: () => settle(service.run('create'), 'cancelled'),
@@ -43,11 +26,11 @@ export function phraseHandlers(service: RecoveryPhraseService): PhraseHandlers {
       }
     },
     updated: async (origin) => {
-      if (typeof origin === 'string' && origin.length <= 2048 && isOrigin(origin)) {
+      if (isOriginText(origin)) {
         await service.updated(origin);
       }
     },
-  };
+  } satisfies HandlersOf<typeof recoveryPhraseContract>;
 }
 
 /**

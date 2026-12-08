@@ -3,6 +3,8 @@
 // header before the sandboxed renderer decodes and crops it. The cropped picture comes
 // back as bytes and is kept only if it is a 512-pixel square PNG.
 
+import type { contract } from '../../shared/api';
+import type { HandlersOf } from '../../shared/bridge-contract';
 import { checkNickname } from '../../shared/nickname';
 import type { PicturePick } from '../../shared/profile';
 import { MAX_SOURCE_BYTES } from '../../shared/profile';
@@ -25,26 +27,14 @@ export interface ProfilePorts {
   readFile(path: string, maxBytes: number): Promise<Uint8Array | 'tooLarge'>;
 }
 
-export interface ProfileHandlers {
-  /** Sets the default nickname, normalized; a TypeError for one that breaks the rules. */
-  setNickname(nickname: unknown): Promise<Settings>;
-  pickPicture(): Promise<PicturePick>;
-  /** Keeps a cropped picture as the default; a TypeError for anything else. */
-  setPicture(bytes: unknown): Promise<Settings>;
-  removePicture(): Promise<Settings>;
-  /** Keeps the default fields named as they are, to be used again; a TypeError for others. */
-  confirm(fields: unknown): Promise<Settings>;
-  /**
-   * The default picture's bytes, or `null` if there is none; given a digest, only while
-   * that picture is the default, so the caller gets the one it named.
-   */
-  picture(digest?: unknown): Promise<Uint8Array | null>;
-}
+export type ProfileHandlers = ReturnType<typeof profileHandlers>;
 
-export function profileHandlers(ports: ProfilePorts): ProfileHandlers {
+export function profileHandlers(ports: ProfilePorts) {
   return {
+    /** Sets the default nickname, normalized; a TypeError for one that breaks the rules. */
     setNickname: (nickname) => setNickname(ports, nickname),
     pickPicture: () => pickPicture(ports),
+    /** Keeps a cropped picture as the default; a TypeError for anything else. */
     setPicture: (bytes) => {
       if (!(bytes instanceof Uint8Array)) {
         return Promise.reject(new TypeError('A picture is bytes'));
@@ -52,15 +42,20 @@ export function profileHandlers(ports: ProfilePorts): ProfileHandlers {
       return replacePicture(ports, () => ports.files.keep(bytes));
     },
     removePicture: () => replacePicture(ports, () => Promise.resolve(null)),
+    /** Keeps the default fields named as they are, to be used again; a TypeError for others. */
     confirm: (fields) => confirm(ports, fields),
-    picture: async (digest) => {
+    /**
+     * The default picture's bytes, or `null` if there is none; given a digest, only while
+     * that picture is the default, so the caller gets the one it named.
+     */
+    picture: async (digest?) => {
       const { picture } = ports.settings.get().profile;
       if (picture === null || (digest !== undefined && digest !== picture)) {
         return null;
       }
       return (await ports.files.read(picture)) ?? null;
     },
-  };
+  } satisfies HandlersOf<(typeof contract)['profile']>;
 }
 
 /**

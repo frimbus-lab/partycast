@@ -6,11 +6,12 @@
 import { vi } from 'vitest';
 
 import type { DesktopApi, ShareAbandoned } from '../../shared/api';
+import { fakeEvent } from './bridge-spies';
 
 type Capture = DesktopApi['capture'];
 
 export class FakeCapture {
-  private readonly abandonedListeners = new Set<(reason: ShareAbandoned) => void>();
+  private readonly abandoned = fakeEvent<(reason: ShareAbandoned) => void>();
 
   readonly pick = vi.fn<Capture['pick']>(() =>
     Promise.resolve({ ok: true, audio: 'system', quality: 'standard' }),
@@ -18,15 +19,10 @@ export class FakeCapture {
   /** By default the picker had closed: no next choice, so the app shows any failure. */
   readonly settled = vi.fn<Capture['settled']>(() => Promise.resolve(null));
   readonly cancel = vi.fn<Capture['cancel']>(() => Promise.resolve());
-  readonly onAbandoned = vi.fn<Capture['onAbandoned']>((listener) => {
-    this.abandonedListeners.add(listener);
-    return () => this.abandonedListeners.delete(listener);
-  });
+  readonly onAbandoned = this.abandoned.on;
 
   /** The main process calls the share starting off. */
   abandon(reason: ShareAbandoned): void {
-    for (const listener of this.abandonedListeners) {
-      listener(reason);
-    }
+    this.abandoned.emit(reason);
   }
 }

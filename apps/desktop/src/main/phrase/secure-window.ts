@@ -99,11 +99,6 @@ export class SecureWindow implements PhraseScreens {
     window.webContents.send(PhraseWindowChannel.view, view);
   }
 
-  /** Whether `window` is the secure window, which hears none of the app's messages. */
-  owns(window: BrowserWindow): boolean {
-    return window === this.window;
-  }
-
   focus(): void {
     if (this.window && !this.window.isDestroyed()) {
       this.window.show();

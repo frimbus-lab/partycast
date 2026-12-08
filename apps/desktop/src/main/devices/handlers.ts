@@ -1,26 +1,26 @@
 // The device API as the renderer calls it over IPC. The renderer is untrusted, so every
 // argument is checked here; a malformed one is an `invalid` outcome, never a call.
 
-import { isOrigin } from '@partycast/identity';
-
-import { type DeviceAction, type DeviceList, MAX_LABEL_LENGTH } from '../../shared/linked-devices';
+import type { HandlersOf } from '../../shared/bridge-contract';
+import {
+  type DeviceAction,
+  type devicesContract,
+  MAX_LABEL_LENGTH,
+} from '../../shared/linked-devices';
+import { isOriginText, isText } from '../ipc-args';
 import type { DeviceService } from './service';
 
-export interface DeviceHandlers {
-  list(): Promise<DeviceList>;
-  rename(ref: unknown, label: unknown): Promise<DeviceAction>;
-  revoke(ref: unknown): Promise<DeviceAction>;
-  signOut(): Promise<DeviceAction>;
-  updated(origin: unknown): void;
-  revoked(origin: unknown): Promise<boolean>;
-}
+/** The calls of `window.partycast.devices` answered here; the rest are the siblings'. */
+type DeviceCall = 'list' | 'rename' | 'revoke' | 'signOut' | 'updated' | 'revoked';
+
+export type DeviceHandlers = ReturnType<typeof deviceHandlers>;
 
 /** Refs are UUIDs; anything longer is refused unread. */
 const MAX_REF_LENGTH = 64;
 
 const INVALID: Promise<DeviceAction> = Promise.resolve({ outcome: 'invalid' });
 
-export function deviceHandlers(service: Pick<DeviceService, keyof DeviceHandlers>): DeviceHandlers {
+export function deviceHandlers(service: Pick<DeviceService, DeviceCall>) {
   return {
     list: () => logged(service.list(), 'list the devices'),
     rename: (ref, label) =>
@@ -39,15 +39,7 @@ export function deviceHandlers(service: Pick<DeviceService, keyof DeviceHandlers
       isOriginText(origin)
         ? logged(service.revoked(origin), 'check a revocation')
         : Promise.resolve(false),
-  };
-}
-
-function isText(value: unknown, maxLength: number): value is string {
-  return typeof value === 'string' && value.length <= maxLength;
-}
-
-function isOriginText(value: unknown): value is string {
-  return typeof value === 'string' && isOrigin(value);
+  } satisfies Pick<HandlersOf<typeof devicesContract>, DeviceCall>;
 }
 
 /** Logs a failure the service did not foresee, then lets the renderer see the rejection. */

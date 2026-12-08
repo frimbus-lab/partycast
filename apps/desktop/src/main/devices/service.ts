@@ -32,7 +32,7 @@ export interface DeviceServiceOptions {
   readonly queue: Pick<RevocationQueue, 'add' | 'list'>;
   /** Forgets a server this device was signed out of, without asking: the person did. */
   readonly forget: (origin: string) => Promise<unknown>;
-  /** Tells every window the list may have changed. */
+  /** Tells the main window the list may have changed. */
   readonly changed: () => void;
 }
 
