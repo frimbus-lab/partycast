@@ -2,6 +2,7 @@
 // `mentionReplied`) and a way to cancel; Escape in the composer cancels too.
 
 import { useI18n } from '../../i18n/context';
+import { IconButton } from '../../ui/buttons';
 import { CloseIcon, NoPingIcon, PingIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
 import { authorName } from '../names';
@@ -28,16 +29,9 @@ export function ReplyBar() {
         </p>
       )}
       {!target.deleted && canPing(chat, target.authorId) ? <PingToggle name={name} /> : null}
-      <Tooltip content={t('chat.cancelReply')}>
-        <button
-          type="button"
-          className="icon-button icon-button--small"
-          aria-label={t('chat.cancelReply')}
-          onClick={chat.reply.cancel}
-        >
-          <CloseIcon />
-        </button>
-      </Tooltip>
+      <IconButton small label={t('chat.cancelReply')} onClick={chat.reply.cancel}>
+        <CloseIcon />
+      </IconButton>
     </div>
   );
 }

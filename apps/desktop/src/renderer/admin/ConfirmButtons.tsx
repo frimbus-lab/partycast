@@ -2,6 +2,8 @@
 // focus first, and the action, in danger colours and disabled while it is sent.
 
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
+import { DialogButtons } from '../ui/Dialog';
 
 export interface ConfirmButtonsProps {
   readonly pending: boolean;
@@ -13,18 +15,13 @@ export interface ConfirmButtonsProps {
 export function ConfirmButtons({ pending, words, on }: ConfirmButtonsProps) {
   const { t } = useI18n();
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" data-autofocus onClick={on.cancel}>
+    <DialogButtons>
+      <Button variant="quiet" data-autofocus onClick={on.cancel}>
         {t('admin.cancel')}
-      </button>
-      <button
-        type="button"
-        className="button button--danger"
-        disabled={pending}
-        onClick={on.confirm}
-      >
+      </Button>
+      <Button variant="danger" disabled={pending} onClick={on.confirm}>
         {pending ? words.acting : words.act}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }

@@ -3,9 +3,11 @@
 // who clears it once it is sent. Spelling, autofill suggestions and autocorrection are
 // off, so the password reaches no dictionary.
 
-import { type ChangeEvent, type Ref, useId, useState } from 'react';
+import { type ChangeEvent, type Ref, useState } from 'react';
 
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
+import { Field } from '../ui/fields';
 import type { FieldText } from './TextField';
 
 export interface PasswordInput {
@@ -20,34 +22,24 @@ export interface PasswordInput {
 
 export function PasswordField({ text, input }: { text: FieldText; input: PasswordInput }) {
   const [shown, setShown] = useState(false);
-  const ids = { hint: useId(), error: useId() };
   return (
-    <>
-      <label htmlFor={input.id} className="field-label">
-        {text.label}
-      </label>
-      <div className="password-field">
-        <input
-          {...input}
-          type={shown ? 'text' : 'password'}
-          className="text-input password-field__input"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          aria-invalid={text.error !== undefined}
-          aria-describedby={text.error ? `${ids.error} ${ids.hint}` : ids.hint}
-        />
-        <ShowButton shown={shown} input={input} toggle={() => setShown(!shown)} />
-      </div>
-      {text.error ? (
-        <p id={ids.error} className="field-error" role="alert">
-          {text.error}
-        </p>
-      ) : null}
-      <p id={ids.hint} className="field-hint">
-        {text.hint}
-      </p>
-    </>
+    <Field id={input.id} label={text.label} hint={text.hint} error={text.error}>
+      {(describedBy) => (
+        <div className="password-field">
+          <input
+            {...input}
+            type={shown ? 'text' : 'password'}
+            className="text-input password-field__input"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            aria-invalid={text.error !== undefined}
+            aria-describedby={describedBy}
+          />
+          <ShowButton shown={shown} input={input} toggle={() => setShown(!shown)} />
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -61,9 +53,9 @@ interface ShowButtonProps {
 function ShowButton({ shown, input, toggle }: ShowButtonProps) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
-      className="button button--small button--quiet"
+    <Button
+      variant="quiet"
+      small
       aria-label={t('password.showLabel')}
       aria-pressed={shown}
       aria-controls={input.id}
@@ -71,6 +63,6 @@ function ShowButton({ shown, input, toggle }: ShowButtonProps) {
       onClick={toggle}
     >
       {t('password.show')}
-    </button>
+    </Button>
   );
 }

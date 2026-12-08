@@ -12,6 +12,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useI18n } from '../i18n/context';
 import { type SettingsFrame, SettingsPage } from '../settings/SettingsPage';
 import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/fields';
 import { AccessTab } from './AccessTab';
 import { AuditLogTab } from './AuditLogTab';
 import { BansTab } from './BansTab';
@@ -134,16 +135,15 @@ function ServerName({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div className="server-settings__overview">
       <div className="user-settings__field">
-        <label className="field-label" htmlFor={id}>
-          {t('admin.settings.name')}
-        </label>
-        <input
-          id={id}
-          className="text-input server-settings__name"
-          value={name}
-          readOnly
-          aria-describedby={`${id}-hint`}
-        />
+        <Field id={id} label={t('admin.settings.name')}>
+          <input
+            id={id}
+            className="text-input server-settings__name"
+            value={name}
+            readOnly
+            aria-describedby={`${id}-hint`}
+          />
+        </Field>
         <p id={`${id}-hint`} className="field-hint">
           {t('admin.settings.nameHint')}
         </p>

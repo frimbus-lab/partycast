@@ -7,7 +7,8 @@ import { useI18n } from '../../i18n/context';
 import { failureMessage } from '../../i18n/failures';
 import type { Translate } from '../../i18n/types';
 import { plainText } from '../../markdown/plain';
-import { Dialog } from '../../ui/Dialog';
+import { Button, TextButton } from '../../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../../ui/Dialog';
 import { Menu, type MenuEntry } from '../../ui/Menu';
 import { returnFocus } from '../../ui/return-focus';
 import { authorName } from '../names';
@@ -88,7 +89,7 @@ export function DeleteDialog() {
   const options = { label: title, alert: true, close: actions.cancelDelete, className: 'confirm' };
   return (
     <Dialog options={options}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{own ? t('chat.deleteBody') : t('chat.deleteOthersBody')}</p>
       <Preview message={message} />
       <p className="dialog__tip">{t('chat.deleteTip')}</p>
@@ -102,19 +103,14 @@ function DeleteButtons() {
   const { t } = useI18n();
   const { actions } = useChatModel();
   return (
-    <div className="button-row dialog__buttons">
-      <button
-        type="button"
-        className="button button--quiet"
-        data-autofocus
-        onClick={actions.cancelDelete}
-      >
+    <DialogButtons>
+      <Button variant="quiet" data-autofocus onClick={actions.cancelDelete}>
         {t('chat.cancel')}
-      </button>
-      <button type="button" className="button button--danger" onClick={actions.confirmDelete}>
+      </Button>
+      <Button variant="danger" onClick={actions.confirmDelete}>
         {t('chat.delete')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
@@ -150,9 +146,7 @@ export function ActionNoticeBar() {
   return (
     <p className="action-notice" role="alert">
       {t(NOTICE_KEYS[notice.action], { reason: failureMessage(t, notice.failure) })}{' '}
-      <button type="button" className="text-button" onClick={actions.dismissNotice}>
-        {t('chat.dismiss')}
-      </button>
+      <TextButton onClick={actions.dismissNotice}>{t('chat.dismiss')}</TextButton>
     </p>
   );
 }

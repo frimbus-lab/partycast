@@ -13,6 +13,7 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { JoinChoices } from '../profile/custom';
+import { Button } from '../ui/buttons';
 import { ConflictPanel } from './ConflictPanel';
 import { JoinForm } from './JoinForm';
 import { hasPinConflict, useInvitation } from './useInvitation';
@@ -56,9 +57,9 @@ export function JoinFlow({ link, known, on }: JoinFlowProps) {
         {state.phase === 'ready' ? (
           <Preview preview={state.preview} context={{ link, known, recheck }} on={on} />
         ) : null}
-        <button type="button" className="button button--quiet" onClick={on.leave}>
+        <Button variant="quiet" onClick={on.leave}>
           {t('join.notNow')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -126,13 +127,11 @@ function InvitationFailure({
       <p role="alert">{failureMessage(t, failure)}</p>
       <div className="button-row">
         {failure.reason === 'invalid_link' ? null : (
-          <button type="button" className="button button--primary" onClick={retry}>
+          <Button variant="primary" onClick={retry}>
             {t('join.retry')}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button" onClick={on.addServer}>
-          {t('join.tryAnother')}
-        </button>
+        <Button onClick={on.addServer}>{t('join.tryAnother')}</Button>
       </div>
     </section>
   );

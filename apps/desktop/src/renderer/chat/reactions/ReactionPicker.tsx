@@ -6,7 +6,9 @@ import type { Message } from '@partycast/protocol';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/context';
-import { Dialog } from '../../ui/Dialog';
+import { Button } from '../../ui/buttons';
+import { Dialog, DialogTitle } from '../../ui/Dialog';
+import { Field } from '../../ui/fields';
 import { moveFocus } from '../../ui/roving';
 import { useKeyDown } from '../../ui/useKeyDown';
 import { useChatModel } from '../useChat';
@@ -32,7 +34,7 @@ export function ReactionPicker() {
   };
   return (
     <Dialog options={options}>
-      <h2 className="dialog__title">{t('chat.pickerTitle')}</h2>
+      <DialogTitle>{t('chat.pickerTitle')}</DialogTitle>
       <EmojiGrid message={message} choose={choose} />
       <OtherEmoji message={message} choose={choose} />
     </Dialog>
@@ -91,28 +93,26 @@ function EmojiButton({ emoji, first, pick }: { emoji: string; first: boolean; pi
 function OtherEmoji({ message, choose }: ChoiceProps) {
   const { t } = useI18n();
   const entry = useOtherEmoji({ message, choose });
-  const ids = { input: useId(), error: useId() };
+  const id = useId();
   return (
     <form className="picker__other" onSubmit={entry.submit}>
-      <label className="field-label" htmlFor={ids.input}>
-        {t('chat.pickerOther')}
-      </label>
-      <input
-        id={ids.input}
-        className="text-input picker__input"
-        value={entry.text}
-        aria-invalid={entry.error !== undefined}
-        aria-describedby={entry.error ? ids.error : undefined}
-        onChange={(event) => entry.change(event.target.value)}
-      />
-      <button type="submit" className="button button--small">
-        {t('chat.pickerAdd')}
-      </button>
-      {entry.error ? (
-        <p id={ids.error} className="field-error" role="alert">
-          {entry.error}
-        </p>
-      ) : null}
+      <Field id={id} label={t('chat.pickerOther')} error={entry.error}>
+        {(describedBy) => (
+          <>
+            <input
+              id={id}
+              className="text-input picker__input"
+              value={entry.text}
+              aria-invalid={entry.error !== undefined}
+              aria-describedby={describedBy}
+              onChange={(event) => entry.change(event.target.value)}
+            />
+            <Button type="submit" small>
+              {t('chat.pickerAdd')}
+            </Button>
+          </>
+        )}
+      </Field>
     </form>
   );
 }

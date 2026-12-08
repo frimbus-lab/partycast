@@ -15,6 +15,7 @@ import { useTimeContext } from '../markdown/formatting';
 import { MessageText } from '../markdown/MessageText';
 import { Avatar } from '../shell/Avatar';
 import { presenceOf } from '../store/server-state';
+import { TextButton } from '../ui/buttons';
 import { placementBelow } from '../ui/Menu';
 import { useElementEvent } from '../ui/useKeyDown';
 import { MessageEditor } from './actions/MessageEditor';
@@ -317,18 +318,12 @@ function SendStatus({ pending }: { pending: PendingMessage }) {
       {t('chat.notSent', { reason: failureMessage(t, pending.failure) })}{' '}
       {isRetriable(pending.failure) ? (
         <>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => outbox.retry(pending.localId)}
-          >
+          <TextButton onClick={() => outbox.retry(pending.localId)}>
             {t('chat.retrySend')}
-          </button>{' '}
+          </TextButton>{' '}
         </>
       ) : null}
-      <button type="button" className="text-button" onClick={() => outbox.discard(pending.localId)}>
-        {t('chat.discard')}
-      </button>
+      <TextButton onClick={() => outbox.discard(pending.localId)}>{t('chat.discard')}</TextButton>
     </p>
   );
 }

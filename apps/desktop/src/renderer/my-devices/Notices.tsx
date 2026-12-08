@@ -9,6 +9,7 @@ import type { NoticeRetry, SiblingNotice } from '../../shared/sibling-sync';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
+import { Button } from '../ui/buttons';
 
 export function Notices({ notices }: { notices: readonly SiblingNotice[] }) {
   const { t } = useI18n();
@@ -82,9 +83,9 @@ function Invitation({ notice: { notice, device }, hide }: InvitationProps) {
       </p>
       <div className="user-settings__actions">
         {status !== 'expired' && status !== 'joined' ? (
-          <button type="button" className="button button--small" onClick={() => void retry()}>
+          <Button small onClick={() => void retry()}>
             {t('linkGuest.retry')}
-          </button>
+          </Button>
         ) : null}
         <Dismiss noticeRef={notice.ref} hide={hide} />
       </div>
@@ -117,8 +118,8 @@ function Dismiss({ noticeRef, hide }: { noticeRef: string; hide(ref: string): vo
     });
   };
   return (
-    <button type="button" className="button button--small button--quiet" onClick={dismiss}>
+    <Button variant="quiet" small onClick={dismiss}>
       {t('myDevices.dismiss')}
-    </button>
+    </Button>
   );
 }

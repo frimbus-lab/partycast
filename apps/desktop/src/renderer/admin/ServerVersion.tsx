@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useServices } from '../app/services';
 import type { RestClient } from '../connection/rest';
 import { useI18n } from '../i18n/context';
+import { TextButton } from '../ui/buttons';
 import { fetchServerVersion } from './api';
 import { releaseNotesUrl, UPDATE_GUIDE_URL } from './releases';
 
@@ -59,12 +60,8 @@ function UpdateNote({ latest, notes }: { latest: string; notes: string }) {
   return (
     <p className="note settings__update" role="status">
       {t('admin.settings.updateAvailable', { version: latest })}{' '}
-      <button type="button" className="text-button" onClick={open(notes)}>
-        {t('admin.settings.releaseNotes')}
-      </button>{' '}
-      <button type="button" className="text-button" onClick={open(UPDATE_GUIDE_URL)}>
-        {t('admin.settings.updateGuide')}
-      </button>
+      <TextButton onClick={open(notes)}>{t('admin.settings.releaseNotes')}</TextButton>{' '}
+      <TextButton onClick={open(UPDATE_GUIDE_URL)}>{t('admin.settings.updateGuide')}</TextButton>
     </p>
   );
 }

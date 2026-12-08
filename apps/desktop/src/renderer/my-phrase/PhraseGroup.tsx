@@ -7,6 +7,7 @@
 import type { PendingPhraseChange, PhraseStatus } from '../../shared/recovery-phrase';
 import { useDateTime } from '../admin/useDateTime';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 import {
   canCommit,
   hasPhrase,
@@ -132,16 +133,16 @@ interface ActionButtonProps {
 
 function ActionButton({ action, name, primary = false }: ActionButtonProps) {
   const { t } = useI18n();
-  const look = primary ? 'button--primary' : name === 'remove' ? 'button--danger' : '';
+  const variant = primary ? 'primary' : name === 'remove' ? 'danger' : undefined;
   return (
-    <button
-      type="button"
-      className={`button button--small ${look}`.trim()}
+    <Button
+      variant={variant}
+      small
       disabled={action.running !== null}
       onClick={() => action.run(name)}
     >
       {t(`myPhrase.${name}`)}
-    </button>
+    </Button>
   );
 }
 

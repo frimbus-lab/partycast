@@ -9,6 +9,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
+import { Button } from '../../ui/buttons';
+import { DialogButtons } from '../../ui/Dialog';
+import { Field } from '../../ui/fields';
 import { useVoiceView } from '../hooks';
 import { WatchChoices } from './WatchChoices';
 import type { WatchChoices as Choices, LiveLink } from './watch-link-view';
@@ -59,14 +62,14 @@ function LiveButtons({ close }: { close: () => void }) {
     });
   };
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--danger" onClick={stop}>
+    <DialogButtons>
+      <Button variant="danger" onClick={stop}>
         {t('watchLink.stop')}
-      </button>
-      <button type="button" className="button button--small" onClick={close}>
+      </Button>
+      <Button small onClick={close}>
         {t('watchLink.done')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
@@ -81,21 +84,20 @@ function LinkToCopy({ url, origin }: { url: string; origin: string }) {
   useEffect(() => button.current?.focus(), []);
   return (
     <div className="created-link">
-      <label className="field-label" htmlFor={id}>
-        {t('watchLink.link')}
-      </label>
-      <div className="created-link__row">
-        <input
-          id={id}
-          className="text-input origin created-link__input"
-          value={url}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button ref={button} type="button" className="button button--primary" onClick={copy}>
-          {t(state === 'copied' ? 'watchLink.copied' : 'watchLink.copy')}
-        </button>
-      </div>
+      <Field id={id} label={t('watchLink.link')}>
+        <div className="created-link__row">
+          <input
+            id={id}
+            className="text-input origin created-link__input"
+            value={url}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button ref={button} variant="primary" onClick={copy}>
+            {t(state === 'copied' ? 'watchLink.copied' : 'watchLink.copy')}
+          </Button>
+        </div>
+      </Field>
       <p className={state === 'failed' ? 'field-error' : 'field-hint'} aria-live="polite">
         {t(state === 'failed' ? 'watchLink.copyFailed' : 'watchLink.linkHint')}
       </p>

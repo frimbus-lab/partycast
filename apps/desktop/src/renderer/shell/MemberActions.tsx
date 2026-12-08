@@ -18,15 +18,15 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmButtons } from '../admin/ConfirmButtons';
-import { FailureNote } from '../admin/Feedback';
 import { type Removal, useRemoval, WORDS } from '../admin/MemberRemoval';
 import { canApprove, canRemove } from '../admin/roles';
 import type { AdminServer } from '../admin/server';
 import { useApproval } from '../admin/useApproval';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogTitle } from '../ui/Dialog';
 import { DropdownMenu } from '../ui/DropdownMenu';
+import { FieldError } from '../ui/fields';
 import { Icon } from '../ui/Icon';
 import type { MenuEntry } from '../ui/Menu';
 import { type FocusTarget, useFocusLater } from '../ui/useFocusLater';
@@ -69,7 +69,7 @@ export function MemberActions({ server, member, options = {} }: MemberActionsPro
   return (
     <>
       <MemberMenu label={t('shell.memberOptions', { name })} entries={entries} />
-      <FailureNote text={approve.refused} />
+      <FieldError text={approve.refused} />
       {asking ? (
         <RemoveDialog
           target={{ server, member, removal: asking }}
@@ -154,9 +154,9 @@ function RemoveDialog({ target, close, removed }: RemoveDialogProps) {
   });
   return (
     <Dialog options={{ label: t(title, { name }), alert: true, close, className: 'confirm' }}>
-      <h2 className="dialog__title">{t(title, { name })}</h2>
+      <DialogTitle>{t(title, { name })}</DialogTitle>
       <p>{t(body, { name })}</p>
-      <FailureNote text={request.refused} />
+      <FieldError text={request.refused} />
       <ConfirmButtons
         pending={request.pending}
         words={{ act: t(act), acting: t(acting) }}

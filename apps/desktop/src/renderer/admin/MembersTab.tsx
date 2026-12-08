@@ -8,7 +8,7 @@
 
 import type { Member, Role } from '@partycast/protocol';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { rank } from '../chat/actions/permissions';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -17,15 +17,15 @@ import { MemberActions, type MemberActionsOptions } from '../shell/MemberActions
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf } from '../store/server-state';
+import { Button } from '../ui/buttons';
 import { Select } from '../ui/controls';
+import { FieldError } from '../ui/fields';
 import { changeRole } from './api';
-import { FailureNote } from './Feedback';
 import { selectedSection } from './MemberRemoval';
 import { MemberTools, useMemberTools } from './MemberTools';
 import { NewMembers } from './NewMembers';
 import { adminRoleLabel, assignableRoles, canManageServer } from './roles';
 import type { TabProps } from './server';
-import { useRequest } from './useRequest';
 
 export function MembersTab({ server }: TabProps) {
   const { t } = useI18n();
@@ -105,7 +105,7 @@ function MemberRow({ server, member, tools }: MemberRowProps) {
           options={{ focusAfter: selectedSection, ...tools }}
         />
       </div>
-      <FailureNote text={role.refused} />
+      <FieldError text={role.refused} />
     </li>
   );
 }
@@ -155,9 +155,9 @@ function RoleControl({ member, roles, role }: RoleControlProps) {
     <>
       <RoleSelect member={member} choice={{ roles, value: role.shown }} change={role.choose} />
       {chosen ? (
-        <button
-          type="button"
-          className="button button--small button--primary"
+        <Button
+          variant="primary"
+          small
           aria-label={t('admin.members.applyLabel', {
             name: member.nickname,
             role: roleLabel(t, chosen),
@@ -166,7 +166,7 @@ function RoleControl({ member, roles, role }: RoleControlProps) {
           onClick={() => role.apply(chosen)}
         >
           {t('admin.members.apply')}
-        </button>
+        </Button>
       ) : null}
     </>
   );

@@ -12,6 +12,7 @@ import type {
   RecoveryPhraseApi,
 } from '../../shared/recovery-phrase';
 import { useServices } from '../app/services';
+import { useRunning } from '../app/useRequest';
 
 export function usePhraseStatus(): PhraseStatus | null {
   const { bridge } = useServices();
@@ -83,24 +84,24 @@ const call = (api: RecoveryPhraseApi, action: PhraseAction) =>
 export function usePhraseAction(done?: (action: PhraseAction) => void) {
   const { bridge } = useServices();
   const [said, setSaid] = useState<Said>();
-  const [running, setRunning] = useState<PhraseAction | null>(null);
+  const work = useRunning<PhraseAction>();
   const run = (action: PhraseAction) => {
-    setRunning(action);
     setSaid(undefined);
-    call(bridge.recoveryPhrase, action)
-      .then(
-        (outcome) => {
-          setSaid({ action, outcome });
-          if (outcome === 'done') {
-            done?.(action);
-          }
-        },
-        (error: unknown) => {
-          console.error('Could not change the recovery phrase', error);
-          setSaid({ action, outcome: 'failed' });
-        },
-      )
-      .finally(() => setRunning(null));
+    const heard = (outcome: ActionOutcome) => {
+      setSaid({ action, outcome });
+      if (outcome === 'done') {
+        done?.(action);
+      }
+    };
+    void work.run(
+      action,
+      () => call(bridge.recoveryPhrase, action),
+      heard,
+      (error) => {
+        console.error('Could not change the recovery phrase', error);
+        setSaid({ action, outcome: 'failed' });
+      },
+    );
   };
-  return { said, running, run };
+  return { said, running: work.running ?? null, run };
 }

@@ -11,10 +11,10 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
 import { useI18n } from '../i18n/context';
+import { IconButton } from './buttons';
 import { CloseIcon } from './icons';
 import { onPointerOutside } from './outside';
 import { returnFocus } from './return-focus';
-import { Tooltip } from './Tooltip';
 
 export interface DialogOptions {
   /** The dialog's accessible name. */
@@ -61,21 +61,23 @@ export function Dialog({ options, children }: { options: DialogOptions; children
   );
 }
 
+/** The dialog's heading, clear of the × at its top end. */
+export function DialogTitle({ children }: { children: ReactNode }) {
+  return <h2 className="dialog__title">{children}</h2>;
+}
+
+/** The dialog's buttons, in a row at its foot. */
+export function DialogButtons({ children }: { children: ReactNode }) {
+  return <div className="button-row dialog__buttons">{children}</div>;
+}
+
 /** The ×, at the dialog's top end. */
 function DialogClose({ close }: { close(): void }) {
   const { t } = useI18n();
-  const label = t('app.close');
   return (
-    <Tooltip content={label}>
-      <button
-        type="button"
-        className="icon-button dialog__close"
-        aria-label={label}
-        onClick={close}
-      >
-        <CloseIcon />
-      </button>
-    </Tooltip>
+    <IconButton className="dialog__close" label={t('app.close')} onClick={close}>
+      <CloseIcon />
+    </IconButton>
   );
 }
 

@@ -12,17 +12,18 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { roleLabel } from '../shell/MemberList';
 import type { ServerConnection } from '../store/server-connection';
+import { Button } from '../ui/buttons';
 import { Select, Switch } from '../ui/controls';
+import { DialogButtons } from '../ui/Dialog';
+import { Field, FieldError } from '../ui/fields';
 import { createInvitation } from './api';
-import { FailureNote } from './Feedback';
 import { canSkipApproval, invitableRoles } from './roles';
-import { useRequest } from './useRequest';
 
 const HOUR = 3600;
 
@@ -102,7 +103,7 @@ export function InviteForm(props: InviteFormProps) {
       {form.approval.offered ? (
         <ApprovalField approval={form.approval} change={(approval) => form.change({ approval })} />
       ) : null}
-      <FailureNote text={form.refused} />
+      <FieldError text={form.refused} />
       <FormButtons pending={form.pending} {...(cancel ? { cancel } : {})} />
     </form>
   );
@@ -183,31 +184,31 @@ function ApprovalField(props: { approval: Approval; change(approval: boolean): v
 function FormButtons({ pending, cancel }: { pending: boolean; cancel?: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="button-row dialog__buttons">
+    <DialogButtons>
       {cancel ? (
-        <button type="button" className="button button--quiet" disabled={pending} onClick={cancel}>
+        <Button variant="quiet" disabled={pending} onClick={cancel}>
           {t('admin.cancel')}
-        </button>
+        </Button>
       ) : null}
-      <button type="submit" className="button button--primary" disabled={pending}>
+      <Button type="submit" variant="primary" disabled={pending}>
         {t(pending ? 'admin.invite.creating' : 'admin.invite.create')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
-interface Field<T> {
+interface ChoiceList<T> {
   readonly label: string;
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string }[];
 }
 
-function roleField(t: Translate, roles: readonly Role[], value: Role): Field<Role> {
+function roleField(t: Translate, roles: readonly Role[], value: Role): ChoiceList<Role> {
   const options = roles.map((role) => ({ value: role, label: roleLabel(t, role) }));
   return { label: t('admin.invite.role'), value, options };
 }
 
-function usesField(t: Translate, value: number): Field<number> {
+function usesField(t: Translate, value: number): ChoiceList<number> {
   const options = USES.map((uses) => ({
     value: uses,
     label: uses === 0 ? t('admin.invite.unlimited') : t('admin.invite.useCount', { count: uses }),
@@ -215,7 +216,7 @@ function usesField(t: Translate, value: number): Field<number> {
   return { label: t('admin.invite.uses'), value, options };
 }
 
-function expiryField(t: Translate, value: Expiry): Field<Expiry> {
+function expiryField(t: Translate, value: Expiry): ChoiceList<Expiry> {
   const options = (Object.keys(EXPIRY) as Expiry[]).map((expiry) => ({
     value: expiry,
     label: expiry === 'never' ? t('admin.invite.never') : t(`admin.invite.expiryChoice.${expiry}`),
@@ -225,7 +226,7 @@ function expiryField(t: Translate, value: Expiry): Field<Expiry> {
 
 /** A labelled select over `field.options`, which passes the chosen value on. */
 function ChoiceField<T extends string | number>(props: {
-  field: Field<T>;
+  field: ChoiceList<T>;
   change(value: T): void;
 }) {
   const id = useId();
@@ -238,16 +239,15 @@ function ChoiceField<T extends string | number>(props: {
   };
   return (
     <div className="invite-form__field">
-      <label className="field-label" htmlFor={id}>
-        {field.label}
-      </label>
-      <Select id={id} value={String(field.value)} onChange={choose}>
-        {field.options.map((option) => (
-          <option key={String(option.value)} value={String(option.value)}>
-            {option.label}
-          </option>
-        ))}
-      </Select>
+      <Field id={id} label={field.label}>
+        <Select id={id} value={String(field.value)} onChange={choose}>
+          {field.options.map((option) => (
+            <option key={String(option.value)} value={String(option.value)}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </div>
   );
 }

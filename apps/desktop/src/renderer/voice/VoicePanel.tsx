@@ -9,7 +9,8 @@ import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import { useSettings } from '../store/hooks';
-import { Tooltip } from '../ui/Tooltip';
+import { Button, IconButton, TextButton } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import {
   GridIcon,
   HeadphonesIcon,
@@ -141,15 +142,10 @@ function VoiceViewButton({ view, here }: { view: VoiceView; here: string }) {
     navigation.showVoice(origin, !pressed);
   };
   return (
-    <button
-      type="button"
-      className="button button--small voice-panel__view"
-      aria-pressed={pressed}
-      onClick={open}
-    >
+    <Button small className="voice-panel__view" aria-pressed={pressed} onClick={open}>
       <GridIcon />
       {t('voice.view.open')}
-    </button>
+    </Button>
   );
 }
 
@@ -162,18 +158,16 @@ export function MuteButton({ view }: { view: VoiceView }) {
     ? t('voice.panel.listenOnly')
     : t(muted ? 'voice.panel.unmute' : 'voice.panel.mute');
   return (
-    <Tooltip content={title}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button voice-panel__button--silence"
-        aria-pressed={muted}
-        aria-label={t('voice.panel.mute')}
-        disabled={view.listenOnly}
-        onClick={() => voice.setMute(!muted)}
-      >
-        {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button voice-panel__button--silence"
+      label={t('voice.panel.mute')}
+      tip={title}
+      aria-pressed={muted}
+      disabled={view.listenOnly}
+      onClick={() => voice.setMute(!muted)}
+    >
+      {muted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+    </IconButton>
   );
 }
 
@@ -181,17 +175,15 @@ export function DeafenButton({ deafened }: { deafened: boolean }) {
   const { t } = useI18n();
   const { voice } = useServices();
   return (
-    <Tooltip content={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button voice-panel__button--silence"
-        aria-pressed={deafened}
-        aria-label={t('voice.panel.deafen')}
-        onClick={() => voice.setDeaf(!deafened)}
-      >
-        {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button voice-panel__button--silence"
+      label={t('voice.panel.deafen')}
+      tip={t(deafened ? 'voice.panel.undeafen' : 'voice.panel.deafen')}
+      aria-pressed={deafened}
+      onClick={() => voice.setDeaf(!deafened)}
+    >
+      {deafened ? <HeadphonesOffIcon /> : <HeadphonesIcon />}
+    </IconButton>
   );
 }
 
@@ -203,16 +195,13 @@ export function LeaveButton() {
     voice.leave().catch((error: unknown) => console.error('Could not leave voice', error));
   };
   return (
-    <Tooltip content={t('voice.panel.leave')}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button voice-panel__leave"
-        aria-label={t('voice.panel.leave')}
-        onClick={leave}
-      >
-        <LeaveIcon />
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button voice-panel__leave"
+      label={t('voice.panel.leave')}
+      onClick={leave}
+    >
+      <LeaveIcon />
+    </IconButton>
   );
 }
 
@@ -220,13 +209,11 @@ function ProblemNote({ problem }: { problem: VoiceProblem }) {
   const { t } = useI18n();
   const { voice } = useServices();
   return (
-    <p className="note note--error voice-panel__problem" role="alert">
+    <ErrorNote className="voice-panel__problem">
       {problemText(t, problem)}{' '}
       {problem === 'blurUnavailable' || problem === 'blurFailed' ? <TurnOffBlurButton /> : null}
-      <button type="button" className="text-button" onClick={() => voice.dismiss()}>
-        {t('voice.panel.dismiss')}
-      </button>
-    </p>
+      <TextButton onClick={() => voice.dismiss()}>{t('voice.panel.dismiss')}</TextButton>
+    </ErrorNote>
   );
 }
 

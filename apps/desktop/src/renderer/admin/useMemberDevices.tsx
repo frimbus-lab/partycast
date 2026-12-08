@@ -8,6 +8,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react
 import type { RestClient } from '../connection/rest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { TextButton } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { listMemberDevices } from './recovery-api';
 import type { Loaded } from './useAdminData';
 
@@ -57,12 +59,10 @@ export function DevicesLoading({ devices, words, retry, children }: DevicesLoadi
   }
   if (devices.state === 'failed') {
     return (
-      <p className="note note--error" role="alert">
+      <ErrorNote>
         {words.failed(failureMessage(t, devices.failure))}{' '}
-        <button type="button" className="text-button" onClick={retry}>
-          {t('admin.retry')}
-        </button>
-      </p>
+        <TextButton onClick={retry}>{t('admin.retry')}</TextButton>
+      </ErrorNote>
     );
   }
   return children(devices.value);

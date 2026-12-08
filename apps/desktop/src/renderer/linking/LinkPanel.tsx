@@ -8,7 +8,10 @@ import { useState } from 'react';
 import type { LinkingInvite, LinkingState } from '../../shared/device-linking';
 import { useDateTime } from '../admin/useDateTime';
 import { useServices } from '../app/services';
+import { usePending } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
+import { Button, TextButton } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { LinkProgress } from './LinkProgress';
 import { isOver } from './linking-text';
 import { QrCode } from './QrCode';
@@ -42,22 +45,19 @@ function useHostStart() {
   const { bridge } = useServices();
   const [invite, setInvite] = useState<LinkingInvite | null>(null);
   const [problem, setProblem] = useState<StartProblem>();
-  const [starting, setStarting] = useState(false);
+  const { pending: starting, run } = usePending();
   const start = () => {
-    setStarting(true);
     setProblem(undefined);
     setInvite(null);
-    bridge.linking
-      .start()
-      .then(
-        (result) =>
-          result.outcome === 'started' ? setInvite(result.invite) : setProblem(result.outcome),
-        (error: unknown) => {
-          console.error('Could not start linking', error);
-          setProblem('failed');
-        },
-      )
-      .finally(() => setStarting(false));
+    run(
+      () => bridge.linking.start(),
+      (result) =>
+        result.outcome === 'started' ? setInvite(result.invite) : setProblem(result.outcome),
+      (error) => {
+        console.error('Could not start linking', error);
+        setProblem('failed');
+      },
+    );
   };
   const cancel = () => {
     bridge.linking.cancel().catch((error: unknown) => console.error('Could not cancel', error));
@@ -70,21 +70,19 @@ function Start({ host }: { host: Host }) {
   return (
     <>
       <p className="field-hint">{t('linking.hint')}</p>
-      <button type="button" className="button" disabled={host.starting} onClick={host.start}>
+      <Button disabled={host.starting} onClick={host.start}>
         {host.starting ? t('linking.starting') : t('linking.start')}
-      </button>
+      </Button>
       {host.problem ? (
-        <p className="note note--error" role="alert">
+        <ErrorNote>
           {t(`linking.${host.problem}`)}
           {host.problem === 'busy' ? (
             <>
               {' '}
-              <button type="button" className="text-button" onClick={host.cancel}>
-                {t('linking.cancel')}
-              </button>
+              <TextButton onClick={host.cancel}>{t('linking.cancel')}</TextButton>
             </>
           ) : null}
-        </p>
+        </ErrorNote>
       ) : null}
     </>
   );
@@ -99,13 +97,11 @@ function Pairing({ state, host }: { state: LinkingState; host: Host }) {
       <LinkProgress state={state} />
       <div className="user-settings__actions">
         {isOver(state) ? (
-          <button type="button" className="button" onClick={host.start}>
-            {t('linking.again')}
-          </button>
+          <Button onClick={host.start}>{t('linking.again')}</Button>
         ) : (
-          <button type="button" className="button button--quiet" onClick={host.cancel}>
+          <Button variant="quiet" onClick={host.cancel}>
             {t('linking.cancel')}
-          </button>
+          </Button>
         )}
       </div>
     </>

@@ -8,6 +8,7 @@ import { type AppearanceSettings, type FontChoice, TEXT_SIZES } from '../../shar
 import type { Theme } from '../../shared/themes/theme';
 import { useI18n } from '../i18n/context';
 import type { SettingId } from '../settings/search/catalog';
+import { Button } from '../ui/buttons';
 import { Select, Slider } from '../ui/controls';
 
 export interface TweaksProps {
@@ -97,13 +98,9 @@ function AccentControl({ theme, appearance, change }: TweaksProps) {
             onBlur={accent.commit}
           />
           {appearance.accent ? (
-            <button
-              type="button"
-              className="button button--small"
-              onClick={() => change({ accent: null })}
-            >
+            <Button small onClick={() => change({ accent: null })}>
               {t('settings.appearance.accentReset')}
-            </button>
+            </Button>
           ) : null}
         </span>
       )}

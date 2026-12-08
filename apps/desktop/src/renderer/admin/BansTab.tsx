@@ -7,18 +7,19 @@
 import type { Ban } from '@partycast/protocol';
 import { ShieldCheck, Undo2 } from 'lucide-react';
 import { useRef } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { Icon } from '../ui/Icon';
 import { EmptyState } from '../ui/placeholders';
 import { unban } from './api';
-import { FailureNote, Loading } from './Feedback';
+import { Loading } from './Feedback';
 import { adminRoleLabel, canRemove } from './roles';
 import type { TabProps } from './server';
 import { useBans } from './useAdminData';
 import { useDateTime } from './useDateTime';
-import { useRequest } from './useRequest';
 
 export function BansTab({ server }: TabProps) {
   const { t } = useI18n();
@@ -72,19 +73,18 @@ function BanRow({ server, ban, settled }: BanRowProps) {
         </span>
         <BanDetail server={server} ban={ban} />
         {allowed ? (
-          <button
-            type="button"
-            className="button button--small"
+          <Button
+            small
             aria-label={t('admin.bans.unbanLabel', { name })}
             disabled={request.pending}
             onClick={lift}
           >
             <Icon icon={Undo2} />
             {t(request.pending ? 'admin.bans.unbanning' : 'admin.bans.unban')}
-          </button>
+          </Button>
         ) : null}
       </div>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
     </li>
   );
 }

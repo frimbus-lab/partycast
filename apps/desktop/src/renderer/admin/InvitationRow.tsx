@@ -3,19 +3,20 @@
 
 import type { Invitation } from '@partycast/protocol';
 import { useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { formerName } from '../chat/names';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import type { ServerState } from '../store/server-state';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { revokeInvitation } from './api';
-import { FailureNote } from './Feedback';
+import { RevokeButton } from './RevokeButton';
 import { adminRoleLabel } from './roles';
 import type { TabProps } from './server';
 import { useDateTime } from './useDateTime';
-import { useRequest } from './useRequest';
 
 interface RowProps extends TabProps {
   readonly invitation: Invitation;
@@ -61,14 +62,9 @@ function InvitationSummary({ invitation, state, revoke }: SummaryProps) {
     <div className="admin-list__row">
       <span className="admin-list__name">{role}</span>
       <span className="admin-list__meta">{invitationFacts(t, state, invitation, dateTime)}</span>
-      <button
-        type="button"
-        className="button button--small button--danger admin-list__revoke"
-        aria-label={label}
-        onClick={revoke}
-      >
+      <RevokeButton label={label} onClick={revoke}>
         {t('admin.invitations.revoke')}
-      </button>
+      </RevokeButton>
     </div>
   );
 }
@@ -94,9 +90,9 @@ function RevokeDialog({ revoke: { server, invitation, role }, on }: RevokeProps)
     t('admin.invitations.failed', { reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close: on.close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{t('admin.invitations.revokeBody')}</p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
       <RevokeButtons pending={request.pending} on={{ cancel: on.close, confirm }} />
     </Dialog>
   );
@@ -111,19 +107,14 @@ interface RevokeButtonsProps {
 function RevokeButtons({ pending, on }: RevokeButtonsProps) {
   const { t } = useI18n();
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" data-autofocus onClick={on.cancel}>
+    <DialogButtons>
+      <Button variant="quiet" data-autofocus onClick={on.cancel}>
         {t('admin.cancel')}
-      </button>
-      <button
-        type="button"
-        className="button button--danger"
-        disabled={pending}
-        onClick={on.confirm}
-      >
+      </Button>
+      <Button variant="danger" disabled={pending} onClick={on.confirm}>
         {t(pending ? 'admin.invitations.revoking' : 'admin.invitations.revoke')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
