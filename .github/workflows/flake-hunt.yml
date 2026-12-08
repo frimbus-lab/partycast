@@ -99,6 +99,9 @@ jobs:
           key: ${{ matrix.project }}
       - run: pnpm install --frozen-lockfile
       - run: scripts/ci-linux-display.sh
+      # Playwright's Chromium, for the browser guest of the watch link spec, as in ci.yml.
+      - if: matrix.project == 'voice'
+        run: pnpm --filter @partycast/desktop exec playwright install --with-deps chromium
       # A fresh release server, and for voice a fresh LiveKit, for every run.
       - name: Run each test ${{ env.REPEAT }} times
         env:
