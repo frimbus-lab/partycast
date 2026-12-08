@@ -193,26 +193,10 @@ fn payload_frame(kind: u8, payload: &[u8]) -> Result<Frame, FrameError> {
 mod tests {
     use super::*;
 
+    /// The vectors and the properties in `tests/` cover the rest of the format; only this,
+    /// a wrong magic refused before the header is whole, is in neither.
     #[test]
-    fn a_header_is_judged_before_its_payload_arrives() {
-        let mut header = Frame::Heartbeat.encode();
-        header[4..8].copy_from_slice(&u32::try_from(MAX_PAYLOAD + 1).unwrap().to_le_bytes());
-        assert_eq!(decode(&header), Err(FrameError::TooLong(MAX_PAYLOAD + 1)));
+    fn a_wrong_magic_fails_on_its_second_byte() {
         assert_eq!(decode(b"XX"), Err(FrameError::BadMagic));
-        assert_eq!(decode(b"P"), Ok(None));
-    }
-
-    #[test]
-    fn refuses_unknown_versions_kinds_and_payloads() {
-        let mut frame = Frame::Heartbeat.encode();
-        frame[2] = 2;
-        assert_eq!(decode(&frame), Err(FrameError::BadVersion(2)));
-        frame[2] = VERSION;
-        frame[3] = 9;
-        assert_eq!(decode(&frame), Err(FrameError::BadKind(9)));
-        let failure = [&MAGIC[..], &[VERSION, KIND_FAILURE, 2, 0, 0, 0, 99, 0]].concat();
-        assert_eq!(decode(&failure), Err(FrameError::BadPayload));
-        let short_hello = [&MAGIC[..], &[VERSION, KIND_HELLO, 1, 0, 0, 0, 0]].concat();
-        assert_eq!(decode(&short_hello), Err(FrameError::BadPayload));
     }
 }
