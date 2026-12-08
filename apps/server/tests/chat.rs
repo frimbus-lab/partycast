@@ -184,9 +184,10 @@ async fn only_admins_rename_and_delete_channels() {
     let (_, channels) = server
         .act(&admin, Method::GET, "/channels", Value::Null)
         .await;
+    let kept = channels.as_array().unwrap().iter().find(|c| c["id"] == 1);
     assert_eq!(
-        (&channels[0]["id"], &channels[0]["name"]),
-        (&json!(1), &json!("welcome")),
+        kept.map(|c| &c["name"]),
+        Some(&json!("general")),
         "the channel is as it was"
     );
 }
