@@ -113,6 +113,19 @@ impl RoomService {
         self.call::<Value>("CreateRoom", room, body).await.map(drop)
     }
 
+    /// Sets `room`'s metadata, which LiveKit sends every participant at once
+    /// and to each one that joins.
+    ///
+    /// # Errors
+    /// Fails when LiveKit is unreachable or refuses the call, such as for a
+    /// room it does not hold.
+    pub async fn set_room_metadata(&self, room: &str, metadata: &str) -> anyhow::Result<()> {
+        let body = json!({ "room": room, "metadata": metadata });
+        self.call::<Value>("UpdateRoomMetadata", room, body)
+            .await
+            .map(drop)
+    }
+
     /// Ends a room, disconnecting everyone in it. Succeeds if it is not open.
     ///
     /// # Errors

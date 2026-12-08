@@ -1,172 +1,102 @@
 //! Watch links against a real LiveKit in a container (voice.md §8, ADR 0038):
-//! what LiveKit lets a guest's token do. LiveKit's CLI joins through a
-//! [`TokenProxy`] that swaps the token it signs for one PartyCast issued.
-//! Needs Docker: `mise run test:livekit`.
+//! what LiveKit lets a guest's token do, and what a guest, hidden, lets the
+//! room's other participants learn of it. Needs Docker: `mise run
+//! test:livekit`.
 
-use std::net::SocketAddr;
-
-use axum::http::{Method, StatusCode};
 use data_encoding::BASE64;
-use partycast_protocol::{Channel, Role, WatchLink, WatchToken};
-use partycast_server::livekit::rooms::RoomService;
-use partycast_server::livekit::{auth, jwt};
-use partycast_server::media::MediaConfig;
-use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use partycast_server::livekit::auth;
+use partycast_server::watch::sweep;
+use serde_json::json;
+use tokio::time::Instant;
 
 mod common;
 
-use common::media::{MediaServer, Participant, WEBHOOK_KEY, eventually};
-use common::realtime::listen;
-use common::token_proxy::TokenProxy;
-use common::voice::track_event;
-use common::{Client, Server, credentials};
+use common::credentials;
+use common::media::{MediaServer, Participant, eventually};
+use common::watched::{KEY, Watched, twirp};
 
-const KEY: &str = "amigos";
-
-/// A server offering watch links on a real LiveKit, and a member whose live
-/// link a participant feeds with LiveKit's looping demo video.
-struct Watched {
-    media: MediaServer,
-    server: Server,
-    channel: Channel,
-    link: WatchLink,
-    _feed: Participant,
-}
-
-impl Watched {
-    async fn start() -> Self {
-        Self::with_cap(None).await
-    }
-
-    /// With at most `cap` guests per link, the default if `None`.
-    async fn with_cap(cap: Option<u32>) -> Self {
-        let mut media = MediaServer::reserve();
-        let features = MediaConfig {
-            voice: true,
-            watch_links: true,
-            watch_guests: cap,
-            ..MediaConfig::default()
-        };
-        let server = Server::with_features(Some(&media.for_server(KEY)), features);
-        let address = listen(&server).await;
-        let ana = server.new_member().role(Role::Admin).create().await;
-        let channel = server.new_channel(&ana).voice().create().await;
-        media.start(&[KEY], &[address]).await;
-        let link = create_link(&server, &ana, channel.id).await;
-        let feed = feed(&media, &server, &link).await;
-        Self {
-            media,
-            server,
-            channel,
-            link,
-            _feed: feed,
-        }
-    }
-
-    fn room(&self) -> String {
-        format!("{}-watch-{}", self.server.state.fingerprint(), self.link.id)
-    }
-
-    fn rooms(&self) -> RoomService {
-        RoomService::new(&self.media.for_server(KEY))
-    }
-
-    /// A guest's token, as the watch page asks for it.
-    async fn guest_token(&self) -> WatchToken {
-        let body = json!({ "code": self.link.code, "name": "Zé" });
-        let (status, body) = self.server.post("/watch-tokens", body).await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        serde_json::from_value(body).unwrap()
-    }
-
-    /// LiveKit's CLI joins as a guest, with a guest's token, asking for
-    /// `room`, with `options`, once it logs `ready`.
-    async fn guest(&self, room: &str, options: &[&str], ready: &str) -> (WatchToken, Participant) {
-        let token = self.guest_token().await;
-        let guest = self.join_with(&token, room, options, Some(ready)).await;
-        (token, guest)
-    }
-
-    /// LiveKit's CLI joins `room` with the guest's `token` and `options`,
-    /// once it logs `ready`, or at once without.
-    async fn join_with(
-        &self,
-        token: &WatchToken,
-        room: &str,
-        options: &[&str],
-        ready: Option<&str>,
-    ) -> Participant {
-        let proxy = TokenProxy::start(self.media.signaling(), token.token.clone()).await;
-        let mut all = vec!["--identity".to_owned(), token.identity.clone()];
-        all.extend(options.iter().map(|&option| option.to_owned()));
-        match ready {
-            Some(ready) => Participant::start(&proxy.url, KEY, room, all, ready).await,
-            None => Participant::spawn(&proxy.url, KEY, room, all).await,
-        }
-    }
-
-    /// The identities in `room`, as LiveKit lists them.
-    async fn identities(&self, room: &str) -> Vec<String> {
-        let listed = self.rooms().list_participants(room).await.unwrap();
-        listed.into_iter().map(|p| p.identity).collect()
-    }
-}
-
-/// The member shows a screen share in voice, as LiveKit's webhooks report it,
-/// and creates a watch link.
-async fn create_link(server: &Server, ana: &Client, channel_id: u64) -> WatchLink {
-    let joined = server.joined(ana, channel_id, "EV_join").await;
-    let signer = credentials(WEBHOOK_KEY);
-    assert_eq!(server.webhook(&signer, &joined).await, StatusCode::OK);
-    let room = server.room(channel_id);
-    let who = ana.id.to_string();
-    let screen = track_event("EV_screen", "track_published", &room, &who, "SCREEN_SHARE");
-    assert_eq!(server.webhook(&signer, &screen).await, StatusCode::OK);
-    let (status, body) = server
-        .act(ana, Method::POST, "/watch-links", Value::Null)
-        .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    serde_json::from_value(body).unwrap()
-}
-
-/// The member's participant in the watch room, publishing LiveKit's demo
-/// video. The CLI cannot label a track a screen share, so its token is the
-/// member's watch token with any source allowed instead of the three: the
-/// same identity, key tag and room, still subscribing to nothing and sending
-/// no data, which the server checks before it admits the participant.
-async fn feed(media: &MediaServer, server: &Server, link: &WatchLink) -> Participant {
-    let secret = credentials(KEY).secret;
-    let mut claims: Value = jwt::verify(&link.publish.token, secret.expose()).unwrap();
-    claims["video"]
-        .as_object_mut()
-        .unwrap()
-        .remove("canPublishSources");
-    let token = jwt::sign(&claims, secret.expose());
-    let proxy = TokenProxy::start(media.signaling(), token).await;
-    let room = format!("{}-watch-{}", server.state.fingerprint(), link.id);
-    let options = vec![
-        "--identity".to_owned(),
-        link.publish.identity.clone(),
-        "--publish-demo".to_owned(),
-    ];
-    Participant::start(&proxy.url, KEY, &room, options, "connected to room").await
-}
-
+/// A hidden guest still receives the member's tracks, and LiveKit still
+/// lists it, marked hidden (LiveKit 1.13.11 stores every participant it
+/// admits, `pkg/service/roommanager.go`, `StoreParticipant`).
 #[tokio::test]
 #[ignore = "needs Docker; run `mise run test:livekit`"]
-async fn a_guest_receives_the_members_share_in_the_watch_room() {
+async fn a_hidden_guest_receives_the_members_share_and_is_listed() {
     let watched = Watched::start().await;
+    let room = watched.room();
     let (token, _guest) = watched
-        .guest(&watched.room(), &["--auto-subscribe"], "track subscribed")
+        .guest(&room, &["--auto-subscribe"], "track subscribed")
         .await;
-    let identities = watched.identities(&watched.room()).await;
-    assert!(identities.contains(&token.identity), "{identities:?}");
+    let listed = watched.rooms().list_participants(&room).await.unwrap();
+    let guest = listed
+        .iter()
+        .find(|p| p.identity == token.identity)
+        .unwrap();
+    assert!(guest.permission.as_ref().unwrap().hidden, "{guest:?}");
+    let identities = watched.identities(&room).await;
     assert!(
         identities.contains(&watched.link.publish.identity),
         "{identities:?}"
     );
+}
+
+/// voice.md §8: guests learn nothing of each other, and the member nothing
+/// of them, only how many watch, which the server counts from LiveKit's
+/// webhooks about hidden participants and writes into the room's metadata.
+#[tokio::test]
+#[ignore = "needs Docker; run `mise run test:livekit`"]
+async fn guests_learn_nothing_of_each_other_and_the_member_nothing_of_them() {
+    let mut watched = Watched::start().await;
+    let room = watched.room();
+    let (first, watching) = watched
+        .guest(&room, &["--auto-subscribe"], "track subscribed")
+        .await;
+    let (second, other) = watched
+        .guest(&room, &["--auto-subscribe"], "track subscribed")
+        .await;
+    // participant_joined came for both: the server counts two.
+    shows_watching(&watched, &watching, 2).await;
+    let other_logs = other.logs().await;
+    other.leave().await;
+    // participant_left came too.
+    shows_watching(&watched, &watching, 1).await;
+    // The member leaving and coming back reaches the first guest: it would
+    // have been told of the second guest as well, were they not hidden.
+    let feed = watched.feed.take().unwrap();
+    let member_logs = feed.logs().await;
+    feed.leave().await;
+    watched.feed = Some(watched.feed().await);
+    let member = watched.link.publish.identity.clone();
+    eventually("the guest is told the member came back", || async {
+        connected(&watching.logs().await, &member)
+    })
+    .await;
+    let watching_logs = watching.logs().await;
+    assert!(!watching_logs.contains(&second.identity), "{watching_logs}");
+    assert!(!other_logs.contains(&first.identity), "{other_logs}");
+    for guest in [&first, &second] {
+        assert!(!member_logs.contains(&guest.identity), "{member_logs}");
+    }
+}
+
+/// Only the server sets the room's metadata: it needs `roomAdmin`, which no
+/// watch token grants, so a guest's token is refused.
+#[tokio::test]
+#[ignore = "needs Docker; run `mise run test:livekit`"]
+async fn a_guest_cannot_change_the_rooms_metadata() {
+    let watched = Watched::start().await;
+    let room = watched.room();
+    let (token, watching) = watched
+        .guest(&room, &["--auto-subscribe"], "track subscribed")
+        .await;
+    shows_watching(&watched, &watching, 1).await;
+    let forged = json!({ "room": room, "metadata": r#"{"v":1,"watching":40}"# });
+    for token in [&token.token, &watched.link.publish.token] {
+        let response = twirp(&watched.media, "UpdateRoomMetadata", token, &forged).await;
+        assert!(!response.starts_with("HTTP/1.1 200"), "{response}");
+    }
+    let rooms = watched.rooms().rooms().await.unwrap();
+    let listed = rooms.iter().find(|listed| listed.name == room).unwrap();
+    assert_eq!(listed.metadata, r#"{"v":1,"watching":1}"#);
 }
 
 #[tokio::test]
@@ -273,7 +203,7 @@ async fn livekit_refuses_a_guest_beyond_the_cap_and_lets_the_member_back() {
     })
     .await;
     assert!(!refused.logs().await.contains("track subscribed"));
-    let _back = feed(&watched.media, &watched.server, &watched.link).await;
+    let _back = watched.feed().await;
     let identities = watched.identities(&room).await;
     assert!(identities.contains(&first.identity), "{identities:?}");
     assert!(!identities.contains(&late.identity), "{identities:?}");
@@ -303,17 +233,29 @@ async fn send_data(media: &MediaServer, room: &str, text: &str) {
     let now = u64::try_from(partycast_server::db::unix_time()).unwrap();
     let token = auth::api_token(&credentials(KEY), room, now);
     let body = json!({ "room": room, "data": BASE64.encode(text.as_bytes()), "kind": "RELIABLE" });
-    let body = body.to_string();
-    let address: SocketAddr = media.signaling();
-    let request = format!(
-        "POST /twirp/livekit.RoomService/SendData HTTP/1.1\r\nHost: {address}\r\n\
-         Authorization: Bearer {token}\r\nContent-Type: application/json\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let mut stream = TcpStream::connect(address).await.unwrap();
-    stream.write_all(request.as_bytes()).await.unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).await.unwrap();
+    let response = twirp(media, "SendData", &token, &body).await;
     assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+}
+
+/// Whether LiveKit's CLI logged a participant `identity` connecting to it.
+fn connected(logs: &str, identity: &str) -> bool {
+    let named = format!("\"participant\": \"{identity}\"");
+    logs.lines()
+        .any(|line| line.contains("participant connected") && line.contains(&named))
+}
+
+/// Ticks the server's watch links until `guest`, LiveKit's CLI, logs the
+/// room's metadata changing to `watching` guests.
+async fn shows_watching(watched: &Watched, guest: &Participant, watching: u32) {
+    let escaped = format!("\\\"watching\\\":{watching}}}");
+    let plain = format!("\"watching\":{watching}}}");
+    eventually(&format!("the guest reads {watching} watching"), || async {
+        sweep(&watched.server.state, Instant::now()).await;
+        let logs = guest.logs().await;
+        logs.lines().any(|line| {
+            line.contains("room metadata changed")
+                && (line.contains(&escaped) || line.contains(&plain))
+        })
+    })
+    .await;
 }

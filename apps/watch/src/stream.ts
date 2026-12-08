@@ -8,6 +8,8 @@ export type StreamEvent =
   | { readonly type: 'picture'; readonly present: boolean }
   /** Whether the browser holds the sound back until the guest allows it again. */
   | { readonly type: 'sound'; readonly blocked: boolean }
+  /** How many guests watch, the guest among them, as the server wrote it into the room. */
+  | { readonly type: 'watching'; readonly count: number }
   /** The connection dropped and LiveKit is restoring it. */
   | { readonly type: 'reconnecting' }
   | { readonly type: 'reconnected' }

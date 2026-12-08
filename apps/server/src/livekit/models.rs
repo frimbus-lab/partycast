@@ -29,6 +29,9 @@ pub struct Room {
     /// no limit.
     #[serde(default, alias = "maxParticipants")]
     pub max_participants: u32,
+    /// What the server set with `UpdateRoomMetadata`; empty until then.
+    #[serde(default)]
+    pub metadata: String,
 }
 
 /// `livekit.ParticipantInfo`.
@@ -55,7 +58,11 @@ pub struct Participant {
 }
 
 /// `livekit.ParticipantPermission`, the part about publishing media and data,
-/// and subscribing.
+/// subscribing, and being hidden.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "LiveKit's permission, as it names it"
+)]
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Permission {
     /// Left out when false.
@@ -69,6 +76,10 @@ pub struct Permission {
     /// Left out when false.
     #[serde(default, alias = "canPublishData")]
     pub can_publish_data: bool,
+    /// LiveKit tells the room's other participants nothing of it. Left out
+    /// when false.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 impl Participant {
@@ -153,14 +164,14 @@ mod tests {
         let body = r#"{"participants":[{"sid":"PA_x","identity":"7","state":"JOINED",
             "joined_at":"1","joined_at_ms":"1500","tracks":[{"sid":"TR_x","type":"VIDEO",
             "source":"SCREEN_SHARE"}],"permission":{"can_publish":true,
-            "can_publish_sources":["MICROPHONE"]}}]}"#;
+            "can_publish_sources":["MICROPHONE"],"hidden":true}}]}"#;
         let listed: Participants = serde_json::from_str(body).unwrap();
         let participant = &listed.participants[0];
         assert_eq!(participant.joined_at_ms, 1500);
         assert!(!participant.is_active());
         assert_eq!(participant.tracks[0].source, "SCREEN_SHARE");
         let permission = participant.permission.as_ref().unwrap();
-        assert!(permission.can_publish);
+        assert!(permission.can_publish && permission.hidden);
         assert_eq!(permission.can_publish_sources, ["MICROPHONE"]);
     }
 }

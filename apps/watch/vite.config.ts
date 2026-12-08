@@ -18,8 +18,8 @@ export default defineConfig({
     // Every asset is a file: the Content Security Policy allows no inline script or style.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    // livekit-client is most of the page, in a chunk of its own that loads while the guest
-    // types a name.
+    // livekit-client is most of the page, in a chunk of its own that loads before the guest
+    // presses "Watch".
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {

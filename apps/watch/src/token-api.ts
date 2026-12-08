@@ -1,7 +1,7 @@
 // The server's watch-token endpoint, behind an interface so that the page's logic is tested
 // without a server and a change to the endpoint's contract touches this file alone.
 //
-// `POST /api/v1/watch-tokens` with `{ code, name }` and no session answers a LiveKit token
+// `POST /api/v1/watch-tokens` with `{ code }` and no session answers a LiveKit token
 // for the watch room, the sharing member's nickname and the server's name, and the LiveKit
 // URL when it is not this server's own (which proxies LiveKit signaling under `/rtc`).
 
@@ -21,17 +21,17 @@ export interface WatchGrant {
 
 /**
  * Why there is no token: the link is unknown, malformed or ended; the stream is full; the
- * server does not offer watching; the name was refused; too many attempts; or the server
- * could not be reached or answered something unexpected.
+ * server does not offer watching; too many attempts; or the server could not be reached or
+ * answered something unexpected.
  */
-export type TokenFailure = 'unknown' | 'full' | 'disabled' | 'refused' | 'limited' | 'unreachable';
+export type TokenFailure = 'unknown' | 'full' | 'disabled' | 'limited' | 'unreachable';
 
 export type TokenResult =
   | { readonly ok: true; readonly grant: WatchGrant }
   | { readonly ok: false; readonly failure: TokenFailure };
 
 export interface TokenApi {
-  request(code: string, name: string): Promise<TokenResult>;
+  request(code: string): Promise<TokenResult>;
 }
 
 const failed = (failure: TokenFailure): TokenResult => ({ ok: false, failure });
@@ -39,8 +39,6 @@ const failed = (failure: TokenFailure): TokenResult => ({ ok: false, failure });
 /** The failure an error status means. */
 export function failureOf(status: number): TokenFailure {
   switch (status) {
-    case 400:
-      return 'refused';
     case 403:
       return 'disabled';
     case 404:
@@ -83,12 +81,12 @@ export function grantOf(body: unknown, origin: string): TokenResult {
 export function httpTokenApi(fetcher: typeof fetch, origin: string): TokenApi {
   const endpoint = new URL(TOKEN_PATH, origin).href;
   return {
-    async request(code, name) {
+    async request(code) {
       try {
         const response = await fetcher(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code, name } satisfies CreateWatchToken),
+          body: JSON.stringify({ code } satisfies CreateWatchToken),
           cache: 'no-store',
           credentials: 'omit',
           referrerPolicy: 'no-referrer',

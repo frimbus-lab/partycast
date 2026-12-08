@@ -72,7 +72,7 @@ async fn participant_event(
 }
 
 /// A guest joined or left. One joins if the link is live, they may only
-/// subscribe, and fewer guests than the cap are in the room.
+/// subscribe, they are hidden, and fewer guests than the cap are in the room.
 fn guest_event(watch: &Watch, voice: &Voice, room: &str, event: &Event<'_>) {
     let Event {
         link_id,
@@ -102,11 +102,13 @@ fn guest_event(watch: &Watch, voice: &Voice, room: &str, event: &Event<'_>) {
     }
 }
 
-/// Whether LiveKit lets a guest publish nothing at all, as the server's
-/// guest tokens grant. A token signed elsewhere with the API key may grant
-/// more; its participant is removed.
+/// Whether LiveKit lets a guest publish nothing at all and hides it from the
+/// room's other participants, as the server's guest tokens grant. A token
+/// signed elsewhere with the API key may grant more, or show the guest to
+/// the others; its participant is removed.
 pub(super) fn only_subscribes(granted: Option<&Granted>) -> bool {
-    granted.is_none_or(|granted| !granted.can_publish && !granted.can_publish_data)
+    granted
+        .is_none_or(|granted| !granted.can_publish && !granted.can_publish_data && granted.hidden)
 }
 
 /// Whether LiveKit lets the member's participant publish only, as the

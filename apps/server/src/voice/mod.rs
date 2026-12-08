@@ -107,6 +107,7 @@ impl Voice {
             sources: &sources,
             data: sends_data(member.role),
             subscribe: true,
+            hidden: false,
             room_limit: None,
         };
         Ok(VoiceToken {
@@ -169,6 +170,11 @@ impl Voice {
     /// participants in.
     pub fn create_room(&self, room: String, limit: u32) {
         self.queue(Job::CreateRoom { room, limit });
+    }
+
+    /// Asks LiveKit to set the metadata of `room`, a watch room.
+    pub fn set_room_metadata(&self, room: String, metadata: String) {
+        self.queue(Job::RoomMetadata { room, metadata });
     }
 
     /// Whether `tag`, a participant's metadata, names key `key_id`.

@@ -6,18 +6,10 @@ export const en: Strings = {
     title: 'This link is incomplete',
     body: 'The watch link is missing its code, or part of it was cut off. Ask the person sharing for the whole link and open it again.',
   },
-  name: {
+  ready: {
     title: 'Watch a stream',
-    body: 'You can watch without an account or an app. Nothing is saved on this device.',
-    label: 'Your name',
-    hint: 'The person sharing sees it while you watch.',
+    body: 'You can watch without an account or an app. Nothing is saved on this device, and nobody sees who is watching, only how many.',
     submit: 'Watch',
-    empty: 'Type a name to watch.',
-    long: 'Use 32 characters at most.',
-    hidden:
-      'Some of these characters don’t show or turn text around. Use letters, numbers, spaces, punctuation and emoji.',
-    blank: 'Type a name people can see.',
-    refused: 'The server did not accept this name. Try another one.',
   },
   connecting: { title: 'Connecting…', body: 'Getting the stream ready.' },
   unknown: {
@@ -59,6 +51,10 @@ export const en: Strings = {
       `${show.nickname}’s picture stopped. The stream ends if ${show.nickname} doesn’t share again within a minute.`,
     reconnecting: 'The connection was lost. Reconnecting…',
     sound: 'Turn on sound',
+    viewers: (count) =>
+      count === 1
+        ? { text: '1 watching', label: 'Only you are watching' }
+        : { text: `${count} watching`, label: `${count} people are watching, you included` },
   },
   controls: {
     group: 'Playback',

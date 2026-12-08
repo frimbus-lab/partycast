@@ -7,7 +7,7 @@ use partycast_protocol::{CreateWatchToken, Member, VoiceToken, WatchLink, WatchT
 use tokio::time::Instant;
 
 use super::store::{self, Ending, Link, New};
-use super::{Watch, WatchRooms, code, ending, guest, tokens};
+use super::{Watch, WatchRooms, code, ending, tokens};
 use crate::api::{ApiError, current_role};
 use crate::http::AppState;
 use crate::members;
@@ -49,13 +49,16 @@ pub async fn create(state: &AppState, member: &Member, key_id: u64) -> Result<Wa
     }
     let code = code::new_code()?;
     let (link, replaced) = insert(state, (member.id, key_id), code.clone()).await?;
+    // The room is asked for before it is followed, so its first count is
+    // written into a room that exists.
+    let publish = open_room(state, (watch, voice), (member, key_id), link.id);
     // Followed before the old room closes, so the count never drops out.
     watch.rosters().open(&link, Instant::now());
     if let Some(old) = replaced {
         ending::close_rooms(state, &[old]);
     }
     ending::announce(state, member.id);
-    let publish = open_room(state, (watch, voice), (member, key_id), link.id)?;
+    let publish = publish?;
     Ok(WatchLink {
         id: link.id,
         code,
@@ -135,15 +138,12 @@ pub async fn end_own(state: &AppState, member_id: u64, link_id: u64) -> Result<(
 /// up by its hash; a malformed, unknown or ended one gets the same answer.
 ///
 /// # Errors
-/// `feature_disabled`, `bad_request` for a refused name, `not_found`,
-/// `watch_full`, or a database error.
+/// `feature_disabled`, `not_found`, `watch_full`, or a database error.
 pub async fn guest_token(
     state: &AppState,
     request: CreateWatchToken,
 ) -> Result<WatchToken, ApiError> {
     let (watch, voice) = offered(state)?;
-    let name = guest::name(&request.name)
-        .ok_or_else(|| ApiError::bad_request("a guest's name is 1 to 32 visible characters"))?;
     if !code::is_code(&request.code) {
         return Err(no_link());
     }
@@ -158,7 +158,7 @@ pub async fn guest_token(
         name: &room,
         limit: watch.room_limit(),
     };
-    let (token, expires_at) = tokens::guest(voice, (&identity, &name), room, unix_now(state));
+    let (token, expires_at) = tokens::guest(voice, &identity, room, unix_now(state));
     Ok(WatchToken {
         token,
         expires_at,

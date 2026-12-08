@@ -128,14 +128,18 @@ async fn the_member_needs_the_tag_of_the_links_key_and_a_grant_that_only_publish
     more.removed((&ana, &more.tag()), subscribing, "EV_2").await;
 }
 
+/// A guest whose grant publishes media or data, or shows them to the room,
+/// came with a token the server did not sign so, and goes.
 #[tokio::test]
-async fn a_guest_whose_grant_publishes_media_or_data_was_not_the_servers_and_goes() {
+async fn a_guest_whose_grant_publishes_or_shows_them_was_not_the_servers_and_goes() {
     let joining = Joining::start().await;
     let guest = |c: &str| format!("guest-{}", c.repeat(26));
-    let media = json!({ "canSubscribe": true, "canPublish": true });
+    let media = json!({ "canSubscribe": true, "canPublish": true, "hidden": true });
     joining.removed((&guest("b"), ""), media, "EV_1").await;
-    let data = json!({ "canSubscribe": true, "canPublishData": true });
+    let data = json!({ "canSubscribe": true, "canPublishData": true, "hidden": true });
     joining.removed((&guest("c"), ""), data, "EV_2").await;
+    let shown = json!({ "canSubscribe": true });
+    joining.removed((&guest("d"), ""), shown, "EV_3").await;
 }
 
 #[tokio::test]
@@ -165,10 +169,12 @@ async fn the_guest_count_shows_in_voice_state_at_most_once_a_second() {
 }
 
 /// The listing of a watch room with the member, a stranger, three guests
-/// for a cap of two, and a guest whose grant publishes.
+/// for a cap of two, a guest whose grant publishes, and one shown to the
+/// room.
 fn crowd(member: &str, tag: &str) -> Vec<Value> {
-    let subscribing = json!({ "can_subscribe": true });
+    let subscribing = json!({ "can_subscribe": true, "hidden": true });
     let publishing = json!({ "can_publish": true });
+    let shown = json!({ "can_subscribe": true });
     vec![
         listed(member, 1, tag, &publishing),
         listed("stranger", 2, "", &subscribing),
@@ -176,6 +182,7 @@ fn crowd(member: &str, tag: &str) -> Vec<Value> {
         listed(&guest("f"), 4, "", &subscribing),
         listed(&guest("g"), 5, "", &subscribing),
         listed(&guest("h"), 6, "", &publishing),
+        listed(&guest("i"), 7, "", &shown),
     ]
 }
 
@@ -194,14 +201,14 @@ async fn reconciliation_removes_who_may_not_be_there_and_guests_over_the_cap() {
         .livekit
         .set_room(&room, crowd(&member, &metadata(&link.publish.token)));
     reconcile(&watching.server.state).await.unwrap();
-    for removed in ["stranger".to_owned(), guest("g"), guest("h")] {
+    for removed in ["stranger".to_owned(), guest("g"), guest("h"), guest("i")] {
         watching.livekit.removed(&room, &removed).await;
     }
     for kept in [member, guest("e"), guest("f")] {
         assert!(!watching.livekit.was_removed(&kept), "{kept}");
     }
     // The two guests within the cap are counted: the link is full.
-    let full = watching.guest_token(&link.code, "Zé").await;
+    let full = watching.guest_token(&link.code).await;
     assert_eq!(full.0, StatusCode::CONFLICT, "{full:?}");
 }
 
@@ -240,4 +247,34 @@ async fn reconciliation_creates_again_the_room_of_a_live_link_that_livekit_lost(
     reconcile(&watching.server.state).await.unwrap();
     watching.livekit.created(&live_room, 3, 2).await;
     watching.livekit.created(&ended_room, 3, 1).await;
+}
+
+/// voice.md §8: guests read how many watch in the room's metadata, which the
+/// server writes at most once a second, only when the count changed, and
+/// again into a room LiveKit lost and the reconciliation created anew.
+#[tokio::test]
+async fn the_guest_count_is_written_into_the_rooms_metadata() {
+    let watching = Watching::start(10).await;
+    let ana = watching.server.new_member().create().await;
+    let link = watching.live_link(&ana, "a").await;
+    let (state, room) = (&watching.server.state, watching.room(link.id));
+    let start = Instant::now();
+    let second = Duration::from_secs(1);
+    sweep(state, start).await;
+    watching.livekit.watching(&room, 0, 1).await;
+    watching.guest_joins(link.id, &guest("d"), "EV_g1").await;
+    watching.guest_joins(link.id, &guest("e"), "EV_g2").await;
+    // Within the second of the last write it waits; then the latest count.
+    sweep(state, start + second / 2).await;
+    sweep(state, start + second).await;
+    watching.livekit.watching(&room, 2, 2).await;
+    // Unchanged, nothing is written: LiveKit's calls run in order, so once
+    // the room is created again, a write queued before it would show.
+    sweep(state, start + second * 3).await;
+    watching.livekit.forget(&room);
+    reconcile(state).await.unwrap();
+    watching.livekit.created(&room, 11, 2).await;
+    assert_eq!(watching.livekit.metadata(&room).len(), 2);
+    sweep(state, start + second * 4).await;
+    watching.livekit.watching(&room, 2, 3).await;
 }

@@ -355,8 +355,9 @@ open while it is closed in voice.
 ### Guests
 
 `POST /api/v1/watch-tokens` takes no session. Its body is a
-`CreateWatchToken`, `{ "code": …, "name": … }`, and it returns a
-`WatchToken`:
+`CreateWatchToken`, `{ "code": … }`, and it returns a `WatchToken`. A guest
+gives no name, and none is asked for, sent or kept: guests are anonymous to
+everyone, the member included.
 
 | Field        | Meaning                                                                                        |
 | ------------ | ---------------------------------------------------------------------------------------------- |
@@ -372,22 +373,21 @@ The server checks, in this order, and answers the first that fails:
 1. `429 rate_limited`: requests per client address (ADR 0017) are limited to
    10 at once, and one more every 6 seconds.
 2. `403 feature_disabled`: the server does not offer `watchLinks`.
-3. `400 bad_request`: the name, trimmed, is not 1 to 32 characters under the
-   nickname rules (no control characters, nothing that draws nothing or
-   changes the direction of text; joining §2).
-4. `404 not_found`: the code is malformed, unknown, or its link has ended.
+3. `404 not_found`: the code is malformed, unknown, or its link has ended.
    The response is the same in each case. A well-formed code is looked up by
    its hash, so no comparison depends on a link's secret.
-5. `409 watch_full`: the link is live but as many guests are in its room as
+4. `409 watch_full`: the link is live but as many guests are in its room as
    `maxGuests`. Tokens issued do not count; guests admitted to the room do.
 
 **A guest's token** is an HS256 JWT signed like a voice token (§2), with `sub`
-the guest's identity, `name` the name, no metadata, and `video` granting only
+the guest's identity, no `name`, no metadata, and `video` granting only
 `room` (the watch room), `roomJoin: true`, `canSubscribe: true`,
-`canPublish: false`, `canPublishData: false` and
+`hidden: true`, `canPublish: false`, `canPublishData: false` and
 `canUpdateOwnMetadata: false`: no sources, no `roomAdmin`, no `roomCreate`.
-A guest therefore publishes no media and no data, cannot change its name or
-metadata, and its token joins no other room.
+A guest therefore publishes no media and no data, cannot set a name,
+metadata or the room's metadata, and its token joins no other room. Being
+hidden, LiveKit tells no other participant of the room about it: not that it
+joined or left, nor its identity.
 
 A guest's token lives only until the page connects with it. LiveKit renews the
 token of a connected participant itself, so a guest who stays connected keeps
@@ -403,10 +403,36 @@ in the query of its signaling request (`/rtc/v1?access_token=…`), as it does
 members' voice tokens. Servers never log the query of a request, and hosts
 should not log the query of `/rtc` requests either.
 
-Guests receive the member's tracks in the watch room, and LiveKit shows every
-participant of a room to the others: guests see the member's nickname and
-each other's names, and the member sees the guests' names. The server takes
-the name as data: it never logs it.
+### Who sees what
+
+- **A guest** learns the member's nickname and the server's name (from the
+  `WatchToken`), receives the member's tracks, and learns how many guests
+  watch (the room's metadata, below). It learns nothing else of other guests:
+  LiveKit hides them.
+- **The member** learns how many guests watch (`webGuests`, below), and
+  nothing else of them: LiveKit hides guests from the member's participant
+  too.
+- Both counts are the same number, the guests in the room, taken from the
+  server's roster at the same tick of at most once a second; a guest's own
+  count includes themself. A guest's client SHOULD show at least one, since
+  its guest watches even before the server has counted them.
+
+### The room's metadata
+
+The server alone sets the watch room's metadata (LiveKit's
+`RoomService.UpdateRoomMetadata`, which needs `roomAdmin`, which no watch
+token grants), to a `WatchRoomMetadata`, `{"v":1,"watching":N}`: `v` is the
+version of this shape, and `watching` how many guests are in the room. Every
+participant receives it when it joins and whenever it changes.
+
+- The server writes it when the count differs from what the room holds, at
+  most once a second for each room, the latest count, and never when it did
+  not change. It writes it into a room it creates, and again into one the
+  reconciliation creates anew, or that LiveKit lists without it.
+- A room a join creates, after LiveKit lost it, has no metadata until the
+  count next changes or the reconciliation sees it.
+- Clients MUST ignore metadata that is not this shape, of another version, or
+  not a whole number, and show no count rather than a wrong one.
 
 ### The watch room
 
@@ -423,15 +449,16 @@ Only these may be in the watch room of a live link:
   key tag of the link's key, and whose permission, as LiveKit reports it,
   neither subscribes nor publishes data. They must still be allowed to share
   a screen.
-- **Guests**: a `guest-` identity whose permission publishes nothing, while
-  fewer guests than the cap are in the room.
+- **Guests**: a `guest-` identity whose permission publishes nothing and is
+  hidden, when LiveKit reports it, while fewer guests than the cap are in the
+  room.
 
 Anyone else is removed when LiveKit reports them joining, and by the
 reconciliation, which also removes the guests who joined last while more than
 the cap are there.
 
 LiveKit itself refuses a join beyond `maxGuests + 1` participants, the member
-and the cap's guests, before any media flows: the server creates the room
+and the cap's guests, hidden ones counted, before any media flows: the server creates the room
 with that `max_participants` when the link is created, and its tokens carry it
 for a room a join creates, such as after LiveKit restarted. LiveKit replaces a
 participant that joins again with the same identity before it counts, so the
@@ -474,7 +501,8 @@ While a member's link is live, their `VoiceState` has `webGuests`: how many
 guests are in its room, `0` when nobody watches. It changes with
 `voiceUpdated`, at most once a second for each member; a change that comes
 sooner waits for the rest of the second, and the latest count is the one
-announced. Clients that predate it ignore it.
+announced. Clients that predate it ignore it. It is the count guests read in
+the room's metadata.
 
 ### LiveKit integration
 
@@ -491,7 +519,11 @@ This part binds servers.
   deletes every one of the server's watch rooms without a live link, removes
   who may not be in the others, and takes their participants as the count.
   It creates again, with its limit, the room of a live link that LiveKit no
-  longer holds.
+  longer holds, and writes the count into its metadata again.
+- **Hidden participants.** LiveKit 1.13.11 sends `participant_joined` and
+  `participant_left` for hidden participants, lists them in
+  `ListParticipants` with `permission.hidden`, and counts them toward
+  `max_participants`; the server relies on all three.
 - **Restarts.** Links are stored, and media flows through LiveKit, so guests
   keep watching while the server restarts; within seconds of starting, it
   follows its live links again, each with a fresh grace.

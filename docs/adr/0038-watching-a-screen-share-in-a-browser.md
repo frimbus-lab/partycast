@@ -4,6 +4,9 @@
 - **Date:** 2026-12-07
 - **Amends:** [`roadmap.md`](../roadmap.md), which listed "a browser guest
   client" after 1.0: a watch-only part of it comes first
+- **Amended:** 2026-12-07, before release (0.5.0): guests give no name and are
+  hidden in LiveKit; everyone sees a count of viewers instead (the owner's
+  decision; "Nobody's name" below)
 
 ## Context
 
@@ -78,15 +81,16 @@ never would. A guest in the voice channel's room could receive everyone.
   role allows), subscribes to nothing and sends no data. It carries the key
   tag of the device's key, as voice tokens do.
 - **A guest** gets, from an unauthenticated `POST /api/v1/watch-tokens` with
-  the code and a name, a token for that room alone that subscribes and grants
-  nothing else: `canPublish: false`, no sources, `canPublishData: false`,
-  `canUpdateOwnMetadata: false`, not `roomAdmin`, not `roomCreate`. A guest
-  can watch and hear the share and the member's microphone, and see the
-  member's nickname and the other guests' names, which LiveKit shows every
-  participant of a room. A guest cannot publish media or data, change their
-  name, join any other room, see the voice channel or anything of the
-  community, or stay past the link's end. The name is data, under the
-  nickname rules, and never logged.
+  the code alone, a token for that room alone that subscribes, is hidden, has
+  no name and grants nothing else: `hidden: true`, `canPublish: false`, no
+  sources, `canPublishData: false`, `canUpdateOwnMetadata: false`, not
+  `roomAdmin`, not `roomCreate`. A guest can watch and hear the share and the
+  member's microphone, and learn the member's nickname, the server's name and
+  how many guests watch. A guest learns nothing of the other guests, not even
+  that they are there, beyond that count; cannot publish media or data, set a
+  name or any metadata, the room's included; cannot join any other room, see
+  the voice channel or anything of the community, or stay past the link's
+  end.
 - **A link ends** when its member ends it or makes another, when nobody has
   shared into its room for a reconnect's grace of 60 seconds (also when they
   never start), after 24 hours, when the member leaves, is kicked or banned,
@@ -103,12 +107,15 @@ The server enforces, without trusting any client:
   cap's guests, which LiveKit enforces as they join, before media flows;
 - who is in a watch room: on every join it reports, LiveKit's webhook lets in
   only the link's member, with the tag of the link's key and a grant that
-  only publishes, and guests whose grant publishes nothing, while fewer than
-  the cap are there; the reconciliation every 30 seconds removes anyone else,
+  only publishes, and guests whose grant publishes nothing and is hidden,
+  while fewer than the cap are there; the reconciliation every 30 seconds removes anyone else,
   and guests over the cap, joined last first. Tokens issued are not counted;
   guests in the room are;
 - every reason a link ends, including the grace and the expiry, checked
   every second, and rooms without a live link, deleted;
+- the count of viewers everyone sees: the member's `webGuests` and the room's
+  metadata, both from the guests the server admitted, written by the server
+  alone;
 - the rate limit per client address, the cap per link and one link per
   member.
 
@@ -156,6 +163,48 @@ channel.
   token lasts 10 minutes, as voice tokens do.
 - Nothing an anonymous client does reaches the database except the hash
   lookup, or reaches any other room.
+
+### Nobody's name
+
+The owner decided on 2026-12-07, before release, that names appear nowhere:
+a count of viewers is enough, for the member sharing and for the guests.
+LiveKit shows every participant of a room to the others, so with names a
+guest's page, or a modified one, could read the other guests' names, and the
+member saw names a stranger typed.
+
+- A guest's token is **hidden** (`VideoGrant.hidden`). LiveKit 1.13.11 leaves
+  a hidden participant out of every other participant's view: the join
+  response's other participants (`pkg/rtc/room.go`, `GetOtherParticipantInfo`,
+  `!op.Hidden()`), the participant updates (`Room.broadcastParticipantState`:
+  "hidden participant updates are sent only to the hidden participant
+  itself"), and the "subscribed" notice to the publisher
+  (`pkg/rtc/subscribedtrack.go`, `OnBindAndConnected`); and LiveKit sends no
+  participant an update about a hidden one other than itself
+  (`pkg/rtc/participant_signal.go`, `SendParticipantUpdate`). Connection quality goes only to a
+  participant and those it subscribes to, and guests publish nothing.
+- What the server relies on still holds for hidden participants, read in the
+  same source and proven against a real LiveKit
+  (`apps/server/tests/livekit_watch.rs`): a hidden guest receives the member's
+  tracks (`Room.Join` and `subscribeToExistingTracks` do not look at it);
+  `participant_joined` and `participant_left` webhooks are sent for it
+  (`pkg/telemetry/events.go`, `ParticipantActive` and `ParticipantLeft`, which
+  do not look at it); `ListParticipants` lists it (`pkg/service/roommanager.go`
+  stores every participant it admits, `StoreParticipant`); and
+  `max_participants` counts it (`Room.Join` counts every participant that is
+  not an agent or egress). Only `Room.NumParticipants` in the room's stored
+  record leaves it out, which the server does not read.
+- Guests learn the count from the **room's metadata**, `{"v":1,"watching":N}`,
+  which the server writes through `RoomService.UpdateRoomMetadata` at most
+  once a second per room and only when it changed, on the tick that announces
+  `webGuests`, so both counts agree. Setting it needs `roomAdmin`, which no
+  watch token has; LiveKit refuses a guest's and the member's token.
+- The count a guest sees includes themself: it is the one number the room
+  holds for everyone and the member's own count, and a page that took itself
+  away would show nothing, or a negative, in the second before the server
+  counts it. The page shows at least one.
+- LiveKit's own room record also carries a participant count
+  (`Room.num_participants`, sent to every participant). It counts the member
+  too and is no name; the page does not use it.
 
 ### Where a guest's token travels
 
@@ -216,8 +265,10 @@ off, and hear the call through it with the switch on.
   cannot flood the channel's realtime streams.
 - The member's computer pays for a second encode and upload; the host pays
   bandwidth per guest, which the hosting guide quantifies.
-- Guests see each other's names. Making them hidden in LiveKit would also
-  hide them from the member, who wants to see who watches.
+- Nobody sees who watches, only how many: guests are hidden in LiveKit from
+  each other and from the member, and the server tells both the count.
+- The server makes one more kind of call to LiveKit, at most once a second
+  for each watch room, and only while its count changes.
 - The watch page and the member's client are separate work items (issue
   #85); the protocol in [`spec/voice.md`](../spec/voice.md) §8 is what they
   are built against.

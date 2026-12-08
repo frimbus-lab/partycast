@@ -25,7 +25,7 @@ function card(elements: Elements) {
     stage: visible(elements.stage),
     title: elements.cardTitle.textContent,
     body: elements.cardBody.textContent,
-    form: visible(elements.form),
+    watch: visible(elements.watch),
     retry: visible(elements.retry),
   };
 }
@@ -60,7 +60,7 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
         stage: false,
         title: words.title,
         body: words.body,
-        form: false,
+        watch: false,
         retry,
       });
       expect(elements.status.textContent).toBe(words.title);
@@ -69,30 +69,15 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
     },
   );
 
-  it('asks for a name, with the field focused and labelled', () => {
+  it('waits for "Watch", focused, and asks for nothing else', () => {
     const { elements, strings, renderer } = page(language);
-    renderer.render({ kind: 'name' });
-    expect(card(elements)).toMatchObject({ form: true, retry: false, title: strings.name.title });
-    expect(document.activeElement).toBe(elements.name);
-    expect(elements.name.labels?.[0]?.textContent).toBe(strings.name.label);
-    expect(elements.name.getAttribute('aria-invalid')).toBe('false');
-    expect(elements.nameError.hidden).toBe(true);
-    expect(elements.watch.textContent).toBe(strings.name.submit);
+    renderer.render({ kind: 'ready' });
+    expect(card(elements)).toMatchObject({ watch: true, retry: false, title: strings.ready.title });
+    expect(elements.cardBody.textContent).toBe(strings.ready.body);
+    expect(document.activeElement).toBe(elements.watch);
+    expect(elements.watch.textContent).toBe(strings.ready.submit);
+    expect(document.querySelector('input:not([type="range"])')).toBeNull();
   });
-
-  it.each(['empty', 'long', 'hidden', 'blank', 'refused'] as const)(
-    'says why a name was not accepted: %s',
-    (problem) => {
-      const { elements, strings, renderer } = page(language);
-      renderer.render({ kind: 'name' });
-      renderer.render({ kind: 'name', problem });
-      expect(elements.nameError.hidden).toBe(false);
-      expect(elements.nameError.textContent).toBe(strings.name[problem]);
-      expect(elements.name.getAttribute('aria-invalid')).toBe('true');
-      expect(elements.name.getAttribute('aria-describedby')).toContain('name-error');
-      expect(elements.status.textContent).toBe(strings.name[problem]);
-    },
-  );
 
   it.each([
     ['waiting', true],
@@ -101,7 +86,7 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
     ['reconnecting', true],
   ] as const)('shows %s on the stage, with words over the picture: %s', (kind, words) => {
     const { elements, strings, renderer } = page(language);
-    renderer.render({ kind, show: SHOW, soundBlocked: false });
+    renderer.render({ kind, show: SHOW, soundBlocked: false, watching: undefined });
     expect(visible(elements.stage) && !visible(elements.card)).toBe(true);
     expect(elements.stageTitle.textContent).toBe(strings.stage.title(SHOW));
     expect(visible(elements.overlay)).toBe(words);
@@ -113,19 +98,35 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
     expect(visible(elements.sound)).toBe(false);
   });
 
+  it('shows how many watch once the room has said, with words for screen readers', () => {
+    const { elements, strings, renderer } = page(language);
+    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false, watching: undefined });
+    expect(visible(elements.viewers)).toBe(false);
+    for (const watching of [1, 3]) {
+      renderer.render({ kind: 'watching', show: SHOW, soundBlocked: false, watching });
+      const words = strings.stage.viewers(watching);
+      expect(visible(elements.viewers)).toBe(true);
+      expect(elements.viewersText.textContent).toBe(words.text);
+      expect(elements.viewersText.getAttribute('aria-hidden')).toBe('true');
+      expect(elements.viewersLabel.textContent).toBe(words.label);
+    }
+    // The count changes quietly: the live region says only what the stage says.
+    expect(elements.status.textContent).toBe(strings.stage.watching(SHOW));
+  });
+
   it('offers to turn the sound on when the browser holds it back', () => {
     const { elements, strings, renderer } = page(language);
-    renderer.render({ kind: 'watching', show: SHOW, soundBlocked: true });
+    renderer.render({ kind: 'watching', show: SHOW, soundBlocked: true, watching: undefined });
     expect(visible(elements.sound)).toBe(true);
     expect(elements.sound.textContent).toBe(strings.stage.sound);
   });
 
   it('keeps the focus where it is while the stage changes', () => {
     const { elements, renderer } = page(language);
-    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false });
+    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false, watching: undefined });
     elements.volume.focus();
-    renderer.render({ kind: 'watching', show: SHOW, soundBlocked: false });
-    renderer.render({ kind: 'reconnecting', show: SHOW, soundBlocked: false });
+    renderer.render({ kind: 'watching', show: SHOW, soundBlocked: false, watching: undefined });
+    renderer.render({ kind: 'reconnecting', show: SHOW, soundBlocked: false, watching: undefined });
     expect(document.activeElement).toBe(elements.volume);
   });
 
@@ -139,9 +140,9 @@ describe.each(['en', 'pt-BR'] as const)('in %s', (language) => {
 
   it('says each change once in the live region', () => {
     const { elements, renderer } = page(language);
-    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false });
+    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: false, watching: undefined });
     elements.status.textContent = '';
-    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: true });
+    renderer.render({ kind: 'waiting', show: SHOW, soundBlocked: true, watching: undefined });
     expect(elements.status.textContent).toBe('');
   });
 

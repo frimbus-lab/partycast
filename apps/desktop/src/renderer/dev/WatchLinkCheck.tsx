@@ -2,44 +2,42 @@
 // open to browser guests, for the visual suite and for developers (#/dev/watch-link/live-guests):
 // the real voice session, panel, view and dialog over the voice view check's demo room
 // (VoiceViewCheck.tsx) and a watch room that only says it connected, so every run renders
-// the same pixels without LiveKit or a server.
+// the same pixels without LiveKit or a server. How many watch Ana's share is her voice
+// state's `webGuests`, as the server would announce it.
 
 import type { WatchLink } from '@partycast/protocol';
 import { useEffect, useState } from 'react';
 
 import { type Services, ServicesContext, useServices } from '../app/services';
+import type { ServerConnection } from '../store/server-connection';
+import type { ServerConnections } from '../store/server-connections';
+import { initialState, type ServerState } from '../store/server-state';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { VoiceView } from '../voice/view/VoiceView';
 import type { VoiceSession } from '../voice/voice-session';
 import { WatchLinkDialog } from '../voice/watch-link/WatchLinkDialog';
-import type { Guest, WatchRoom, WatchRoomEvents } from '../voice/watch-link/watch-room';
+import type { WatchRoom } from '../voice/watch-link/watch-room';
 import type { DemoRoom } from './demo-room';
 import { ADMIN, DEMO_SERVER, demoSession, demoState, LOUNGE, ORIGIN } from './VoiceViewCheck';
 
 export const WATCH_LINK_ROUTE = '#/dev/watch-link/';
 
-/** Guests with the names they typed: one a member's nickname, one long. */
-const GUESTS: readonly Guest[] = [
-  { identity: 'guest-lia', name: 'Lia' },
-  { identity: 'guest-bruno', name: 'Bruno' },
-  { identity: 'guest-long', name: 'Someone with a rather long name' },
-];
-
 /** What the invitation shows: nothing created, live with or without guests, ended, failed. */
 const SCENARIOS = {
-  indicator: { dialog: false, create: 'none', guests: [], stop: false },
-  invite: { dialog: true, create: 'none', guests: [], stop: false },
-  'live-guests': { dialog: true, create: 'ok', guests: GUESTS, stop: false },
-  'live-nobody': { dialog: true, create: 'ok', guests: [], stop: false },
-  ended: { dialog: true, create: 'ok', guests: [], stop: true },
-  error: { dialog: true, create: 'refused', guests: [], stop: false },
+  indicator: { dialog: false, create: 'none', stop: false },
+  invite: { dialog: true, create: 'none', stop: false },
+  'live-guests': { dialog: true, create: 'ok', guests: 3, stop: false },
+  'live-nobody': { dialog: true, create: 'ok', guests: 0, stop: false },
+  ended: { dialog: true, create: 'ok', stop: true },
+  error: { dialog: true, create: 'refused', stop: false },
 } as const satisfies Record<string, Scenario>;
 
 interface Scenario {
   readonly dialog: boolean;
   readonly create: 'none' | 'ok' | 'refused';
-  readonly guests: readonly Guest[];
+  /** Ana's `webGuests`, while her link is live. */
+  readonly guests?: number;
   readonly stop: boolean;
 }
 
@@ -77,17 +75,27 @@ export function WatchLinkCheck({ scenario }: { scenario: WatchLinkScenario }) {
   );
 }
 
-/** A watch room that connects and publishes at once, and reports `guests`. */
-class DemoWatchRoom implements WatchRoom {
-  constructor(
-    private readonly events: WatchRoomEvents,
-    private readonly guests: readonly Guest[],
-  ) {}
-
-  connect = () => {
-    this.events.guests(this.guests);
-    return Promise.resolve();
+/**
+ * The app's connections, where the demo origin holds only Ana and her voice state with
+ * `guests` as `webGuests`, as the server announces it; nothing else the dialog or the
+ * panel reads of a connection changes.
+ */
+function connectionsWith(connections: ServerConnections, guests: number): ServerConnections {
+  const state = demoState(3);
+  const ana = state.voice.get(1);
+  const own: ServerState = {
+    ...initialState,
+    me: state.me,
+    voice: new Map(ana ? [[1, { ...ana, webGuests: guests }]] : []),
   };
+  const demo = { getState: () => own } as ServerConnection;
+  const get = (origin: string) => (origin === ORIGIN ? demo : connections.get(origin));
+  return Object.assign(Object.create(connections) as ServerConnections, { get });
+}
+
+/** A watch room that connects and publishes at once. */
+class DemoWatchRoom implements WatchRoom {
+  connect = () => Promise.resolve();
   disconnect = () => Promise.resolve();
   publishShare = () => Promise.resolve();
   setShareSound = () => Promise.resolve();
@@ -102,15 +110,19 @@ function useDemoLink(services: Services, name: WatchLinkScenario) {
   const [demo, setDemo] = useState<Services>();
   useEffect(() => {
     const scenario: Scenario = SCENARIOS[name];
-    const { voice, room } = demoSession(
-      services,
-      (events) => new DemoWatchRoom(events, scenario.guests),
-    );
+    const { voice, room } = demoSession(services, () => new DemoWatchRoom());
     const server = { ...DEMO_SERVER, createWatchLink: () => Promise.resolve(created(scenario)) };
     voice
       .join(server, LOUNGE.id)
       .then(() => room() && stage(voice, room() as DemoRoom, scenario))
-      .then(() => setDemo({ ...services, voice }))
+      .then(() => {
+        const { guests } = scenario;
+        const connections =
+          guests === undefined
+            ? services.connections
+            : connectionsWith(services.connections, guests);
+        setDemo({ ...services, voice, connections });
+      })
       .catch((error: unknown) => console.error('Could not set up the watch link check', error));
     return () => void voice.leave();
   }, [services, name]);

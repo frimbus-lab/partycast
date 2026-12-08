@@ -11,18 +11,18 @@ for (const [orientation, viewport] of [
   test.describe(`a phone ${orientation}`, () => {
     test.use({ viewport, hasTouch: true });
 
-    test('fits the form and the stage without scrolling sideways', async ({ page }) => {
+    test('fits the first screen and the stage without scrolling sideways', async ({ page }) => {
       await fakeLiveKit(page);
       await answerTokens(page, [granted()]);
       await page.goto(`/watch#${CODE}`);
-      const name = page.getByLabel('Your name');
-      await expect(name).toBeInViewport();
-      await name.fill('Ana');
-      await page.getByRole('button', { name: 'Watch' }).click();
+      const start = page.getByRole('button', { name: 'Watch' });
+      await expect(start).toBeInViewport();
+      await start.click();
       await expect(page.getByRole('status')).toHaveText(/^Watching/);
       for (const control of [
         page.getByRole('button', { name: 'Mute' }),
         page.getByRole('slider', { name: 'Volume' }),
+        page.locator('#viewers'),
         page.locator('video'),
       ]) {
         await expect(control).toBeInViewport();

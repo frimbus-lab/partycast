@@ -128,6 +128,7 @@ mod tests {
             can_publish,
             can_publish_sources: sources.iter().map(|&name| name.to_owned()).collect(),
             can_publish_data: true,
+            hidden: false,
         };
         let all = granted(Some(&permission(true, &[]))).unwrap();
         assert_eq!(all.sources.len(), 4);

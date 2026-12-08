@@ -12,16 +12,17 @@ afterEach(() => {
 });
 
 describe('opening the link', () => {
-  it('asks for a name when the link has a code', () => {
-    const { watch, rendered } = setup();
-    expect(watch.state).toEqual({ kind: 'name' });
-    expect(rendered).toEqual([{ kind: 'name' }]);
+  it('waits for the guest to press Watch when the link has a code', () => {
+    const { watch, rendered, api } = setup();
+    expect(watch.state).toEqual({ kind: 'ready' });
+    expect(rendered).toEqual([{ kind: 'ready' }]);
+    expect(api.requests).toEqual([]);
   });
 
-  it('says the link is incomplete without a code, and offers nothing to submit', async () => {
+  it('says the link is incomplete without a code, and offers nothing to press', async () => {
     const { watch, api } = setup(null);
     expect(watch.state).toEqual({ kind: 'invalid' });
-    watch.submit('Ana');
+    watch.start();
     watch.retry();
     await settle();
     expect(api.requests).toEqual([]);
@@ -29,48 +30,20 @@ describe('opening the link', () => {
   });
 });
 
-describe('the name', () => {
-  it.each([
-    ['', 'empty'],
-    ['a'.repeat(33), 'long'],
-    ['A\u0000na', 'hidden'],
-    ['\u200d', 'blank'],
-  ] as const)('%j is not sent and says why', async (input, problem) => {
+describe('pressing Watch', () => {
+  it('sends the code alone, unlocking sound in the same gesture', async () => {
     const { watch, api, targets } = setup();
-    watch.submit(input);
-    await settle();
-    expect(watch.state).toEqual({ kind: 'name', problem });
-    expect(api.requests).toEqual([]);
-    expect(targets).not.toHaveBeenCalled();
-  });
-
-  it('is sent trimmed with the code, unlocking sound in the same gesture', async () => {
-    const { watch, api, targets } = setup();
-    watch.submit('  Ana  ');
+    watch.start();
     expect(targets).toHaveBeenCalledTimes(1);
     expect(watch.state).toEqual({ kind: 'connecting' });
     await settle();
-    expect(api.requests.map(({ code, name }) => ({ code, name }))).toEqual([
-      { code: CODE, name: 'Ana' },
-    ]);
+    expect(api.requests.map(({ code }) => code)).toEqual([CODE]);
   });
 
-  it('can be corrected after the server refuses it', async () => {
+  it('does not ask twice while connecting', async () => {
     const { watch, api } = setup();
-    watch.submit('Ana');
-    await settle();
-    api.fail('refused');
-    await settle();
-    expect(watch.state).toEqual({ kind: 'name', problem: 'refused' });
-    watch.submit('Ana Clara');
-    await settle();
-    expect(api.latest().name).toBe('Ana Clara');
-  });
-
-  it('is not sent twice while connecting', async () => {
-    const { watch, api } = setup();
-    watch.submit('Ana');
-    watch.submit('Ana');
+    watch.start();
+    watch.start();
     await settle();
     expect(api.requests).toHaveLength(1);
   });
@@ -85,7 +58,7 @@ describe('when there is no token', () => {
     ['unreachable', { kind: 'unreachable' }],
   ] as const)('a %s answer shows %j', async (failure, state) => {
     const { watch, api } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.fail(failure);
     await settle();
@@ -96,7 +69,7 @@ describe('when there is no token', () => {
     'a %s stream can be tried again, from a new gesture',
     async (failure) => {
       const { watch, api, targets } = setup();
-      watch.submit('Ana');
+      watch.start();
       await settle();
       api.fail(failure);
       await settle();
@@ -105,13 +78,12 @@ describe('when there is no token', () => {
       expect(watch.state).toEqual({ kind: 'connecting' });
       await settle();
       expect(api.requests).toHaveLength(2);
-      expect(api.latest().name).toBe('Ana');
     },
   );
 
   it.each(['unknown', 'disabled'] as const)('an %s link cannot be tried again', async (failure) => {
     const { watch, api } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.fail(failure);
     await settle();
@@ -125,7 +97,7 @@ describe('joining the room', () => {
   it('connects with the grant at the current volume', async () => {
     const { watch, api, stream } = setup();
     watch.setVolume(0.4);
-    watch.submit('Ana');
+    watch.start();
     await settle();
     const value = api.grant(grant({ url: 'wss://media.example.com' }));
     await settle();
@@ -139,15 +111,30 @@ describe('joining the room', () => {
 
   it('waits for the picture once in the room', async () => {
     const { watch, grant: value } = await watching();
-    expect(watch.state).toEqual({ kind: 'waiting', show: show(value), soundBlocked: false });
+    expect(watch.state).toEqual({
+      kind: 'waiting',
+      show: show(value),
+      soundBlocked: false,
+      watching: undefined,
+    });
   });
 
   it('shows the picture when it arrives, says when it goes, and shows it again', async () => {
     const { watch, session, grant: value } = await watching();
     session.emit({ type: 'picture', present: true });
-    expect(watch.state).toEqual({ kind: 'watching', show: show(value), soundBlocked: false });
+    expect(watch.state).toEqual({
+      kind: 'watching',
+      show: show(value),
+      soundBlocked: false,
+      watching: undefined,
+    });
     session.emit({ type: 'picture', present: false });
-    expect(watch.state).toEqual({ kind: 'paused', show: show(value), soundBlocked: false });
+    expect(watch.state).toEqual({
+      kind: 'paused',
+      show: show(value),
+      soundBlocked: false,
+      watching: undefined,
+    });
     session.emit({ type: 'picture', present: true });
     expect(watch.state.kind).toBe('watching');
   });
@@ -160,7 +147,7 @@ describe('joining the room', () => {
 
   it('watches at once when the picture arrived while connecting', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();
@@ -174,7 +161,7 @@ describe('joining the room', () => {
 
   it('cannot reach a room that refuses the connection', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();
@@ -185,7 +172,7 @@ describe('joining the room', () => {
 
   it('cannot reach the room when LiveKit’s code does not load', async () => {
     const page = setup(CODE, () => Promise.reject(new Error('chunk failed')));
-    page.watch.submit('Ana');
+    page.watch.start();
     await settle();
     page.api.grant();
     await settle();
@@ -201,7 +188,11 @@ describe('sound', () => {
     await watch.startSound();
     expect(session.startSound).toHaveBeenCalledTimes(1);
     session.emit({ type: 'sound', blocked: false });
-    expect(watch.state).toMatchObject({ kind: 'waiting', soundBlocked: false });
+    expect(watch.state).toMatchObject({
+      kind: 'waiting',
+      soundBlocked: false,
+      watching: undefined,
+    });
   });
 
   it('has nothing to start before the room is joined', async () => {
@@ -222,5 +213,50 @@ describe('sound', () => {
     expect(session.setVolume).toHaveBeenLastCalledWith(1);
     watch.setVolume(-1);
     expect(session.setVolume).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe('how many watch', () => {
+  it('shows the count the room gives, once in the room', async () => {
+    const { watch, session, grant: value } = await watching();
+    session.emit({ type: 'watching', count: 3 });
+    expect(watch.state).toEqual({
+      kind: 'waiting',
+      show: show(value),
+      soundBlocked: false,
+      watching: 3,
+    });
+    session.emit({ type: 'picture', present: true });
+    session.emit({ type: 'watching', count: 2 });
+    expect(watch.state).toMatchObject({ kind: 'watching', watching: 2 });
+  });
+
+  it('counts the guest even before the server has', async () => {
+    const { watch, session } = await watching();
+    session.emit({ type: 'watching', count: 0 });
+    expect(watch.state).toMatchObject({ watching: 1 });
+  });
+
+  it('keeps the count given while connecting, and forgets it on a fresh start', async () => {
+    const { watch, api, stream } = setup();
+    watch.start();
+    await settle();
+    api.grant();
+    await settle();
+    stream.latest().options.onEvent({ type: 'watching', count: 4 });
+    stream.latest().join();
+    await settle();
+    expect(watch.state).toMatchObject({ watching: 4 });
+    stream.latest().session.emit({ type: 'lost' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    api.fail('full');
+    await settle();
+    watch.retry();
+    await settle();
+    api.grant();
+    await settle();
+    stream.latest().join();
+    await settle();
+    expect(watch.state).toMatchObject({ kind: 'waiting', watching: undefined });
   });
 });

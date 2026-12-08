@@ -5,7 +5,8 @@
  */
 export type WatchToken = { 
 /**
- * A LiveKit access token that only subscribes, in the watch room.
+ * A LiveKit access token that only subscribes, in the watch room, with
+ * no name, hidden from everyone else there.
  */
 token: string, 
 /**

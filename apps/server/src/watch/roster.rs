@@ -1,6 +1,8 @@
 //! Who is in each live link's watch room, as LiveKit reports it; since when
-//! nobody has shared into it; and the guest counts announced in voice state,
-//! at most once a second for each member (voice.md §8).
+//! nobody has shared into it; the guest counts announced in voice state, at
+//! most once a second for each member; and the counts written into each
+//! room's metadata for guests, at most once a second for each room
+//! (voice.md §8).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Duration;
@@ -43,6 +45,11 @@ struct Room {
     /// When a webhook last changed the room, so a listing taken before that
     /// cannot undo it.
     changed_at: Instant,
+    /// The guest count the room's metadata holds, as last written or listed;
+    /// `None` when it may hold none.
+    written: Option<u32>,
+    /// When the count was last written.
+    written_at: Option<Instant>,
 }
 
 /// The guest count last announced for a member, and when.
@@ -69,6 +76,8 @@ impl Rosters {
             guests: BTreeMap::new(),
             unfed_since: Some(now),
             changed_at: now,
+            written: None,
+            written_at: None,
         });
     }
 
@@ -161,11 +170,14 @@ impl Rosters {
         });
     }
 
-    /// LiveKit closed the room: nobody is in it.
+    /// LiveKit closed the room: nobody is in it. Its metadata went with it,
+    /// and a room a join creates again starts without any; there is nothing
+    /// to write until a guest comes, which changes the count.
     pub fn emptied(&mut self, link_id: u64, now: Instant) {
         self.change(link_id, now, |room| {
             room.publisher = None;
             room.guests.clear();
+            room.written = Some(0);
         });
     }
 
@@ -178,6 +190,43 @@ impl Rosters {
             room.publisher = listing.publisher;
             room.guests = listing.guests;
         }
+    }
+
+    /// What LiveKit listed, in a listing that began at `since`, as the guest
+    /// count in the room's metadata: `None` for none, as in a room it created
+    /// again. Unless the count was written after that, it is written again at
+    /// the next tick if it differs.
+    pub fn metadata_listed(&mut self, link_id: u64, shown: Option<u32>, since: Instant) {
+        if let Some(room) = self.rooms.get_mut(&link_id)
+            && room.written_at.is_none_or(|at| at <= since)
+        {
+            room.written = shown;
+        }
+    }
+
+    /// LiveKit holds the link's room anew, without metadata: the count is
+    /// written again at the next tick.
+    pub fn rewrite(&mut self, link_id: u64) {
+        if let Some(room) = self.rooms.get_mut(&link_id) {
+            room.written = None;
+        }
+    }
+
+    /// The rooms whose metadata should now show a new guest count: it differs
+    /// from what the metadata holds, and the last was written at least
+    /// [`ANNOUNCE_EVERY`] ago. They then count as written.
+    pub fn metadata_due(&mut self, now: Instant) -> Vec<(u64, u32)> {
+        let mut due = Vec::new();
+        for (&link_id, room) in &mut self.rooms {
+            let guests = u32::try_from(room.guests.len()).unwrap_or(u32::MAX);
+            let spaced = room.written_at.is_none_or(|at| now - at >= ANNOUNCE_EVERY);
+            if room.written != Some(guests) && spaced {
+                room.written = Some(guests);
+                room.written_at = Some(now);
+                due.push((link_id, guests));
+            }
+        }
+        due
     }
 
     fn change(&mut self, link_id: u64, now: Instant, change: impl FnOnce(&mut Room)) {
