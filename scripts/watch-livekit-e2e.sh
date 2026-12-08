@@ -40,7 +40,10 @@ container="partycast-watch-e2e-${signaling_port}"
 stop_livekit() { docker rm -f "${container}" >/dev/null 2>&1 || true; }
 trap stop_livekit EXIT
 
-docker run -d --rm --name "${container}" --network host -e LIVEKIT_CONFIG="
+# Starts LiveKit; "$1" is extra lines for its rtc section.
+start_livekit() {
+  docker rm -f "${container}" >/dev/null 2>&1 || true
+  docker run -d --rm --name "${container}" --network host -e LIVEKIT_CONFIG="
 port: ${signaling_port}
 bind_addresses: [\"127.0.0.1\"]
 rtc:
@@ -48,13 +51,16 @@ rtc:
   udp_port: ${media_port}
   node_ip: ${node_ip}
   use_external_ip: false
+${1:-}
 keys:
   ${key}: ${secret}
 " "${image}" >/dev/null
-for _ in $(seq 1 100); do
-  curl -fsS "http://127.0.0.1:${signaling_port}" >/dev/null 2>&1 && break
-  sleep 0.2
-done
+  for _ in $(seq 1 100); do
+    curl -fsS "http://127.0.0.1:${signaling_port}" >/dev/null 2>&1 && break
+    sleep 0.2
+  done
+}
+start_livekit ""
 
 export PARTYCAST_LIVEKIT__URL="http://127.0.0.1:${signaling_port}"
 export PARTYCAST_LIVEKIT__API_KEY="${key}"
@@ -88,14 +94,22 @@ start_release_server "${server_port}"
 trap 'stop_release_server; stop_livekit' EXIT
 scripts/check-watch-page.sh "${origin}"
 
-WATCH_E2E_ORIGIN="${origin}" WATCH_E2E_LIVEKIT_URL="ws://127.0.0.1:${signaling_port}" \
-  WATCH_E2E_LIVEKIT_KEY="${key}" WATCH_E2E_LIVEKIT_SECRET="${secret}" \
-  pnpm --filter @partycast/watch exec playwright test --project livekit --repeat-each=20 "$@" ||
-  { echo "DIAG VARIANT A (no microphone) FAILED"; docker logs --tail 30 "${container}"; }
-ip -4 addr | grep inet || true
-WATCH_E2E_PUBLISHER_MIC=1 WATCH_E2E_ORIGIN="${origin}" WATCH_E2E_LIVEKIT_URL="ws://127.0.0.1:${signaling_port}" \
-  WATCH_E2E_LIVEKIT_KEY="${key}" WATCH_E2E_LIVEKIT_SECRET="${secret}" \
-  pnpm --filter @partycast/watch exec playwright test --project livekit --repeat-each=20 "$@" ||
-  { echo "DIAG VARIANT B (microphone) FAILED"; docker logs --tail 30 "${container}"; exit 1; }
-echo "DIAG VARIANT B (microphone) PASSED"
-
+run_once() {
+  WATCH_E2E_ORIGIN="${origin}" WATCH_E2E_LIVEKIT_URL="ws://127.0.0.1:${signaling_port}" \
+    WATCH_E2E_LIVEKIT_KEY="${key}" WATCH_E2E_LIVEKIT_SECRET="${secret}" \
+    pnpm --filter @partycast/watch exec playwright test --project livekit -g "moving screen share" \
+    >"${work:-/tmp}/diag-run.log" 2>&1
+}
+# The experiment: LiveKit lists its listening addresses in an order it draws once when it
+# starts. Start it ten times as the script does today, then ten times listening only on
+# the node address, and run one test against each start.
+for filter in "" "  ips:
+    includes: [\"${node_ip}/32\"]"; do
+  passed=0; failed=0; outcomes=""
+  for start in 1 2 3 4 5 6 7 8 9 10; do
+    start_livekit "${filter}"
+    if run_once; then passed=$((passed + 1)); outcomes="${outcomes}P"; else failed=$((failed + 1)); outcomes="${outcomes}F"; fi
+  done
+  if [ -z "${filter}" ]; then label="every interface (as today)"; else label="node address only"; fi
+  echo "DIAG EXPERIMENT ${label}: ${passed} passed, ${failed} failed of 10 LiveKit starts: ${outcomes}"
+done
