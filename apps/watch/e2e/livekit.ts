@@ -95,9 +95,62 @@ const oscillator = audio.createOscillator();
 const sound = audio.createMediaStreamDestination();
 oscillator.connect(sound);
 oscillator.start();
-window.publish = async (url, token) => {
+const pcs = [];
+const Native = window.RTCPeerConnection;
+window.RTCPeerConnection = function (...args) {
+  const pc = new Native(...args);
+  pcs.push(pc);
+  pc.addEventListener('icecandidate', (event) => {
+    if (event.candidate) window.diag.push('local ' + event.candidate.candidate);
+  });
+  pc.addEventListener('icecandidateerror', (event) => {
+    window.diag.push('candidate error ' + event.errorCode + ' ' + event.errorText + ' ' + event.url);
+  });
+  const add = pc.addIceCandidate.bind(pc);
+  pc.addIceCandidate = (candidate) => {
+    window.diag.push('remote ' + (candidate && candidate.candidate));
+    return add(candidate).catch((error) => {
+      window.diag.push('remote refused ' + error);
+      throw error;
+    });
+  };
+  return pc;
+};
+window.RTCPeerConnection.prototype = Native.prototype;
+window.RTCPeerConnection.generateCertificate = Native.generateCertificate;
+window.diag = [];
+window.pairs = async () => {
+  const found = [];
+  for (const pc of pcs) {
+    found.push('pc ' + pc.connectionState + ' ice ' + pc.iceConnectionState + ' gather ' + pc.iceGatheringState);
+    try {
+      const stats = await pc.getStats();
+      stats.forEach((report) => {
+        if (report.type === 'candidate-pair') {
+          found.push('pair ' + report.state + ' sent ' + report.requestsSent + ' got ' + report.responsesReceived + ' local ' + report.localCandidateId + ' remote ' + report.remoteCandidateId);
+        }
+        if (report.type === 'local-candidate' || report.type === 'remote-candidate') {
+          found.push(report.type + ' ' + report.id + ' ' + report.candidateType + ' ' + report.address + ':' + report.port + ' ' + report.protocol);
+        }
+      });
+    } catch (error) {
+      found.push('stats failed ' + error);
+    }
+  }
+  return found;
+};
+setInterval(async () => { window.lastPairs = await window.pairs(); }, 500);
+window.publish = async (url, token, microphone) => {
+  if (microphone) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    window.diag.push('microphone granted ' + stream.getAudioTracks().length);
+  }
   const room = new Room();
-  await room.connect(url, token);
+  try {
+    await room.connect(url, token);
+  } catch (error) {
+    throw new Error(String(error) + ' DIAG ' + JSON.stringify({ diag: window.diag, pairs: window.lastPairs }));
+  }
   const [video] = canvas.captureStream(30).getVideoTracks();
   await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare });
   const [tone] = sound.stream.getAudioTracks();
@@ -116,6 +169,9 @@ export async function publish(room: string): Promise<{ browser: Browser; page: P
       // A page the test answers has no address, so Chromium counts it as public and would
       // keep it from the loopback LiveKit. The guest's page comes from the real server.
       '--disable-features=LocalNetworkAccessChecks',
+      ...(process.env.WATCH_E2E_PUBLISHER_MIC
+        ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+        : []),
     ],
   });
   const page = await browser.newPage();
@@ -129,10 +185,10 @@ export async function publish(room: string): Promise<{ browser: Browser; page: P
   });
   await page.goto(`${PUBLISHER_ORIGIN}/`);
   await page.waitForFunction(() => 'publish' in window);
-  await page.evaluate(([url, token]) => Reflect.get(window, 'publish')(url, token), [
-    livekit().url,
-    memberToken(room),
-  ] as const);
+  await page.evaluate(
+    ([url, token, microphone]) => Reflect.get(window, 'publish')(url, token, microphone),
+    [livekit().url, memberToken(room), Boolean(process.env.WATCH_E2E_PUBLISHER_MIC)] as const,
+  );
   return { browser, page };
 }
 

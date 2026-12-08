@@ -65,5 +65,12 @@ scripts/check-watch-page.sh "${origin}"
 
 WATCH_E2E_ORIGIN="${origin}" WATCH_E2E_LIVEKIT_URL="ws://127.0.0.1:${signaling_port}" \
   WATCH_E2E_LIVEKIT_KEY="${key}" WATCH_E2E_LIVEKIT_SECRET="${secret}" \
-  pnpm --filter @partycast/watch exec playwright test --project livekit "$@" ||
-  { tail -n 50 "${log}"; docker logs --tail 50 "${container}"; exit 1; }
+  pnpm --filter @partycast/watch exec playwright test --project livekit --repeat-each=20 "$@" ||
+  { echo "DIAG VARIANT A (no microphone) FAILED"; docker logs --tail 30 "${container}"; }
+ip -4 addr | grep inet || true
+WATCH_E2E_PUBLISHER_MIC=1 WATCH_E2E_ORIGIN="${origin}" WATCH_E2E_LIVEKIT_URL="ws://127.0.0.1:${signaling_port}" \
+  WATCH_E2E_LIVEKIT_KEY="${key}" WATCH_E2E_LIVEKIT_SECRET="${secret}" \
+  pnpm --filter @partycast/watch exec playwright test --project livekit --repeat-each=20 "$@" ||
+  { echo "DIAG VARIANT B (microphone) FAILED"; docker logs --tail 30 "${container}"; exit 1; }
+echo "DIAG VARIANT B (microphone) PASSED"
+

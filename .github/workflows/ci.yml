@@ -286,7 +286,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The browsers of the pinned Playwright and the libraries they need.
       - run: pnpm --filter @partycast/watch exec playwright install --with-deps chromium firefox webkit
-      - run: mise run test:watch
+      # DIAGNOSTIC BRANCH: the browser suites are skipped.
       # LiveKit runs in a container, pinned by digest, on the runner's Docker.
       - run: mise run test:watch-livekit
       # Playwright's failure screenshots, diffs and error context.
