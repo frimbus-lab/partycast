@@ -9,15 +9,27 @@
 # and pnpm. Linux needs a display (e.g. xvfb-run).
 #
 # Usage: scripts/compat-e2e.sh [tag] [playwright argument...]
-#   tag   the earlier release, default v0.2.0
+#   tag   the earlier release, default the newest one (the highest vX.Y.Z tag)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-tag="${1:-v0.2.0}"
-if [ "$#" -gt 0 ]; then shift; fi
-if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
-  git fetch --no-tags origin "refs/tags/${tag}:refs/tags/${tag}"
+if [ "$#" -gt 0 ]; then
+  tag="$1"
+  shift
+  if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
+    git fetch --no-tags origin "refs/tags/${tag}:refs/tags/${tag}"
+  fi
+else
+  # The newest release is the client most people run. A fixed default would go on testing
+  # an old client long after newer ones were released.
+  git fetch --quiet --tags origin || echo "compat-e2e: could not fetch tags; using the local ones" >&2
+  tag="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+  if [ -z "${tag}" ]; then
+    echo "compat-e2e: no release tag (vX.Y.Z) found; name one" >&2
+    exit 1
+  fi
 fi
+echo "compat-e2e: the client of ${tag} against this tree's server" >&2
 
 cargo build --locked --release -p partycast-server --bin partycast-server
 binary="${PWD}/target/release/partycast-server"

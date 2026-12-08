@@ -337,10 +337,10 @@ run = "pnpm --filter @partycast/desktop build && pnpm --filter @partycast/deskto
 description = "Join a release partycast-server from the desktop app's production build (Linux needs a display, e.g. xvfb-run)"
 run = "scripts/desktop-server-e2e.sh"
 
-# Extra arguments: the earlier release's tag (default v0.2.0), then arguments for
-# that release's `playwright test`.
+# Extra arguments: the earlier release's tag (default: the newest release), then
+# arguments for that release's `playwright test`.
 [tasks."test:compat"]
-description = "Run an earlier release's desktop end-to-end tests (default v0.2.0) against partycast-server built from this tree (Linux needs a display, e.g. xvfb-run)"
+description = "Run an earlier release's desktop end-to-end tests (default: the newest release's) against partycast-server built from this tree (Linux needs a display, e.g. xvfb-run)"
 run = "scripts/compat-e2e.sh"
 
 # A server build embeds the page when WATCH_PAGE_DIST names this output (apps/server/build.rs).

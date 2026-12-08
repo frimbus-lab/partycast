@@ -137,11 +137,12 @@ TypeScript:
 - `mise run test:desktop-server` also starts a release `partycast-server` on
   a free loopback port and joins it from the app through `window.partycast`.
 - `mise run test:compat` checks that a released client still works with the
-  server as this tree builds it: it checks out an earlier release (`v0.2.0` by
-  default; `-- v0.3.0` names another) in a temporary git worktree and runs that
-  release's own `test:desktop-server` suite against this tree's release
-  server. It runs in the nightly workflow (`nightly.yml`), not on pull
-  requests; run it yourself before a release or after changing the API.
+  server as this tree builds it: it checks out an earlier release (the newest
+  one by default; `-- v0.3.0` names another) in a temporary git worktree and
+  runs that release's own `test:desktop-server` suite against this tree's
+  release server. The nightly workflow (`nightly.yml`) runs it for the newest
+  release and for `v0.2.0`, not on pull requests; run it yourself before a
+  release or after changing the API.
 - In CI, Playwright retries a failed end-to-end test once. A test that passed
   only on retry is listed as flaky in the job's summary; fix it rather than
   relying on the retry. Unit tests never retry. `mise run e2e:stress` runs
