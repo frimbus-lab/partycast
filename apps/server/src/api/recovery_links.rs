@@ -86,13 +86,9 @@ async fn issue(
     now: i64,
 ) -> Result<(u64, EnrollmentCode), ApiError> {
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            may_recover(&transaction, actor, code.member_id)?;
-            let issued = enrollment::issue_recovery(&transaction, &code, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(issued)
+        .commit(move |transaction| {
+            may_recover(transaction, actor, code.member_id)?;
+            Ok(enrollment::issue_recovery(transaction, &code, now)?)
         })
         .await
 }
@@ -116,8 +112,7 @@ async fn list(
 ) -> Result<Json<Vec<RecoveryLinkInfo>>, ApiError> {
     let actor = session.member.id;
     let links = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             let role = current_role(connection, actor)?;
             if !permissions::allows(role, Permission::RecoverMembers) {
                 return Err(ApiError::forbidden());
@@ -152,17 +147,14 @@ async fn revoke(
     state.limit(Limit::Change, Client::Member(actor))?;
     let now = unix_time();
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            let member_id = enrollment::recovery_member(&transaction, id, now)?
+        .commit(move |transaction| {
+            let member_id = enrollment::recovery_member(transaction, id, now)?
                 .ok_or_else(|| ApiError::missing("recovery link"))?;
-            may_recover(&transaction, actor, member_id)?;
-            enrollment::revoke(&transaction, id, now)?;
+            may_recover(transaction, actor, member_id)?;
+            enrollment::revoke(transaction, id, now)?;
             let change = (AuditAction::RecoveryLinkRevoked, (member_id, id));
-            enrollment::record_link(&transaction, Some(actor), change, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(())
+            enrollment::record_link(transaction, Some(actor), change, now)?;
+            Ok(())
         })
         .await?;
     Ok(StatusCode::NO_CONTENT)

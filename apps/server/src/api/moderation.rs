@@ -17,7 +17,6 @@ use crate::http::AppState;
 use crate::limits::{Client, Limit};
 use crate::openapi::{Forbidden, NotFound, RateLimited};
 use crate::permissions::{self, Permission};
-use crate::realtime::Hub;
 use crate::voice::state::Action;
 use crate::{audit, bans, devices, invitations, members};
 
@@ -99,10 +98,7 @@ async fn list_bans(
     session: Authenticated,
 ) -> Result<Json<Vec<Ban>>, ApiError> {
     session.require(Permission::RemoveMembers)?;
-    let list = state
-        .db
-        .call(|connection| Ok::<_, ApiError>(bans::list(connection)?))
-        .await?;
+    let list = state.read(|connection| Ok(bans::list(connection)?)).await?;
     Ok(Json(list))
 }
 
@@ -129,29 +125,26 @@ async fn unban(
     state.limit(Limit::Change, Client::Member(session.member.id))?;
     let (actor_id, now) = (session.member.id, unix_time());
     state
-        .db
-        .call(move |connection| lift(connection, (actor_id, id), now))
+        .commit(move |transaction| lift(transaction, (actor_id, id), now))
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Lifts ban `id` on behalf of `actor_id`.
-fn lift(connection: &mut Connection, (actor_id, id): (u64, u64), now: i64) -> Result<(), ApiError> {
-    let transaction = connection.transaction()?;
-    let actor = current_role(&transaction, actor_id)?;
-    let ban = bans::get(&transaction, id)?.ok_or(ApiError::missing("ban"))?;
+fn lift(connection: &Connection, (actor_id, id): (u64, u64), now: i64) -> Result<(), ApiError> {
+    let actor = current_role(connection, actor_id)?;
+    let ban = bans::get(connection, id)?.ok_or(ApiError::missing("ban"))?;
     if !permissions::can_remove(actor, ban.role) {
         return Err(ApiError::forbidden());
     }
-    bans::delete(&transaction, id)?;
+    bans::delete(connection, id)?;
     let change = audit::Change {
         actor: Some(actor_id),
         action: AuditAction::MemberUnbanned,
         target: Some(id),
         detail: Some(&ban.nickname),
     };
-    audit::record(&transaction, change, now)?;
-    transaction.commit()?;
+    audit::record(connection, change, now)?;
     Ok(())
 }
 
@@ -228,7 +221,14 @@ pub(super) async fn remove(
 ) -> Result<Option<Ban>, ApiError> {
     let now = unix_time();
     let removed = state
-        .write(move |connection, hub| remove_member(connection, hub, (actor_id, id), removal, now))
+        .transact(
+            move |transaction| remove_member(transaction, (actor_id, id), removal, now),
+            move |hub, (ban, unused)| {
+                hub.remove_member(id, removal.close_code());
+                let voice = hub.voice(|voice| voice.remove(id, Instant::now()));
+                Removed { ban, unused, voice }
+            },
+        )
         .await?;
     if let Some(voice) = &state.voice {
         voice.perform(removed.voice);
@@ -238,27 +238,27 @@ pub(super) async fn remove(
     Ok(removed.ban)
 }
 
+/// Removes member `id` from the database. Returns the ban, and the pictures
+/// nobody shows any more.
 fn remove_member(
-    connection: &mut Connection,
-    hub: &Hub,
+    connection: &Connection,
     (actor_id, id): (u64, u64),
     removal: Removal,
     now: i64,
-) -> Result<Removed, ApiError> {
-    let transaction = connection.transaction()?;
-    let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
-    removal.check(&transaction, actor_id, &member)?;
+) -> Result<(Option<Ban>, Vec<String>), ApiError> {
+    let member = members::get(connection, id)?.ok_or(ApiError::missing("member"))?;
+    removal.check(connection, actor_id, &member)?;
     let ban = match removal {
         Removal::Ban => {
             // Their revoked keys too, so a revoked device cannot join again (ADR 0031).
-            let mut keys = members::keys(&transaction, id)?;
-            keys.extend(devices::revoked(&transaction, id)?);
-            Some(bans::create(&transaction, &member, &keys, actor_id, now)?)
+            let mut keys = members::keys(connection, id)?;
+            keys.extend(devices::revoked(connection, id)?);
+            Some(bans::create(connection, &member, &keys, actor_id, now)?)
         }
         Removal::Kick | Removal::Leave => None,
     };
     if removal != Removal::Leave {
-        invitations::revoke_all_by(&transaction, (actor_id, id), now)?;
+        invitations::revoke_all_by(connection, (actor_id, id), now)?;
     }
     let change = audit::Change {
         actor: Some(actor_id),
@@ -266,12 +266,8 @@ fn remove_member(
         target: Some(id),
         detail: Some(&member.nickname),
     };
-    audit::record(&transaction, change, now)?;
-    let unused = delete_member(&transaction, &member, now)?;
-    transaction.commit()?;
-    hub.remove_member(id, removal.close_code());
-    let voice = hub.voice(|voice| voice.remove(id, Instant::now()));
-    Ok(Removed { ban, unused, voice })
+    audit::record(connection, change, now)?;
+    Ok((ban, delete_member(connection, &member, now)?))
 }
 
 /// Deletes `member`, remembering who they were, with the pictures they

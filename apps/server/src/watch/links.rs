@@ -90,10 +90,8 @@ async fn insert(
 ) -> Result<(Link, Option<u64>), ApiError> {
     let now = state.now();
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            let role = current_role(&transaction, member_id)?;
+        .commit(move |transaction| {
+            let role = current_role(transaction, member_id)?;
             if !permissions::allows(role, Permission::ShareScreen) {
                 return Err(ApiError::forbidden());
             }
@@ -102,9 +100,7 @@ async fn insert(
                 key_id,
                 code: &code,
             };
-            let created = store::create(&transaction, new, now)?;
-            transaction.commit()?;
-            Ok(created)
+            Ok(store::create(transaction, new, now)?)
         })
         .await
 }
@@ -117,14 +113,10 @@ async fn insert(
 pub async fn end_own(state: &AppState, member_id: u64, link_id: u64) -> Result<(), ApiError> {
     let now = state.now();
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            let link =
-                store::get(&transaction, link_id)?.filter(|link| link.member_id == member_id);
-            store::end(&transaction, link.ok_or_else(no_link)?, Ending::Ended, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(())
+        .commit(move |transaction| {
+            let link = store::get(transaction, link_id)?.filter(|link| link.member_id == member_id);
+            store::end(transaction, link.ok_or_else(no_link)?, Ending::Ended, now)?;
+            Ok(())
         })
         .await?;
     ending::close_rooms(state, &[link_id]);
@@ -175,14 +167,13 @@ pub async fn guest_token(
 async fn find(state: &AppState, code: String) -> Result<Option<(Link, String)>, ApiError> {
     let now = state.now();
     state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             let link = store::by_code(connection, &code)?.filter(|link| link.expires_at > now);
             let Some(link) = link else {
                 return Ok(None);
             };
             let member = members::get(connection, link.member_id)?;
-            Ok::<_, ApiError>(member.map(|member| (link, member.nickname)))
+            Ok(member.map(|member| (link, member.nickname)))
         })
         .await
 }

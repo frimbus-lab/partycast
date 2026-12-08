@@ -11,9 +11,9 @@ use super::roster::Guest;
 use super::{Watch, WatchRooms, code, ending, store};
 use crate::http::AppState;
 use crate::livekit::models::{Participant, Permission as Granted, WebhookEvent};
+use crate::members;
 use crate::permissions::{self, Permission};
 use crate::voice::{Voice, decimal_id};
-use crate::{api::ApiError, members};
 
 /// One event about the watch room of link `link_id`.
 struct Event<'a> {
@@ -186,14 +186,13 @@ async fn admit_member(
     let granted = only_publishes(event.participant.permission.as_ref());
     let now = state.now();
     let admitted = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             let may = may_publish(connection, &voice, (member_id, link_id), &tag, now)?;
             let admitted = may && granted && watch.rosters().member(link_id) == Some(member_id);
             if admitted {
                 watch.rosters().member_joined(link_id, &sid, Instant::now());
             }
-            Ok::<_, ApiError>(admitted)
+            Ok(admitted)
         })
         .await;
     admitted.unwrap_or_else(|error| {

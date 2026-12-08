@@ -322,10 +322,7 @@ impl FromRequestParts<AppState> for Authenticated {
             .to_owned();
         let lookup = token.clone();
         let signed = state
-            .db
-            .call(move |connection| {
-                Ok::<_, ApiError>(sessions::authenticate(connection, &lookup, unix_time())?)
-            })
+            .read(move |connection| Ok(sessions::authenticate(connection, &lookup, unix_time())?))
             .await?
             .ok_or_else(ApiError::unauthorized)?;
         Ok(Self {

@@ -12,7 +12,7 @@ use partycast_protocol::{
     API_V1, DISCOVERY_PATH, Discovery, IdentityFeature, IdentityInfo, MediaInfo, PROTOCOL,
     ServerInfo,
 };
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 use utoipa_axum::router::OpenApiRouter;
@@ -180,9 +180,47 @@ impl AppState {
             .map_err(ApiError::rate_limited)
     }
 
-    /// Runs a change and publishes its events while still holding the
-    /// database, so events are numbered in the order changes are committed.
-    /// Publish only after committing.
+    /// Runs a query that changes nothing.
+    pub(crate) async fn read<T, F>(&self, query: F) -> Result<T, ApiError>
+    where
+        F: FnOnce(&Connection) -> Result<T, ApiError> + Send + 'static,
+        T: Send + 'static,
+    {
+        self.db.call(move |connection| query(connection)).await
+    }
+
+    /// Runs `change` in one transaction, commits it, and only then lets
+    /// `publish` announce what it returned, while still holding the database:
+    /// events are numbered in the order changes are committed. A change that
+    /// fails is rolled back, and nothing is published.
+    pub(crate) async fn transact<T, R, C, P>(&self, change: C, publish: P) -> Result<R, ApiError>
+    where
+        C: FnOnce(&Transaction<'_>) -> Result<T, ApiError> + Send + 'static,
+        P: FnOnce(&Hub, T) -> R + Send + 'static,
+        R: Send + 'static,
+    {
+        self.write(move |connection, hub| {
+            let transaction = connection.transaction()?;
+            let changed = change(&transaction)?;
+            transaction.commit()?;
+            Ok(publish(hub, changed))
+        })
+        .await
+    }
+
+    /// Runs `change` in one transaction and commits it, for a change no
+    /// connection is told of.
+    pub(crate) async fn commit<T, C>(&self, change: C) -> Result<T, ApiError>
+    where
+        C: FnOnce(&Transaction<'_>) -> Result<T, ApiError> + Send + 'static,
+        T: Send + 'static,
+    {
+        self.transact(change, |_, changed| changed).await
+    }
+
+    /// Runs a change that is not one transaction and then its events, and
+    /// publishes while still holding the database, as [`Self::transact`]
+    /// does. Publish only after committing.
     pub(crate) async fn write<T, F>(&self, change: F) -> Result<T, ApiError>
     where
         F: FnOnce(&mut Connection, &Hub) -> Result<T, ApiError> + Send + 'static,
@@ -307,8 +345,7 @@ pub(crate) fn discovery_routes() -> OpenApiRouter<AppState> {
 )]
 async fn discovery(State(state): State<AppState>) -> Result<Json<Discovery>, ApiError> {
     let password_set = state
-        .db
-        .call(|connection| Ok::<_, ApiError>(store::is_set(connection)?))
+        .read(|connection| Ok(store::is_set(connection)?))
         .await?;
     Ok(Json(Discovery {
         access: state.joins.configured.announced(password_set),

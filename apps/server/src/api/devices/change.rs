@@ -1,7 +1,7 @@
 //! Renaming and revoking devices, each in one transaction that announces the
 //! member's new device list to their own connections (ADR 0031).
 
-use partycast_protocol::{AuditAction, Device};
+use partycast_protocol::{AuditAction, Device, Recovery};
 use rusqlite::Connection;
 use tokio::time::Instant;
 
@@ -9,8 +9,6 @@ use super::super::recovery::shared_view;
 use super::super::{ApiError, Authenticated, current_role};
 use crate::devices::{self, Revocation};
 use crate::http::AppState;
-use crate::realtime::Hub;
-use crate::voice::state::Action;
 use crate::{audit, members, permissions, recovery};
 
 /// Who revokes, which decides the rules.
@@ -59,7 +57,16 @@ pub(super) fn may_moderate(
 pub(super) async fn revoke(state: &AppState, revoke: Revoke) -> Result<(), ApiError> {
     let now = state.now();
     let voice = state
-        .write(move |connection, hub| revoke_key(connection, hub, revoke, now))
+        .transact(
+            move |transaction| revoke_key(transaction, revoke, now),
+            move |hub, (list, recovery)| {
+                if let Some((recovery, approvers)) = recovery {
+                    hub.recovery_updated(revoke.member_id, recovery, approvers);
+                }
+                hub.devices_updated(revoke.member_id, list, Some(revoke.key_id));
+                hub.voice(|voice| voice.remove(revoke.member_id, Instant::now()))
+            },
+        )
         .await?;
     if let Some(livekit) = &state.voice {
         livekit.perform(voice);
@@ -68,32 +75,26 @@ pub(super) async fn revoke(state: &AppState, revoke: Revoke) -> Result<(), ApiEr
     Ok(())
 }
 
-fn revoke_key(
-    connection: &mut Connection,
-    hub: &Hub,
-    revoke: Revoke,
-    now: i64,
-) -> Result<Vec<Action>, ApiError> {
-    let transaction = connection.transaction()?;
-    check(&transaction, revoke)?;
+/// What revoking a key leaves to announce: the member's devices and, when
+/// the key had asked for a recovery change, which goes with it, what
+/// [`shared_view`] gives of their phrase.
+type Revoked = (Vec<Device>, Option<(Recovery, Vec<u64>)>);
+
+fn revoke_key(connection: &Connection, revoke: Revoke, now: i64) -> Result<Revoked, ApiError> {
+    check(connection, revoke)?;
     let revocation = Revocation {
         member_id: revoke.member_id,
         key_id: revoke.key_id,
         actor: Some(revoke.actor),
     };
     let (member_id, key_id) = (revoke.member_id, revoke.key_id);
-    let asked = recovery::current(&transaction, member_id, now)?.pending;
-    devices::revoke(&transaction, revocation, now)?;
-    record(&transaction, revocation, now)?;
-    let list = devices::list(&transaction, member_id, None)?;
+    let asked = recovery::current(connection, member_id, now)?.pending;
+    devices::revoke(connection, revocation, now)?;
+    record(connection, revocation, now)?;
+    let list = devices::list(connection, member_id, None)?;
     let cancelled = asked.is_some_and(|pending| pending.by_key == key_id);
-    let recovery = (cancelled.then(|| shared_view(&transaction, member_id, now))).transpose()?;
-    transaction.commit()?;
-    if let Some((recovery, approvers)) = recovery {
-        hub.recovery_updated(member_id, recovery, approvers);
-    }
-    hub.devices_updated(member_id, list, Some(key_id));
-    Ok(hub.voice(|voice| voice.remove(member_id, Instant::now())))
+    let recovery = (cancelled.then(|| shared_view(connection, member_id, now))).transpose()?;
+    Ok((list, recovery))
 }
 
 /// Records the revocation in the audit log: the key's device id, never the
@@ -153,17 +154,20 @@ pub(super) async fn rename(
 ) -> Result<Device, ApiError> {
     let (member_id, session_key) = (session.member.id, session.key.id);
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            still_signed_in(&transaction, member_id, session_key)?;
-            if !devices::rename(&transaction, (member_id, key_id), &label)? {
-                return Err(ApiError::missing("device"));
-            }
-            let list = devices::list(&transaction, member_id, Some(session_key))?;
-            transaction.commit()?;
-            let device = list.iter().find(|device| device.id == key_id).cloned();
-            hub.devices_updated(member_id, list, None);
-            device.ok_or_else(|| ApiError::missing("device"))
-        })
-        .await
+        .transact(
+            move |transaction| {
+                still_signed_in(transaction, member_id, session_key)?;
+                if !devices::rename(transaction, (member_id, key_id), &label)? {
+                    return Err(ApiError::missing("device"));
+                }
+                Ok(devices::list(transaction, member_id, Some(session_key))?)
+            },
+            move |hub, list| {
+                let device = list.iter().find(|device| device.id == key_id).cloned();
+                hub.devices_updated(member_id, list, None);
+                device
+            },
+        )
+        .await?
+        .ok_or_else(|| ApiError::missing("device"))
 }

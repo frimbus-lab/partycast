@@ -62,13 +62,10 @@ async fn create(
         sign_out_devices: false,
     };
     let created = state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            super::change::still_signed_in(&transaction, code.member_id, session.key.id)?;
-            let (id, secret) = enrollment::create(&transaction, &code, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(CreatedDeviceInvitation {
+        .commit(move |transaction| {
+            super::change::still_signed_in(transaction, code.member_id, session.key.id)?;
+            let (id, secret) = enrollment::create(transaction, &code, now)?;
+            Ok(CreatedDeviceInvitation {
                 id,
                 code: secret.as_str().to_owned(),
                 expires_at: code.expires_at.unsigned_abs(),

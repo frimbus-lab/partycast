@@ -37,10 +37,7 @@ async fn get_access(
     session: Authenticated,
 ) -> Result<Json<ServerAccess>, ApiError> {
     session.require(Permission::ManageServer)?;
-    let stored = state
-        .db
-        .call(|connection| Ok::<_, ApiError>(store::get(connection)?))
-        .await?;
+    let stored = state.read(|connection| Ok(store::get(connection)?)).await?;
     Ok(Json(ServerAccess {
         password: PasswordAccess {
             set: stored.hash.is_some(),
@@ -87,12 +84,9 @@ async fn set_password(
     let hash = state.joins.hash(move || password::hash(&password)).await?;
     let (actor, role, now) = (session.member.id, request.role, unix_time());
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            store::set(&transaction, (&hash, role), Some(actor), now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(())
+        .commit(move |transaction| {
+            store::set(transaction, (&hash, role), Some(actor), now)?;
+            Ok(())
         })
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -118,12 +112,9 @@ async fn remove_password(
     session.require(Permission::ManageServer)?;
     let (actor, now) = (session.member.id, unix_time());
     state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            store::remove(&transaction, Some(actor), now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(())
+        .commit(move |transaction| {
+            store::remove(transaction, Some(actor), now)?;
+            Ok(())
         })
         .await?;
     Ok(StatusCode::NO_CONTENT)
