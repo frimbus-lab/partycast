@@ -12,10 +12,14 @@ publish.workspace = true
 proptest = { workspace = true, optional = true }
 proptest-derive = { workspace = true, optional = true }
 serde.workspace = true
-ts-rs.workspace = true
+ts-rs = { workspace = true, optional = true }
 utoipa = { workspace = true, optional = true }
 
 [features]
+# The TypeScript definitions of the wire types, written to packages/protocol by
+# `mise run protocol:generate`. Only this crate's own tests enable it, so
+# partycast-server never links ts-rs.
+ts = ["dep:ts-rs"]
 # OpenAPI schemas for the HTTP types, used to generate docs/spec/openapi.json.
 openapi = ["dep:utoipa"]
 # proptest strategies for every wire type. Only dev-dependencies enable it, so
@@ -24,7 +28,7 @@ openapi = ["dep:utoipa"]
 arbitrary = ["dep:proptest", "dep:proptest-derive"]
 
 [dev-dependencies]
-partycast-protocol = { path = ".", features = ["arbitrary"] }
+partycast-protocol = { path = ".", features = ["arbitrary", "ts"] }
 proptest.workspace = true
 serde_json.workspace = true
 

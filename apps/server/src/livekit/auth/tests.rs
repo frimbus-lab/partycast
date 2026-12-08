@@ -36,6 +36,7 @@ fn access_tokens_grant_one_room_and_the_given_sources() {
         ],
         data: true,
         subscribe: true,
+        hidden: false,
         room_limit: None,
     };
     let token = access_token(&api, participant, 1000);
@@ -64,6 +65,7 @@ fn a_member_who_may_publish_nothing_only_listens() {
         sources: &[],
         data: false,
         subscribe: true,
+        hidden: true,
         room_limit: Some(11),
     };
     let token = access_token(&api, listener, 1000);
@@ -71,6 +73,8 @@ fn a_member_who_may_publish_nothing_only_listens() {
     assert_eq!(claims["video"]["canPublish"], false);
     assert_eq!(claims["video"]["canPublishData"], false);
     assert!(claims["video"].get("canPublishSources").is_none());
+    // LiveKit tells the room's other participants nothing of a hidden one.
+    assert_eq!(claims["video"]["hidden"], true);
     // A room this join creates holds at most this many (LiveKit's RoomConfiguration).
     assert_eq!(claims["roomConfig"], json!({ "maxParticipants": 11 }));
 }

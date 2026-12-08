@@ -15,7 +15,7 @@ use super::roster::{Guest, Listing, Publisher};
 use super::store::{self, Ending, Link};
 use super::{WatchRooms, code, ending};
 use crate::http::AppState;
-use crate::livekit::models::Participant;
+use crate::livekit::models::{Participant, Room};
 use crate::members;
 use crate::permissions::{self, Permission};
 use crate::voice::Voice;
@@ -37,38 +37,58 @@ pub async fn reconcile(state: &AppState) -> anyhow::Result<()> {
     follow(state, (&live, newest), since);
     let rooms = WatchRooms::new(state.fingerprint());
     let mut unlisted: BTreeSet<u64> = live.keys().copied().collect();
-    for room in voice.room_service().list_rooms().await? {
-        let Some(link_id) = rooms.link(&room) else {
+    for listed in voice.room_service().rooms().await? {
+        let Some(link_id) = rooms.link(&listed.name) else {
             continue;
         };
         let Some(link) = live.get(&link_id) else {
-            voice.delete_room(room);
+            voice.delete_room(listed.name);
             continue;
         };
         unlisted.remove(&link_id);
-        let participants = voice.room_service().list_participants(&room).await?;
-        let listing = sort(state, &voice, (link, &room), participants);
-        if let Some(watch) = &state.watch {
-            watch.rosters().listed(link_id, listing, since);
-            ending::announce(state, link.member_id);
-        }
+        correct(state, &voice, (link, &listed), since).await?;
     }
     recreate(state, &voice, &unlisted);
     Ok(())
 }
 
+/// Removes who may not be in the room LiveKit `listed` for live `link`, in a
+/// listing that began at `since`, and takes the rest, and the count its
+/// metadata shows, as the room's.
+async fn correct(
+    state: &AppState,
+    voice: &Voice,
+    (link, listed): (&Link, &Room),
+    since: Instant,
+) -> anyhow::Result<()> {
+    let participants = voice.room_service().list_participants(&listed.name).await?;
+    let listing = sort(state, voice, (link, &listed.name), participants);
+    if let Some(watch) = &state.watch {
+        let mut rosters = watch.rosters();
+        rosters.listed(link.id, listing, since);
+        rosters.metadata_listed(link.id, ending::count_in(&listed.metadata), since);
+        drop(rosters);
+        ending::announce(state, link.member_id);
+    }
+    Ok(())
+}
+
 /// Creates again, with their participant limit, the rooms of live links that
 /// LiveKit no longer holds, such as after it restarted, before anyone joins
-/// them again. A room a join creates gets the limit from the token anyway.
-/// A link that ended meanwhile is no longer followed, and gets no room.
+/// them again; their guest counts are written again at the next tick. A room
+/// a join creates gets the limit from the token anyway. A link that ended
+/// meanwhile is no longer followed, and gets no room.
 fn recreate(state: &AppState, voice: &Voice, link_ids: &BTreeSet<u64>) {
     let Some(watch) = &state.watch else {
         return;
     };
     let rooms = WatchRooms::new(state.fingerprint());
     for &link_id in link_ids {
-        if watch.rosters().member(link_id).is_some() {
+        let mut rosters = watch.rosters();
+        if rosters.member(link_id).is_some() {
             voice.create_room(rooms.room(link_id), watch.room_limit());
+            // Queued after the room, so the count reaches the new room.
+            rosters.rewrite(link_id);
         }
     }
 }

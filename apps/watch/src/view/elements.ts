@@ -6,11 +6,6 @@ export interface Elements {
   readonly card: HTMLElement;
   readonly cardTitle: HTMLElement;
   readonly cardBody: HTMLElement;
-  readonly form: HTMLFormElement;
-  readonly nameLabel: HTMLElement;
-  readonly name: HTMLInputElement;
-  readonly nameHint: HTMLElement;
-  readonly nameError: HTMLElement;
   readonly watch: HTMLButtonElement;
   readonly retry: HTMLButtonElement;
   readonly stage: HTMLElement;
@@ -22,6 +17,9 @@ export interface Elements {
   readonly mute: HTMLButtonElement;
   readonly muteLabel: HTMLElement;
   readonly volume: HTMLInputElement;
+  readonly viewers: HTMLElement;
+  readonly viewersText: HTMLElement;
+  readonly viewersLabel: HTMLElement;
   readonly pictureInPicture: HTMLButtonElement;
   readonly pictureInPictureLabel: HTMLElement;
   readonly fullscreen: HTMLButtonElement;
@@ -53,11 +51,6 @@ export function findElements(document: Document): Elements {
     card: at('card', Any),
     cardTitle: at('card-title', Any),
     cardBody: at('card-body', Any),
-    form: at('name-form', view.HTMLFormElement),
-    nameLabel: at('name-label', Any),
-    name: at('name', Input),
-    nameHint: at('name-hint', Any),
-    nameError: at('name-error', Any),
     watch: at('watch', Button),
     retry: at('retry', Button),
     stage: at('stage', Any),
@@ -69,6 +62,9 @@ export function findElements(document: Document): Elements {
     mute: at('mute', Button),
     muteLabel: at('mute-label', Any),
     volume: at('volume', Input),
+    viewers: at('viewers', Any),
+    viewersText: at('viewers-text', Any),
+    viewersLabel: at('viewers-label', Any),
     pictureInPicture: at('pip', Button),
     pictureInPictureLabel: at('pip-label', Any),
     fullscreen: at('fullscreen', Button),

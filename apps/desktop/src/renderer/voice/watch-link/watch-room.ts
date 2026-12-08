@@ -1,17 +1,10 @@
 // The second LiveKit connection of a watch link, behind a port: the watch room, where the
 // member publishes their share a second time for browser guests (voice.md §8, ADR 0038).
 // `livekit-watch-room.ts` adapts livekit-client to it, and tests pass a double. The member
-// only publishes there: the token subscribes to nothing.
+// only publishes there: the token subscribes to nothing, and LiveKit hides guests from the
+// member, who learns how many watch from the server instead (`webGuests`, voice.md §8).
 
 import type { WatchVideo } from './watch-encoding';
-
-/** A browser guest in the watch room: their identity and the name they typed. */
-export interface Guest {
-  /** `guest-` and 26 characters of base32 (voice.md §8); never a member's id. */
-  readonly identity: string;
-  /** What a stranger typed: shown as text, never as markup. */
-  readonly name: string;
-}
 
 /**
  * Why the watch room ended without the member ending it: the server deleted it or took
@@ -24,8 +17,6 @@ export interface WatchRoomEvents {
   state(state: 'connected' | 'reconnecting'): void;
   /** The room is gone for this member; nothing comes back on its own. */
   ended(end: WatchRoomEnd): void;
-  /** The guests in the room now, in the order they joined. */
-  guests(guests: readonly Guest[]): void;
 }
 
 export interface WatchRoom {

@@ -24,7 +24,6 @@ async function watch(page: Page, answers: readonly (TokenAnswer | typeof HOLD)[]
   await fakeLiveKit(page, { still: true, picture });
   await answerTokens(page, answers);
   await page.goto(`/watch#${CODE}`);
-  await page.locator('#name').fill('Ana');
   await page.locator('#watch').click();
 }
 
@@ -49,11 +48,7 @@ async function watchingNow(page: Page) {
 
 const SCENES: Record<string, Scene> = {
   invalid: (page) => page.goto('/watch').then(() => undefined),
-  name: (page) => page.goto(`/watch#${CODE}`).then(() => undefined),
-  'name-refused': async (page) => {
-    await watch(page, [refused(400, 'bad_request')]);
-    await expect(page.locator('#name-error')).toBeVisible();
-  },
+  ready: (page) => page.goto(`/watch#${CODE}`).then(() => undefined),
   connecting: async (page) => {
     await watch(page, [HOLD]);
     await expect(page.locator('#card-body')).not.toBeEmpty();
@@ -93,7 +88,6 @@ const SCENES: Record<string, Scene> = {
     await fakeLiveKit(page, { still: true, soundBlocked: true });
     await answerTokens(page, [granted()]);
     await page.goto(`/watch#${CODE}`);
-    await page.locator('#name').fill('Ana');
     await page.locator('#watch').click();
     await expect(page.locator('#sound')).toBeVisible();
   },
@@ -117,8 +111,8 @@ async function shoot(page: Page, scene: string, name: string) {
 const PAIRS = [
   { language: 'en', locale: 'en-US', scheme: 'dark', scenes: Object.keys(SCENES) },
   { language: 'pt-BR', locale: 'pt-BR', scheme: 'light', scenes: Object.keys(SCENES) },
-  { language: 'en', locale: 'en-US', scheme: 'light', scenes: ['name', 'watching'] },
-  { language: 'pt-BR', locale: 'pt-BR', scheme: 'dark', scenes: ['name', 'watching'] },
+  { language: 'en', locale: 'en-US', scheme: 'light', scenes: ['ready', 'watching'] },
+  { language: 'pt-BR', locale: 'pt-BR', scheme: 'dark', scenes: ['ready', 'watching'] },
 ] as const;
 
 for (const { language, locale, scheme, scenes } of PAIRS) {
@@ -136,7 +130,7 @@ for (const [orientation, viewport] of [
 ] as const) {
   test.describe(`a phone in ${orientation}`, () => {
     test.use({ locale: 'en-US', colorScheme: 'dark', viewport, deviceScaleFactor: 1 });
-    for (const scene of ['name', 'watching']) {
+    for (const scene of ['ready', 'watching']) {
       test(scene, ({ page }) => shoot(page, scene, `watch-${scene}-phone-${orientation}`));
     }
   });

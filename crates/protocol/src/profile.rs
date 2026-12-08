@@ -2,33 +2,34 @@
 //! client keeps the default profile; each server keeps what its members show.
 
 use serde::{Deserialize, Deserializer, Serialize};
-use ts_rs::TS;
 
 /// `PATCH /api/v1/me`: changes only what is present. `DELETE /api/v1/me/avatar`
 /// removes the picture; `"avatar": null` is refused, not read as a removal.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct UpdateProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub nickname: Option<String>,
     /// The digest `POST /api/v1/avatars` returned.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
+    #[cfg_attr(feature = "ts", ts(optional))]
     #[cfg_attr(feature = "openapi", schema(pattern = "^[0-9a-f]{64}$"))]
     pub avatar: Option<String>,
 }
 
 /// `201` from `POST /api/v1/avatars`: the stored picture, ready for
 /// `PATCH /api/v1/me`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct UploadedAvatar {
     /// SHA-256 of the stored image, in lower-case hex; also its name in
     /// `GET /api/v1/avatars/{digest}`.

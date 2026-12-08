@@ -26,14 +26,14 @@ function api(answer: () => Response | Promise<Response>) {
 }
 
 describe('the token request', () => {
-  it('sends the code and the name in its body only, to its own origin', async () => {
+  it('sends the code alone, in its body only, to its own origin', async () => {
     const { fetcher, api: tokens } = api(() => json(200, usable()));
-    await tokens.request(CODE, 'Ana');
+    await tokens.request(CODE);
     const [url, init] = fetcher.mock.calls[0] ?? [];
     expect(url).toBe(`${ORIGIN}${TOKEN_PATH}`);
     expect(String(url)).not.toContain(CODE);
     expect(init?.method).toBe('POST');
-    expect(JSON.parse(String(init?.body))).toEqual({ code: CODE, name: 'Ana' });
+    expect(JSON.parse(String(init?.body))).toEqual({ code: CODE });
     expect(init?.credentials).toBe('omit');
     expect(init?.referrerPolicy).toBe('no-referrer');
     expect(JSON.stringify(init?.headers)).not.toContain(CODE);
@@ -42,7 +42,7 @@ describe('the token request', () => {
   it('answers the grant, connecting to the page’s own origin when no LiveKit is named', async () => {
     const body = usable();
     const { api: tokens } = api(() => json(200, body));
-    expect(await tokens.request(CODE, 'Ana')).toEqual({
+    expect(await tokens.request(CODE)).toEqual({
       ok: true,
       grant: {
         token: body.token,
@@ -56,7 +56,7 @@ describe('the token request', () => {
   it('connects to the LiveKit the server names', async () => {
     const body = usable({ livekitUrl: 'wss://media.example.com' });
     const { api: tokens } = api(() => json(200, body));
-    const result = await tokens.request(CODE, 'Ana');
+    const result = await tokens.request(CODE);
     expect(result.ok && result.grant.url).toBe('wss://media.example.com');
   });
 
@@ -64,23 +64,23 @@ describe('the token request', () => {
     [404, 'not_found', 'unknown'],
     [409, 'watch_full', 'full'],
     [403, 'feature_disabled', 'disabled'],
-    [400, 'bad_request', 'refused'],
+    [400, 'bad_request', 'unreachable'],
     [429, 'rate_limited', 'limited'],
     [500, 'internal', 'unreachable'],
     [502, 'internal', 'unreachable'],
   ])('maps %i %s to %s', async (status, error, failure) => {
     const { api: tokens } = api(() => json(status, build('ApiError', { error })));
-    expect(await tokens.request(CODE, 'Ana')).toEqual({ ok: false, failure });
+    expect(await tokens.request(CODE)).toEqual({ ok: false, failure });
   });
 
   it('cannot reach a server that is offline', async () => {
     const { api: tokens } = api(() => Promise.reject(new TypeError('Failed to fetch')));
-    expect(await tokens.request(CODE, 'Ana')).toEqual({ ok: false, failure: 'unreachable' });
+    expect(await tokens.request(CODE)).toEqual({ ok: false, failure: 'unreachable' });
   });
 
   it('cannot use an answer that is not JSON', async () => {
     const { api: tokens } = api(() => new Response('<html>', { status: 200 }));
-    expect(await tokens.request(CODE, 'Ana')).toEqual({ ok: false, failure: 'unreachable' });
+    expect(await tokens.request(CODE)).toEqual({ ok: false, failure: 'unreachable' });
   });
 });
 

@@ -5,7 +5,7 @@ import { RESTORE_DELAYS } from '../src/watch';
 import type { FakeSetup, TokenAnswer } from './support';
 import { answerTokens, CODE, fake, fakeLiveKit, granted, HOLD, refused, SHOW } from './support';
 
-/** Opens the link and presses "Watch" as Ana, with these token answers and double. */
+/** Opens the link and presses "Watch", with these token answers and double. */
 async function watch(
   page: Page,
   answers: readonly (TokenAnswer | typeof HOLD)[],
@@ -14,7 +14,6 @@ async function watch(
   await fakeLiveKit(page, setup);
   const tokens = await answerTokens(page, answers);
   await page.goto(`/watch#${CODE}`);
-  await page.getByLabel('Your name').fill('Ana');
   await page.getByRole('button', { name: 'Watch' }).click();
   return tokens;
 }
@@ -27,35 +26,33 @@ test.describe('a link without a usable code', () => {
     test(`says it is incomplete: "${fragment}"`, async ({ page }) => {
       await page.goto(`/watch${fragment}`);
       await expect(heading(page)).toHaveText('This link is incomplete');
-      await expect(page.getByLabel('Your name')).toBeHidden();
       await expect(page.getByRole('button')).toHaveCount(0);
     });
   }
 });
 
-test('a name the page cannot use is not sent', async ({ page }) => {
-  const tokens = await answerTokens(page, []);
-  await page.goto(`/watch#${CODE}`);
-  await page.getByRole('button', { name: 'Watch' }).click();
-  await expect(page.locator('#name-error')).toHaveText('Type a name to watch.');
-  await expect(page.getByLabel('Your name')).toHaveAttribute('aria-invalid', 'true');
-  await page.getByLabel('Your name').fill('a'.repeat(33));
-  await page.getByRole('button', { name: 'Watch' }).click();
-  await expect(page.locator('#name-error')).toHaveText('Use 32 characters at most.');
-  expect(tokens.bodies).toEqual([]);
+test('the page asks for nothing but a press of "Watch", and sends the code alone', async ({
+  page,
+}) => {
+  const tokens = await watch(page, [granted()]);
+  await expect(status(page)).toHaveText(/^Watching/);
+  await expect(page.locator('input:not([type="range"])')).toHaveCount(0);
+  expect(tokens.bodies).toEqual([{ code: CODE }]);
 });
 
-test('a name the server refuses can be changed', async ({ page }) => {
-  const tokens = await watch(page, [refused(400, 'bad_request'), granted()]);
-  await expect(page.locator('#name-error')).toHaveText(/^The server did not accept this name\./);
-  await expect(page.getByLabel('Your name')).toBeFocused();
-  await page.getByLabel('Your name').fill('Ana Clara');
-  await page.keyboard.press('Enter');
+test('the stage says how many watch, live, counting the guest', async ({ page }) => {
+  await watch(page, [granted()], { watching: 3 });
+  const viewers = page.locator('#viewers');
+  const shown = page.locator('#viewers-text');
+  await expect(shown).toHaveText('3 watching');
+  await expect(viewers).toContainText('3 people are watching, you included');
+  await fake(page).emit({ type: 'watching', count: 1 });
+  await expect(shown).toHaveText('1 watching');
+  await expect(viewers).toContainText('Only you are watching');
+  // Before the server has counted the guest, the guest still counts.
+  await fake(page).emit({ type: 'watching', count: 0 });
+  await expect(shown).toHaveText('1 watching');
   await expect(status(page)).toHaveText(/^Watching/);
-  expect(tokens.bodies).toEqual([
-    { code: CODE, name: 'Ana' },
-    { code: CODE, name: 'Ana Clara' },
-  ]);
 });
 
 test('connecting says so until the token comes', async ({ page }) => {
@@ -175,9 +172,13 @@ test.describe('in Brazilian Portuguese', () => {
     await answerTokens(page, [granted()]);
     await page.goto(`/watch#${CODE}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
-    await page.getByLabel('Seu nome').fill('Ana');
     await page.getByRole('button', { name: 'Assistir' }).click();
     await expect(status(page)).toHaveText(`Assistindo à tela de ${SHOW.nickname}.`);
+    await fake(page).emit({ type: 'watching', count: 2 });
+    await expect(page.locator('#viewers-text')).toHaveText('2 assistindo');
+    await expect(page.locator('#viewers')).toContainText(
+      '2 pessoas estão assistindo, incluindo você',
+    );
     await fake(page).emit({ type: 'ended' });
     await expect(heading(page)).toHaveText('A transmissão terminou');
   });

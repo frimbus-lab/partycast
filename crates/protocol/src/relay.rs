@@ -3,27 +3,28 @@
 //! forwards without reading them.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// `POST /api/v1/pairing`: a slot the member opened.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub struct PairingSlotInfo {
     /// Crockford base32 of 5 random bytes: 8 uppercase characters.
     #[cfg_attr(feature = "openapi", schema(pattern = "^[0-9A-HJKMNP-TV-Z]{8}$"))]
     pub slot: String,
     /// Unix seconds: 10 minutes after it was opened.
-    #[ts(type = "number")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub expires_at: u64,
 }
 
 /// A frame on `/api/v1/pairing/{slot}`: JSON text tagged by `type`.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum PairingFrame {
     /// The host's first frame: the session token of the member who opened
     /// the slot.
@@ -40,7 +41,7 @@ pub enum PairingFrame {
     End { reason: PairingEnd },
     /// A frame type added by a newer server or client. Ignored.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 
@@ -59,9 +60,10 @@ impl std::fmt::Debug for PairingFrame {
 }
 
 /// Why the relay ended a pairing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[cfg_attr(feature = "ts", ts(export))]
 pub enum PairingEnd {
     /// The slot's 10 minutes are over, or its member opened another slot.
     Expired,
@@ -71,7 +73,7 @@ pub enum PairingEnd {
     TooLarge,
     /// A reason added by a newer server.
     #[serde(other)]
-    #[ts(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     Unknown,
 }
 

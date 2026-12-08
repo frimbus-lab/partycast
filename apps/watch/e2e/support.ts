@@ -18,6 +18,8 @@ export interface FakeSetup {
   readonly still?: boolean;
   readonly picture?: boolean;
   readonly soundBlocked?: boolean;
+  /** How many watch, as the room says once joined: 2 unless given. */
+  readonly watching?: number;
 }
 
 /** An answer of the token endpoint: a status and its JSON body. */
@@ -118,7 +120,7 @@ export function fake(page: Page) {
     connections: () => page.evaluate(() => Reflect.get(window, 'watchFake').connections as number),
     soundStarted: () =>
       page.evaluate(() => Reflect.get(window, 'watchFake').soundStarted as boolean),
-    emit: (event: { type: string; present?: boolean; blocked?: boolean }) =>
+    emit: (event: { type: string; present?: boolean; blocked?: boolean; count?: number }) =>
       page.evaluate((value) => Reflect.get(window, 'watchFake').emit(value), event),
   };
 }

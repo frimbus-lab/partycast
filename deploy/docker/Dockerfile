@@ -24,10 +24,9 @@ COPY packages/protocol/package.json packages/protocol/
 COPY packages/testing/package.json packages/testing/
 RUN --mount=type=cache,id=partycast-pnpm-store,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile --filter @partycast/watch
-# The page, and what it reuses of the desktop app: the nickname rules, and the notices
-# code and license texts of its build.
+# The page, and what it reuses of the desktop app: the notices code and license texts of
+# its build.
 COPY apps/watch/ apps/watch/
-COPY apps/desktop/src/shared/nickname.ts apps/desktop/src/shared/
 COPY apps/desktop/scripts/third-party-notices.ts apps/desktop/scripts/
 COPY apps/desktop/licenses/ apps/desktop/licenses/
 RUN pnpm --filter @partycast/watch build

@@ -1,5 +1,6 @@
-// The watch page: `<origin>/watch#<code>`. It reads the code from the fragment, asks for a
-// name, and plays the member's screen share with its sound. It stores nothing (no cookies,
+// The watch page: `<origin>/watch#<code>`. It reads the code from the fragment, waits for
+// the guest to press "Watch", and plays the member's screen share with its sound and how
+// many watch. It stores nothing (no cookies,
 // no storage), loads nothing from elsewhere, and asks for no camera, microphone or screen.
 
 import '@fontsource-variable/figtree/wght.css';
@@ -14,7 +15,7 @@ import { bindPlayer } from './view/player';
 import { Renderer, renderStatic } from './view/render';
 import { Watch } from './watch';
 
-/** livekit-client, the bulk of the page, loads as its own chunk while the guest types. */
+/** livekit-client, the bulk of the page, loads as its own chunk before the guest presses Watch. */
 function liveKitLoader(): () => Promise<ConnectStream> {
   let loading: Promise<ConnectStream> | undefined;
   const load = () => {
@@ -48,10 +49,7 @@ function start(): void {
     },
     render: (state) => renderer.render(state),
   });
-  elements.form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    watch.submit(elements.name.value);
-  });
+  elements.watch.addEventListener('click', () => watch.start());
   elements.retry.addEventListener('click', () => watch.retry());
   bindPlayer(elements, strings, watch);
   addEventListener('pagehide', () => watch.leave());

@@ -1,18 +1,15 @@
 // A live watch link in its dialog: the address to copy, how many guests watch out of the
-// most, their names, what they receive, and "Stop web watching".
-//
-// Guests' names come from strangers. They are rendered as text, isolated from the text
-// around them, each marked as a guest and never with a member's look, so a guest who types
-// a member's nickname is still plainly a guest.
+// most, what they receive, and "Stop web watching". Guests have no names: the member sees
+// only how many watch, as the server counts them (voice.md §8).
 
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
 import { useVoiceView } from '../hooks';
+import { useWebGuests } from './hooks';
 import { WatchChoices } from './WatchChoices';
 import type { WatchChoices as Choices, LiveLink } from './watch-link-view';
-import type { Guest } from './watch-room';
 
 /** How long "Copied" shows before the button reads "Copy" again. */
 export const COPIED_MS = 2_000;
@@ -34,7 +31,7 @@ export function LivePanel({ link, choices, close }: LivePanelProps) {
           {t('watchLink.reconnecting')}
         </p>
       ) : null}
-      <Watching link={link} />
+      <Watching max={link.maxGuests} />
       <WatchChoices
         options={{
           share: view.share,
@@ -123,35 +120,13 @@ function useCopy(origin: string, url: string): [CopyState, () => void] {
   return [state, copy];
 }
 
-/** "2 of 10 guests watching", or nobody yet, and who. */
-function Watching({ link }: { link: LiveLink }) {
+/** "3 of 10 watching", or nobody yet. */
+function Watching({ max }: { max: number }) {
   const { t } = useI18n();
-  const count = link.guests.length;
+  const count = useWebGuests(useVoiceView());
   return (
-    <section className="watch-guests" aria-label={t('watchLink.guests')}>
-      <p className="watch-guests__count" role="status">
-        {count === 0
-          ? t('watchLink.nobody')
-          : t('watchLink.watching', { count, max: link.maxGuests })}
-      </p>
-      {count === 0 ? null : (
-        <ul className="watch-guests__list">
-          {link.guests.map((guest) => (
-            <GuestItem key={guest.identity} guest={guest} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** A guest's name as they typed it, as text, with "guest" beside it. */
-function GuestItem({ guest }: { guest: Guest }) {
-  const { t } = useI18n();
-  return (
-    <li className="watch-guests__guest">
-      <bdi className="watch-guests__name">{guest.name}</bdi>
-      <span className="watch-guests__tag">{t('watchLink.guest')}</span>
-    </li>
+    <p className="watch-guests" role="status">
+      {count === 0 ? t('watchLink.nobody') : t('watchLink.watching', { count, max })}
+    </p>
   );
 }

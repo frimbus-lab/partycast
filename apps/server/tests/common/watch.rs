@@ -85,8 +85,8 @@ impl Watching {
     }
 
     /// A guest asks to watch, without a session.
-    pub async fn guest_token(&self, code: &str, name: &str) -> Response {
-        let body = json!({ "code": code, "name": name });
+    pub async fn guest_token(&self, code: &str) -> Response {
+        let body = json!({ "code": code });
         self.server.post("/watch-tokens", body).await
     }
 
@@ -139,9 +139,10 @@ impl Watching {
     }
 }
 
-/// `event` with the permission LiveKit reports for a guest's token.
+/// `event` with the permission LiveKit reports for a guest's token: it
+/// subscribes, and is hidden.
 pub fn only_subscribing(mut event: Value) -> Value {
-    event["participant"]["permission"] = json!({ "canSubscribe": true });
+    event["participant"]["permission"] = json!({ "canSubscribe": true, "hidden": true });
     event
 }
 
