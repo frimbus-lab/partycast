@@ -8,8 +8,8 @@
 
 import type { NoticeRetry } from '../../shared/sibling-sync';
 import type { DeviceDirectory } from '../devices/directory';
-import { delay, type QueueClock } from '../devices/queue';
 import { enrollOn } from '../linking/guest';
+import { delay, type QueueClock } from '../retry-queue';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
 import type { ServerService } from '../servers/service';

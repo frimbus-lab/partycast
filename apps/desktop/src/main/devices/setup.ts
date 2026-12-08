@@ -1,18 +1,18 @@
 // Opens the device directory and the revocation queue in the profile, and wires the
 // device service to them, its sessions and the step-up service.
 
-import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { SiblingPublicKeys } from '@partycast/identity';
 
-import { readOptionalFile, writePrivateFile } from '../private-file';
+import { privateStorage } from '../document';
+import type { QueueClock } from '../retry-queue';
 import { fetchNetwork, type ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
 import type { MemberSigner } from '../servers/sign-in';
 import { deliverQueued } from './delivery';
-import { DeviceDirectory, type DirectoryStorage } from './directory';
-import { type QueueClock, RevocationQueue } from './queue';
+import { DeviceDirectory } from './directory';
+import { RevocationQueue } from './queue';
 import { DeviceService } from './service';
 import { DeviceSessions } from './sessions';
 import { type ConfirmStepUp, StepUpService, type StepUpSigner } from './step-up';
@@ -67,17 +67,4 @@ export async function openDevices(options: OpenDevicesOptions) {
   const service = new DeviceService({ ...options, network, directory, sessions, stepUp, queue });
   queue.start();
   return { service, queue, network, directory, sessions, stepUp };
-}
-
-/** A private file in the profile, which an unreadable copy is moved aside from. */
-export function privateStorage(file: string): DirectoryStorage {
-  return {
-    read: () => readOptionalFile(file),
-    write: (text) => writePrivateFile(file, text),
-    setAside: async () => {
-      const aside = `${file}.corrupt-${Date.now()}`;
-      await rename(file, aside);
-      console.warn(`Moved ${file} aside to ${aside}`);
-    },
-  };
 }

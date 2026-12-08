@@ -3,6 +3,8 @@
 // a time, in order, like the server registry. A file this version cannot read is not
 // trusted: notifications start from the defaults, and the next change replaces it.
 
+import { z } from 'zod';
+
 import {
   applyChange,
   emptySettings,
@@ -10,26 +12,29 @@ import {
   type NotificationSettings,
   type SettingsChange,
 } from '../../shared/notifications';
+import { type Document, type DocumentStorage, documentFormat, openDocument } from '../document';
+import { Serial } from '../serial';
 
-const VERSION = 1;
-
-/** Where the settings are kept; the production adapter is a private file. */
-export interface SettingsStorage {
-  read(): Promise<string | undefined>;
-  write(text: string): Promise<void>;
-}
+/** `notification-settings.json`: the settings beside the version, with the shared guard. */
+export const notificationSettingsFile = documentFormat<NotificationSettings>({
+  name: 'notification settings',
+  version: 1,
+  schema: z.custom<NotificationSettings>(isNotificationSettings),
+  replaceDamaged: true,
+});
 
 export class NotificationSettingsStore {
-  private queue: Promise<void> = Promise.resolve();
+  private readonly serial = new Serial();
 
   private constructor(
     private settings: NotificationSettings,
-    private readonly storage: SettingsStorage,
+    private readonly document: Document<NotificationSettings>,
   ) {}
 
-  static async load(storage: SettingsStorage): Promise<NotificationSettingsStore> {
-    const text = await storage.read();
-    return new NotificationSettingsStore(parseSettings(text), storage);
+  /** The stored settings, or the defaults when there are none or they cannot be read. */
+  static async load(storage: DocumentStorage): Promise<NotificationSettingsStore> {
+    const document = await openDocument(storage, notificationSettingsFile);
+    return new NotificationSettingsStore(document.stored ?? emptySettings, document);
   }
 
   get(): NotificationSettings {
@@ -38,38 +43,11 @@ export class NotificationSettingsStore {
 
   /** Applies `change` once it is stored, and resolves with the settings then. */
   change(change: SettingsChange): Promise<NotificationSettings> {
-    const run = this.queue.then(async () => {
+    return this.serial.run(async () => {
       const next = applyChange(this.settings, change);
-      await this.storage.write(serializeSettings(next));
+      await this.document.write(next);
       this.settings = next;
       return next;
     });
-    this.queue = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
   }
-}
-
-export function serializeSettings(settings: NotificationSettings): string {
-  return `${JSON.stringify({ version: VERSION, ...settings }, null, 2)}\n`;
-}
-
-/** The stored settings, or the defaults when there are none or they cannot be read. */
-export function parseSettings(text: string | undefined): NotificationSettings {
-  if (text === undefined) {
-    return emptySettings;
-  }
-  try {
-    const value: unknown = JSON.parse(text);
-    const { version, ...settings } = (value ?? {}) as { version?: unknown };
-    if (version === VERSION && isNotificationSettings(settings)) {
-      return settings;
-    }
-  } catch {
-    // Reported below, like any other unreadable file.
-  }
-  console.warn('Unrecognized notification settings; using the defaults');
-  return emptySettings;
 }

@@ -2,9 +2,8 @@ import { randomBytes } from 'node:crypto';
 
 import { boxPublicKey, deriveSiblingBoxKey, siblingPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { FIRST_DELAY_MS } from '../devices/queue';
 import { memberPublicKey } from '../member-keys';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import { sealSibling } from '../sibling-keys';
 import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';

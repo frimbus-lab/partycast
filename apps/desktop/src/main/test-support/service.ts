@@ -16,8 +16,9 @@ import { RateLimit } from '../servers/rate-limit';
 import type { ReachConfirmation } from '../servers/reach';
 import { ServerRegistry } from '../servers/registry';
 import { ServerService } from '../servers/service';
+import { MemoryFile } from './devices';
 import type { FakeServer } from './fake-server';
-import { deviceSigner, MemoryStorage } from './servers';
+import { deviceSigner } from './servers';
 
 export const NOW = 1_700_000_000;
 
@@ -52,7 +53,7 @@ export class ScriptedConfirmations implements Confirmations {
   }
 }
 
-export async function serviceFor(server: FakeServer, storage = new MemoryStorage()) {
+export async function serviceFor(server: FakeServer, storage = new MemoryFile()) {
   const registry = await ServerRegistry.load(storage);
   const allowlist = new NetworkAllowlist([]);
   const confirm = new ScriptedConfirmations();

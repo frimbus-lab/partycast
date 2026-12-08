@@ -25,7 +25,6 @@ import { ServerService } from '../servers/service';
 import { deviceServiceFor, networkOf } from './device-service';
 import { MemoryFile } from './devices';
 import type { FakeServer } from './fake-server';
-import { MemoryStorage } from './servers';
 
 /** Timers that fire only when `advance` passes them. */
 export class ManualTimers implements Timers {
@@ -106,7 +105,7 @@ export async function hostDevice(servers: readonly FakeServer[]) {
 
 /** The server service of a device with `seed`, whose confirmations all answer yes. */
 async function serversOf(seed: Uint8Array, network: ServerNetwork) {
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   const allowlist = { addServer: vi.fn(), removeServer: vi.fn(), setMedia: vi.fn() };
   const ask = () => Promise.resolve(true);
   const service = new ServerService({

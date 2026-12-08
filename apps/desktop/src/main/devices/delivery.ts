@@ -2,9 +2,9 @@
 // with a step-up proof from a grant the person gave; and what each answer means.
 
 import type { Result, ServerFailure } from '../../shared/servers';
+import type { Delivery } from '../retry-queue';
 import type { ServerNetwork } from '../servers/network';
 import type { Pin } from '../servers/sign-in';
-import type { Delivery } from './queue';
 import type { PendingRevocation } from './queue-file';
 import type { DeviceSessions } from './sessions';
 import type { StepUpGrant } from './step-up';

@@ -6,8 +6,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeviceSessions } from '../devices/sessions';
+import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
-import { deviceSigner, MemoryStorage } from '../test-support/servers';
+import { deviceSigner } from '../test-support/servers';
 import { ScriptedConfirmations } from '../test-support/service';
 import { NetworkAllowlist } from './allowlist';
 import { RateLimit } from './rate-limit';
@@ -19,7 +20,7 @@ const ORIGIN = 'https://amigos.example.com';
 /** The server service and the device sessions wired as `start-servers.ts` wires them. */
 async function setUp() {
   const server = new FakeServer(ORIGIN);
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   const sign = deviceSigner();
   const now = () => Math.floor(Date.now() / 1000);
   const sessions = new DeviceSessions({ network: server, sign, registry, now, onRevoked: vi.fn() });

@@ -1,15 +1,11 @@
 import { fc, test } from '@fast-check/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type Delivery, FIRST_DELAY_MS, MAX_DELAY_MS } from '../retry-queue';
 import { fingerprintText, serverOrigin } from '../test-support/arbitraries';
 import { MemoryFile } from '../test-support/devices';
-import { type Delivery, delay, FIRST_DELAY_MS, MAX_DELAY_MS, RevocationQueue } from './queue';
-import {
-  type PendingRevocation,
-  parseQueue,
-  serializeQueue,
-  UnrecognizedQueueError,
-} from './queue-file';
+import { RevocationQueue } from './queue';
+import { type PendingRevocation, revocationsFile } from './queue-file';
 
 const START = 1_700_000_000_000;
 
@@ -49,7 +45,9 @@ function open(storage: MemoryFile, outcomes: Delivery[]) {
 
 describe('the revocation queue file', () => {
   test.prop([fc.array(pending, { maxLength: 4 })])('round-trips', (entries) => {
-    expect(parseQueue(serializeQueue(entries))).toEqual(entries);
+    const text = revocationsFile.serialize({ pending: entries });
+    expect(revocationsFile.parse(text)).toEqual({ pending: entries });
+    expect(revocationsFile.serialize(revocationsFile.parse(text))).toBe(text);
   });
 
   test.prop([
@@ -70,40 +68,25 @@ describe('the revocation queue file', () => {
     ),
   ])('refuses an entry that breaks any rule', (entry, change) => {
     const text = JSON.stringify({ version: 1, pending: [{ ...entry, ...change }] });
-    expect(() => parseQueue(text)).toThrow(UnrecognizedQueueError);
-    expect(() => parseQueue(text)).toThrow('Unrecognized revocation queue');
+    expect(() => revocationsFile.parse(text)).toThrow('Unrecognized revocation queue file');
   });
 
   test.prop([pending])('keeps only known fields', (entry) => {
     const text = JSON.stringify({ version: 1, pending: [{ ...entry, extra: true }] });
-    expect(parseQueue(text)).toEqual([entry]);
-  });
-
-  it('names its error', () => {
-    expect(() => parseQueue('{')).toThrow('The revocation queue is not JSON');
-    expect(new UnrecognizedQueueError('x').name).toBe('UnrecognizedQueueError');
+    expect(revocationsFile.parse(text)).toEqual({ pending: [entry] });
   });
 
   it.each([
-    '{',
-    '[]',
+    '{"version":1}',
     '{"version":1,"pending":[null]}',
-    '{"version":2,"pending":[]}',
     '{"version":1,"pending":[{}]}',
     '{"version":1,"pending":{}}',
   ])('refuses %s', (text) => {
-    expect(() => parseQueue(text)).toThrow();
+    expect(() => revocationsFile.parse(text)).toThrow();
   });
 });
 
 describe('RevocationQueue', () => {
-  it('waits longer after each failure, up to an hour', () => {
-    expect(delay(1)).toBe(FIRST_DELAY_MS);
-    expect(delay(2)).toBe(2 * FIRST_DELAY_MS);
-    expect(delay(0)).toBe(FIRST_DELAY_MS);
-    expect(delay(40)).toBe(MAX_DELAY_MS);
-  });
-
   it('keeps a revocation and retries it with backoff until it is delivered', async () => {
     const storage = new MemoryFile();
     const { queue: opening, deliver, onChange } = open(storage, ['retry', 'done']);
@@ -111,7 +94,7 @@ describe('RevocationQueue', () => {
     queue.start();
     await queue.add(fresh);
     expect(queue.list()).toEqual([{ ...fresh, attempts: 1, nextAt: START + FIRST_DELAY_MS }]);
-    expect(parseQueue(storage.text ?? '')).toEqual(queue.list());
+    expect(revocationsFile.parse(storage.text ?? '')).toEqual({ pending: queue.list() });
     await vi.advanceTimersByTimeAsync(FIRST_DELAY_MS - 1);
     expect(deliver).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -123,18 +106,9 @@ describe('RevocationQueue', () => {
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 
-  it('drops a revocation that can never be delivered', async () => {
-    const { queue: opening } = open(new MemoryFile(), ['drop']);
-    const queue = await opening;
-    queue.start();
-    await queue.add(fresh);
-    await vi.advanceTimersByTimeAsync(FIRST_DELAY_MS);
-    expect(queue.list()).toEqual([]);
-  });
-
-  it('resumes what was stored, delivering what is already due at once', async () => {
+  it('resumes what was stored', async () => {
     const stored = { ...revocation, nextAt: START - 1 };
-    const storage = new MemoryFile(serializeQueue([stored]));
+    const storage = new MemoryFile(revocationsFile.serialize({ pending: [stored] }));
     const { queue: opening, deliver } = open(storage, ['done']);
     const queue = await opening;
     expect(queue.list()).toEqual([stored]);
@@ -150,39 +124,10 @@ describe('RevocationQueue', () => {
     queue.start();
     await queue.add(fresh);
     await queue.add({ ...fresh, name: 'Renamed' });
-    expect(queue.list().map((p) => p.name)).toEqual(['Renamed']);
+    await queue.add({ ...fresh, keyId: fresh.keyId === 0 ? 1 : 0 });
+    expect(queue.list().map((p) => p.name)).toEqual(['Renamed', fresh.name]);
     queue.stop();
     await vi.advanceTimersByTimeAsync(MAX_DELAY_MS);
     expect(deliver).not.toHaveBeenCalled();
-  });
-
-  it('sets a damaged file aside and starts empty', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const storage = new MemoryFile('{');
-    const queue = await open(storage, []).queue;
-    expect(queue.list()).toEqual([]);
-    expect(storage.asides).toEqual(['{']);
-  });
-
-  it('lets a read error through', async () => {
-    const storage = new MemoryFile();
-    storage.read = () => Promise.reject(new Error('EACCES'));
-    await expect(open(storage, []).queue).rejects.toThrow('EACCES');
-  });
-
-  it('keeps going after a round that could not be stored', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const storage = new MemoryFile();
-    const { queue: opening, deliver } = open(storage, ['retry', 'done']);
-    const queue = await opening;
-    queue.start();
-    await queue.add(fresh);
-    storage.failWrites = true;
-    await vi.advanceTimersByTimeAsync(FIRST_DELAY_MS);
-    expect(error).toHaveBeenCalled();
-    storage.failWrites = false;
-    await vi.advanceTimersByTimeAsync(FIRST_DELAY_MS);
-    expect(deliver).toHaveBeenCalledTimes(2);
-    expect(queue.list()).toEqual([]);
   });
 });

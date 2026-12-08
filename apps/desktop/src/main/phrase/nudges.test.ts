@@ -2,7 +2,7 @@
 // server, a linked device, a moderator role or a week, once more for an owner, and never
 // again once dismissed or once there is a phrase.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MemoryFile } from '../test-support/devices';
 import { type NudgeFacts, nudgeFor, PhraseNudges } from './nudges';
@@ -52,8 +52,11 @@ describe('PhraseNudges', () => {
     await nudges.dismiss('secondServer');
     const again = await PhraseNudges.open(file, 5000);
     expect(again.current(facts({ servers: 2, now: 1000 + WEEK }))).toBe('week');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     file.text = '{"version":1,"firstRunAt":"soon","dismissed":[]}';
     const reset = await PhraseNudges.open(file, 9000);
     expect(reset.current(facts({ servers: 2 }))).toBe('secondServer');
+    expect(file.asides).toEqual([]);
+    expect(JSON.parse(file.text)).toEqual({ version: 1, firstRunAt: 9000, dismissed: [] });
   });
 });

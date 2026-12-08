@@ -1,16 +1,10 @@
-import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { readOptionalFile, writePrivateFile } from '../private-file';
+import { privateStorage } from '../document';
 import type { Confirmations } from './confirmations';
 import { fetchNetwork, type ServerNetwork } from './network';
 import { RateLimit } from './rate-limit';
-import {
-  type RegistryStorage,
-  type ServerEntry,
-  ServerRegistry,
-  UnrecognizedRegistryError,
-} from './registry';
+import { type ServerEntry, ServerRegistry } from './registry';
 import { type ServerAllowlist, ServerService } from './service';
 import type { MemberSigner, SignedIn } from './sign-in';
 
@@ -52,24 +46,13 @@ export async function openServers(options: OpenServersOptions): Promise<ServerSe
 }
 
 /**
- * The registry in `file`. One this version cannot read is moved aside, not overwritten,
- * and the app starts with no servers: the device seed still holds every identity, so
- * servers can be joined again. Errors reading the file stop start-up.
+ * The registry in `file`. One this version cannot read is moved aside, not overwritten
+ * (`ServerRegistry.load`); errors reading the file stop start-up.
  */
 async function loadRegistry(file: string): Promise<ServerRegistry> {
-  const storage: RegistryStorage = {
-    read: () => readOptionalFile(file),
-    write: (text) => writePrivateFile(file, text),
-  };
   try {
-    return await ServerRegistry.load(storage);
+    return await ServerRegistry.load(privateStorage(file));
   } catch (cause) {
-    if (!(cause instanceof UnrecognizedRegistryError)) {
-      throw new Error(`Could not load the server registry ${file}`, { cause });
-    }
-    const aside = `${file}.corrupt-${Date.now()}`;
-    await rename(file, aside);
-    console.warn(`${cause.message}; moved it to ${aside} and started with no servers`);
-    return ServerRegistry.load(storage);
+    throw new Error(`Could not load the server registry ${file}`, { cause });
   }
 }

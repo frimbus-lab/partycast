@@ -12,8 +12,8 @@
 import { SiblingError, type SiblingPayload } from '@partycast/identity';
 
 import type { DeviceDirectory } from '../devices/directory';
-import type { QueueClock } from '../devices/queue';
 import type { DeviceSessions } from '../devices/sessions';
+import type { QueueClock } from '../retry-queue';
 import type { ServerNetwork } from '../servers/network';
 import type { ServerEntry, ServerRegistry } from '../servers/registry';
 import { success } from '../servers/result';
