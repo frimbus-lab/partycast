@@ -13,11 +13,11 @@ use anyhow::Context;
 use rusqlite::{Connection, OpenFlags};
 use tempfile::TempDir;
 
-use super::Passphrase;
 use super::import::{check_integrity, check_key, extract_all};
 use super::layout::DATABASE;
 use super::manifest::Manifest;
 use super::seal::Unsealed;
+use super::{Passphrase, age};
 
 /// What a sound archive holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,8 +126,8 @@ fn private_dir(scratch: &Path) -> anyhow::Result<TempDir> {
 fn opening(error: anyhow::Error, watch: &Watch) -> Problem {
     let wrong_passphrase = error.chain().any(|cause| {
         matches!(
-            cause.downcast_ref::<age::DecryptError>(),
-            Some(age::DecryptError::DecryptionFailed)
+            cause.downcast_ref::<age::Error>(),
+            Some(age::Error::WrongPassphrase)
         )
     });
     if wrong_passphrase {

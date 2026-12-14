@@ -2,8 +2,13 @@
 
 [files]
 # Generated key material, nonces and signatures; third-party license texts,
-# quoted as their authors wrote them.
-extend-exclude = ["docs/spec/test-vectors/*.json", "apps/desktop/licenses/"]
+# quoted as their authors wrote them; the age project's test vectors, which
+# are base64 and binary data.
+extend-exclude = [
+  "docs/spec/test-vectors/*.json",
+  "apps/desktop/licenses/",
+  "apps/server/tests/vectors/age/[!R]*",
+]
 
 [default]
 # Quoted base64url of 32 bytes (keys, nonces) or 64 bytes (signatures) in tests.

@@ -6,6 +6,7 @@
 //! in `blobs/`. `docs/spec/data.md` specifies it. Standard tools read it:
 //! `age -d archive | zstd -d | tar -x`.
 
+mod age;
 mod digest;
 mod export;
 mod import;
