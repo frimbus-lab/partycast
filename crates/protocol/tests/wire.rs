@@ -17,7 +17,7 @@ use partycast_protocol::{
     RecoveryAction, RecoveryLinkInfo, Role, SendMessage, ServerAccess, ServerFrame, ServerInfo,
     ServerProfile, ServerVersion, Session, SessionRequest, SetRecovery, SetServerPassword,
     UpdateChannel, UpdateDevice, UpdateMember, UpdateProfile, UpdateServerProfile, UploadedAvatar,
-    VoiceState, VoiceToken, WatchLink, WatchToken,
+    VoiceState, VoiceToken, WatchLink, WatchRoomMetadata, WatchToken,
 };
 use proptest::prelude::*;
 use serde::Serialize;
@@ -154,6 +154,7 @@ wire_types! {
     voice_state: VoiceState,
     voice_token: VoiceToken,
     watch_link: WatchLink,
+    watch_room_metadata: WatchRoomMetadata,
     watch_token: WatchToken,
 }
 
