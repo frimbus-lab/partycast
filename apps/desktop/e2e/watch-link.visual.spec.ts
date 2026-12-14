@@ -1,5 +1,5 @@
 // Visual scenarios of watch links, in both themes and both locales: the invitation before
-// anything is created, live with guests and with nobody, ended, and failed; and the mark
+// anything is created, live with three watching and with nobody, ended, and failed; and the mark
 // beside a member whose share browser guests watch, in the channel list and the voice
 // view. The developer-only check (dev/WatchLinkCheck.tsx) renders them over a demo room,
 // with no LiveKit and no server. The link's address is masked, as every origin is.
@@ -47,7 +47,7 @@ type CheckScenario = 'indicator' | 'invite' | 'live-guests' | 'live-nobody' | 'e
 const SETTLED: Readonly<Record<CheckScenario, string>> = {
   indicator: '.voice-member__web .web-guests',
   invite: '.watch-link-dialog .watch-choices',
-  'live-guests': '.watch-guests__guest',
+  'live-guests': '.watch-guests',
   'live-nobody': '.watch-link-dialog .created-link',
   ended: '.watch-link-dialog__note',
   error: '.watch-link-dialog .note--error',

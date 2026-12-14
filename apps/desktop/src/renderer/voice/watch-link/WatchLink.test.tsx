@@ -113,21 +113,22 @@ describe('inviting browser guests', () => {
     expect(dialog().getByText(/Couldn’t copy the link/)).toBeTruthy();
   });
 
-  it('shows the guests by the names they typed, as text, marked as guests', async () => {
-    const { services } = await sharingInLounge();
+  it('shows how many watch, as the server counts them', async () => {
+    const { push } = await sharingInLounge();
     await createLink();
-    const guests = [
-      { identity: 'guest-a', name: 'Bruno' },
-      { identity: 'guest-b', name: '<img src=x onerror=alert(1)>' },
-    ];
-    await act(async () => services.watchRooms.last.events.guests(guests));
-    const list = within(dialog().getByRole('region', { name: 'Guests watching' }));
-    expect(list.getByText('2 of 10 guests watching')).toBeTruthy();
-    expect(list.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
-    expect(list.queryByRole('img')).toBeNull();
-    expect(list.getAllByText('guest')).toHaveLength(2);
-    // Bruno the guest is not Bruno the member: a guest, with no picture.
-    expect(list.getByText('Bruno').closest('li')?.textContent).toBe('Brunoguest');
+    await push({
+      type: 'voiceUpdated',
+      voiceState: { ...inLounge(1, { screen: true }), webGuests: 3 },
+    });
+    expect(dialog().getByRole('status').textContent).toBe('3 of 10 watching');
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    expect(panel().getByRole('button', { name: 'Watching in a browser: 3 of 10' })).toBeTruthy();
+    await push({
+      type: 'voiceUpdated',
+      voiceState: { ...inLounge(1, { screen: true }), webGuests: 0 },
+    });
+    fireEvent.click(panel().getByRole('button', { name: 'Watching in a browser: 0 of 10' }));
+    expect(dialog().getByRole('status').textContent).toBe('Nobody is watching yet.');
   });
 
   it('stops web watching, and says a new link has a new address', async () => {

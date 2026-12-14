@@ -1,5 +1,6 @@
 // What the member's watch link is and shows (watch-link-control.ts): the choices made
-// before creating it, the link while it lives with who watches, and how it ended.
+// before creating it, the link while it lives, and how it ended. How many watch comes from
+// the member's voice state (`webGuests`), not from here.
 //
 // The link's address carries its code, a secret that lets anyone watch: it lives here, in
 // memory, only while the link does, and is never written to the settings, a log or
@@ -7,7 +8,6 @@
 
 import type { ShareAudio } from '../../../shared/app-audio';
 import type { ServerFailure } from '../../../shared/servers';
-import type { Guest } from './watch-room';
 
 /** What guests receive, chosen in the invitation before the link is created. */
 export interface WatchChoices {
@@ -37,7 +37,6 @@ export interface LiveLink {
   /** `<origin>/watch#<code>`: the secret. Shown and copied, never logged or kept. */
   readonly url: string;
   readonly maxGuests: number;
-  readonly guests: readonly Guest[];
   /** LiveKit is restoring the watch room's connection; guests may see the picture freeze. */
   readonly reconnecting: boolean;
   /** The link's token lets the member publish their microphone there. */

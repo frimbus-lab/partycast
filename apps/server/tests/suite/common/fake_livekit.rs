@@ -22,6 +22,8 @@ struct Recorded {
     calls: Vec<(String, Value)>,
     /// How many more calls to each method fail, as an unavailable LiveKit's.
     failing: BTreeMap<String, usize>,
+    /// Each room's metadata, as `UpdateRoomMetadata` set it.
+    metadata: BTreeMap<String, String>,
 }
 
 pub struct FakeLiveKit {
@@ -50,7 +52,9 @@ impl FakeLiveKit {
 
     /// Stops listing `room`, as LiveKit does once it lost it by restarting.
     pub fn forget(&self, room: &str) {
-        self.rooms.lock().unwrap().rooms.remove(room);
+        let mut rooms = self.rooms.lock().unwrap();
+        rooms.rooms.remove(room);
+        rooms.metadata.remove(room);
     }
 
     /// Waits for the server to have asked `times` times for `room` to be
@@ -81,6 +85,27 @@ impl FakeLiveKit {
         (rooms.calls.iter())
             .filter(|(called, _)| called == method)
             .map(|(_, body)| body.clone())
+            .collect()
+    }
+
+    /// Waits for the server to have set `room`'s metadata `times` times, the
+    /// last to the guest count `watching`.
+    pub async fn watching(&self, room: &str, watching: u32, times: usize) {
+        let wanted = json!({ "v": 1, "watching": watching });
+        let what = format!("{room} shows {watching} watching, written {times} times");
+        eventually(&what, || {
+            let written = self.metadata(room);
+            let shown = written.len() == times && written.last() == Some(&wanted);
+            async move { shown }
+        })
+        .await;
+    }
+
+    /// Every metadata the server set for `room`, in order, as JSON.
+    pub fn metadata(&self, room: &str) -> Vec<Value> {
+        (self.calls("UpdateRoomMetadata").into_iter())
+            .filter(|body| body["room"] == room)
+            .map(|body| serde_json::from_str(body["metadata"].as_str().unwrap()).unwrap())
             .collect()
     }
 
@@ -129,19 +154,18 @@ async fn call(
 fn answer(rooms: &mut Recorded, method: &str, body: &Value) -> Value {
     let room = body["room"].as_str().unwrap_or_default().to_owned();
     match method {
-        "ListRooms" => {
-            let names: Vec<Value> = rooms
-                .rooms
-                .keys()
-                .map(|name| json!({ "name": name }))
-                .collect();
-            json!({ "rooms": names })
+        "ListRooms" => list(rooms),
+        "UpdateRoomMetadata" => {
+            let metadata = body["metadata"].as_str().unwrap_or_default().to_owned();
+            rooms.metadata.insert(room, metadata);
+            json!({})
         }
         "ListParticipants" => {
             json!({ "participants": rooms.rooms.get(&room).cloned().unwrap_or_default() })
         }
         "DeleteRoom" => {
             rooms.rooms.remove(&room);
+            rooms.metadata.remove(&room);
             json!({})
         }
         "RemoveParticipant" => {
@@ -154,6 +178,17 @@ fn answer(rooms: &mut Recorded, method: &str, body: &Value) -> Value {
         "CreateRoom" => create(rooms, body),
         _ => json!({}),
     }
+}
+
+/// Every room, with the metadata the server set.
+fn list(rooms: &Recorded) -> Value {
+    let listed: Vec<Value> = (rooms.rooms.keys())
+        .map(|name| {
+            let metadata = rooms.metadata.get(name).cloned().unwrap_or_default();
+            json!({ "name": name, "metadata": metadata })
+        })
+        .collect();
+    json!({ "rooms": listed })
 }
 
 /// Creates the room `body` names, if LiveKit does not hold it already.

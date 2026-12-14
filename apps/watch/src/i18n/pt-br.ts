@@ -6,18 +6,10 @@ export const ptBr: Strings = {
     title: 'Este link está incompleto',
     body: 'Falta o código no link, ou parte dele foi cortada. Peça o link inteiro a quem está compartilhando e abra de novo.',
   },
-  name: {
+  ready: {
     title: 'Assistir a uma transmissão',
-    body: 'Dá para assistir sem conta e sem instalar nada. Nada fica salvo neste aparelho.',
-    label: 'Seu nome',
-    hint: 'Quem está compartilhando vê esse nome enquanto você assiste.',
+    body: 'Dá para assistir sem conta e sem instalar nada. Nada fica salvo neste aparelho, e ninguém vê quem está assistindo, só quantas pessoas são.',
     submit: 'Assistir',
-    empty: 'Digite um nome para assistir.',
-    long: 'Use no máximo 32 caracteres.',
-    hidden:
-      'Alguns desses caracteres não aparecem ou invertem o texto. Use letras, números, espaços, pontuação e emoji.',
-    blank: 'Digite um nome que dê para ver.',
-    refused: 'O servidor não aceitou esse nome. Tente outro.',
   },
   connecting: { title: 'Conectando…', body: 'Preparando a transmissão.' },
   unknown: {
@@ -59,6 +51,13 @@ export const ptBr: Strings = {
       `A imagem de ${show.nickname} parou. A transmissão termina se ${show.nickname} não voltar a compartilhar em até um minuto.`,
     reconnecting: 'A conexão caiu. Reconectando…',
     sound: 'Ligar o som',
+    viewers: (count) =>
+      count === 1
+        ? { text: '1 assistindo', label: 'Só você está assistindo' }
+        : {
+            text: `${count} assistindo`,
+            label: `${count} pessoas estão assistindo, incluindo você`,
+          },
   },
   controls: {
     group: 'Reprodução',

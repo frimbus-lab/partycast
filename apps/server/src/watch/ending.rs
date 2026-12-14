@@ -1,8 +1,9 @@
 //! How links end (voice.md §8): the database row goes, with its audit entry,
-//! and the room goes, which disconnects every guest. Also the announcements
-//! of guest counts in voice state.
+//! and the room goes, which disconnects every guest. Also the guest counts:
+//! announced in voice state for the member, and written into each room's
+//! metadata for guests.
 
-use partycast_protocol::Role;
+use partycast_protocol::{Role, WatchRoomMetadata};
 use rusqlite::Connection;
 use tokio::time::Instant;
 
@@ -74,7 +75,8 @@ pub(crate) async fn end_links(state: &AppState, due: Vec<(u64, Ending)>) {
 }
 
 /// Every second: ends links past their expiry or unfed for longer than the
-/// grace, and announces guest counts that waited.
+/// grace, announces guest counts that waited, and writes changed counts into
+/// the rooms' metadata.
 pub async fn sweep(state: &AppState, now: Instant) {
     let Some(watch) = &state.watch else {
         return;
@@ -95,6 +97,30 @@ pub async fn sweep(state: &AppState, now: Instant) {
                 .voice(|voice| voice.set_web_guests(member_id, guests)),
         );
     }
+    let counts = rosters.metadata_due(now);
+    drop(rosters);
+    write_counts(state, &counts);
+}
+
+/// Asks LiveKit to show each room's guest count in its metadata, where
+/// every participant reads it; only the server may set it (voice.md §8).
+fn write_counts(state: &AppState, counts: &[(u64, u32)]) {
+    let Some(voice) = &state.voice else {
+        return;
+    };
+    let rooms = WatchRooms::new(state.fingerprint());
+    for &(link_id, watching) in counts {
+        let metadata = serde_json::to_string(&WatchRoomMetadata::new(watching))
+            .expect("two numbers always serialize");
+        voice.set_room_metadata(rooms.room(link_id), metadata);
+    }
+}
+
+/// The guest count in a watch room's metadata, as LiveKit lists it: `None`
+/// for anything but the server's current shape.
+pub(crate) fn count_in(metadata: &str) -> Option<u32> {
+    let shown: WatchRoomMetadata = serde_json::from_str(metadata).ok()?;
+    (shown.v == WatchRoomMetadata::VERSION).then_some(shown.watching)
 }
 
 /// After a member was removed, changed role or lost a device: ends their

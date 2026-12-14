@@ -1,5 +1,6 @@
-// Shows a state: a card of words with what the guest can do, or the stage. Moves focus to
-// what changed and says it in the live region, for keyboard and screen reader users.
+// Shows a state: a card of words with what the guest can do, or the stage with how many
+// watch. Moves focus to what changed and says it in the live region, for keyboard and screen
+// reader users; the count changes quietly, read where it is shown.
 
 import type { Card, Strings } from '../i18n';
 import { isStage, type Stage, type State } from '../state';
@@ -10,8 +11,8 @@ const RETRYABLE = new Set(['full', 'limited', 'unreachable', 'lost']);
 /** The words of a state shown as a card. */
 export function cardOf(state: Exclude<State, Stage>, strings: Strings): Card {
   switch (state.kind) {
-    case 'name':
-      return strings.name;
+    case 'ready':
+      return strings.ready;
     case 'ended':
       return strings.ended(state.show);
     default:
@@ -22,8 +23,7 @@ export function cardOf(state: Exclude<State, Stage>, strings: Strings): Card {
 /** What the live region says for `state`. */
 export function announcement(state: State, strings: Strings): string {
   if (!isStage(state)) {
-    const card = cardOf(state, strings);
-    return state.kind === 'name' && state.problem ? strings.name[state.problem] : card.title;
+    return cardOf(state, strings).title;
   }
   return stageText(state, strings);
 }
@@ -78,12 +78,8 @@ export class Renderer {
     elements.cardTitle.textContent = card.title;
     elements.cardBody.textContent = card.body;
     elements.cardBody.hidden = false;
-    elements.form.hidden = state.kind !== 'name';
+    elements.watch.hidden = state.kind !== 'ready';
     elements.retry.hidden = !RETRYABLE.has(state.kind);
-    const problem = state.kind === 'name' ? state.problem : undefined;
-    elements.nameError.textContent = problem ? strings.name[problem] : '';
-    elements.nameError.hidden = problem === undefined;
-    elements.name.setAttribute('aria-invalid', String(problem !== undefined));
     const show = state.kind === 'ended' || state.kind === 'lost' ? state.show : undefined;
     this.#renderServer(show?.serverName);
   }
@@ -95,7 +91,18 @@ export class Renderer {
     elements.overlay.hidden = state.kind === 'watching';
     elements.overlay.dataset.tone = state.kind === 'reconnecting' ? 'warning' : 'info';
     elements.sound.hidden = !state.soundBlocked;
+    this.#renderViewers(state.watching);
     this.#renderServer(state.show.serverName);
+  }
+
+  /** How many watch, once the room has said. */
+  #renderViewers(watching: number | undefined): void {
+    const { elements, strings } = this;
+    elements.viewers.hidden = watching === undefined;
+    const words =
+      watching === undefined ? { text: '', label: '' } : strings.stage.viewers(watching);
+    elements.viewersText.textContent = words.text;
+    elements.viewersLabel.textContent = words.label;
   }
 
   #renderServer(name: string | undefined): void {
@@ -111,11 +118,11 @@ export class Renderer {
     }
   }
 
-  /** The name field when asking for a name, else the new view's heading. */
+  /** "Watch" when waiting for it, else the new view's heading. */
   #focus(state: State): void {
     const { elements } = this;
-    if (state.kind === 'name') {
-      elements.name.focus();
+    if (state.kind === 'ready') {
+      elements.watch.focus();
     } else {
       (isStage(state) ? elements.stageTitle : elements.cardTitle).focus();
     }
@@ -125,9 +132,7 @@ export class Renderer {
 /** Fills in the texts that never change, in the page's language. */
 export function renderStatic(elements: Elements, strings: Strings, language: string): void {
   elements.root.lang = language;
-  elements.nameLabel.textContent = strings.name.label;
-  elements.nameHint.textContent = strings.name.hint;
-  elements.watch.textContent = strings.name.submit;
+  elements.watch.textContent = strings.ready.submit;
   elements.retry.textContent = strings.retry;
   elements.sound.textContent = strings.stage.sound;
   elements.controls.setAttribute('aria-label', strings.controls.group);

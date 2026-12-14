@@ -1,11 +1,11 @@
-// The watch page's logic: from the link's code and a name to a token, from the token to the
-// watch room, and through the room's events to the state the page shows. It reaches the
-// server and LiveKit only through TokenApi and ConnectStream, so tests give it fakes.
+// The watch page's logic: from the link's code to a token when the guest presses "Watch",
+// from the token to the watch room, and through the room's events to the state the page
+// shows. It reaches the server and LiveKit only through TokenApi and ConnectStream, so
+// tests give it fakes. The guest gives no name: nobody sees who watches, only how many.
 
-import { checkName } from './name';
 import type { Show, State } from './state';
 import type { ConnectStream, StreamEvent, StreamSession, StreamTarget } from './stream';
-import type { TokenApi, TokenFailure, WatchGrant } from './token-api';
+import type { TokenApi, WatchGrant } from './token-api';
 
 /** How long to wait before each attempt to restore a lost connection, in milliseconds. */
 export const RESTORE_DELAYS: readonly number[] = [1_000, 2_000, 4_000, 8_000, 15_000];
@@ -24,11 +24,6 @@ export interface WatchDependencies {
   readonly render: (state: State) => void;
 }
 
-/** The state a token failure leads to before the guest has watched. */
-function failureState(failure: TokenFailure): State {
-  return failure === 'refused' ? { kind: 'name', problem: 'refused' } : { kind: failure };
-}
-
 /** The room the guest is in: its session, who shares, and where it plays. */
 interface Joined {
   readonly session: StreamSession;
@@ -40,12 +35,13 @@ export class Watch {
   #state: State;
   /** The link's code; empty without one, when nothing can be requested. */
   readonly #code: string;
-  #name = '';
   #joined: Joined | undefined;
   #picture = false;
   /** Whether a picture has come since joining, so its going away is a pause. */
   #pictureCame = false;
   #soundBlocked = false;
+  /** How many watch, the guest among them, once the room has said. */
+  #watching: number | undefined;
   #volume = 1;
   #muted = false;
   /** Bumped by every connection and by leaving, so late results of earlier ones are dropped. */
@@ -53,7 +49,7 @@ export class Watch {
 
   constructor(private readonly dependencies: WatchDependencies) {
     this.#code = dependencies.code ?? '';
-    this.#state = dependencies.code === undefined ? { kind: 'invalid' } : { kind: 'name' };
+    this.#state = dependencies.code === undefined ? { kind: 'invalid' } : { kind: 'ready' };
     dependencies.render(this.#state);
   }
 
@@ -61,18 +57,11 @@ export class Watch {
     return this.#state;
   }
 
-  /** The guest pressed "Watch" with `input` as their name. */
-  submit(input: string): void {
-    if (this.#state.kind !== 'name') {
-      return;
+  /** The guest pressed "Watch". */
+  start(): void {
+    if (this.#state.kind === 'ready') {
+      void this.#join(this.dependencies.target());
     }
-    const checked = checkName(input);
-    if (!checked.ok) {
-      this.#set({ kind: 'name', problem: checked.problem });
-      return;
-    }
-    this.#name = checked.name;
-    void this.#join(this.dependencies.target());
   }
 
   /** The guest pressed "Try again" after a failure that may pass. */
@@ -120,13 +109,14 @@ export class Watch {
   /** Requests a token and joins the room, playing in `target`. */
   async #join(target: StreamTarget): Promise<void> {
     const generation = this.#begin();
+    this.#watching = undefined;
     this.#set({ kind: 'connecting' });
     const result = await this.#request();
     if (generation !== this.#generation) {
       return;
     }
     if (!result.ok) {
-      this.#set(failureState(result.failure));
+      this.#set({ kind: result.failure });
       return;
     }
     const joined = await this.#connect(result.grant, target, generation);
@@ -136,7 +126,7 @@ export class Watch {
   }
 
   #request() {
-    return this.dependencies.api.request(this.#code, this.#name);
+    return this.dependencies.api.request(this.#code);
   }
 
   /** Starts a new connection, leaving any earlier one. */
@@ -192,7 +182,8 @@ export class Watch {
   #showStage(show: Show, kind?: 'reconnecting'): void {
     const gone = this.#pictureCame ? 'paused' : 'waiting';
     const playing = this.#picture ? 'watching' : gone;
-    this.#set({ kind: kind ?? playing, show, soundBlocked: this.#soundBlocked });
+    const state = { show, soundBlocked: this.#soundBlocked, watching: this.#watching };
+    this.#set({ kind: kind ?? playing, ...state });
   }
 
   #onEvent(event: StreamEvent, generation: number): void {
@@ -200,7 +191,7 @@ export class Watch {
       return;
     }
     const joined = this.#joined;
-    if (event.type === 'picture' || event.type === 'sound') {
+    if (event.type === 'picture' || event.type === 'sound' || event.type === 'watching') {
       this.#note(event);
     } else if (event.type === 'ended') {
       this.#end(joined?.show);
@@ -209,13 +200,18 @@ export class Watch {
     }
   }
 
-  /** Notes a change of picture or sound, showing it once in the room. */
-  #note(event: Extract<StreamEvent, { type: 'picture' | 'sound' }>): void {
+  /**
+   * Notes a change of picture, sound or count, showing it once in the room. The count
+   * includes the guest, who watches even before the server has counted them.
+   */
+  #note(event: Extract<StreamEvent, { type: 'picture' | 'sound' | 'watching' }>): void {
     if (event.type === 'picture') {
       this.#picture = event.present;
       this.#pictureCame ||= event.present;
-    } else {
+    } else if (event.type === 'sound') {
       this.#soundBlocked = event.blocked;
+    } else {
+      this.#watching = Math.max(1, event.count);
     }
     if (this.#joined) {
       // "Reconnecting" stays until the room says it is back.
@@ -269,11 +265,7 @@ export class Watch {
       return joined === 'failed' ? 'again' : 'done';
     }
     // A link that has ended or been turned off ends the stream; a full one says so.
-    if (
-      result.failure === 'unknown' ||
-      result.failure === 'disabled' ||
-      result.failure === 'refused'
-    ) {
+    if (result.failure === 'unknown' || result.failure === 'disabled') {
       this.#end(show);
       return 'done';
     }

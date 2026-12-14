@@ -29,5 +29,4 @@ apps/watch/dist
 apps/watch/test-results
 apps/watch/playwright-report
 !apps/desktop/scripts/third-party-notices.ts
-!apps/desktop/src/shared/nickname.ts
 !apps/desktop/licenses

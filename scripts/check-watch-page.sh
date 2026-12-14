@@ -37,6 +37,10 @@ script="$(grep -o '/watch/assets/[A-Za-z0-9._-]*\.js' <<<"${page}" | head -n 1 |
 type="$(curl -fsS -o /dev/null -w '%{content_type}' "${origin}${script}")" ||
   fail "${origin}${script} did not answer"
 [ "${type}" = "text/javascript; charset=utf-8" ] || fail "${script} is served as ${type}"
-curl -fsS "${origin}/watch/third-party-notices.txt" | grep -q '^- livekit-client ' ||
+# Read whole before searching: `grep -q` stops at the first match, and curl, still writing
+# a body that arrives in pieces, as from a server across a network, would fail the pipe.
+notices="$(curl -fsS "${origin}/watch/third-party-notices.txt")" ||
+  fail "${origin}/watch/third-party-notices.txt did not answer"
+grep -q '^- livekit-client ' <<<"${notices}" ||
   fail "the watch page's third-party notices do not list livekit-client"
 echo "check-watch-page: ${origin}/watch serves the watch page (${script})"

@@ -11,7 +11,6 @@ import {
   AudioPresets,
   DisconnectReason,
   type LocalTrack,
-  type Participant,
   Room,
   RoomEvent,
   type RoomOptions,
@@ -20,10 +19,7 @@ import {
 } from 'livekit-client';
 
 import { LOWER_LAYER, type WatchVideo } from './watch-encoding';
-import type { Guest, WatchRoom, WatchRoomEvents } from './watch-room';
-
-/** A guest's identity (voice.md §8); anyone else in the room is not listed. */
-const GUEST = /^guest-/;
+import type { WatchRoom, WatchRoomEvents } from './watch-room';
 
 function roomOptions(microphone: string): RoomOptions {
   return {
@@ -50,7 +46,6 @@ export function livekitWatchRoom(events: WatchRoomEvents, microphone: string): W
   return {
     connect: async (url, token) => {
       await room.connect(url, token, { autoSubscribe: false });
-      events.guests(guestsOf(room));
     },
     disconnect: async () => {
       state.closed = true;
@@ -152,34 +147,16 @@ async function dropMicrophone(room: Room): Promise<void> {
   }
 }
 
-/** The guests in the room: the participants with a guest's identity, by when they joined. */
-function guestsOf(room: Room): Guest[] {
-  return [...room.remoteParticipants.values()]
-    .filter((participant) => GUEST.test(participant.identity))
-    .sort((a, b) => (a.joinedAt?.getTime() ?? 0) - (b.joinedAt?.getTime() ?? 0))
-    .map((participant: Participant) => ({
-      identity: participant.identity,
-      name: participant.name ?? '',
-    }));
-}
-
 function listen(room: Room, events: WatchRoomEvents, state: { readonly closed: boolean }) {
-  const guests = () => events.guests(guestsOf(room));
   room
     .on(RoomEvent.Reconnecting, () => events.state('reconnecting'))
     .on(RoomEvent.SignalReconnecting, () => events.state('reconnecting'))
-    .on(RoomEvent.Reconnected, () => {
-      events.state('connected');
-      guests();
-    })
+    .on(RoomEvent.Reconnected, () => events.state('connected'))
     .on(RoomEvent.Disconnected, (reason) => {
       if (!state.closed) {
         events.ended(endOf(reason));
       }
-    })
-    .on(RoomEvent.ParticipantConnected, guests)
-    .on(RoomEvent.ParticipantDisconnected, guests)
-    .on(RoomEvent.ParticipantNameChanged, guests);
+    });
 }
 
 /** The server deleted the room or took the member out: the link ended there. */

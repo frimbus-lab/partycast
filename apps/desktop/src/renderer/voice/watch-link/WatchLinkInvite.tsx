@@ -7,7 +7,7 @@ import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
 import { Button } from '../../ui/buttons';
 import type { VoiceView } from '../voice-view';
-import { useOffersWatchLinks, useWatchLink } from './hooks';
+import { useOffersWatchLinks, useWatchLink, useWebGuests } from './hooks';
 import { WatchLinkDialog } from './WatchLinkDialog';
 import type { WatchLinkState } from './watch-link-view';
 
@@ -16,13 +16,14 @@ export function WatchLinkInvite({ view }: { view: VoiceView }) {
   const { voice } = useServices();
   const offered = useOffersWatchLinks(view);
   const { link } = useWatchLink();
+  const guests = useWebGuests(view);
   const [open, setOpen] = useState(false);
   if (!offered && link.state !== 'live') {
     return null;
   }
   const label =
     link.state === 'live'
-      ? t('watchLink.live', { count: link.guests.length, max: link.maxGuests })
+      ? t('watchLink.live', { count: guests, max: link.maxGuests })
       : t('watchLink.invite');
   const close = () => {
     setOpen(false);

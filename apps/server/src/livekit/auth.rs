@@ -59,6 +59,9 @@ struct Grant<'a> {
     room_list: bool,
     #[serde(skip_serializing_if = "is_false")]
     room_admin: bool,
+    /// LiveKit tells no other participant of the room about this one.
+    #[serde(skip_serializing_if = "is_false")]
+    hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     can_publish: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -94,6 +97,10 @@ pub struct Participant<'a> {
     /// Whether it may receive others' tracks. A member publishing into a
     /// watch room may not (voice.md §8).
     pub subscribe: bool,
+    /// Whether LiveKit hides it from the room's other participants: they are
+    /// told nothing of it, not even that it is there. A guest in a watch room
+    /// is (voice.md §8).
+    pub hidden: bool,
     /// How many participants the room holds when this participant's join
     /// creates it, as LiveKit does for a room that does not exist; `None`
     /// sets no limit. A room that exists keeps the limit it has.
@@ -118,6 +125,7 @@ pub fn access_token(api: &Credentials, participant: Participant<'_>, expires_at:
             can_publish_data: Some(participant.data),
             can_update_own_metadata: Some(false),
             can_publish_sources: token_sources(participant.sources),
+            hidden: participant.hidden,
             ..Grant::default()
         },
         room_config: (participant.room_limit)

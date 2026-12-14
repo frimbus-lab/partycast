@@ -32,11 +32,11 @@ export function grant(overrides: Partial<WatchGrant> = {}): WatchGrant {
 
 /** A token endpoint whose answers the test gives, one request at a time. */
 export class FakeApi implements TokenApi {
-  readonly requests: { code: string; name: string; answer: (result: TokenResult) => void }[] = [];
+  readonly requests: { code: string; answer: (result: TokenResult) => void }[] = [];
 
-  request(code: string, name: string): Promise<TokenResult> {
+  request(code: string): Promise<TokenResult> {
     const { promise, resolve } = deferred<TokenResult>();
-    this.requests.push({ code, name, answer: resolve });
+    this.requests.push({ code, answer: resolve });
     return promise;
   }
 

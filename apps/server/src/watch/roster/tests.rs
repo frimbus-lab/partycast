@@ -160,3 +160,43 @@ proptest! {
         prop_assert_eq!(rosters.wanted(7), Some(guests));
     }
 }
+
+/// voice.md §8: the room's metadata gets the guest count at most once a
+/// second, the latest count, and nothing while it does not change.
+#[test]
+fn the_rooms_metadata_follows_the_count_at_most_once_a_second() {
+    let now = Instant::now();
+    let mut rosters = Rosters::default();
+    rosters.open(&link(1, 7), now);
+    assert_eq!(rosters.metadata_due(now), [(1, 0)]);
+    assert_eq!(rosters.metadata_due(now + ANNOUNCE_EVERY * 5), []);
+    let soon = now + ANNOUNCE_EVERY / 2;
+    rosters.admit(1, ("guest-a", guest("PA_a")), 10);
+    rosters.admit(1, ("guest-b", guest("PA_b")), 10);
+    assert_eq!(rosters.metadata_due(soon), [], "within the second");
+    assert_eq!(rosters.metadata_due(now + ANNOUNCE_EVERY), [(1, 2)]);
+    // Back to where it was before the next write: nothing to write.
+    let later = now + ANNOUNCE_EVERY * 3;
+    rosters.guest_left(1, "guest-b", "PA_b");
+    rosters.admit(1, ("guest-b", guest("PA_b")), 10);
+    assert_eq!(rosters.metadata_due(later), []);
+}
+
+/// A room LiveKit listed without the count, as one it created again, gets it
+/// at the next tick; a listing older than the last write changes nothing.
+#[test]
+fn a_room_listed_without_the_count_gets_it_again() {
+    let now = Instant::now();
+    let mut rosters = Rosters::default();
+    rosters.open(&link(1, 7), now);
+    rosters.admit(1, ("guest-a", guest("PA_a")), 10);
+    assert_eq!(rosters.metadata_due(now), [(1, 1)]);
+    rosters.metadata_listed(1, None, now - ANNOUNCE_EVERY);
+    assert_eq!(rosters.metadata_due(now + ANNOUNCE_EVERY), []);
+    let listed_at = now + ANNOUNCE_EVERY * 2;
+    rosters.metadata_listed(1, None, listed_at);
+    assert_eq!(rosters.metadata_due(listed_at), [(1, 1)]);
+    // Emptied by LiveKit, the room has nothing to show until a guest comes.
+    rosters.emptied(1, listed_at);
+    assert_eq!(rosters.metadata_due(listed_at + ANNOUNCE_EVERY), []);
+}

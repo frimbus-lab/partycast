@@ -3,7 +3,8 @@
 // screen share's picture plays in the page's video element; its sound and the member's
 // microphone play through the audio context the guest's gesture unlocked, at one volume.
 // Loaded as its own chunk (main.ts); the browser tests replace this chunk with a double,
-// and the real-LiveKit browser test runs it against a LiveKit container.
+// and the real-LiveKit browser test runs it against a LiveKit container. How many watch
+// comes from the room's metadata, which only the server sets (room-count.ts).
 
 import {
   DisconnectReason,
@@ -14,6 +15,7 @@ import {
   Track,
 } from 'livekit-client';
 
+import { watchingOf } from './room-count';
 import type { ConnectStream, StreamEvent, StreamTarget } from './stream';
 
 /** The tracks the guest receives, each played where it belongs. */
@@ -71,8 +73,17 @@ function endOf(reason: DisconnectReason | undefined): StreamEvent | undefined {
   }
 }
 
+/** Reports the count in the room's `metadata`, if it is the server's. */
+function reportWatching(metadata: string | undefined, onEvent: (event: StreamEvent) => void) {
+  const count = watchingOf(metadata);
+  if (count !== undefined) {
+    onEvent({ type: 'watching', count });
+  }
+}
+
 function listen(room: Room, tracks: Tracks, onEvent: (event: StreamEvent) => void): void {
   room
+    .on(RoomEvent.RoomMetadataChanged, (metadata) => reportWatching(metadata, onEvent))
     .on(RoomEvent.TrackSubscribed, (track) => tracks.add(track))
     .on(RoomEvent.TrackUnsubscribed, (track) => tracks.remove(track))
     .on(RoomEvent.Reconnecting, () => onEvent({ type: 'reconnecting' }))
@@ -105,6 +116,7 @@ export const connectLiveKit: ConnectStream = async ({ url, token, target, volume
     throw error;
   }
   onEvent({ type: 'sound', blocked: !room.canPlaybackAudio });
+  reportWatching(room.metadata, onEvent);
   return {
     setVolume: (level) => tracks.setVolume(level),
     startSound: () => room.startAudio(),

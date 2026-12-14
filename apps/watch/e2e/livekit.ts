@@ -1,6 +1,6 @@
 // A real LiveKit room for the watch page's real-LiveKit test: tokens signed here, a
 // publisher in a browser of its own that shares a generated screen with sound, and the
-// room deleted through LiveKit's API. scripts/watch-livekit-e2e.sh starts LiveKit and
+// room's metadata set and the room deleted through LiveKit's API, as the server does. scripts/watch-livekit-e2e.sh starts LiveKit and
 // names it in WATCH_E2E_LIVEKIT_*.
 
 import { createHmac, randomUUID } from 'node:crypto';
@@ -29,25 +29,34 @@ export const roomName = () => `watch-e2e-${randomUUID()}`;
 
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-/** A LiveKit access token (HS256) for `identity` called `name`, with `video` grants. */
+/** A LiveKit access token (HS256) for `identity`, named `name` if any, with `video` grants. */
 export function sign(identity: string, name: string, video: Record<string, unknown>): string {
   const { key, secret } = livekit();
   const now = Math.floor(Date.now() / 1000);
   const header = base64url({ alg: 'HS256', typ: 'JWT' });
-  const claims = base64url({ iss: key, sub: identity, name, nbf: now - 10, exp: now + 600, video });
+  const named = name === '' ? {} : { name };
+  const claims = base64url({
+    iss: key,
+    sub: identity,
+    ...named,
+    nbf: now - 10,
+    exp: now + 600,
+    video,
+  });
   const signature = createHmac('sha256', secret).update(`${header}.${claims}`).digest('base64url');
   return `${header}.${claims}.${signature}`;
 }
 
-/** What the server gives a guest named `name`: subscribe only (voice.md §8). */
-export const guestToken = (room: string, name = 'Ana') =>
-  sign(`guest-${randomUUID()}`, name, {
+/** What the server gives a guest: subscribe only, no name, hidden (voice.md §8). */
+export const guestToken = (room: string) =>
+  sign(`guest-${randomUUID()}`, '', {
     room,
     roomJoin: true,
     canSubscribe: true,
     canPublish: false,
     canPublishData: false,
     canUpdateOwnMetadata: false,
+    hidden: true,
   });
 
 /** What the sharing member gets in the watch room: publish its share, its sound and microphone. */
@@ -127,19 +136,26 @@ export async function publish(room: string): Promise<{ browser: Browser; page: P
   return { browser, page };
 }
 
-/** Deletes `room` through LiveKit's RoomService, as the server does when a link ends. */
-export async function deleteRoom(room: string): Promise<void> {
+/** Calls LiveKit's RoomService `method` about `room`, signed as the server signs. */
+async function roomService(method: string, room: string, body: Record<string, unknown>) {
   const token = sign('watch-e2e-admin', 'admin', { room, roomCreate: true, roomAdmin: true });
   const url = livekit().url.replace(/^ws/, 'http');
-  const response = await fetch(`${url}/twirp/livekit.RoomService/DeleteRoom`, {
+  const response = await fetch(`${url}/twirp/livekit.RoomService/${method}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ room }),
+    body: JSON.stringify({ room, ...body }),
   });
   if (!response.ok) {
-    throw new Error(`DeleteRoom answered ${response.status}: ${await response.text()}`);
+    throw new Error(`${method} answered ${response.status}: ${await response.text()}`);
   }
 }
+
+/** Deletes `room`, as the server does when a link ends. */
+export const deleteRoom = (room: string) => roomService('DeleteRoom', room, {});
+
+/** Sets `room`'s metadata to `metadata`, as the server writes how many watch. */
+export const setMetadata = (room: string, metadata: string) =>
+  roomService('UpdateRoomMetadata', room, { metadata });
 
 /** A signature of the video's current frame, drawn small. */
 export function frame(page: Page): Promise<string> {

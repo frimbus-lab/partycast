@@ -4383,18 +4383,13 @@
         "type": "object",
         "description": "`POST /api/v1/watch-tokens`, without a session: a guest asks to watch.",
         "required": [
-          "code",
-          "name"
+          "code"
         ],
         "properties": {
           "code": {
             "type": "string",
             "description": "The code from the link's fragment.",
             "pattern": "^[a-z2-7]{26}$"
-          },
-          "name": {
-            "type": "string",
-            "description": "The name the member sees: trimmed, 1 to 32 characters, under the\nnickname rules."
           }
         }
       },
@@ -5940,7 +5935,7 @@
           },
           "token": {
             "type": "string",
-            "description": "A LiveKit access token that only subscribes, in the watch room."
+            "description": "A LiveKit access token that only subscribes, in the watch room, with\nno name, hidden from everyone else there."
           }
         }
       }

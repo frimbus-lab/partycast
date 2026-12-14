@@ -1,6 +1,6 @@
 // A browser guest, for the watch link specs: a plain Chromium page, not the app, that
 // opens the watch link itself, the real watch page the server serves at
-// `<origin>/watch#<code>` (apps/watch), types a name and presses Watch, as a person does.
+// `<origin>/watch#<code>` (apps/watch), and presses Watch, as a person does.
 // The page plays the stream's sound through its audio context; the guest listens to what
 // it plays there, to tell sound from silence.
 
@@ -47,15 +47,27 @@ function listen(): void {
   window.guestSounds = () => analysers.length;
 }
 
-/** Opens `link` in a new page of `browser`, and watches as `name`. */
-export async function openGuest(browser: Browser, link: string, name: string): Promise<Page> {
+/** Opens `link` in a new page of `browser`, and watches. */
+export async function openGuest(browser: Browser, link: string): Promise<Page> {
   const page = await browser.newPage();
   await page.addInitScript(listen);
   await page.goto(link);
-  await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Watch' }).click();
   return page;
 }
+
+/**
+ * The guest leaves as a person closing the tab does: the page's `pagehide` leaves the room
+ * at once. Playwright's `close` alone skips it, and LiveKit would notice only when the
+ * connection times out.
+ */
+export async function leaveGuest(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.close();
+}
+
+/** How many watch, as the page shows it. */
+export const guestCount = (page: Page) => page.locator('#viewers-text');
 
 /** The page's visible heading: the stream's title, or what became of it. */
 export const guestHeading = (page: Page) =>

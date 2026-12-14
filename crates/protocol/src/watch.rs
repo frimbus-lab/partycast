@@ -54,9 +54,6 @@ pub struct CreateWatchToken {
     /// The code from the link's fragment.
     #[cfg_attr(feature = "openapi", schema(pattern = "^[a-z2-7]{26}$"))]
     pub code: String,
-    /// The name the member sees: trimmed, 1 to 32 characters, under the
-    /// nickname rules.
-    pub name: String,
 }
 
 /// Never shows the code.
@@ -64,7 +61,6 @@ impl std::fmt::Debug for CreateWatchToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CreateWatchToken")
             .field("code", &"<redacted>")
-            .field("name", &self.name)
             .finish()
     }
 }
@@ -77,7 +73,8 @@ impl std::fmt::Debug for CreateWatchToken {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct WatchToken {
-    /// A LiveKit access token that only subscribes, in the watch room.
+    /// A LiveKit access token that only subscribes, in the watch room, with
+    /// no name, hidden from everyone else there.
     pub token: String,
     /// Unix seconds. Connect before then.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
@@ -96,6 +93,34 @@ pub struct WatchToken {
     pub server_name: String,
 }
 
+/// The watch room's metadata (LiveKit's room metadata, as JSON): how many
+/// guests watch. The server alone sets it; every participant reads it when it
+/// joins and whenever it changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "arbitrary", derive(proptest_derive::Arbitrary))]
+#[cfg_attr(feature = "ts", ts(export))]
+pub struct WatchRoomMetadata {
+    /// The version of this shape: [`WatchRoomMetadata::VERSION`]. A reader
+    /// ignores metadata of any other version.
+    pub v: u32,
+    /// How many guests are in the room now, a guest reading it among them:
+    /// the member's `webGuests`.
+    pub watching: u32,
+}
+
+impl WatchRoomMetadata {
+    pub const VERSION: u32 = 1;
+
+    /// The metadata for `watching` guests.
+    pub const fn new(watching: u32) -> Self {
+        Self {
+            v: Self::VERSION,
+            watching,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,7 +129,6 @@ mod tests {
     fn neither_request_nor_link_shows_its_code() {
         let request = CreateWatchToken {
             code: "abcdefghijklmnopqrstuvwxyz".into(),
-            name: "Zé".into(),
         };
         assert!(!format!("{request:?}").contains("abcdef"));
         let publish = VoiceToken {
@@ -123,5 +147,11 @@ mod tests {
         assert!(!format!("{link:?}").contains("abcdef"));
         let json = serde_json::to_value(&link).unwrap();
         assert_eq!(json["maxGuests"], 10);
+    }
+
+    #[test]
+    fn room_metadata_is_small_and_versioned() {
+        let json = serde_json::to_string(&WatchRoomMetadata::new(3)).unwrap();
+        assert_eq!(json, r#"{"v":1,"watching":3}"#);
     }
 }

@@ -30,9 +30,9 @@ export type Setup = ReturnType<typeof setup>;
 /** Lets every settled promise run on, as the browser would between events. */
 export const settle = () => vi.advanceTimersByTimeAsync(0);
 
-/** Submits a name, answers the token request and lets the guest into the room. */
+/** Presses Watch, answers the token request and lets the guest into the room. */
 export async function watching(page: Setup = setup(), value = grant()) {
-  page.watch.submit('Ana');
+  page.watch.start();
   await settle();
   page.api.grant(value);
   await settle();

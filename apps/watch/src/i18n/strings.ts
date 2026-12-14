@@ -11,16 +11,7 @@ export interface Card {
 export interface Strings {
   readonly loading: string;
   readonly invalid: Card;
-  readonly name: Card & {
-    readonly label: string;
-    readonly hint: string;
-    readonly submit: string;
-    readonly empty: string;
-    readonly long: string;
-    readonly hidden: string;
-    readonly blank: string;
-    readonly refused: string;
-  };
+  readonly ready: Card & { readonly submit: string };
   readonly connecting: Card;
   readonly unknown: Card;
   readonly full: Card;
@@ -37,6 +28,8 @@ export interface Strings {
     readonly paused: (show: Show) => string;
     readonly reconnecting: string;
     readonly sound: string;
+    /** How many watch, the guest among them: short on screen, whole for screen readers. */
+    readonly viewers: (count: number) => { readonly text: string; readonly label: string };
   };
   readonly controls: {
     readonly group: string;

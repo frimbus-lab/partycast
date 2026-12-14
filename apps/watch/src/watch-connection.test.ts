@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { settle, setup, show, watching } from './test-support/watch';
+import { CODE, settle, setup, show, watching } from './test-support/watch';
 import { RESTORE_DELAYS } from './watch';
 
 beforeEach(() => {
@@ -26,7 +26,7 @@ describe('a dropped connection that LiveKit restores', () => {
 
   it('is not reported before the room is joined', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();
@@ -50,7 +50,7 @@ describe('the end of the stream', () => {
 
   it('says the stream ended when it ends while connecting', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();
@@ -76,7 +76,7 @@ describe('a connection LiveKit could not restore', () => {
     expect(api.requests).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(RESTORE_DELAYS[0] ?? 0);
     expect(api.requests).toHaveLength(2);
-    expect(api.latest().name).toBe('Ana');
+    expect(api.latest().code).toBe(CODE);
     api.grant();
     await settle();
     stream.latest().join();
@@ -96,7 +96,7 @@ describe('a connection LiveKit could not restore', () => {
     expect(watch.state.kind).toBe('waiting');
   });
 
-  it.each(['unknown', 'disabled', 'refused'] as const)(
+  it.each(['unknown', 'disabled'] as const)(
     'ends the stream when the link answers %s',
     async (failure) => {
       const { watch, api, grant: value } = await lost();
@@ -172,7 +172,7 @@ describe('leaving the page', () => {
 
   it('drops a token that arrives after leaving', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     watch.leave();
     api.grant();
@@ -183,7 +183,7 @@ describe('leaving the page', () => {
 
   it('leaves a room joined after leaving', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();
@@ -196,7 +196,7 @@ describe('leaving the page', () => {
 
   it('ignores a connection that fails after leaving', async () => {
     const { watch, api, stream } = setup();
-    watch.submit('Ana');
+    watch.start();
     await settle();
     api.grant();
     await settle();

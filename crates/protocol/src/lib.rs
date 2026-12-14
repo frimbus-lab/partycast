@@ -65,7 +65,7 @@ pub use relay::{PairingEnd, PairingFrame, PairingSlotInfo, pairing_close};
 pub use server::{ServerProfile, UpdateServerProfile};
 pub use version::ServerVersion;
 pub use voice::{MediaSource, VoiceState, VoiceToken};
-pub use watch::{CreateWatchToken, WatchLink, WatchToken};
+pub use watch::{CreateWatchToken, WatchLink, WatchRoomMetadata, WatchToken};
 
 /// The protocol major versions this build implements.
 pub const PROTOCOL: ProtocolRange = ProtocolRange { min: 1, max: 1 };

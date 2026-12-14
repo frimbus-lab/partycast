@@ -7,9 +7,4 @@ export type CreateWatchToken = {
 /**
  * The code from the link's fragment.
  */
-code: string, 
-/**
- * The name the member sees: trimmed, 1 to 32 characters, under the
- * nickname rules.
- */
-name: string, };
+code: string, };

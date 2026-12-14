@@ -7,7 +7,7 @@
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { deleteRoom, frame, guestToken, publish, roomName } from './livekit';
+import { deleteRoom, frame, guestToken, publish, roomName, setMetadata } from './livekit';
 import { answerTokens, CODE, expectWellBehaved, granted, SHOW, watchRequests } from './support';
 
 /** Counts the sounds the page plays through its audio context. */
@@ -23,15 +23,14 @@ async function countSounds(page: Page) {
   });
 }
 
-/** Opens the link in `page` and watches `room` as the guest `name`. */
-async function watchRoom(page: Page, room: string, name = 'Ana') {
+/** Opens the link in `page` and watches `room` as a guest. */
+async function watchRoom(page: Page, room: string) {
   await countSounds(page);
   const requests = await watchRequests(page);
   const sockets: string[] = [];
   page.on('websocket', (socket) => sockets.push(socket.url()));
-  await answerTokens(page, [granted({ token: guestToken(room, name) })]);
+  await answerTokens(page, [granted({ token: guestToken(room) })]);
   await page.goto(`/watch#${CODE}`);
-  await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Watch' }).click();
   return { requests, sockets };
 }
@@ -68,17 +67,24 @@ test('a guest watches a moving screen share through the server’s /rtc', async 
   }
 });
 
-test('a guest never sees the other guests, and sees the stream end', async ({ page }) => {
+test('guests read how many watch from the room, and see the stream end', async ({ page }) => {
   const room = roomName();
   const publisher = await publish(room);
   const other = await page.context().newPage();
+  const viewers = (guest: Page) => guest.locator('#viewers-text');
   try {
+    // Written before anyone joins, as the server does when it opens the room.
+    await setMetadata(room, '{"v":1,"watching":0}');
     await watchRoom(page, room);
     await expectMovingPicture(page);
-    // LiveKit shows every participant to the others (voice.md §8); the page shows none.
-    await watchRoom(other, room, 'Zé Intruso');
+    // Read when the page joins: the guest counts, even before the server has.
+    await expect(viewers(page)).toHaveText('1 watching');
+    await watchRoom(other, room);
     await expectMovingPicture(other);
-    await expect(page.locator('body')).not.toContainText('Zé Intruso');
+    // Read as it changes, by every guest.
+    await setMetadata(room, '{"v":1,"watching":2}');
+    await expect(viewers(page)).toHaveText('2 watching');
+    await expect(viewers(other)).toHaveText('2 watching');
     expect(await page.evaluate(() => Reflect.get(window, 'cspViolations'))).toEqual([]);
     await deleteRoom(room);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The stream has ended');

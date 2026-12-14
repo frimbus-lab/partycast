@@ -1,7 +1,5 @@
 // What the page shows. Every state has words a person understands (i18n/); none is blank.
 
-import type { NameProblem } from './name';
-
 /** Who shares, on which server: from the token, shown on the stage. */
 export interface Show {
   readonly nickname: string;
@@ -18,13 +16,18 @@ export interface Stage {
   readonly show: Show;
   /** The browser holds the sound back until the guest allows it again. */
   readonly soundBlocked: boolean;
+  /**
+   * How many guests watch, the guest among them, as the server last wrote it into the
+   * room (voice.md §8); `undefined` until it has.
+   */
+  readonly watching: number | undefined;
 }
 
 export type State =
   /** The link has no code, or a malformed one. */
   | { readonly kind: 'invalid' }
-  /** Asking for a name; `problem` says why the last one was not accepted. */
-  | { readonly kind: 'name'; readonly problem?: NameProblem | 'refused' }
+  /** Waiting for the guest to press "Watch": the gesture that lets the browser play sound. */
+  | { readonly kind: 'ready' }
   | { readonly kind: 'connecting' }
   /** The link is unknown or has ended. */
   | { readonly kind: 'unknown' }

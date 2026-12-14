@@ -9,7 +9,7 @@
 /**
  * @typedef {import('../src/stream').ConnectOptions} ConnectOptions
  * @typedef {import('../src/stream').StreamEvent} StreamEvent
- * @typedef {{ fail?: boolean, still?: boolean, picture?: boolean, soundBlocked?: boolean }} Setup
+ * @typedef {{ fail?: boolean, still?: boolean, picture?: boolean, soundBlocked?: boolean, watching?: number }} Setup
  */
 
 const control = {
@@ -84,6 +84,7 @@ export async function connectLiveKit(options) {
   };
   setTimeout(() => {
     control.emit({ type: 'sound', blocked: setup.soundBlocked ?? false });
+    control.emit({ type: 'watching', count: setup.watching ?? 2 });
     if (setup.picture ?? true) {
       control.emit({ type: 'picture', present: true });
     }

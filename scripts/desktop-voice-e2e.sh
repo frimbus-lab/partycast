@@ -41,6 +41,14 @@ stop_livekit() { docker rm -f "${container}" >/dev/null 2>&1 || true; }
 # host addresses, and it reaches an interface address as it reached loopback.
 # VOICE_E2E_NODE_IP overrides it, for a machine whose route out is public: give it an
 # address that is not, such as a tailnet one.
+# LiveKit also listens on that address alone (rtc.ips). LiveKit 1.13.11 listens on every
+# interface, here the network card and Docker's bridge, maps each to node_ip, and keeps
+# for a participant only the first of those equal candidates, in an order it draws once
+# when it starts (mediatransportutil's NewMultiPortsUDPMux ranges over a map). When the
+# bridge came first, checks sent to node_ip reached a socket that was not listening for
+# the participant, and a page that hides its own addresses, as the guest's does, could
+# not connect, on every attempt against such a start (2 of 10 starts in the experiment of
+# pull request #97, and none of 10 with this setting).
 node_ip="${VOICE_E2E_NODE_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')}"
 [ -n "${node_ip}" ] || { echo "desktop-voice-e2e: no interface address for LiveKit" >&2; exit 1; }
 
@@ -59,6 +67,8 @@ rtc:
   udp_port: ${media_port}
   node_ip: ${node_ip}
   use_external_ip: false
+  ips:
+    includes: [\"${node_ip}/32\"]
 keys:
   ${key}: ${secret}
 webhook:

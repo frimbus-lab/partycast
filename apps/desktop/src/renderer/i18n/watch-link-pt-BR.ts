@@ -42,10 +42,8 @@ export const watchLinkPtBR: Dictionary['watchLink'] = {
   copyFailed: 'Não foi possível copiar o link. Selecione e copie você mesmo.',
   linkHint:
     'Qualquer pessoa com este link pode assistir. Compartilhe só com quem você quer que assista.',
-  watching: '{count} de {max} visitantes assistindo',
+  watching: '{count} de {max} assistindo',
   nobody: 'Ninguém está assistindo ainda.',
-  guests: 'Visitantes assistindo',
-  guest: 'visitante',
   reconnecting: 'Reconectando a exibição na web… A imagem pode congelar para os visitantes.',
   stop: 'Parar a exibição na web',
   done: 'Concluir',

@@ -40,6 +40,13 @@ describe.each(Object.entries(STRINGS))('the %s texts', (_language, strings: Stri
     expect(strings.ended(undefined).body.trim()).not.toBe('');
   });
 
+  it('say how many watch, one apart', () => {
+    expect(strings.stage.viewers(1).text).toContain('1');
+    expect(strings.stage.viewers(3).text).toContain('3');
+    expect(strings.stage.viewers(3).label).toContain('3');
+    expect(strings.stage.viewers(1).label).not.toBe(strings.stage.viewers(3).label);
+  });
+
   it('name who shares and where', () => {
     const show = { nickname: 'Bia', serverName: 'Os Amigos' };
     expect(strings.stage.title(show)).toContain('Bia');

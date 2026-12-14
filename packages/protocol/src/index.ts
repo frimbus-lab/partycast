@@ -84,6 +84,7 @@ export type { UploadedAvatar } from './generated/UploadedAvatar';
 export type { VoiceState } from './generated/VoiceState';
 export type { VoiceToken } from './generated/VoiceToken';
 export type { WatchLink } from './generated/WatchLink';
+export type { WatchRoomMetadata } from './generated/WatchRoomMetadata';
 export type { WatchToken } from './generated/WatchToken';
 
 /** Path of the discovery document, relative to the server origin. Mirrors `DISCOVERY_PATH`. */

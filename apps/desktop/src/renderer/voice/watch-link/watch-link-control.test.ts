@@ -21,7 +21,6 @@ describe('creating a watch link', () => {
       id: made.id,
       url: `https://amigos.example.com/watch#${made.code}`,
       maxGuests: made.maxGuests,
-      guests: [],
       reconnecting: false,
     });
     // The share in voice is left as it was.
@@ -203,7 +202,7 @@ describe('how a watch link ends', () => {
     voice.watch.events.state('connected');
     expect(liveLink(voice.link).reconnecting).toBe(false);
     await voice.link.stop();
-    voice.watch.events.guests([{ identity: 'guest-a', name: 'Ana' }]);
+    voice.watch.events.state('reconnecting');
     expect(voice.link.getView().link.state).toBe('ended');
   });
 
@@ -214,29 +213,6 @@ describe('how a watch link ends', () => {
     expect(voice.link.getView().link.state).toBe('off');
     voice.link.dismiss();
     expect(voice.link.getView().link.state).toBe('off');
-  });
-});
-
-describe('who watches', () => {
-  it('lists the guests the room reports, also those who came before it was live', async () => {
-    const voice = await sharing();
-    voice.watchRooms.prepare = (room) => {
-      room.connectResult = () => {
-        room.events.guests([{ identity: 'guest-early', name: 'Early' }]);
-        return Promise.resolve();
-      };
-    };
-    await voice.session.watchLink.create();
-    await tick();
-    expect(liveLink(voice.session.watchLink).guests).toEqual([
-      { identity: 'guest-early', name: 'Early' },
-    ]);
-    const guests = [
-      { identity: 'guest-early', name: 'Early' },
-      { identity: 'guest-b', name: '<b>Bruno</b>' },
-    ];
-    voice.watchRooms.last.events.guests(guests);
-    expect(liveLink(voice.session.watchLink).guests).toEqual(guests);
   });
 });
 

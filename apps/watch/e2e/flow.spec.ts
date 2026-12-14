@@ -26,16 +26,14 @@ test('a guest goes from the link to watching with the keyboard alone', async ({
   await page.goto(`/watch#${CODE}`);
 
   await expect(page.getByRole('heading', { name: 'Watch a stream' })).toBeVisible();
-  const name = page.getByLabel('Your name');
-  await expect(name).toBeFocused();
-  await page.keyboard.type('  Ana ');
+  await expect(page.getByRole('button', { name: 'Watch' })).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('status')).toHaveText(`Watching ${SHOW.nickname}’s screen.`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     `${SHOW.nickname}’s screen on ${SHOW.serverName}`,
   );
-  expect(tokens.bodies).toEqual([{ code: CODE, name: 'Ana' }]);
+  expect(tokens.bodies).toEqual([{ code: CODE }]);
   if (browserName !== 'webkit') {
     // WebKit on Linux plays no canvas stream; the real-LiveKit test covers playback.
     await expect.poll(() => videoPlaying(page)).toBe(true);
@@ -77,7 +75,6 @@ test('the page asks for no camera, microphone or screen', async ({ page }) => {
   await fakeLiveKit(page);
   await answerTokens(page, [granted()]);
   await page.goto(`/watch#${CODE}`);
-  await page.getByLabel('Your name').fill('Ana');
   await page.getByRole('button', { name: 'Watch' }).click();
   await expect(page.getByRole('status')).toHaveText(/^Watching/);
   expect(await page.evaluate(() => Reflect.get(window, 'asked'))).toEqual([]);
@@ -99,7 +96,6 @@ test('full screen shows the stage, where the browser offers it', async ({ page }
   await fakeLiveKit(page);
   await answerTokens(page, [granted()]);
   await page.goto(`/watch#${CODE}`);
-  await page.getByLabel('Your name').fill('Ana');
   await page.getByRole('button', { name: 'Watch' }).click();
   const button = page.getByRole('button', { name: 'Full screen' });
   test.skip(!(await button.isVisible()), 'this browser offers no full screen here');

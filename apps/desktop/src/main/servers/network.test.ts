@@ -21,7 +21,9 @@ async function serve(listener: RequestListener): Promise<string> {
   return `http://127.0.0.1:${port}`;
 }
 
-const network = fetchNetwork({ timeoutMs: 1_000, maxBodyBytes: 1_024 });
+// Long enough that a slow machine's first request never runs into it: only the test of
+// the time limit itself, below, depends on a limit.
+const network = fetchNetwork({ timeoutMs: 30_000, maxBodyBytes: 1_024 });
 
 describe('fetchNetwork', () => {
   it('sends JSON and parses JSON responses of any status', async () => {
@@ -101,7 +103,8 @@ describe('fetchNetwork', () => {
     const origin = await serve(() => {
       // Never answers.
     });
-    await expect(network.get(origin)).rejects.toThrow();
+    const impatient = fetchNetwork({ timeoutMs: 50, maxBodyBytes: 1_024 });
+    await expect(impatient.get(origin)).rejects.toThrow();
   });
 
   it('rejects when nothing listens', async () => {

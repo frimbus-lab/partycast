@@ -12,7 +12,6 @@
 pub mod code;
 mod ending;
 mod events;
-pub mod guest;
 mod links;
 mod reconcile;
 pub mod roster;
