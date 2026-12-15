@@ -54,7 +54,11 @@ impl Origin {
     /// The origin an app link's `host[:port]` denotes (joining §1): `http` for a
     /// loopback host, `https` otherwise. Only an authority that yields a canonical
     /// origin is accepted.
-    pub(crate) fn from_app_authority(authority: &str) -> Result<Self, IdentityError> {
+    ///
+    /// # Errors
+    /// Returns [`IdentityError::MalformedOrigin`] unless the authority yields a
+    /// canonical origin.
+    pub fn from_app_authority(authority: &str) -> Result<Self, IdentityError> {
         let (host, _) = split_authority(authority);
         let scheme = if host_kind(host) == Some(true) {
             "http"
