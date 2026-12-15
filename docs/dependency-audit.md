@@ -5,8 +5,8 @@ dependency PartyCast has, says what each one costs, and proposes an ordered
 plan to shrink the list and bring small, security-critical pieces into the
 project's own code.
 
-Status: the advisory repairs of phase 0, all of phase 1 and phase 3 are done.
-The inventory below describes the tree before them.
+Status: the advisory repairs of phase 0 and phases 1, 2 and 3 are done. The
+inventory below describes the tree before them.
 
 How the numbers were measured:
 
@@ -76,7 +76,7 @@ and the desktop bundle from 43 packages to about 22.
 | RUSTSEC-2026-0659, `serde_json` before 1.0.156: a map with `bool` keys read straight from JSON text is undefined behaviour   | all four crates                              | No: no type has a map with `bool` keys                                                                         | Done: same update                                                                                                                                                    |
 | `serde` 1.0.229 yanked on 2026-12-08: its declared minimum Rust version differed from `serde_derive`'s (serde-rs/serde#3088) | all four crates                              | No: it only misleads the resolver of an older toolchain                                                        | Done: 1.0.230 taken on 2026-12-14                                                                                                                                    |
 | `pin-project-lite@0.2.18` yanked, ignored in `deny.toml`                                                                     | transitive                                   | No                                                                                                             | Done: 0.2.19 taken, ignore removed                                                                                                                                   |
-| RUSTSEC-2026-0620, `curve25519-dalek` AVX-512 backend, ignored                                                               | `age` (4.1.3) and `ed25519-dalek` (5.1.0)    | No                                                                                                             | Issue #30 tracks it. Phase 2 removes the 4.x copy                                                                                                                    |
+| RUSTSEC-2026-0620, `curve25519-dalek` AVX-512 backend, ignored                                                               | `age` (4.1.3) and `ed25519-dalek` (5.1.0)    | No                                                                                                             | Done with phase 2: the 4.x copy left with `age`, 5.1.0 is patched, and the ignore is removed (issue #30)                                                             |
 | GHSA-c6wh-w8c3-cv3g, `glob` up to 14.0.5, moderate                                                                           | `@electron/asar`, through `electron-builder` | Build time only                                                                                                | Open. The tree has `glob` 7.2.3 and the fix is in 14.0.6. An override across seven major versions would break `@electron/asar`, so this waits for `electron-builder` |
 | GHSA-3924-r96c-gp9w, `minimatch` 11.0.6 to 11.0.9, low                                                                       | Stryker; our own override pinned 11.0.9      | Development only                                                                                               | Done: the override in `pnpm-workspace.yaml` now pins 11.0.10                                                                                                         |
 
@@ -89,7 +89,7 @@ own code or a smaller crate), **Move** (out of the shipped build), **Watch**.
 
 | Crate                                                               | Version                        | Used for                                                                                                        | Exclusive | Verdict                                                                                                 |
 | ------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
-| `age`                                                               | 0.11.5                         | Passphrase encryption of archives, 3 files                                                                      | 69        | **Replace**, phase 2                                                                                    |
+| `age`                                                               | 0.11.5                         | Passphrase encryption of archives, 3 files                                                                      | 69        | Replaced in phase 2 by `apps/server/src/archive/age`                                                    |
 | `image`                                                             | 0.25.10                        | Decode PNG, JPEG, WebP avatars; re-encode PNG                                                                   | 19        | Keep. It parses untrusted input, which is where a maintained decoder matters most                       |
 | `figment`                                                           | 0.10.19                        | TOML file plus `PARTYCAST_*` overrides                                                                          | 13        | **Replaced**, phase 3                                                                                   |
 | `clap`                                                              | 4.6.10                         | Command line: 15 derive types, about 55 attributes                                                              | 12        | **Trim**, phase 1                                                                                       |
@@ -269,7 +269,7 @@ against risk. Crate counts are for the shipped server on Linux.
 The `regex` crates are among the slowest to compile in the tree, so the
 logging change should show in the build-time measurement.
 
-### Phase 2: replace `age` with our own reader and writer (69 crates)
+### Phase 2: replace `age` with our own reader and writer (69 crates, done)
 
 The archive is a zstd frame inside an age file encrypted with a passphrase
 (ADR 0010). PartyCast uses one recipient type (scrypt) and no other age
@@ -307,6 +307,23 @@ How to keep it safe:
   (`ExcessiveWork` in `archive/seal.rs`), and add property tests for
   truncated and reordered chunks.
 
+As built (`apps/server/src/archive/age`), with these differences from the
+plan above:
+
+- It is about 700 lines with their comments, not 300: the header parser
+  reads any valid age header, so that a file for another kind of recipient
+  is told apart from a file that is not age.
+- 78 of the 147 C2SP vectors are in `apps/server/tests/vectors/age`: all but
+  those for X25519, hybrid recipients and ASCII armor. The writer is checked
+  too: it reproduces the reference `scrypt` vector byte for byte.
+- The archive tests read and write their archives with the `age` tool
+  (`mise.toml`), so every one of them checks both directions.
+- An archive may ask for a work factor up to 22, the `age` tool's own
+  bound. The `age` crate measured the host instead and accepted about 16
+  seconds of work, so its bound changed from host to host.
+- The server went from 312 crates to 243 and `Cargo.lock` from 502 packages
+  to 439. `deny.toml` bans the `age` crate and has no advisory ignore left.
+
 Not recommended as the end state: upgrading to `age` 0.13.0 (aged on
 2026-12-04). It does move to the current RustCrypto generation, which removes
 most duplicates, but it adds `ml-kem`, `p256` and `sha3` and keeps the
@@ -339,8 +356,10 @@ As built:
   table, and anything else is text. Before `figment` was removed, both
   readers were run on 800,000 generated texts and agreed on each. One
   difference is known: a whole number above 2^63 is now text.
-- 312 crates became 304 where phase 2 is not applied, and `Cargo.lock` lost
-  11 packages.
+- With phase 2, the server is at 235 crates and `Cargo.lock` at 423
+  packages, both measured. This phase took 8 crates and 16 packages: five of
+  the packages are `parking_lot` and what it needs, which only `age` and
+  `figment` used.
 - An error names the key and then the file or the variable that set it:
   `update_check (set by PARTYCAST_UPDATE_CHECK): invalid type: string
   "maybe", expected a boolean`.
@@ -411,9 +430,10 @@ This is the riskiest phase:
 - **A bundle allowlist.** The desktop build already lists the packages it
   bundles. Compare that list with a committed one, so a new package in the
   main process cannot arrive unnoticed through a transitive update.
-- **`cargo-deny`.** Once phase 2 lands, set `multiple-versions = "deny"`
-  with a `skip` list for the nine that remain, and ban `age`, `figment` and
-  `testcontainers` so they cannot return transitively.
+- **`cargo-deny`.** Set `multiple-versions = "deny"` with a `skip` list for
+  the nine duplicated names that remain, and ban `testcontainers` once phase 4
+  removes it, so that it cannot return transitively. `age` and `figment` are
+  banned already.
 - **`AGENTS.md`.** Add one rule under Dependencies: a new direct dependency
   states in its comment what it costs in transitive crates or packages.
 
@@ -451,13 +471,13 @@ worth measuring:
 
 ## Suggested order
 
-| Step | Phase      | Size                                             | Result                                                                       |
-| ---- | ---------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| 1    | 0          | Advisories done; baseline open                   | Check job green; baseline recorded                                           |
-| 2    | 1          | Done, in one pull request                        | 325 to 312 crates                                                            |
-| 3    | 2          | One pull request, reviewed as cryptographic code | 312 to 243 crates; 9 duplicated names left                                   |
-| 4    | 3          | Done, in one pull request                        | 8 crates fewer: 243 to 235 once phase 2 is in                                |
-| 5    | 4          | One pull request                                 | Test-only tree 68 to about 23 crates; `Cargo.lock` 502 to about 335 packages |
-| 6    | Guardrails | One pull request                                 | Budgets enforced in `check`                                                  |
-| 7    | 5          | ADR, then two pull requests across two releases  | Desktop bundle 43 to 25 packages; signed updates                             |
-| 8    | 6          | As time allows                                   | Bundle to about 22; fewer overrides                                          |
+| Step | Phase      | Size                                            | Result                                                                       |
+| ---- | ---------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1    | 0          | Advisories done; baseline open                  | Check job green; baseline recorded                                           |
+| 2    | 1          | Done, in one pull request                       | 325 to 312 crates                                                            |
+| 3    | 2          | Done, in one pull request                       | 312 to 243 crates; 9 duplicated names left                                   |
+| 4    | 3          | Done, in one pull request                       | 243 to 235 crates                                                            |
+| 5    | 4          | One pull request                                | Test-only tree 68 to about 23 crates; `Cargo.lock` 502 to about 335 packages |
+| 6    | Guardrails | One pull request                                | Budgets enforced in `check`                                                  |
+| 7    | 5          | ADR, then two pull requests across two releases | Desktop bundle 43 to 25 packages; signed updates                             |
+| 8    | 6          | As time allows                                  | Bundle to about 22; fewer overrides                                          |

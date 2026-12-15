@@ -1,0 +1,13 @@
+# gitleaks configuration: `mise run lint:secrets` and the pre-commit hook.
+# The default rules, with one exception.
+
+[extend]
+useDefault = true
+
+# The age project's test vectors (apps/server/tests/vectors/age) state the
+# X25519 test keys their files are encrypted to. The keys are published with
+# the vectors and protect nothing.
+[[allowlists]]
+description = "the published test keys of the age test vectors"
+targetRules = ["age-secret-key"]
+paths = ['''^apps/server/tests/vectors/age/[a-z0-9_]+$''']

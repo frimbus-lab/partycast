@@ -1,12 +1,13 @@
-//! Archives read and written with the age, zstd and tar crates directly, as
-//! an operator's standard tools would, so tests can inspect and modify them
-//! independently of the server's own code.
+//! Archives read and written with the `age` tool and the zstd and tar crates,
+//! as an operator's standard tools would, so tests can inspect and modify
+//! them independently of the server's own code. Every archive a test unpacks
+//! or packs here also shows that `age` opens what the server writes, and
+//! that the server opens what `age` writes.
 
 use std::io::{Read, Write};
-use std::iter;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
-use age::secrecy::SecretString;
 use data_encoding::HEXLOWER;
 use partycast_server::archive::Passphrase;
 use serde_json::Value;
@@ -27,13 +28,8 @@ pub type Member = (String, Vec<u8>);
 
 /// Every member of the archive at `path`, in order.
 pub fn unpack(path: &Path) -> Vec<Member> {
-    let file = std::fs::File::open(path).unwrap();
-    let decryptor = age::Decryptor::new(file).unwrap();
-    let identity = age::scrypt::Identity::new(SecretString::from(PASSPHRASE));
-    let plaintext = decryptor
-        .decrypt(iter::once(&identity as &dyn age::Identity))
-        .unwrap();
-    let decoder = ruzstd::decoding::StreamingDecoder::new(plaintext).unwrap();
+    let plaintext = age("--decrypt", &std::fs::read(path).unwrap());
+    let decoder = ruzstd::decoding::StreamingDecoder::new(plaintext.as_slice()).unwrap();
     let mut archive = tar::Archive::new(decoder);
     archive
         .entries()
@@ -85,13 +81,30 @@ pub fn pack_with(path: &Path, members: &[Member], others: &[(&str, tar::EntryTyp
 fn seal(path: &Path, tar: &[u8]) {
     let compressed =
         ruzstd::encoding::compress_to_vec(tar, ruzstd::encoding::CompressionLevel::Fastest);
-    let mut recipient = age::scrypt::Recipient::new(SecretString::from(PASSPHRASE));
-    recipient.set_work_factor(2);
-    let encryptor =
-        age::Encryptor::with_recipients(iter::once(&recipient as &dyn age::Recipient)).unwrap();
-    let mut writer = encryptor.wrap_output(Vec::new()).unwrap();
-    writer.write_all(&compressed).unwrap();
-    std::fs::write(path, writer.finish().unwrap()).unwrap();
+    std::fs::write(path, age("--encrypt", &compressed)).unwrap();
+}
+
+/// What the reference `age` tool (`mise.toml`) makes of `input` with the test
+/// passphrase, which its `batchpass` plugin takes from the environment.
+fn age(direction: &str, input: &[u8]) -> Vec<u8> {
+    let mut tool = Command::new("age")
+        .args([direction, "-j", "batchpass"])
+        .env("AGE_PASSPHRASE", PASSPHRASE)
+        .env("AGE_PASSPHRASE_WORK_FACTOR", "2")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("`age` is not on PATH; run the tests through mise");
+    let mut stdin = tool.stdin.take().unwrap();
+    let output = std::thread::scope(|scope| {
+        // The tool may stop reading early; its exit status then says why.
+        scope.spawn(move || stdin.write_all(input));
+        tool.wait_with_output().unwrap()
+    });
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "age {direction}: {errors}");
+    output.stdout
 }
 
 /// The parsed manifest, the first member.

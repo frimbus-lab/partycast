@@ -3,18 +3,16 @@
 //! size passes through a few fixed-size buffers.
 
 use std::cell::RefCell;
-use std::io::{self, BufReader, Cursor, Read, Write};
-use std::iter;
+use std::io::{self, BufReader, Read, Write};
 use std::rc::Rc;
 use std::thread;
 
-use age::stream::StreamReader;
-use anyhow::{Context, anyhow, bail, ensure};
+use anyhow::{Context, anyhow, bail};
 use ruzstd::decoding::{FrameDecoder, StreamingDecoder};
 use ruzstd::encoding::{CompressionLevel, FrameCompressor};
 
-use super::Passphrase;
-use super::passphrase::WORK_FACTOR;
+use super::passphrase::MAX_WORK_FACTOR;
+use super::{Passphrase, age};
 
 /// Writes what `produce` writes, compressed and encrypted, to `output`.
 ///
@@ -33,11 +31,7 @@ where
     W: Write,
     F: FnOnce(&mut dyn Write) -> anyhow::Result<()> + Send,
 {
-    let recipient = passphrase.recipient();
-    let encryptor = age::Encryptor::with_recipients(iter::once(&recipient as &dyn age::Recipient))
-        .map_err(|error| anyhow!("cannot set up encryption: {error}"))?;
-    let mut sealed = encryptor
-        .wrap_output(output)
+    let mut sealed = age::encrypt(output, passphrase.bytes(), passphrase.work_factor())
         .context("cannot write the archive")?;
     let (pipe_out, mut pipe_in) = io::pipe().context("cannot create a pipe")?;
     let (produced, compressed) = thread::scope(|scope| {
@@ -122,11 +116,8 @@ impl<W: Write> Write for Latched<W> {
 
 /// The plaintext of an archive, decrypted and decompressed as it is read.
 pub(crate) struct Unsealed<R: Read> {
-    decoder: StreamingDecoder<StreamReader<BufReader<Replay<R>>>, FrameDecoder>,
+    decoder: StreamingDecoder<age::Reader<BufReader<R>>, FrameDecoder>,
 }
-
-/// The input with the bytes the header check read put back in front.
-type Replay<R> = io::Chain<Cursor<Vec<u8>>, R>;
 
 impl<R: Read> std::fmt::Debug for Unsealed<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -135,24 +126,16 @@ impl<R: Read> std::fmt::Debug for Unsealed<R> {
 }
 
 impl<R: Read> Unsealed<R> {
-    /// Checks the passphrase and starts reading.
+    /// Checks the passphrase and starts reading. The header is read first,
+    /// so an archive that asks for more scrypt work than
+    /// [`MAX_WORK_FACTOR`] is refused before any of it is done.
     ///
     /// # Errors
     /// Fails if `input` is not an age file, is not encrypted with a
     /// passphrase, the passphrase is wrong, or no zstd frame follows.
     pub(crate) fn open(input: R, passphrase: &Passphrase) -> anyhow::Result<Self> {
-        let mut recorder = Recorder {
-            inner: input,
-            seen: Vec::new(),
-        };
-        let max = accepted_work_factor(&mut recorder, passphrase)?;
-        let replay = Cursor::new(recorder.seen).chain(recorder.inner);
-        let decryptor =
-            age::Decryptor::new_buffered(BufReader::new(replay)).map_err(not_archive)?;
-        let identity = passphrase.identity(max);
-        let plaintext = decryptor
-            .decrypt(iter::once(&identity as &dyn age::Identity))
-            .map_err(not_archive)?;
+        let plaintext =
+            age::decrypt(input, passphrase.bytes(), MAX_WORK_FACTOR).map_err(not_archive)?;
         let decoder = StreamingDecoder::new(plaintext)
             .map_err(|error| anyhow!("the archive is damaged or was modified ({error})"))?;
         Ok(Self { decoder })
@@ -180,48 +163,18 @@ impl<R: Read> Read for Unsealed<R> {
     }
 }
 
-fn not_archive(error: age::DecryptError) -> anyhow::Error {
-    anyhow::Error::new(error).context("this is not a PartyCast archive, or the passphrase is wrong")
-}
-
-/// Reads the header to learn the scrypt work factor the archive needs,
-/// without doing the work, and returns the highest this host accepts: age's
-/// own bound (about 16 seconds of work here) or [`WORK_FACTOR`], whichever
-/// is higher, so every archive this server writes imports anywhere.
-fn accepted_work_factor(input: impl Read, passphrase: &Passphrase) -> anyhow::Result<u8> {
-    let decryptor = age::Decryptor::new_buffered(BufReader::new(input)).map_err(not_archive)?;
-    ensure!(
-        decryptor.is_scrypt(),
-        "this age file is not encrypted with a passphrase, so it is not a PartyCast archive"
-    );
-    // An identity that accepts no work reports what the header asks for.
-    let probe = passphrase.identity(0);
-    match decryptor.decrypt(iter::once(&probe as &dyn age::Identity)) {
-        Err(age::DecryptError::ExcessiveWork { required, target }) => {
-            let accepted = target.saturating_add(4).max(WORK_FACTOR);
-            ensure!(
-                required <= accepted,
-                "the archive needs scrypt work factor {required}, more than this host accepts \
-                 ({accepted}); was it written by another tool?"
-            );
-            Ok(accepted)
-        }
-        Err(error) => Err(not_archive(error)),
-        Ok(_) => bail!("the archive's header asks for no work, so it is not valid"),
-    }
-}
-
-/// A reader that keeps a copy of everything read through it.
-struct Recorder<R> {
-    inner: R,
-    seen: Vec<u8>,
-}
-
-impl<R: Read> Read for Recorder<R> {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let read = self.inner.read(buf)?;
-        self.seen.extend_from_slice(&buf[..read]);
-        Ok(read)
+/// Why the age layer would not open, in the words of an archive.
+fn not_archive(error: age::Error) -> anyhow::Error {
+    match error {
+        age::Error::NotPassphrase => anyhow!(
+            "this age file is not encrypted with a passphrase, so it is not a PartyCast archive"
+        ),
+        age::Error::ExcessiveWork { required, accepted } => anyhow!(
+            "the archive needs scrypt work factor {required}, more than this server accepts \
+             ({accepted}); was it written by another tool?"
+        ),
+        error => anyhow::Error::new(error)
+            .context("this is not a PartyCast archive, or the passphrase is wrong"),
     }
 }
 
@@ -233,6 +186,7 @@ pub(crate) fn damaged(error: io::Error) -> anyhow::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::archive::WORK_FACTOR;
 
     fn passphrase() -> Passphrase {
         Passphrase::new("throwaway-test-passphrase".into())
