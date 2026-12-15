@@ -356,8 +356,10 @@ As built:
   table, and anything else is text. Before `figment` was removed, both
   readers were run on 800,000 generated texts and agreed on each. One
   difference is known: a whole number above 2^63 is now text.
-- 312 crates became 304 where phase 2 is not applied, and `Cargo.lock` lost
-  11 packages.
+- With phase 2, the server is at 235 crates and `Cargo.lock` at 423
+  packages, both measured. This phase took 8 crates and 16 packages: five of
+  the packages are `parking_lot` and what it needs, which only `age` and
+  `figment` used.
 - An error names the key and then the file or the variable that set it:
   `update_check (set by PARTYCAST_UPDATE_CHECK): invalid type: string
   "maybe", expected a boolean`.
@@ -428,10 +430,10 @@ This is the riskiest phase:
 - **A bundle allowlist.** The desktop build already lists the packages it
   bundles. Compare that list with a committed one, so a new package in the
   main process cannot arrive unnoticed through a transitive update.
-- **`cargo-deny`.** Once phase 2 lands, set `multiple-versions = "deny"`
-  with a `skip` list for the nine that remain, and ban `figment` and
-  `testcontainers` so they cannot return transitively. `age` is banned
-  already.
+- **`cargo-deny`.** Set `multiple-versions = "deny"` with a `skip` list for
+  the nine duplicated names that remain, and ban `testcontainers` once phase 4
+  removes it, so that it cannot return transitively. `age` and `figment` are
+  banned already.
 - **`AGENTS.md`.** Add one rule under Dependencies: a new direct dependency
   states in its comment what it costs in transitive crates or packages.
 
