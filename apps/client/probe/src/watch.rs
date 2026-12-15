@@ -32,13 +32,8 @@ struct Meters {
 pub async fn run(args: WatchArgs) -> Result<Outcome, ProbeError> {
     let sampler =
         Sampler::new(Scope::Own).map_err(|error| ProbeError::System(error.to_string()))?;
-    let (room, events) = join(
-        &args.connection,
-        "watch",
-        args.seconds,
-        Subscriptions::OnRequest,
-    )
-    .await?;
+    let subscriptions = Subscriptions::OnRequest;
+    let (room, events) = join(&args.connection, "watch", args.seconds, subscriptions).await?;
     let mut watch = VideoWatch::new(usize::from(args.max));
     watch.request_published(&room);
     let mut run = Run::start("watch", args.seconds, &args);

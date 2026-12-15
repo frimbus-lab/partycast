@@ -68,13 +68,8 @@ pub async fn run(args: ShareArgs) -> Result<Report, ProbeError> {
     let settings = args.settings()?;
     let sampler =
         Sampler::new(Scope::Own).map_err(|error| ProbeError::System(error.to_string()))?;
-    let (room, events) = join(
-        &args.connection,
-        "share",
-        args.seconds,
-        Subscriptions::OnRequest,
-    )
-    .await?;
+    let subscriptions = Subscriptions::OnRequest;
+    let (room, events) = join(&args.connection, "share", args.seconds, subscriptions).await?;
     let share = publish_share(&room, &settings).await?;
     let frames = Arc::new(AtomicU64::new(0));
     let producer = Producer::start(args.source, &share, &settings, Arc::clone(&frames))?;

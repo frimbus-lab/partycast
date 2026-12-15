@@ -4,7 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use livekit::prelude::{LocalAudioTrack, RoomEvent};
+use livekit::prelude::{LocalAudioTrack, PlatformAudio, RoomEvent};
+use partycast_client_media::MediaError;
 use partycast_client_media::session::Subscriptions;
 use partycast_client_media::voice::{self as media_voice, Processing, RemoteAudio};
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -33,34 +34,27 @@ struct Meters {
 /// When the room cannot be joined or the microphone cannot be published.
 pub async fn run(args: VoiceArgs) -> Result<Outcome, ProbeError> {
     let mut run = Run::start("voice", args.seconds, &args);
-    let audio = match media_voice::open() {
-        Ok(audio) => audio,
-        Err(error) => {
-            run.note(format!(
-                "the SDK's platform audio could not be used here: {error}"
-            ));
-            return Ok(Outcome {
-                report: run.finish(),
-                failure: Some(error.into()),
-            });
-        }
-    };
-    let devices = media_voice::devices(&audio);
-    run.note(format!("microphones: {}", devices.microphones.join("; ")));
-    run.note(format!("speakers: {}", devices.speakers.join("; ")));
+    match open(&mut run) {
+        Ok(audio) => talk(&args, run, audio).await,
+        Err(error) => Ok(Outcome {
+            report: run.finish(),
+            failure: Some(error.into()),
+        }),
+    }
+}
+
+/// Joins, publishes the microphone opened as `audio`, and records the run.
+async fn talk(args: &VoiceArgs, mut run: Run, audio: PlatformAudio) -> Result<Outcome, ProbeError> {
     let sampler =
         Sampler::new(Scope::Own).map_err(|error| ProbeError::System(error.to_string()))?;
     let processing = media_voice::processing(&audio);
-    let (room, events) = join(
-        &args.connection,
-        "voice",
-        args.seconds,
-        Subscriptions::Automatic,
-    )
-    .await?;
+    let subscriptions = Subscriptions::OnRequest;
+    let (room, events) = join(&args.connection, "voice", args.seconds, subscriptions).await?;
     let track = media_voice::publish_microphone(&room, &audio).await?;
+    RemoteAudio::request_published(&room);
+    let microphone = MicrophoneMeter::default();
     let mut meters = Meters {
-        microphone: MicrophoneMeter::default(),
+        microphone,
         heard: BTreeMap::new(),
         sampler,
         processing,
@@ -71,6 +65,20 @@ pub async fn run(args: VoiceArgs) -> Result<Outcome, ProbeError> {
     }
     drop(audio);
     Ok(run.finish().into())
+}
+
+/// Opens the audio devices, and notes which there are, or why they could not
+/// be opened.
+fn open(run: &mut Run) -> Result<PlatformAudio, MediaError> {
+    let audio = media_voice::open().inspect_err(|error| {
+        run.note(format!(
+            "the SDK's platform audio could not be used here: {error}"
+        ));
+    })?;
+    let devices = media_voice::devices(&audio);
+    run.note(format!("microphones: {}", devices.microphones.join("; ")));
+    run.note(format!("speakers: {}", devices.speakers.join("; ")));
+    Ok(audio)
 }
 
 /// Records a sample of the microphone, of each heard stream and of this process

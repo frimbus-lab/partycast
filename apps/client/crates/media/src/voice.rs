@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use livekit::options::TrackPublishOptions;
 use livekit::prelude::{
     AudioProcessingOptions, AudioProcessingType, LocalAudioTrack, LocalTrack, PlatformAudio,
-    RemoteAudioTrack, RemoteTrack, Room, RoomEvent, TrackSource,
+    RemoteAudioTrack, RemoteTrack, RemoteTrackPublication, Room, RoomEvent, TrackKind, TrackSource,
 };
 
 use crate::MediaError;
@@ -116,16 +116,27 @@ pub async fn microphone_stats(track: &LocalAudioTrack) -> Result<MicrophoneStats
     })
 }
 
-/// Other members' audio this member hears, by track id.
+/// Other members' audio this member hears, by track id. Only audio is
+/// subscribed, so a share in the same room costs nothing to decode here.
 #[derive(Debug, Default)]
 pub struct RemoteAudio {
     tracks: BTreeMap<String, RemoteAudioTrack>,
 }
 
 impl RemoteAudio {
-    /// Follows the room's audio subscriptions.
+    /// Subscribes to the audio already published in `room`.
+    pub fn request_published(room: &Room) {
+        for participant in room.remote_participants().into_values() {
+            for publication in participant.track_publications().into_values() {
+                request(&publication);
+            }
+        }
+    }
+
+    /// Follows the room: subscribes to new audio and keeps the subscribed.
     pub fn on_event(&mut self, event: &RoomEvent) {
         match event {
+            RoomEvent::TrackPublished { publication, .. } => request(publication),
             RoomEvent::TrackSubscribed {
                 track: RemoteTrack::Audio(track),
                 ..
@@ -150,5 +161,11 @@ impl RemoteAudio {
             all.insert(id.clone(), read_stats::inbound_audio(&reports));
         }
         all
+    }
+}
+
+fn request(publication: &RemoteTrackPublication) {
+    if publication.kind() == TrackKind::Audio {
+        publication.set_subscribed(true);
     }
 }
