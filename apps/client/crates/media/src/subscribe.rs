@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use livekit::prelude::{
     RemoteTrack, RemoteTrackPublication, RemoteVideoTrack, Room, RoomEvent, TrackKind, TrackSid,
 };
-use livekit::webrtc::prelude::VideoBuffer;
 use livekit::webrtc::video_stream::native::NativeVideoStream;
 use tokio::task::JoinHandle;
 use tokio_stream::StreamExt;
