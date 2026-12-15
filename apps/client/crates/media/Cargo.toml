@@ -1,0 +1,33 @@
+[package]
+name = "partycast-client-media"
+version = "0.0.1"
+description = "Voice, video and screen sharing for the PartyCast client, on the LiveKit Rust SDK (ADR 0039)"
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["sdk"]
+# Links the LiveKit Rust SDK and its prebuilt libwebrtc, which needs clang 21 on
+# Linux. Without it the crate holds only what needs no SDK: settings, statistics
+# and tokens.
+sdk = ["dep:livekit", "dep:log", "dep:tokio"]
+
+[dependencies]
+data-encoding.workspace = true
+hmac.workspace = true
+livekit = { workspace = true, optional = true }
+log = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
