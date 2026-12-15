@@ -1,34 +1,71 @@
 //! The app's one window: the server rail, the sidebar and the stage, as the Electron
 //! client lays them out. In this preview the sidebar lists the built-in themes and
-//! the stage says what the build is.
+//! the stage shows the demo channel's conversation.
 
 use gpui::{
-    Context, FocusHandle, FontWeight, Role, SharedString, Stateful, Toggled, Window, actions, div,
-    prelude::*, px, text,
+    Context, Entity, FocusHandle, FontWeight, KeyBinding, OperatingSystem, Role, SharedString,
+    Stateful, Toggled, Window, actions, div, prelude::*, px, text,
 };
+use partycast_client_core::chat::Channel;
 use partycast_client_core::theme::{Library, Role as Token, Theme};
 use partycast_client_core::{PRODUCT_NAME, VERSION};
 
-use crate::style::{color, radius, text as text_size};
+use crate::chat::{Clock, Conversation};
+use crate::style::{ThemeInUse, color, radius, text as text_size};
 
 actions!(shell, [FocusNext, FocusPrevious]);
+
+/// Every key binding of the app, for the operating system `os`.
+pub fn bindings(os: OperatingSystem) -> Vec<KeyBinding> {
+    let mut bindings = vec![
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
+    ];
+    bindings.extend(crate::chat::bindings(os));
+    bindings.extend(crate::composer::bindings(os));
+    bindings
+}
+
+/// The platform's shortcut: `mac` on macOS, where Command is the modifier for
+/// copy and paste, and `other` elsewhere, where Control is.
+pub fn platform_key(os: OperatingSystem, mac: &'static str, other: &'static str) -> &'static str {
+    if os == OperatingSystem::Mac {
+        mac
+    } else {
+        other
+    }
+}
 
 pub struct Shell {
     library: Library,
     /// The index of the theme in use, always one the library has.
     chosen: usize,
     focus: FocusHandle,
+    conversation: Entity<Conversation>,
 }
 
 impl Shell {
-    pub fn new(library: Library, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        library: Library,
+        channel: Channel,
+        clock: Clock,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        cx.set_global(ThemeInUse(library.themes()[0].clone()));
+        let conversation = cx.new(|cx| Conversation::new(channel, clock, window, cx));
         Self {
             library,
             chosen: 0,
             focus,
+            conversation,
         }
+    }
+
+    pub fn conversation(&self) -> &Entity<Conversation> {
+        &self.conversation
     }
 
     fn theme(&self) -> &Theme {
@@ -38,6 +75,9 @@ impl Shell {
     fn choose(&mut self, index: usize, cx: &mut Context<Self>) {
         if index < self.library.themes().len() {
             self.chosen = index;
+            cx.set_global(ThemeInUse(self.theme().clone()));
+            // Sizes and fonts may differ between themes, and so may message heights.
+            self.conversation.update(cx, Conversation::remeasure);
             cx.notify();
         }
     }
@@ -62,6 +102,7 @@ impl Shell {
                     .map(|(index, choice)| self.choice(index, choice, theme, cx))
                     .collect::<Vec<_>>(),
             )
+            .child(about(theme))
     }
 
     fn choice(
@@ -117,7 +158,13 @@ impl Render for Shell {
             .text_size(text_size(theme.sizes.md))
             .child(rail(&theme))
             .child(self.sidebar(&theme, cx))
-            .child(stage(&theme))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.conversation.clone()),
+            )
     }
 }
 
@@ -145,33 +192,20 @@ fn rail(theme: &Theme) -> impl IntoElement {
         )
 }
 
-/// What this build is and what it does not do yet.
-fn stage(theme: &Theme) -> impl IntoElement {
+/// What this build is, under the theme list.
+fn about(theme: &Theme) -> impl IntoElement {
     let credit = theme.credit.clone().unwrap_or_default();
     div()
-        .flex_1()
-        .h_full()
+        .mt_4()
         .flex()
         .flex_col()
-        .gap_3()
-        .p_6()
-        .bg(color(theme, Token::BackgroundMain))
-        .child(heading("stage-heading", 1, PRODUCT_NAME, theme))
-        .child(text!(format!("Developer preview {VERSION}.")))
-        .child(text!(
-            "This build opens the shell and applies the built-in themes. \
-             It does not connect to a server yet."
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .text_size(text_size(theme.sizes.sm))
-                .text_color(color(theme, Token::TextMuted))
-                .child(text!(format!("Theme: {}", theme.name)))
-                .child(text!(credit)),
-        )
+        .gap_1()
+        .text_size(text_size(theme.sizes.xs))
+        .text_color(color(theme, Token::TextMuted))
+        .child(text!(format!(
+            "{PRODUCT_NAME}, developer preview {VERSION}."
+        )))
+        .child(text!(credit))
 }
 
 fn heading(id: &'static str, level: usize, label: &'static str, theme: &Theme) -> impl IntoElement {
@@ -192,57 +226,25 @@ fn heading(id: &'static str, level: usize, label: &'static str, theme: &Theme) -
 
 #[cfg(test)]
 mod tests {
-    use gpui::{
-        AppContext, Entity, KeyBinding, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext,
-        WindowOptions,
-    };
-    use partycast_client_core::theme::Library;
+    use gpui::{Entity, TestAppContext, VisualTestContext};
 
-    use super::{FocusNext, FocusPrevious, Shell};
-
-    async fn open(cx: &mut TestAppContext) -> (Entity<Shell>, VisualTestContext) {
-        cx.update(|cx| {
-            cx.bind_keys([
-                KeyBinding::new("tab", FocusNext, None),
-                KeyBinding::new("shift-tab", FocusPrevious, None),
-            ]);
-        });
-        let library = Library::built_in().unwrap();
-        let window = cx
-            .update(|cx| {
-                cx.open_window(WindowOptions::default(), |window, cx| {
-                    cx.new(|cx| Shell::new(library, window, cx))
-                })
-            })
-            .await
-            .unwrap();
-        let mut cx = VisualTestContext::from_window(window.into(), cx);
-        let shell = window.root(&mut cx).unwrap();
-        (shell, cx)
-    }
+    use super::Shell;
+    use crate::testing::{open, press};
 
     fn theme_in_use(shell: &Entity<Shell>, cx: &VisualTestContext) -> String {
         shell.read_with(cx, |shell, _| shell.theme().id.clone())
     }
 
-    /// A key pressed and let go: GPUI clicks the focused control when the key comes up.
-    fn press(cx: &mut VisualTestContext, key: &'static str) {
-        cx.simulate_keystrokes(key);
-        cx.simulate_event(KeyUpEvent {
-            keystroke: Keystroke::parse(key).unwrap(),
-        });
-    }
-
     #[gpui::test]
     async fn the_shell_opens_with_the_default_theme(cx: &mut TestAppContext) {
-        let (shell, cx) = open(cx).await;
+        let (shell, cx) = open(cx, 20).await;
         cx.run_until_parked();
         assert_eq!(theme_in_use(&shell, &cx), "partycast-classic");
     }
 
     #[gpui::test]
     async fn a_theme_is_chosen_with_the_keyboard_alone(cx: &mut TestAppContext) {
-        let (shell, mut cx) = open(cx).await;
+        let (shell, mut cx) = open(cx, 20).await;
         cx.simulate_keystrokes("tab tab");
         press(&mut cx, "enter");
         assert_eq!(theme_in_use(&shell, &cx), "partycast-dark");
@@ -253,7 +255,7 @@ mod tests {
 
     #[gpui::test]
     async fn a_theme_the_library_does_not_have_is_not_chosen(cx: &mut TestAppContext) {
-        let (shell, mut cx) = open(cx).await;
+        let (shell, mut cx) = open(cx, 20).await;
         shell.update(&mut cx, |shell, cx| shell.choose(usize::MAX, cx));
         assert_eq!(theme_in_use(&shell, &cx), "partycast-classic");
     }

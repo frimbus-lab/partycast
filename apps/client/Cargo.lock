@@ -3810,9 +3810,14 @@ dependencies = [
 name = "partycast-client"
 version = "0.0.1"
 dependencies = [
+ "anyhow",
  "gpui",
  "gpui_platform",
+ "jiff",
  "partycast-client-core",
+ "proptest",
+ "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]
