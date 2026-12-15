@@ -41,6 +41,12 @@ multiple-versions = "warn"
 wildcards = "deny"
 # Workspace crates depend on each other by path.
 allow-wildcard-paths = true
+deny = [
+  # The server reads its configuration with `toml` and its own overlay of
+  # the environment (apps/server/src/config/sources.rs). The crate cost
+  # seven crates more, with a parser generator behind them.
+  { crate = "figment", reason = "replaced by apps/server/src/config" },
+]
 
 [sources]
 # crates.io only: no git dependencies or alternative registries.

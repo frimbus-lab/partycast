@@ -4,9 +4,7 @@
 use std::path::Path;
 
 use data_encoding::BASE64URL_NOPAD;
-use figment::Provider;
-use figment::providers::{Format, Toml};
-use figment::value::Value;
+use toml::{Table, Value};
 
 /// Key names whose values are secrets.
 const SECRET_WORDS: [&str; 4] = ["secret", "passphrase", "password", "token"];
@@ -27,10 +25,9 @@ pub fn collect(path: Option<&Path>, data_dir: Option<&Path>) -> Vec<String> {
             found.push(value);
         }
     }
-    if let Some(value) = path.and_then(|path| Toml::file_exact(path).data().ok()) {
-        for dict in value.values() {
-            walk(&Value::from(dict.clone()), &mut found);
-        }
+    let file = path.and_then(|path| std::fs::read_to_string(path).ok());
+    if let Some(table) = file.and_then(|text| text.parse::<Table>().ok()) {
+        walk(&table, &mut found);
     }
     if let Some(data_dir) = data_dir
         && let Ok(seed) = std::fs::read(data_dir.join("keys").join("livekit.secret"))
@@ -44,19 +41,16 @@ pub fn collect(path: Option<&Path>, data_dir: Option<&Path>) -> Vec<String> {
         .collect()
 }
 
-/// Collects the values of secret keys in `value`, and the contents of the
+/// Collects the values of secret keys in `table`, and the contents of the
 /// passphrase files it names.
-fn walk(value: &Value, found: &mut Vec<String>) {
-    let Value::Dict(_, dict) = value else {
-        return;
-    };
-    for (key, value) in dict {
+fn walk(table: &Table, found: &mut Vec<String>) {
+    for (key, value) in table {
         match value {
-            Value::String(_, text) if is_secret_name(key) => found.push(text.clone()),
-            Value::String(_, file) if key == "passphrase_file" => {
+            Value::String(text) if is_secret_name(key) => found.push(text.clone()),
+            Value::String(file) if key == "passphrase_file" => {
                 found.extend(std::fs::read_to_string(file).ok());
             }
-            Value::Dict(..) => walk(value, found),
+            Value::Table(table) => walk(table, found),
             _ => {}
         }
     }
