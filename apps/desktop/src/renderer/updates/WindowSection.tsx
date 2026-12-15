@@ -3,9 +3,9 @@
 // only, not Linux.
 
 import { useI18n } from '../i18n/context';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { Switch } from '../ui/controls';
+import { FieldError } from '../ui/fields';
 
 export function WindowSection() {
   const { t } = useI18n();

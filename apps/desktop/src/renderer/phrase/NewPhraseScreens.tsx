@@ -6,6 +6,8 @@ import { type FormEvent, useState } from 'react';
 
 import { MAX_WORD_LENGTH, type PhraseView } from '../../shared/phrase-window';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { CancelButton, type Reply, ReplyButton } from './ReplyButton';
 import { WordField } from './WordField';
 
@@ -95,7 +97,7 @@ export function ConfirmScreen({ view, reply }: { view: ConfirmView; reply: Reply
           onChange={(value) => type(index, value)}
         />
       ))}
-      {view.wrong ? <Wrong text={t('phrase.confirm.wrong')} /> : null}
+      {view.wrong ? <FieldError text={t('phrase.confirm.wrong')} /> : null}
       <ConfirmActions reply={reply} />
     </form>
   );
@@ -105,19 +107,11 @@ function ConfirmActions({ reply }: { reply: Reply }) {
   const { t } = useI18n();
   return (
     <div className="button-row">
-      <button type="submit" className="button button--primary">
+      <Button type="submit" variant="primary">
         {t('phrase.confirm.submit')}
-      </button>
+      </Button>
       <ReplyButton label={t('phrase.confirm.again')} answer={{ action: 'back' }} reply={reply} />
       <CancelButton label={t('phrase.cancel')} reply={reply} />
     </div>
-  );
-}
-
-function Wrong({ text }: { text: string }) {
-  return (
-    <p className="field-error" role="alert">
-      {text}
-    </p>
   );
 }

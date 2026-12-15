@@ -3,6 +3,7 @@
 // the app opens with every server it found. Anything else is said beside the button.
 
 import { useI18n } from '../i18n/context';
+import { TextButton } from '../ui/buttons';
 import { Progress } from './PhraseGroup';
 import { saidText } from './phrase-text';
 import { usePhraseAction } from './usePhrase';
@@ -15,14 +16,9 @@ export function FirstRunRecover({ recovered }: { recovered(): void }) {
     <>
       <p className="field-hint">
         {t('linkGuest.recoverHint')}{' '}
-        <button
-          type="button"
-          className="text-button"
-          disabled={action.running !== null}
-          onClick={() => action.run('recover')}
-        >
+        <TextButton disabled={action.running !== null} onClick={() => action.run('recover')}>
           {t('linkGuest.recover')}
-        </button>
+        </TextButton>
       </p>
       {said ? (
         <p className="note" role="status">

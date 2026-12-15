@@ -33,7 +33,7 @@ run_spec() {
   echo "${pid}" >"${work}/server.pid"
   trap stop_current_server EXIT
   PARTYCAST_E2E_SERVER_PIDFILE="${work}/server.pid" \
-    PARTYCAST_E2E_SERVER_BIN="${PWD}/${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
+    PARTYCAST_E2E_SERVER_BIN="${server}" PARTYCAST_E2E_SERVER_LOG="${log}" \
     pnpm --filter @partycast/desktop exec playwright test "${spec}" --project=server "$@" ||
     { tail -n 50 "${log}"; status=1; }
   stop_current_server

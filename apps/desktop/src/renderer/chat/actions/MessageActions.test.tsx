@@ -11,7 +11,7 @@ import {
   type Request,
   settle,
 } from '../../test-support/chat';
-import { CONFIRM_GRACE_MS } from './useOverlay';
+import { CONFIRM_GRACE_MS } from './pending-changes';
 
 const row = (id: number) =>
   document.querySelector<HTMLElement>(`[data-key="message-${id}"]`) as HTMLElement;

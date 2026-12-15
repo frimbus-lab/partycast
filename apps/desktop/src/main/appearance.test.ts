@@ -47,7 +47,7 @@ describe('importing a theme', () => {
       'mine.json': theme({ colors: { text: { muted: '#eeeeee' } } }),
     });
     ports.pickFile.mockResolvedValue(join(dir, 'mine.json'));
-    const result = await handlers.importTheme();
+    const result = await handlers.themes.import();
     expect(result.ok && result.theme.colors.background).toEqual(
       BASE_THEMES.light.colors.background,
     );
@@ -74,7 +74,7 @@ describe('importing a theme', () => {
       ['big.json', 'larger than 64 KiB'],
     ]) {
       ports.pickFile.mockResolvedValueOnce(join(dir, name ?? ''));
-      const result = await handlers.importTheme();
+      const result = await handlers.themes.import();
       expect(result.ok ? '' : 'errors' in result && result.errors.join()).toContain(message);
     }
     expect(ports.changed).not.toHaveBeenCalled();
@@ -83,16 +83,16 @@ describe('importing a theme', () => {
 
   it('does nothing when the person cancels', async () => {
     const { handlers } = await setup();
-    expect(await handlers.importTheme()).toEqual({ ok: false, cancelled: true });
+    expect(await handlers.themes.import()).toEqual({ ok: false, cancelled: true });
   });
 
   it('removes an imported theme, but never a built-in one', async () => {
     const { ports, handlers } = await setup({ 'mine.json': theme({}) });
     ports.pickFile.mockResolvedValue(join(dir, 'mine.json'));
-    await handlers.importTheme();
-    expect(await handlers.removeTheme('partycast-dark')).toBe(false);
-    expect(await handlers.removeTheme('mine')).toBe(true);
-    expect(handlers.themes().some((entry) => entry.theme.id === 'mine')).toBe(false);
+    await handlers.themes.import();
+    expect(await handlers.themes.remove('partycast-dark')).toBe(false);
+    expect(await handlers.themes.remove('mine')).toBe(true);
+    expect(handlers.themes.list().some((entry) => entry.theme.id === 'mine')).toBe(false);
   });
 
   it('skips a stored theme that no longer checks out', async () => {
@@ -155,7 +155,7 @@ describe('exporting a theme', () => {
     const { ports, handlers } = await setup();
     const path = join(dir, 'out.json');
     ports.pickSaveFile.mockResolvedValue(path);
-    expect(await handlers.exportTheme(BASE_THEMES.dark)).toBe(true);
+    expect(await handlers.themes.export(BASE_THEMES.dark)).toBe(true);
     expect(ports.pickSaveFile).toHaveBeenCalledWith('partycast-dark.json');
     const written = JSON.parse(await readFile(path, 'utf8'));
     expect(written.$schema).toMatch(/theme\.schema\.json$/);
@@ -164,8 +164,8 @@ describe('exporting a theme', () => {
 
   it('refuses anything but a theme, and saves nothing when cancelled', async () => {
     const { handlers } = await setup();
-    await expect(handlers.exportTheme({ id: 'x', css: 'body{}' })).rejects.toThrow(TypeError);
-    expect(await handlers.exportTheme(BASE_THEMES.light)).toBe(false);
+    await expect(handlers.themes.export({ id: 'x', css: 'body{}' })).rejects.toThrow(TypeError);
+    expect(await handlers.themes.export(BASE_THEMES.light)).toBe(false);
   });
 });
 
@@ -173,12 +173,12 @@ describe('adding a font', () => {
   it('keeps a font under its hash, once, owner-only, and serves only listed fonts', async () => {
     const { ports, handlers } = await setup({ 'inter.woff2': woff2Font(nameTable('Inter')) });
     ports.pickFile.mockResolvedValue(join(dir, 'inter.woff2'));
-    const first = await handlers.importFont();
-    const again = await handlers.importFont();
+    const first = await handlers.fonts.import();
+    const again = await handlers.fonts.import();
     expect(first).toEqual(again);
     const font = first.ok ? first.font : undefined;
     expect(font).toMatchObject({ family: 'Inter', format: 'woff2' });
-    expect(handlers.fonts()).toHaveLength(1);
+    expect(handlers.fonts.list()).toHaveLength(1);
     const file = font && ports.fonts.file(font.id);
     expect(file?.path).toBe(join(dir, 'fonts', `${font?.id}.woff2`));
     expect(ports.fonts.file('0'.repeat(64))).toBeUndefined();
@@ -193,17 +193,17 @@ describe('adding a font', () => {
     big.set(sfntFont(nameTable('Big')));
     const { ports, handlers } = await setup({ 'notes.txt': 'hello', 'big.ttf': big });
     ports.pickFile.mockResolvedValueOnce(join(dir, 'notes.txt'));
-    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'notFont' });
+    expect(await handlers.fonts.import()).toEqual({ ok: false, problem: 'notFont' });
     ports.pickFile.mockResolvedValueOnce(join(dir, 'big.ttf'));
-    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'tooLarge' });
-    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'cancelled' });
+    expect(await handlers.fonts.import()).toEqual({ ok: false, problem: 'tooLarge' });
+    expect(await handlers.fonts.import()).toEqual({ ok: false, problem: 'cancelled' });
     expect(ports.changed).not.toHaveBeenCalled();
   });
 
   it('refuses a family name it cannot show', async () => {
     const { ports, handlers } = await setup({ 'quote.ttf': sfntFont(nameTable('Evil"; x')) });
     ports.pickFile.mockResolvedValue(join(dir, 'quote.ttf'));
-    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'noFamily' });
+    expect(await handlers.fonts.import()).toEqual({ ok: false, problem: 'noFamily' });
   });
 
   it('refuses more fonts than it keeps, writing nothing', async () => {
@@ -221,7 +221,7 @@ describe('adding a font', () => {
     });
     expect(ports.fonts.list()).toHaveLength(MAX_FONTS);
     ports.pickFile.mockResolvedValue(join(dir, 'more.ttf'));
-    expect(await handlers.importFont()).toEqual({ ok: false, problem: 'tooMany' });
+    expect(await handlers.fonts.import()).toEqual({ ok: false, problem: 'tooMany' });
     expect(await readdir(join(dir, 'fonts'))).toEqual(['fonts.json']);
     expect(ports.changed).not.toHaveBeenCalled();
   });
@@ -230,9 +230,9 @@ describe('adding a font', () => {
     const { ports, handlers } = await setup();
     const added = await ports.fonts.add(sfntFont(nameTable('Gone')));
     const id = added.ok ? added.font.id : '';
-    expect(await handlers.removeFont(id)).toBe(true);
-    expect(await handlers.removeFont(id)).toBe(false);
-    expect(await handlers.removeFont(42)).toBe(false);
+    expect(await handlers.fonts.remove(id)).toBe(true);
+    expect(await handlers.fonts.remove(id)).toBe(false);
+    expect(await handlers.fonts.remove(42)).toBe(false);
     expect(await readdir(join(dir, 'fonts'))).toEqual(['fonts.json']);
     expect(ports.changed).toHaveBeenCalledWith('fonts');
   });

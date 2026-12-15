@@ -1,8 +1,8 @@
 // The audience of a voice session (voice.md §7): as a viewer, telling each sharer whether
 // the member watches its share, and nothing more, whenever that changes and when a member
-// sharing a screen asks; as a sharer, asking everyone when the share starts, and keeping
-// who says they watch it. A new room starts it afresh. Messages that cannot be sent are
-// logged: the next change repairs them.
+// sharing a screen asks; as a sharer, asking everyone when the share starts and each
+// participant who joins during it, and keeping who says they watch it. A new room starts
+// it afresh. Messages that cannot be sent are logged: the next change repairs them.
 
 import { AudienceBook, type AudienceMessage, decodeAudience, encodeAudience } from './audience';
 import { memberIds } from './identities';
@@ -68,8 +68,16 @@ export class AudienceControl {
     }
   }
 
-  readonly events: Pick<RoomEvents, 'data' | 'departed'> = {
+  readonly events: Pick<RoomEvents, 'data' | 'arrived' | 'departed'> = {
     data: (from, payload) => this.received(from, payload),
+    // LiveKit can deliver a newcomer's first message before it says who joined, and then
+    // it does not name the sender, so that message is not heard: the newcomer is asked.
+    arrived: (identity) => {
+      this.fresh();
+      if (this.host.sharing()) {
+        this.send({ type: 'sync-request' }, [identity]);
+      }
+    },
     departed: (identity) => {
       this.book.forget(identity);
       this.publish();

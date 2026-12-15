@@ -1,8 +1,10 @@
-// Everything one channel's chat view shows and does, assembled from the history, the
-// outbox, reply references, unread state and jumps. The view reads it through
-// `ChatContext`, so deep rows reach jumps and names without passing props down.
+// Everything one channel's chat view shows and does. The channel's state lives in one
+// object outside React (`channel-chat.ts`); this hook makes it, starts it while the view is
+// mounted, and adds what is about the view: how the list scrolls, the rows, jumps and the
+// actions' menus and dialogs. The view reads it through `ChatContext`, so deep rows reach
+// jumps and names without passing props down.
 
-import type { Channel, Message } from '@partycast/protocol';
+import type { Channel } from '@partycast/protocol';
 import {
   createContext,
   type RefObject,
@@ -13,23 +15,23 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { useServices } from '../app/services';
 import type { ServerConnection } from '../store/server-connection';
 import type { ServerState } from '../store/server-state';
-import { applyOverlay, type Overlay } from './actions/optimistic';
 import { type ChatActions, useChatActions } from './actions/useChatActions';
-import type { DeletedMessage } from './deleted';
+import { ChannelChat, type ChatSnapshot, opening, type Reader } from './channel-chat';
 import type { PendingMessage } from './outbox';
-import { buildRows, calendarDay, type Row } from './rows';
+import type { Reference } from './references';
+import { buildRows, calendarDay, type Row, type RowOptions } from './rows';
 import { nextMode, openingMode, type ScrollEvent, type ScrollMode } from './scroll-mode';
+import { referenceIn, shownDeleted, shownTimeline } from './shown';
 import type { Timeline } from './timeline';
 import { type UnreadSummary, unreadSummary } from './unread';
-import { useDeleted } from './useDeleted';
+import { useDraft } from './useDraft';
 import { type OutboxModel, useOutbox } from './useOutbox';
-import { type Reference, useReferences } from './useReferences';
-import { type TimelineModel, useTimeline } from './useTimeline';
 
 /** How long a message jumped to stays highlighted. */
 export const HIGHLIGHT_MS = 2_500;
@@ -40,6 +42,20 @@ export interface ScrollRequest {
   /** Distinguishes two requests for the same row. */
   readonly serial: number;
 }
+
+/** The channel's history and how it loads, for the list. */
+export interface TimelineModel
+  extends Pick<ChatSnapshot, 'timeline' | 'load' | 'busy' | 'missed'>,
+    Pick<
+      ChannelChat,
+      | 'loadOlder'
+      | 'loadNewer'
+      | 'jumpTo'
+      | 'jumpAfter'
+      | 'jumpToPresent'
+      | 'reload'
+      | 'clearMissed'
+    > {}
 
 export interface ChatModel extends ChatActions {
   readonly connection: ServerConnection;
@@ -60,6 +76,8 @@ export interface ChatModel extends ChatActions {
   /** The message at the reader's place, which the list keeps current. */
   readonly place: RefObject<number | undefined>;
   readonly dispatch: (event: ScrollEvent) => void;
+  /** Calls a listener with each realtime event of the channel, before it is applied. */
+  readonly onEvent: ChannelChat['onEvent'];
   jumpToMessage(id: number): void;
   jumpToUnread(): void;
   jumpToPresent(): void;
@@ -81,141 +99,102 @@ export interface ChatSource {
   readonly state: ServerState;
 }
 
-export function useChat({ connection, channel, state }: ChatSource): ChatModel {
-  const channelId = channel.id;
-  const scroll = useScrollState(state, channel);
-  const history = useChannelHistory({ connection, channelId }, scroll);
-  const outbox = useChatOutbox(connection, channelId, history.add);
+export function useChat(source: ChatSource): ChatModel {
+  const { connection, channel, state } = source;
+  const { mode, dispatch, place, reader } = useScrollState(state, channel.id);
+  const chat = useChannelChat(connection, channel.id, reader);
+  const shot = useSyncExternalStore(chat.subscribe, chat.getSnapshot);
+  const history = historyOf(chat, shot);
+  const outbox = useOutbox(connection, channel.id);
+  const draft = useDraft(connection.server.origin, channel.id);
   // Changes to messages, and the reply being written.
-  const changes = useChatActions(connection, channelId);
-  const { overlay } = changes.actions;
-  const deleted = useDeleted(connection, channelId, history.timeline, overlay);
-  const replied = useReferences(connection, channelId, history.timeline);
-  const reference = useDeletedReferences(replied, deleted);
-  const { unreadAfter, mode, dispatch, place } = scroll;
-  const timeline = useShownTimeline(history.timeline, overlay, state.me?.id);
-  const loaded = history.load.kind === 'ready';
-  const view = useRows({ timeline, deleted, loaded }, outbox.pending, unreadAfter, state.me?.id);
+  const changes = useChatActions(chat, shot, draft);
+  const view = useShown(source, shot, outbox.pending);
+  const { unreadAfter } = shot;
   const jumps = useJumps({ history, dispatch }, unreadAfter, view.dividerLoaded);
-  const base = { connection, channel, state, history, outbox, unreadAfter, reference, place };
-  return { ...base, ...changes, ...view, ...jumps, mode, dispatch };
+  const base = { connection, channel, state, history, outbox, unreadAfter, place };
+  return { ...base, ...changes, ...view, ...jumps, mode, dispatch, onEvent: chat.onEvent };
 }
 
 /**
- * Where the channel opened, how the list scrolls, and the reader's place. The unread
- * divider stays where the channel opened while reading, and moves only to the read
- * position the channel reopens with after a resync.
+ * How the list scrolls and the reader's place: the view's own state, which the channel's
+ * chat reads through `reader` and sets when the channel opens.
  */
-function useScrollState(state: ServerState, channel: Channel) {
-  const [opening] = useState(() => openingOf(state, channel));
-  const [unreadAfter, setUnreadAfter] = useState(opening.after);
-  const [mode, dispatch] = useReducer(nextMode, opening.unread, openingMode);
+function useScrollState(state: ServerState, channelId: number) {
+  const [mode, dispatch] = useReducer(nextMode, state, (now) =>
+    openingMode(opening(now, channelId).unread),
+  );
   const following = useRef(mode === 'following');
   following.current = mode === 'following';
   const place = useRef<number | undefined>(undefined);
-  return { unreadAfter, setUnreadAfter, mode, dispatch, following, place };
-}
-
-type ScrollState = ReturnType<typeof useScrollState>;
-
-/** The channel's history, reopened where the scroll state says. */
-function useChannelHistory(
-  { connection, channelId }: { connection: ServerConnection; channelId: number },
-  { following, place, setUnreadAfter, dispatch }: ScrollState,
-) {
-  return useTimeline(
-    useMemo(
-      () => ({
-        connection,
-        channelId,
-        following,
-        place,
-        opening: () => reopening(connection, channelId),
-        resynced: () => setUnreadAfter(readPosition(connection.getState(), channelId)),
-        dispatch,
-      }),
-      [connection, channelId, following, place, setUnreadAfter, dispatch],
-    ),
+  const reader = useMemo<Reader>(
+    () => ({ following, place, opened: (unread) => dispatch({ type: 'open', unread }) }),
+    [],
   );
+  return { mode, dispatch, place, reader };
 }
 
-function readPosition(state: ServerState, channelId: number): number {
-  return state.readStates.get(channelId)?.lastReadId ?? 0;
-}
-
-/** The read position a channel opens at, and whether anything after it is unread. */
-function openingOf(state: ServerState, channel: Channel) {
-  const after = readPosition(state, channel.id);
-  return { after, unread: (channel.lastMessageId ?? 0) > after };
-}
-
-/** Where to open again after a resync: at the read position, if anything is unread. */
-function reopening(connection: ServerConnection, channelId: number): number | undefined {
-  const state = connection.getState();
-  const channel = state.channels.find((candidate) => candidate.id === channelId);
-  if (!channel) {
-    return undefined;
-  }
-  const { after, unread } = openingOf(state, channel);
-  return unread ? after : undefined;
-}
-
-function useChatOutbox(
+/** The chat of one channel on one connection, started while the view is mounted. */
+function useChannelChat(
   connection: ServerConnection,
   channelId: number,
-  sent: (message: Message) => void,
-) {
-  return useOutbox(useMemo(() => ({ connection, channelId, sent }), [connection, channelId, sent]));
+  reader: Reader,
+): ChannelChat {
+  const { clock, outboxes, drafts, deletedMessages, recentReaction } = useServices();
+  const chat = useMemo(() => {
+    const stores = { clock, outboxes, drafts, deletedMessages, recentReaction };
+    return new ChannelChat({ connection, channelId, reader, ...stores });
+  }, [connection, channelId, reader, clock, outboxes, drafts, deletedMessages, recentReaction]);
+  useEffect(() => chat.start(), [chat]);
+  return chat;
 }
 
-/** The timeline with the member's pending changes applied. */
-function useShownTimeline(timeline: Timeline, overlay: Overlay, me: number | undefined): Timeline {
-  const { clock } = useServices();
-  return useMemo(() => {
-    const context = { me, now: Math.floor(clock.now() / 1000) };
-    const messages = applyOverlay(timeline.messages, overlay, context);
-    return messages === timeline.messages ? timeline : { ...timeline, messages };
-  }, [timeline, overlay, me, clock]);
+function historyOf(chat: ChannelChat, { timeline, load, busy, missed }: ChatSnapshot) {
+  const { loadOlder, loadNewer, jumpTo, jumpAfter, jumpToPresent, reload, clearMissed } = chat;
+  const paging = { loadOlder, loadNewer, jumpTo, jumpAfter, jumpToPresent, reload, clearMissed };
+  return { timeline, load, busy, missed, ...paging };
 }
 
-/** A reply to a message deleted here reads as deleted, even before the server says so. */
-function useDeletedReferences(
-  reference: (id: number) => Reference,
-  deleted: readonly DeletedMessage[],
-): (id: number) => Reference {
-  return useMemo(() => {
-    const ids = new Set(deleted.map(({ id }) => id));
-    return (id) => (ids.has(id) ? { kind: 'deleted' } : reference(id));
-  }, [reference, deleted]);
-}
-
-/** The history as shown: changes applied, and the deleted messages it had. */
-interface ShownHistory {
-  readonly timeline: Timeline;
-  readonly deleted: readonly DeletedMessage[];
-  /** The history has loaded; until then no deleted message shows. */
-  readonly loaded: boolean;
-}
-
-/** The rows to show, and what the reader has not seen. */
-function useRows(
-  { timeline, deleted, loaded }: ShownHistory,
+/** The rows to show, what replies point to, and what the reader has not seen. */
+function useShown(
+  { connection, channel, state }: ChatSource,
+  shot: ChatSnapshot,
   pending: readonly PendingMessage[],
-  unreadAfter: number,
-  me: number | undefined,
 ) {
+  const { clock, deletedMessages } = useServices();
+  const { origin } = connection.server;
+  // Messages the server said were deleted while they were loaded (`deleted.ts`).
+  const confirmed = useSyncExternalStore(deletedMessages.subscribe, () =>
+    deletedMessages.get(origin, channel.id),
+  );
+  const { timeline, overlay, references, unreadAfter } = shot;
+  const me = state.me?.id;
+  const loaded = shot.load.kind === 'ready';
+  const shown = useMemo(
+    () => shownTimeline(timeline, overlay, { me, now: Math.floor(clock.now() / 1000) }),
+    [timeline, overlay, me, clock],
+  );
   return useMemo(() => {
-    const { messages, hasOlder, hasNewer, after } = timeline;
-    const dayOf = calendarDay();
-    const known = { hasOlder, hasNewer, deleted, loaded, startsAfter: after };
-    const options = { unreadAfter, me, ...known, dayOf };
-    const rows = buildRows(messages, pending, options);
-    return {
-      rows,
-      unread: unreadSummary(timeline, unreadAfter, me),
-      dividerLoaded: rows.some((row) => row.kind === 'unread'),
-    };
-  }, [timeline, deleted, loaded, pending, unreadAfter, me]);
+    const deleted = shownDeleted(confirmed, timeline, overlay);
+    const reference = referenceIn(timeline, references, deleted);
+    // Until the history has loaded, no deleted message shows.
+    return { ...rowsOf(shown, pending, { unreadAfter, me, deleted, loaded }), reference };
+  }, [shown, timeline, overlay, confirmed, references, pending, unreadAfter, me, loaded]);
+}
+
+function rowsOf(
+  timeline: Timeline,
+  pending: readonly PendingMessage[],
+  options: Pick<RowOptions, 'unreadAfter' | 'me' | 'deleted' | 'loaded'>,
+) {
+  const { messages, hasOlder, hasNewer, after } = timeline;
+  const known = { hasOlder, hasNewer, startsAfter: after, dayOf: calendarDay() };
+  const rows = buildRows(messages, pending, { ...options, ...known });
+  return {
+    rows,
+    unread: unreadSummary(timeline, options.unreadAfter, options.me),
+    dividerLoaded: rows.some((row) => row.kind === 'unread'),
+  };
 }
 
 interface JumpTarget {
@@ -223,33 +202,36 @@ interface JumpTarget {
   readonly dispatch: (event: ScrollEvent) => void;
 }
 
-/** Jumps to a message, to the first unread message and to the present. */
+/**
+ * Jumps to a message, to the first unread message and to the present. The list's mode
+ * changes as the page jumped to shows, so both reach it in one render.
+ */
 function useJumps({ history, dispatch }: JumpTarget, unreadAfter: number, dividerLoaded: boolean) {
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest>();
   const serial = useRef(0);
   const highlight = useHighlight();
-  const fail = (error: unknown) => console.error('Could not jump in the history', error);
   return {
     highlighted: highlight.id,
     scrollRequest,
-    jumpToMessage: (id: number) => {
-      history.jumpTo(id).then((loaded) => {
-        if (loaded) {
-          dispatch({ type: 'jumpToMessage' });
-          highlight.show(id);
-          serial.current += 1;
-          setScrollRequest({ key: `message-${id}`, serial: serial.current });
-        }
-      }, fail);
-    },
+    jumpToMessage: (id: number) =>
+      history.jumpTo(id, () => {
+        dispatch({ type: 'jumpToMessage' });
+        highlight.show(id);
+        serial.current += 1;
+        setScrollRequest({ key: `message-${id}`, serial: serial.current });
+      }),
     jumpToUnread: () => {
-      const ready = dividerLoaded ? Promise.resolve() : history.jumpAfter(unreadAfter);
-      ready.then(() => dispatch({ type: 'jumpToUnread' }), fail);
+      const landed = () => dispatch({ type: 'jumpToUnread' });
+      if (dividerLoaded) {
+        landed();
+      } else {
+        history.jumpAfter(unreadAfter, landed);
+      }
     },
     jumpToPresent: () => {
       dispatch({ type: 'jumpToPresent' });
       history.clearMissed();
-      history.jumpToPresent().catch(fail);
+      history.jumpToPresent();
     },
   };
 }

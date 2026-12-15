@@ -6,15 +6,16 @@ import type { Channel } from '@partycast/protocol';
 import { type ChangeEvent, type FormEvent, useId, useState } from 'react';
 import { checkNickname, type NicknameCheck } from '../../shared/nickname';
 import { TextField } from '../app/TextField';
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
 import type { ServerConnection } from '../store/server-connection';
 import { isVoiceChannel as isVoice } from '../store/server-state';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { createChannel, deleteChannel, updateChannel } from './api';
-import { FailureNote } from './Feedback';
-import { useRequest } from './useRequest';
 
 export interface ChannelNameProps {
   readonly connection: ServerConnection;
@@ -39,7 +40,7 @@ export function ChannelNameDialog(props: ChannelNameProps) {
   return (
     <Dialog options={{ label: title, close: () => close() }}>
       <form className="admin-form" onSubmit={form.submit} noValidate>
-        <h2 className="dialog__title">{title}</h2>
+        <DialogTitle>{title}</DialogTitle>
         <NameField form={form} />
         <SubmitRow pending={form.pending} label={channel ? 'save' : 'create'} cancel={close} />
       </form>
@@ -115,14 +116,14 @@ function SubmitRow({ pending, label, cancel }: SubmitRowProps) {
   const { t } = useI18n();
   const [idle, busy] = SUBMIT[label];
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" onClick={() => cancel()}>
+    <DialogButtons>
+      <Button variant="quiet" onClick={() => cancel()}>
         {t('admin.cancel')}
-      </button>
-      <button type="submit" className="button button--primary" disabled={pending}>
+      </Button>
+      <Button type="submit" variant="primary" disabled={pending}>
         {t(pending ? busy : idle)}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }
 
@@ -147,26 +148,21 @@ export function DeleteChannelDialog({ connection, channel, on }: DeleteChannelPr
     request.failure && t('admin.channels.failed', { reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>
         {t(voice ? 'admin.channels.deleteVoiceBody' : 'admin.channels.deleteBody', {
           name: channel.name,
         })}
       </p>
-      <FailureNote text={refused} />
-      <div className="button-row dialog__buttons">
-        <button type="button" className="button button--quiet" data-autofocus onClick={close}>
+      <FieldError text={refused} />
+      <DialogButtons>
+        <Button variant="quiet" data-autofocus onClick={close}>
           {t('admin.cancel')}
-        </button>
-        <button
-          type="button"
-          className="button button--danger"
-          disabled={request.pending}
-          onClick={confirm}
-        >
+        </Button>
+        <Button variant="danger" disabled={request.pending} onClick={confirm}>
           {t(request.pending ? 'admin.channels.deleting' : 'admin.channels.delete')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </Dialog>
   );
 }

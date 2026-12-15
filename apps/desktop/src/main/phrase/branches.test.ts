@@ -6,7 +6,7 @@
 import { recoveryPublicKeys, siblingPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FIRST_DELAY_MS } from '../devices/queue';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import { failure } from '../servers/result';
 import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';

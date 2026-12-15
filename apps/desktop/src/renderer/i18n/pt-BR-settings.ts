@@ -10,7 +10,6 @@ export const ptBRSettings: Pick<Dictionary, 'titleBar' | 'settings' | 'profile'>
   settings: {
     title: 'Configurações de usuário',
     open: 'Configurações de usuário',
-    sectionsLabel: 'Seções das configurações',
     close: 'Fechar configurações',
     escape: 'Esc',
     appGroup: 'Configurações do app',

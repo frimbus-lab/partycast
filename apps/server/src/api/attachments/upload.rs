@@ -113,11 +113,10 @@ fn declared_length(request: &Request) -> Option<u64> {
 async fn check(state: &AppState, member: u64, channel_id: u64) -> Result<u64, ApiError> {
     let config = state.attachments;
     state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             admissible(connection, member, channel_id, config.max_pending())?;
             let used = blob_records::attachment_usage(connection)?;
-            Ok::<_, ApiError>(config.quota_bytes().saturating_sub(used))
+            Ok(config.quota_bytes().saturating_sub(used))
         })
         .await
 }
@@ -160,20 +159,16 @@ async fn keep(
     let (config, store, now) = (state.attachments, state.blobs.clone(), unix_time());
     let staged = received.staged.clone();
     let kept = state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            admissible(&transaction, member, channel_id, config.max_pending())?;
-            let digest = record_blob(&transaction, &*store, &received, (member, config, now))?;
+        .commit(move |transaction| {
+            admissible(transaction, member, channel_id, config.max_pending())?;
+            let digest = record_blob(transaction, &*store, &received, (member, config, now))?;
             let new = NewAttachment {
                 digest: &digest,
                 name: &name,
                 channel_id,
                 uploader: member,
             };
-            let attachment = records::insert(&transaction, &new, now)?;
-            transaction.commit()?;
-            Ok::<_, ApiError>(attachment)
+            Ok(records::insert(transaction, &new, now)?)
         })
         .await;
     if kept.is_err() && staged.exists() {

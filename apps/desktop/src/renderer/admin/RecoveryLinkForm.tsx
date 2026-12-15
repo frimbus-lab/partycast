@@ -5,12 +5,14 @@
 
 import type { Member } from '@partycast/protocol';
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
+import { Button } from '../ui/buttons';
 import { Select } from '../ui/controls';
-import { FailureNote } from './Feedback';
+import { DialogButtons } from '../ui/Dialog';
+import { Field, FieldError } from '../ui/fields';
 import { RecoveryDevices } from './RecoveryDevices';
 import {
   type CreatedRecoveryLink,
@@ -22,7 +24,6 @@ import {
 } from './recovery-api';
 import type { AdminServer } from './server';
 import { useMemberDevices } from './useMemberDevices';
-import { useRequest } from './useRequest';
 
 /** A lifetime as the admin reads it. */
 function lifetimeLabel(t: Translate, lifetime: Lifetime): string {
@@ -89,15 +90,15 @@ function FormEnd({ create, cancel }: { create: ReturnType<typeof useCreate>; can
     create.failure && t('recoveryLinks.failed', { reason: failureMessage(t, create.failure) });
   return (
     <>
-      <FailureNote text={refused} />
-      <div className="button-row dialog__buttons">
-        <button type="button" className="button button--quiet" onClick={cancel}>
+      <FieldError text={refused} />
+      <DialogButtons>
+        <Button variant="quiet" onClick={cancel}>
           {t('admin.cancel')}
-        </button>
-        <button type="submit" className="button button--primary" disabled={create.pending}>
+        </Button>
+        <Button type="submit" variant="primary" disabled={create.pending}>
           {t(create.pending ? 'recoveryLinks.creating' : 'recoveryLinks.create')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </>
   );
 }
@@ -156,9 +157,7 @@ function ConfirmCheck({ words, field, change }: ConfirmCheckProps) {
         <span>{t('recoveryLinks.confirm', words)}</span>
       </label>
       {showError ? (
-        <p id={error} className="field-error" role="alert">
-          {t('recoveryLinks.confirmNeeded', { name: words.name })}
-        </p>
+        <FieldError id={error} text={t('recoveryLinks.confirmNeeded', { name: words.name })} />
       ) : null}
     </div>
   );
@@ -196,25 +195,24 @@ function LifetimeSelect({ value, change }: { value: Lifetime; change(value: Life
   const id = useId();
   return (
     <div className="invite-form__field">
-      <label className="field-label" htmlFor={id}>
-        {t('recoveryLinks.lifetime')}
-      </label>
-      <Select
-        id={id}
-        value={String(value)}
-        onChange={(event) => {
-          const chosen = LIFETIMES.find((lifetime) => String(lifetime) === event.target.value);
-          if (chosen) {
-            change(chosen);
-          }
-        }}
-      >
-        {LIFETIMES.map((lifetime) => (
-          <option key={lifetime} value={lifetime}>
-            {lifetimeLabel(t, lifetime)}
-          </option>
-        ))}
-      </Select>
+      <Field id={id} label={t('recoveryLinks.lifetime')}>
+        <Select
+          id={id}
+          value={String(value)}
+          onChange={(event) => {
+            const chosen = LIFETIMES.find((lifetime) => String(lifetime) === event.target.value);
+            if (chosen) {
+              change(chosen);
+            }
+          }}
+        >
+          {LIFETIMES.map((lifetime) => (
+            <option key={lifetime} value={lifetime}>
+              {lifetimeLabel(t, lifetime)}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </div>
   );
 }

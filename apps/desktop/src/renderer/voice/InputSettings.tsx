@@ -8,8 +8,9 @@ import { type KeyboardEvent, useId, useState } from 'react';
 
 import { INPUT_MODES, type InputMode, isBindableKey } from '../../shared/settings';
 import { useI18n } from '../i18n/context';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { keyLabel } from './keys';
 import { ReleaseDelay } from './ReleaseDelay';
 
@@ -61,15 +62,14 @@ function KeyPicker({ code, mutes }: { code: string; mutes: boolean }) {
       </span>
       <div className="button-row">
         <kbd className="user-settings__key">{keyLabel(t, code)}</kbd>
-        <button
-          type="button"
-          className="button button--small"
+        <Button
+          small
           aria-describedby={label}
           data-key-capture={capture.capturing ? '' : undefined}
           {...capture.handlers}
         >
           {capture.capturing ? t('voice.input.press') : t('voice.input.change')}
-        </button>
+        </Button>
       </div>
       {failed ? <FieldError text={t('voice.input.failed')} /> : null}
     </div>

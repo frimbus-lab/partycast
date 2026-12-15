@@ -113,7 +113,7 @@ export class WatchControl {
   /** What LiveKit reports of others' videos, for the room's events. */
   readonly events: Pick<
     RoomEvents,
-    'shares' | 'cameras' | 'ended' | 'audible' | 'data' | 'departed'
+    'shares' | 'cameras' | 'ended' | 'audible' | 'data' | 'arrived' | 'departed'
   > = {
     shares: (identities) => this.available('screen', identities),
     cameras: (identities) => this.available('camera', identities),
@@ -125,6 +125,7 @@ export class WatchControl {
     },
     audible: (identities) => this.change(withAudible(this.host.watch(), memberIds(identities))),
     data: (from, payload) => this.audience.events.data(from, payload),
+    arrived: (identity) => this.audience.events.arrived(identity),
     departed: (identity) => this.audience.events.departed(identity),
   };
 

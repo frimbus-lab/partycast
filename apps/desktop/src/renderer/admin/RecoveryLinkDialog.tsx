@@ -8,7 +8,7 @@ import type { Member } from '@partycast/protocol';
 import { useState } from 'react';
 
 import { useI18n } from '../i18n/context';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogTitle } from '../ui/Dialog';
 import { RecoveryLinkCreated } from './RecoveryLinkCreated';
 import { RecoveryLinkForm } from './RecoveryLinkForm';
 import type { CreatedRecoveryLink } from './recovery-api';
@@ -38,7 +38,7 @@ export function RecoveryLinkDialog({ target, on }: RecoveryLinkDialogProps) {
   };
   return (
     <Dialog options={{ label: title, close, className: 'recovery-dialog' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       {created ? (
         <RecoveryLinkCreated
           target={{ origin: target.server.connection.server.origin, name }}

@@ -3,12 +3,11 @@
 
 import type { Member } from '@partycast/protocol';
 import { useRef } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { changeRole } from './api';
 import type { AdminServer } from './server';
-import { useRequest } from './useRequest';
 
 export function useApproval(server: AdminServer, member: Member) {
   const { t } = useI18n();

@@ -134,7 +134,6 @@ describe('SettingsStore', () => {
     const store = await SettingsStore.load(storage);
     expect(store.get()).toEqual(LOST);
     expect(await store.change({ locale: 'pt-BR' })).toMatchObject({ locale: 'pt-BR' });
-    expect(await store.importLegacy({ theme: 'light' })).toMatchObject({ locale: 'pt-BR' });
     expect(state.text).toBe(newer);
     expect(state.backups).toEqual([]);
     expect(storage.write).not.toHaveBeenCalled();
@@ -217,7 +216,6 @@ describe('SettingsStore', () => {
     const store = await SettingsStore.load(storage);
     // Changes made on the person's behalf, such as a server recorded, last this session.
     expect((await store.change({ locale: 'pt-BR' })).locale).toBe('pt-BR');
-    expect(await store.importLegacy({ theme: 'light' })).toMatchObject({ locale: 'pt-BR' });
     expect(storage.write).not.toHaveBeenCalled();
     const confirm = () =>
       store.changeWith(({ profile }) => ({ profile: { ...profile, unconfirmed: ['picture'] } }));
@@ -230,32 +228,6 @@ describe('SettingsStore', () => {
     await store.change({ locale: 'en' });
     expect(storage.write).toHaveBeenCalledTimes(2);
     expect(state.backups).toHaveLength(1);
-  });
-
-  describe('importing the preferences from local storage', () => {
-    it('imports them into a new profile, once', async () => {
-      const { storage } = memoryStorage();
-      const store = await SettingsStore.load(storage);
-      const imported = await store.importLegacy({ locale: 'pt-BR', theme: 'light' });
-      expect(imported).toEqual({ ...DEFAULT_SETTINGS, locale: 'pt-BR', appearance: LIGHT });
-      expect(await store.importLegacy({ locale: 'en', theme: 'dark' })).toEqual(imported);
-      expect(storage.write).toHaveBeenCalledTimes(1);
-    });
-
-    it('ignores them once settings were stored', async () => {
-      const { storage } = memoryStorage(serializeDocument(DEFAULT_SETTINGS));
-      const store = await SettingsStore.load(storage);
-      expect(await store.importLegacy({ theme: 'light' })).toEqual(DEFAULT_SETTINGS);
-      expect(storage.write).not.toHaveBeenCalled();
-    });
-
-    it.each([[null], ['dark'], [{ locale: 'xx', theme: 'blue' }]])(
-      'takes the defaults for what does not fit (%j)',
-      async (value) => {
-        const store = await SettingsStore.load(memoryStorage().storage);
-        expect(await store.importLegacy(value)).toEqual(DEFAULT_SETTINGS);
-      },
-    );
   });
 
   it('stops telling a subscriber that unsubscribed', async () => {

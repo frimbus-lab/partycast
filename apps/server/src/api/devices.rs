@@ -57,10 +57,7 @@ async fn list_mine(
 ) -> Result<Json<Vec<Device>>, ApiError> {
     let (member_id, current) = (session.member.id, session.key.id);
     let list = state
-        .db
-        .call(move |connection| {
-            Ok::<_, ApiError>(devices::list(connection, member_id, Some(current))?)
-        })
+        .read(move |connection| Ok(devices::list(connection, member_id, Some(current))?))
         .await?;
     Ok(Json(list))
 }
@@ -163,10 +160,9 @@ async fn list_members(
 ) -> Result<Json<Vec<Device>>, ApiError> {
     let actor = session.member.id;
     let list = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             change::may_moderate(connection, actor, id)?;
-            Ok::<_, ApiError>(devices::list(connection, id, None)?)
+            Ok(devices::list(connection, id, None)?)
         })
         .await?;
     Ok(Json(list))

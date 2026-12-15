@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_APPEARANCE } from '../shared/settings';
-import { App, STREAM_CHECK_ROUTE } from './App';
+import { App, DEV_ROUTES } from './App';
 import type { Locale } from './i18n/translate';
 import { PNG } from './test-support/profile';
 import { LINK, ORIGIN, preview, testServices } from './test-support/render';
@@ -212,9 +212,19 @@ describe('App', () => {
     expect(socket.sent.at(-1)).toEqual({ type: 'status', status: 'online' });
   });
 
-  it('keeps the stream check on a developer route', async () => {
-    window.location.hash = STREAM_CHECK_ROUTE;
-    start();
+  it('shows the app on a developer route in an installed build', async () => {
+    window.location.hash = `${DEV_ROUTES}stream-check`;
+    const { bridge } = start();
+    expect(await screen.findByRole('heading', { name: 'Got an invitation?' })).toBeDefined();
+    await waitFor(() => expect(bridge.app.testHooks).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: 'Stream check' })).toBeNull();
+  });
+
+  it('keeps the stream check on a developer route, in a build that is not packaged', async () => {
+    const services = testServices();
+    services.bridge.app.testHooks.mockResolvedValue(true);
+    window.location.hash = `${DEV_ROUTES}stream-check`;
+    render(<App services={services} />);
     expect(await screen.findByRole('heading', { name: 'Stream check', level: 2 })).toBeDefined();
     act(() => {
       window.location.hash = '';

@@ -35,25 +35,16 @@ pub struct WatchPage {
 }
 
 impl WatchPage {
-    /// The page this binary carries, for the server `state` describes: its
-    /// policy allows the LiveKit URL its discovery document names, which the
-    /// watch-token endpoint gives the page, so the two cannot disagree.
+    /// The page this binary carries, for the server `state` describes.
     pub fn for_server(state: &AppState) -> Self {
-        let livekit_url = state.livekit_url();
-        let origin = state.identity.origin().as_str();
-        Self::with_files(origin, livekit_url.as_deref(), files::built())
+        Self::with_files(state.identity.origin().as_str(), files::built())
     }
 
-    /// `files`, or the placeholder for `None`, for a server at `origin` with
-    /// the LiveKit at `livekit_url`.
-    pub fn with_files(
-        origin: &str,
-        livekit_url: Option<&str>,
-        files: Option<&'static Built>,
-    ) -> Self {
+    /// `files`, or the placeholder for `None`, for a server at `origin`.
+    pub fn with_files(origin: &str, files: Option<&'static Built>) -> Self {
         Self {
             files,
-            headers: policy::security_headers(origin, livekit_url),
+            headers: policy::security_headers(origin),
         }
     }
 }

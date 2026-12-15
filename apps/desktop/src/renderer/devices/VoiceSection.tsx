@@ -17,9 +17,9 @@ import {
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { Select } from '../ui/controls';
+import { ErrorNote, Field, FieldError } from '../ui/fields';
 import { Skeleton } from '../ui/placeholders';
 import { BlurSetting } from '../voice/BlurSetting';
 import { InputSettings } from '../voice/InputSettings';
@@ -92,17 +92,16 @@ function DevicePicker({ kind, choice, change }: PickerProps) {
   const notes = { id: ids.notes, kind, resolution, denied: choice.denied };
   return (
     <div className="user-settings__field" data-setting={kind}>
-      <label className="field-label" htmlFor={ids.select}>
-        {t(`settings.voice.${kind}`)}
-      </label>
-      <Select
-        id={ids.select}
-        value={found ? resolution.device.deviceId : (choice.remembered?.id ?? '')}
-        aria-describedby={hasNotes(notes) ? ids.notes : undefined}
-        onChange={({ target }) => pick(target.value)}
-      >
-        <DeviceOptions options={choice.options} resolution={resolution} />
-      </Select>
+      <Field id={ids.select} label={t(`settings.voice.${kind}`)}>
+        <Select
+          id={ids.select}
+          value={found ? resolution.device.deviceId : (choice.remembered?.id ?? '')}
+          aria-describedby={hasNotes(notes) ? ids.notes : undefined}
+          onChange={({ target }) => pick(target.value)}
+        >
+          <DeviceOptions options={choice.options} resolution={resolution} />
+        </Select>
+      </Field>
       <DeviceNotes notes={notes} />
     </div>
   );
@@ -126,11 +125,7 @@ function DeviceNotes({ notes }: { notes: Notes }) {
   }
   return (
     <div id={notes.id}>
-      {notes.denied ? (
-        <p className="note note--error" role="alert">
-          {t(`settings.voice.denied.${notes.kind}`)}
-        </p>
-      ) : null}
+      {notes.denied ? <ErrorNote>{t(`settings.voice.denied.${notes.kind}`)}</ErrorNote> : null}
       {resolution.via === 'missing' ? (
         <p className="field-hint">
           {t('settings.voice.missing', { label: labelOf(t, resolution.remembered.label) })}

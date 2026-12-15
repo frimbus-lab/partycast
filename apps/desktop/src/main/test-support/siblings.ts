@@ -12,7 +12,7 @@ import { vi } from 'vitest';
 import { checkNickname } from '../../shared/nickname';
 import type { Settings } from '../../shared/settings';
 import { DeviceDirectory } from '../devices/directory';
-import { serializeDirectory } from '../devices/directory-file';
+import { directoryFile } from '../devices/directory-file';
 import { RevocationQueue } from '../devices/queue';
 import { DeviceService } from '../devices/service';
 import { DeviceSessions } from '../devices/sessions';
@@ -28,7 +28,6 @@ import { openSiblings } from '../siblings/setup';
 import { networkOf } from './device-service';
 import { MemoryFile } from './devices';
 import type { FakeServer } from './fake-server';
-import { MemoryStorage } from './servers';
 import { ScriptedConfirmations } from './service';
 import { settings as settingsArbitrary } from './settings';
 import { DeviceIdentityKeys } from './sibling-identity';
@@ -106,7 +105,7 @@ function scriptedStepUp(seed: Uint8Array, network: ReturnType<typeof networkOf>)
 
 /** A registry of the servers `on`, this device's key a member of each. */
 async function joined(seed: Uint8Array, world: readonly FakeServer[], on: readonly FakeServer[]) {
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   for (const server of on) {
     const keyId = server.devices.enroll(memberPublicKey(seed, server.fingerprint), 1);
     const { origin, fingerprint, key, name } = server;
@@ -147,6 +146,7 @@ async function deviceParts(
     deliver: () => Promise.resolve('done'),
     onChange: changed,
   });
+  queue.start();
   const forget = (origin: string) => registry.remove(origin);
   const parts = { network, registry, directory, sessions, stepUp, queue, forget, changed };
   const servers = serverService(registry, network, sign);
@@ -239,7 +239,7 @@ export async function receive(device: SiblingDevice, server: FakeServer): Promis
 /** A directory file for a device of `seed` alone, for tests that start from one. */
 export function directoryOf(seed: Uint8Array): string {
   const self = siblingPublicKeys(seed);
-  return serializeDirectory({
+  return directoryFile.serialize({
     self: { ...self, label: null, linkedBy: null, linkedAt: 5 },
     siblings: [],
   });

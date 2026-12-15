@@ -7,7 +7,8 @@ import { useState } from 'react';
 import type { Theme, ThemeImport } from '../../shared/themes/theme';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
-import { FieldError } from '../settings/FieldError';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 
 type Outcome = ThemeImport | { readonly exported: boolean } | { readonly failed: true };
 
@@ -45,9 +46,9 @@ export function ThemeFiles({ theme }: { theme: Theme }) {
 
 function SmallButton({ label, click }: { label: string; click: () => unknown }) {
   return (
-    <button type="button" className="button button--small" onClick={click}>
+    <Button small onClick={click}>
       {label}
-    </button>
+    </Button>
   );
 }
 

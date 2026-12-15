@@ -2,14 +2,12 @@
 // with the reply being written, and the composer they hand focus back to.
 
 import type { Message } from '@partycast/protocol';
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useMemo, useRef } from 'react';
 
-import { useServices } from '../../app/services';
-import type { ServerConnection } from '../../store/server-connection';
+import type { ChannelChat, ChatSnapshot } from '../channel-chat';
 import type { ReplyTarget } from '../drafts';
 import { focusMessage } from '../focus';
-import { liveEvent } from '../live';
-import { type DraftModel, useDraft } from '../useDraft';
+import type { DraftModel } from '../useDraft';
 import { type MessageActions, useMessageActions } from './useMessageActions';
 
 export interface ReplyModel {
@@ -27,22 +25,15 @@ export interface ChatActions {
   readonly composer: RefObject<HTMLTextAreaElement | null>;
 }
 
-export function useChatActions(connection: ServerConnection, channelId: number): ChatActions {
-  const { clock } = useServices();
+export function useChatActions(
+  chat: ChannelChat,
+  shot: ChatSnapshot,
+  draft: DraftModel,
+): ChatActions {
   const composer = useRef<HTMLTextAreaElement>(null);
-  const source = useMemo(
-    () => ({
-      connection,
-      channelId,
-      clock,
-      focus: { composer: () => composer.current?.focus(), message: focusMessage },
-    }),
-    [connection, channelId, clock],
-  );
-  const actions = useMessageActions(source);
-  const draft = useDraft(connection.server.origin, channelId);
+  const focus = { composer: () => composer.current?.focus(), message: focusMessage };
+  const actions = useMessageActions(chat, shot, focus);
   const reply = useReply(composer, draft);
-  useDeletedReplyTarget(connection, channelId, draft);
   return { actions, draft, reply, composer };
 }
 
@@ -62,24 +53,5 @@ function useReply(composer: RefObject<HTMLTextAreaElement | null>, draft: DraftM
         update((now) => (now.reply ? { ...now, reply: { ...now.reply, ping } } : now)),
     }),
     [target, update, composer],
-  );
-}
-
-/** Flags the reply being written once its message is deleted: it is sent without it. */
-function useDeletedReplyTarget(connection: ServerConnection, channelId: number, draft: DraftModel) {
-  const { update } = draft;
-  useEffect(
-    () =>
-      connection.onFrame((frame) => {
-        const event = liveEvent(frame, channelId);
-        if (event?.kind === 'deleted') {
-          update((now) =>
-            now.reply?.messageId === event.id
-              ? { ...now, reply: { ...now.reply, deleted: true } }
-              : now,
-          );
-        }
-      }),
-    [connection, channelId, update],
   );
 }

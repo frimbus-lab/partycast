@@ -10,8 +10,11 @@ import type { LinkingJoin, LinkingState } from '../../shared/device-linking';
 import { checkNickname, MAX_NICKNAME_LENGTH } from '../../shared/nickname';
 import { useServices } from '../app/services';
 import { TextField, useAutoFocus } from '../app/TextField';
+import { usePending } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { nicknameMessage } from '../join/useJoin';
+import { Button } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { LinkProgress } from './LinkProgress';
 import { useLinkingState } from './useLinkingState';
 
@@ -65,26 +68,19 @@ const PROBLEM_AT: Readonly<Record<Exclude<LinkingJoin['outcome'], 'connecting'>,
 function useJoinPairing(label: string, connected: () => void, setProblem: (p: Problem) => void) {
   const { t } = useI18n();
   const { bridge } = useServices();
-  const [pending, setPending] = useState(false);
-  const join = (typed: string) => {
-    setPending(true);
-    bridge.linking
-      .join(typed, label.trim())
-      .then(
-        (result) =>
-          result.outcome === 'connecting'
-            ? connected()
-            : setProblem({
-                at: PROBLEM_AT[result.outcome],
-                text: t(`linkGuest.${result.outcome}`),
-              }),
-        (error: unknown) => {
-          console.error('Could not join the pairing', error);
-          setProblem({ at: 'error', text: t('linkGuest.failed') });
-        },
-      )
-      .finally(() => setPending(false));
-  };
+  const { pending, run } = usePending();
+  const join = (typed: string) =>
+    run(
+      () => bridge.linking.join(typed, label.trim()),
+      (result) =>
+        result.outcome === 'connecting'
+          ? connected()
+          : setProblem({ at: PROBLEM_AT[result.outcome], text: t(`linkGuest.${result.outcome}`) }),
+      (error) => {
+        console.error('Could not join the pairing', error);
+        setProblem({ at: 'error', text: t('linkGuest.failed') });
+      },
+    );
   return { pending, join };
 }
 
@@ -188,23 +184,19 @@ function FormEnd({ problem, pending, back }: FormEndProps) {
   return (
     <>
       <div className="button-row">
-        <button type="submit" className="button button--primary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           {pending ? t('linkGuest.connecting') : t('linkGuest.submit')}
-        </button>
-        <button type="button" className="button button--quiet" onClick={back}>
+        </Button>
+        <Button variant="quiet" onClick={back}>
           {t('linkGuest.back')}
-        </button>
+        </Button>
       </div>
       {problem?.at === 'note' ? (
         <p className="note" role="status">
           {problem.text}
         </p>
       ) : null}
-      {problem?.at === 'error' ? (
-        <p className="note note--error" role="alert">
-          {problem.text}
-        </p>
-      ) : null}
+      {problem?.at === 'error' ? <ErrorNote>{problem.text}</ErrorNote> : null}
     </>
   );
 }
@@ -241,26 +233,26 @@ function GuestButtons({ state, on }: GuestProgressProps) {
   };
   if (state.phase === 'done') {
     return (
-      <button type="button" className="button button--primary" onClick={on.done}>
+      <Button variant="primary" onClick={on.done}>
         {t('linkGuest.open')}
-      </button>
+      </Button>
     );
   }
   if (state.phase === 'ended') {
     return (
       <>
-        <button type="button" className="button button--primary" onClick={on.again}>
+        <Button variant="primary" onClick={on.again}>
           {t('linkGuest.startAgain')}
-        </button>
-        <button type="button" className="button button--quiet" onClick={on.back}>
+        </Button>
+        <Button variant="quiet" onClick={on.back}>
           {t('linkGuest.back')}
-        </button>
+        </Button>
       </>
     );
   }
   return (
-    <button type="button" className="button button--quiet" onClick={cancel}>
+    <Button variant="quiet" onClick={cancel}>
       {t('linking.cancel')}
-    </button>
+    </Button>
   );
 }

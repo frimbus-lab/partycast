@@ -15,16 +15,12 @@
 // The trusted keys live in the directory (`devices.json`); the pending change in its own
 // private file, so both survive a restart. Time is a port.
 
-import type { DeviceDirectory, DirectoryStorage } from '../devices/directory';
+import type { DeviceDirectory } from '../devices/directory';
 import type { RecoveryKeys } from '../devices/directory-file';
-import type { QueueClock } from '../devices/queue';
+import { type Document, type DocumentStorage, openDocument } from '../document';
+import type { QueueClock } from '../retry-queue';
 import { Serial } from '../serial';
-import {
-  type PendingChange,
-  parseTrust,
-  serializeTrust,
-  UnrecognizedTrustError,
-} from './trust-file';
+import { type PendingChange, trustFile } from './trust-file';
 
 /** How long a sibling's unproven change waits: as long as a server waits (ADR 0033). */
 export const TRUST_WAIT_S = 7 * 24 * 60 * 60;
@@ -36,7 +32,7 @@ export interface RecoveryChange {
 }
 
 export interface TrustPorts {
-  readonly storage: DirectoryStorage;
+  readonly storage: DocumentStorage;
   readonly directory: Pick<DeviceDirectory, 'recovery' | 'setRecovery' | 'find'>;
   readonly clock: QueueClock;
   /** Whether `proof` is the recovery key `current`'s signature of the change to `next`. */
@@ -54,13 +50,21 @@ export class RecoveryTrust {
   private readonly serial = new Serial();
   private timer: unknown;
 
-  private constructor(
-    private pendingChange: PendingChange | null,
-    private readonly ports: TrustPorts,
-  ) {}
+  private pendingChange: PendingChange | null;
 
+  private constructor(
+    private readonly document: Document<{ readonly pending: PendingChange | null }>,
+    private readonly ports: TrustPorts,
+  ) {
+    this.pendingChange = document.stored?.pending ?? null;
+  }
+
+  /**
+   * Loads the pending change. A damaged file is set aside: losing a pending change only
+   * keeps the keys this device already trusts.
+   */
   static async open(ports: TrustPorts): Promise<RecoveryTrust> {
-    const trust = new RecoveryTrust(await load(ports.storage), ports);
+    const trust = new RecoveryTrust(await openDocument(ports.storage, trustFile), ports);
     await trust.settle();
     return trust;
   }
@@ -163,7 +167,7 @@ export class RecoveryTrust {
   }
 
   private async store(pending: PendingChange | null): Promise<void> {
-    await this.ports.storage.write(serializeTrust(pending));
+    await this.document.write({ pending });
     this.pendingChange = pending;
     this.stop();
     if (pending) {
@@ -190,19 +194,4 @@ export class RecoveryTrust {
 
 function same(a: RecoveryKeys | null, b: RecoveryKeys | null): boolean {
   return a === null || b === null ? a === b : a.key === b.key && a.boxKey === b.boxKey;
-}
-
-async function load(storage: DirectoryStorage): Promise<PendingChange | null> {
-  const text = await storage.read();
-  try {
-    return text === undefined ? null : parseTrust(text);
-  } catch (error) {
-    if (!(error instanceof UnrecognizedTrustError)) {
-      throw error;
-    }
-    // Losing a pending change only keeps the keys this device already trusts.
-    console.warn(`${error.message}; setting it aside`);
-    await storage.setAside();
-    return null;
-  }
 }

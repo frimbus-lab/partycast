@@ -51,7 +51,7 @@ Rules:
 - UI and client logic never import Electron. They reach native features only
   through the typed bridge exposed by the preload script, so a browser or
   mobile client stays possible.
-- Files stay under about 400 lines and functions under about 30.
+- Files stay under about 400 lines of code and functions under about 30.
 
 ## Server
 

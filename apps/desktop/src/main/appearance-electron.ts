@@ -1,17 +1,17 @@
 // The Electron side of themes and fonts: the libraries in the profile, native file
-// dialogs over the focused window, and telling every window when either changes.
+// dialogs over the focused window, and telling the main window when either changes.
 
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FileFilter } from 'electron';
 import { BrowserWindow, dialog, nativeTheme } from 'electron';
-import { IpcChannel } from '../shared/api';
 import type { AppearanceSettings } from '../shared/settings';
 import { chosenTheme } from '../shared/themes/appearance';
 import type { Theme } from '../shared/themes/theme';
 import { chromeOf, type WindowChrome } from '../shared/window-chrome';
 import { type AppearanceHandlers, type AppearancePorts, appearanceHandlers } from './appearance';
 import { readBounded } from './bounded-file';
+import type { ToMainWindow } from './bridge';
 import { FontLibrary } from './fonts/library';
 import { BASE_THEMES } from './themes/builtins';
 import { ThemeLibrary } from './themes/library';
@@ -42,7 +42,10 @@ export interface Appearance {
   theme(appearance: AppearanceSettings): Theme;
 }
 
-export async function startAppearance(profile: string): Promise<Appearance> {
+export async function startAppearance(
+  profile: string,
+  toMainWindow: ToMainWindow,
+): Promise<Appearance> {
   const themes = await ThemeLibrary.load(join(profile, 'themes'));
   const fonts = await FontLibrary.load(join(profile, 'fonts'));
   const handlers = appearanceHandlers({
@@ -51,12 +54,7 @@ export async function startAppearance(profile: string): Promise<Appearance> {
     ...fileDialogs(),
     readFile: readBounded,
     writeFile: (path, text) => writeFile(path, text),
-    changed: (kind) => {
-      const channel = kind === 'themes' ? IpcChannel.themesChanged : IpcChannel.fontsChanged;
-      for (const window of BrowserWindow.getAllWindows()) {
-        window.webContents.send(channel);
-      }
-    },
+    changed: (kind) => toMainWindow(`${kind}:onChange`),
   });
   const theme = (appearance: AppearanceSettings) => {
     const list = themes.list().map((entry) => entry.theme);

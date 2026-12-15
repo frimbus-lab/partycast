@@ -15,7 +15,8 @@ import { PictureProblem } from '../profile/PictureProblem';
 import { useDefaultPicture } from '../profile/useDefaultPicture';
 import { usePicturePick } from '../profile/usePicturePick';
 import { useSettings } from '../store/hooks';
-import { FieldError } from './FieldError';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 
 type Saved = 'idle' | 'saved';
 
@@ -134,13 +135,14 @@ function EditButtons(props: { fields: readonly ProfileField[]; choosePicture(): 
   return (
     <>
       {props.fields.includes('nickname') ? (
-        <QuietButton
-          label={t('settings.profile.unconfirmed.editNickname')}
-          onClick={focusNickname}
-        />
+        <Button variant="quiet" small onClick={focusNickname}>
+          {t('settings.profile.unconfirmed.editNickname')}
+        </Button>
       ) : null}
       {props.fields.includes('picture') ? (
-        <QuietButton label={t('settings.profile.choosePicture')} onClick={props.choosePicture} />
+        <Button variant="quiet" small onClick={props.choosePicture}>
+          {t('settings.profile.choosePicture')}
+        </Button>
       ) : null}
     </>
   );
@@ -160,14 +162,6 @@ function useKeep(fields: readonly ProfileField[]) {
     });
   };
   return { run, failed };
-}
-
-function QuietButton({ label, onClick }: { label: string; onClick(): void }) {
-  return (
-    <button type="button" className="button button--small button--quiet" onClick={onClick}>
-      {label}
-    </button>
-  );
 }
 
 function NicknameField({ form }: { form: ReturnType<typeof useNicknameForm> }) {
@@ -221,11 +215,13 @@ function DefaultPicture({
         <span className="field-hint">{t('settings.profile.pictureHint')}</span>
       </figcaption>
       <div className="button-row">
-        <button type="button" className="button button--small" onClick={change.choose}>
+        <Button small onClick={change.choose}>
           {t('settings.profile.choosePicture')}
-        </button>
+        </Button>
         {change.picture ? (
-          <QuietButton label={t('settings.profile.removePicture')} onClick={change.remove} />
+          <Button variant="quiet" small onClick={change.remove}>
+            {t('settings.profile.removePicture')}
+          </Button>
         ) : null}
       </div>
       <PictureProblem problem={change.problem} />

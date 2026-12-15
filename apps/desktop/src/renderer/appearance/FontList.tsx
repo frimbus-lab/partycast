@@ -6,7 +6,8 @@ import { useState } from 'react';
 import type { CustomFont, FontImport } from '../../shared/fonts';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
-import { FieldError } from '../settings/FieldError';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 
 export function FontList({ fonts }: { fonts: readonly CustomFont[] }) {
   const { t } = useI18n();
@@ -24,9 +25,9 @@ export function FontList({ fonts }: { fonts: readonly CustomFont[] }) {
       </h2>
       <p className="field-hint">{t('settings.appearance.fontsHint')}</p>
       <FontEntries fonts={fonts} />
-      <button type="button" className="button button--small" onClick={add}>
+      <Button small onClick={add}>
         {t('settings.appearance.addFont')}
-      </button>
+      </Button>
       {outcome && !outcome.ok && outcome.problem !== 'cancelled' ? (
         <FieldError text={t(`settings.appearance.fontProblem.${outcome.problem}`)} />
       ) : null}
@@ -49,13 +50,9 @@ function FontEntries({ fonts }: { fonts: readonly CustomFont[] }) {
       {fonts.map((font) => (
         <li key={font.id} className="font-list__font">
           <span>{font.family}</span>
-          <button
-            type="button"
-            className="button button--small button--quiet"
-            onClick={() => remove(font)}
-          >
+          <Button variant="quiet" small onClick={() => remove(font)}>
             {t('settings.appearance.removeFont', { family: font.family })}
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

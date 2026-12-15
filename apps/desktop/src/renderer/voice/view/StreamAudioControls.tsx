@@ -5,8 +5,8 @@
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
+import { IconButton } from '../../ui/buttons';
 import { Slider } from '../../ui/controls';
-import { Tooltip } from '../../ui/Tooltip';
 import { SpeakerIcon, SpeakerOffIcon } from '../../ui/voice-icons';
 import { useVoiceView } from '../hooks';
 import { parseVideoKey, streamAudio } from '../videos';
@@ -41,17 +41,15 @@ function MuteButton({ tile }: { tile: Tile }) {
   const { muted } = streamAudio(useVoiceView().watch, tile.key);
   const label = t('voice.stream.mute', { video: tile.label });
   return (
-    <Tooltip content={muted ? t('voice.stream.unmute', { video: tile.label }) : label}>
-      <button
-        type="button"
-        className="icon-button stream-bar__button"
-        aria-pressed={muted}
-        aria-label={label}
-        onClick={() => voice.videos.setAudio(tile.key, { muted: !muted })}
-      >
-        {muted ? <SpeakerOffIcon /> : <SpeakerIcon />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="stream-bar__button"
+      label={label}
+      tip={muted ? t('voice.stream.unmute', { video: tile.label }) : label}
+      aria-pressed={muted}
+      onClick={() => voice.videos.setAudio(tile.key, { muted: !muted })}
+    >
+      {muted ? <SpeakerOffIcon /> : <SpeakerIcon />}
+    </IconButton>
   );
 }
 

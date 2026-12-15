@@ -17,8 +17,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test --project app --project visual",
-    "test:e2e:visual": "playwright test --project visual",
-    "test:e2e:server": "playwright test --project server"
+    "test:e2e:visual": "playwright test --project visual"
   },
   "devDependencies": {
     "@fast-check/vitest": "catalog:",

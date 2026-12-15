@@ -6,9 +6,9 @@ import { useId } from 'react';
 import { MAX_RELEASE_DELAY, RELEASE_DELAY_STEP } from '../../shared/settings';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { Slider } from '../ui/controls';
+import { Field, FieldError } from '../ui/fields';
 
 /** The delay as a person reads it: "Off", or "250 ms". */
 export function delayText(t: Translate, delay: number): string {
@@ -26,23 +26,22 @@ export function ReleaseDelay({ delay }: { delay: number }) {
   return (
     <div className="user-settings__field" data-setting="releaseDelay">
       <div className="volume-dialog__row">
-        <label htmlFor={id} className="field-label">
-          {t('voice.input.delay')}
-        </label>
-        <Slider
-          id={id}
-          className="volume-dialog__slider"
-          min={0}
-          max={MAX_RELEASE_DELAY}
-          step={RELEASE_DELAY_STEP}
-          value={delay}
-          aria-valuetext={text}
-          aria-describedby={hint}
-          onChange={({ target }) => choose(Number(target.value))}
-        />
-        <output htmlFor={id} className="volume-dialog__value">
-          {text}
-        </output>
+        <Field id={id} label={t('voice.input.delay')}>
+          <Slider
+            id={id}
+            className="volume-dialog__slider"
+            min={0}
+            max={MAX_RELEASE_DELAY}
+            step={RELEASE_DELAY_STEP}
+            value={delay}
+            aria-valuetext={text}
+            aria-describedby={hint}
+            onChange={({ target }) => choose(Number(target.value))}
+          />
+          <output htmlFor={id} className="volume-dialog__value">
+            {text}
+          </output>
+        </Field>
       </div>
       <span id={hint} className="field-hint">
         {t('voice.input.delayHint')}

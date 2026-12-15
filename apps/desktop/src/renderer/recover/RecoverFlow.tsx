@@ -10,6 +10,7 @@ import type { ServerSession } from '../../shared/servers';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { JoinChoices } from '../profile/custom';
+import { Button } from '../ui/buttons';
 import { RecoverForm } from './RecoverForm';
 import { RecoveredPanel, RefusedPanel } from './RecoverPanels';
 import { refusal } from './recover-text';
@@ -53,9 +54,9 @@ export function RecoverFlow({ handle, on }: RecoverFlowProps) {
       <div className="stage__content">
         <Step handle={handle} recovery={recovery} on={{ ...on, ...actions }} />
         {recovery.state.phase === 'done' ? null : (
-          <button type="button" className="button button--quiet" onClick={discarding(on.leave)}>
+          <Button variant="quiet" onClick={discarding(on.leave)}>
             {t('join.notNow')}
-          </button>
+          </Button>
         )}
       </div>
     </div>

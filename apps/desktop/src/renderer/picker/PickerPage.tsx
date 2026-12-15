@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import type { PickerApi, PickerChoice } from '../../shared/capture';
 import { canChooseAgain, type PickerProgress } from '../../shared/share-progress';
+import { usePending } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { summary } from './choices';
 import { type PickerStage, PickerStatus } from './PickerStatus';
@@ -73,18 +74,16 @@ function usePickerFlow(first: PickerShown, bridge: PickerPageProps['bridge']) {
  * while it lists them, so a second press waits.
  */
 function useChooseAgain(bridge: PickerPageProps['bridge'], show: (request: PickerShown) => void) {
-  const [listing, setListing] = useState(false);
+  const { pending: listing, run } = usePending();
   if (listing) {
     return undefined;
   }
-  return () => {
-    setListing(true);
-    bridge
-      .again()
-      .then((next) => next && show(next))
-      .catch((error: unknown) => console.error('Could not choose again', error))
-      .finally(() => setListing(false));
-  };
+  return () =>
+    run(
+      () => bridge.again(),
+      (next) => next && show(next),
+      (error) => console.error('Could not choose again', error),
+    );
 }
 
 /** The stage after the main process's word: only a share starting can fail. */

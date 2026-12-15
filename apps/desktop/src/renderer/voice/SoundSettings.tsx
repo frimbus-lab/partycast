@@ -5,9 +5,9 @@ import { useId } from 'react';
 
 import { MAX_SOUND_VOLUME } from '../../shared/settings';
 import { useI18n } from '../i18n/context';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
 import { Slider, Switch } from '../ui/controls';
+import { Field, FieldError } from '../ui/fields';
 
 export function SoundSettings() {
   const { t } = useI18n();
@@ -53,23 +53,22 @@ function SoundVolume({ volume, change }: SoundVolumeProps) {
   const text = t('voice.volume.value', { value: volume.value });
   return (
     <div className="volume-dialog__row" data-setting="soundVolume">
-      <label htmlFor={id} className="field-label">
-        {t('voice.sounds.volume')}
-      </label>
-      <Slider
-        id={id}
-        className="volume-dialog__slider"
-        min={0}
-        max={MAX_SOUND_VOLUME}
-        step={5}
-        value={volume.value}
-        disabled={!volume.enabled}
-        aria-valuetext={text}
-        onChange={({ target }) => change(Number(target.value))}
-      />
-      <output htmlFor={id} className="volume-dialog__value">
-        {text}
-      </output>
+      <Field id={id} label={t('voice.sounds.volume')}>
+        <Slider
+          id={id}
+          className="volume-dialog__slider"
+          min={0}
+          max={MAX_SOUND_VOLUME}
+          step={5}
+          value={volume.value}
+          disabled={!volume.enabled}
+          aria-valuetext={text}
+          onChange={({ target }) => change(Number(target.value))}
+        />
+        <output htmlFor={id} className="volume-dialog__value">
+          {text}
+        </output>
+      </Field>
     </div>
   );
 }

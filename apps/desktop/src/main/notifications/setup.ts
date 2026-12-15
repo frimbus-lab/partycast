@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import type { Locale } from '../../shared/locale';
 import type { NotificationTarget } from '../../shared/notifications';
+import { privateStorage } from '../document';
 import type { IdleTimers } from '../idle';
-import { readOptionalFile, writePrivateFile } from '../private-file';
 import { NotificationCenter, type NotificationPorts } from './center';
 import { type NotificationHandlers, notificationHandlers } from './handlers';
 import { NotificationSettingsStore } from './settings-store';
@@ -25,10 +25,7 @@ export async function openNotifications(
   options: NotificationOptions,
 ): Promise<{ readonly handlers: NotificationHandlers; readonly center: NotificationCenter }> {
   const file = join(options.profile, 'notification-settings.json');
-  const store = await NotificationSettingsStore.load({
-    read: () => readOptionalFile(file),
-    write: (text) => writePrivateFile(file, text),
-  });
+  const store = await NotificationSettingsStore.load(privateStorage(file));
   const center = new NotificationCenter({ ...options, now: () => Date.now() });
   const handlers = notificationHandlers({
     store,

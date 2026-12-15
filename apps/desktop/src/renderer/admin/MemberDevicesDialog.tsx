@@ -10,18 +10,20 @@ import type { Device, Member } from '@partycast/protocol';
 import { type RefObject, useRef, useState } from 'react';
 
 import { useServices } from '../app/services';
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { useFocusLater } from '../ui/useFocusLater';
 import { ConfirmButtons } from './ConfirmButtons';
-import { FailureNote } from './Feedback';
 import { revokeMemberDevice } from './member-api';
+import { RevokeButton } from './RevokeButton';
 import { activityText } from './recovery-activity';
 import type { AdminServer } from './server';
 import { DevicesLoading, useDayFormat, useMemberDevices } from './useMemberDevices';
-import { useRequest } from './useRequest';
 
 export interface MemberTarget {
   readonly server: AdminServer;
@@ -41,7 +43,7 @@ export function MemberDevicesDialog({ target, close }: { target: MemberTarget; c
   };
   return (
     <Dialog options={{ label: title, close, className: 'member-devices' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p className="field-hint">{t('memberDevices.lede', { name })}</p>
       <DevicesLoading devices={devices.devices} words={words} retry={devices.retry}>
         {(list) => <DeviceList target={target} devices={list} settled={settled} />}
@@ -87,11 +89,11 @@ function DialogEnd({ revoked, done, close }: DialogEndProps) {
       <p className="note" role="status">
         {revoked}
       </p>
-      <div className="button-row dialog__buttons">
-        <button ref={done} type="button" className="button" onClick={close}>
+      <DialogButtons>
+        <Button ref={done} onClick={close}>
           {t('memberDevices.done')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </>
   );
 }
@@ -142,14 +144,12 @@ function DeviceRow({ target, device: { device, last }, settled }: DeviceRowProps
             <DeviceFacts device={device} />
           </span>
         </span>
-        <button
-          type="button"
-          className="button button--small button--danger admin-list__revoke"
-          aria-label={t('memberDevices.revokeLabel', { device: label, name })}
+        <RevokeButton
+          label={t('memberDevices.revokeLabel', { device: label, name })}
           onClick={() => setConfirming(true)}
         >
           {t('memberDevices.revoke')}
-        </button>
+        </RevokeButton>
       </div>
       {confirming ? (
         <RevokeDeviceDialog
@@ -209,9 +209,9 @@ function RevokeDeviceDialog({ revoke, on }: RevokeDeviceProps) {
     t('memberDevices.revokeFailed', { device: label, reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close: on.close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{t(revoke.last ? 'memberDevices.revokeLastBody' : 'memberDevices.revokeBody', words)}</p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
       <ConfirmButtons
         pending={request.pending}
         words={{ act: t('memberDevices.revoke'), acting: t('memberDevices.revoking') }}

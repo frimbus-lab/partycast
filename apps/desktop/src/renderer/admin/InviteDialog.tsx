@@ -9,7 +9,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { ServerConnection } from '../store/server-connection';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
+import { ErrorNote, Field } from '../ui/fields';
 import { useFocusLater } from '../ui/useFocusLater';
 import { InviteForm } from './InviteForm';
 
@@ -35,7 +37,7 @@ export function InviteDialog({ connection, me, close }: InviteDialogProps) {
   const closeUnlessBusy = () => (busy ? undefined : close());
   return (
     <Dialog options={{ label: title, close: closeUnlessBusy, className: 'invite' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p className="dialog__tip">{t('admin.invite.lede')}</p>
       {created ? (
         <>
@@ -73,11 +75,7 @@ function useInviteSteps() {
 export function CreatedResult({ origin, created }: { origin: string; created: Created }) {
   const { t } = useI18n();
   if (created.link === undefined) {
-    return (
-      <p className="note note--error" role="alert">
-        {t('admin.invite.unverified')}
-      </p>
-    );
+    return <ErrorNote>{t('admin.invite.unverified')}</ErrorNote>;
   }
   return <CreatedLink origin={origin} link={created.link} />;
 }
@@ -93,21 +91,20 @@ function CreatedLink({ origin, link }: { origin: string; link: string }) {
   useEffect(() => button.current?.focus(), []);
   return (
     <div className="created-link">
-      <label className="field-label" htmlFor={id}>
-        {t('admin.invite.link')}
-      </label>
-      <div className="created-link__row">
-        <input
-          id={id}
-          className="text-input origin created-link__input"
-          value={link}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button ref={button} type="button" className="button button--primary" onClick={copy}>
-          {t(state === 'copied' ? 'admin.invite.copied' : 'admin.invite.copy')}
-        </button>
-      </div>
+      <Field id={id} label={t('admin.invite.link')}>
+        <div className="created-link__row">
+          <input
+            id={id}
+            className="text-input origin created-link__input"
+            value={link}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button ref={button} variant="primary" onClick={copy}>
+            {t(state === 'copied' ? 'admin.invite.copied' : 'admin.invite.copy')}
+          </Button>
+        </div>
+      </Field>
       <p className={state === 'failed' ? 'field-error' : 'field-hint'} aria-live="polite">
         {t(state === 'failed' ? 'admin.invite.copyFailed' : 'admin.invite.linkHint')}
       </p>
@@ -152,13 +149,13 @@ function CreatedButtons({ another, done, focusDone }: CreatedButtonsProps) {
     }
   }, [focusDone]);
   return (
-    <div className="button-row dialog__buttons">
-      <button type="button" className="button button--quiet" onClick={another}>
+    <DialogButtons>
+      <Button variant="quiet" onClick={another}>
         {t('admin.invite.another')}
-      </button>
-      <button ref={doneButton} type="button" className="button button--primary" onClick={done}>
+      </Button>
+      <Button ref={doneButton} variant="primary" onClick={done}>
         {t('admin.invite.done')}
-      </button>
-    </div>
+      </Button>
+    </DialogButtons>
   );
 }

@@ -4,14 +4,14 @@
 // Shown only by servers with approval.
 
 import { type ChangeEvent, useId, useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
+import { Button } from '../ui/buttons';
 import { Select } from '../ui/controls';
+import { Field, FieldError } from '../ui/fields';
 import { setWelcomeChannel } from './api';
-import { FailureNote } from './Feedback';
 import type { AdminServer, TabProps } from './server';
-import { useRequest } from './useRequest';
 
 /** The empty option's value: no welcome channel. */
 const NONE = '';
@@ -25,17 +25,16 @@ export function WelcomeChannelField({ server }: TabProps) {
     t('admin.settings.welcomeFailed', { reason: failureMessage(t, choice.failure) });
   return (
     <div className="invite-form__field">
-      <label className="field-label" htmlFor={id}>
-        {t('admin.settings.welcome')}
-      </label>
-      <div className="welcome-field__row">
-        <WelcomeSelect id={id} server={server} choice={choice} />
-        <ApplyWelcome server={server} choice={choice} />
-      </div>
+      <Field id={id} label={t('admin.settings.welcome')}>
+        <div className="welcome-field__row">
+          <WelcomeSelect id={id} server={server} choice={choice} />
+          <ApplyWelcome server={server} choice={choice} />
+        </div>
+      </Field>
       <p id={`${id}-hint`} className="field-hint">
         {t('admin.settings.welcomeHint')}
       </p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
     </div>
   );
 }
@@ -105,14 +104,14 @@ function ApplyWelcome({ server, choice }: TabProps & { readonly choice: WelcomeC
     ? t('admin.settings.welcomeApplyLabel', { channel: `#${channel.name}` })
     : t('admin.settings.welcomeClearLabel');
   return (
-    <button
-      type="button"
-      className="button button--small button--primary"
+    <Button
+      variant="primary"
+      small
       aria-label={label}
       disabled={choice.pending}
       onClick={() => choice.apply(chosen)}
     >
       {t('admin.settings.welcomeApply')}
-    </button>
+    </Button>
   );
 }

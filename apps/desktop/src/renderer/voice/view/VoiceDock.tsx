@@ -5,7 +5,7 @@
 
 import { useServices } from '../../app/services';
 import { useI18n } from '../../i18n/context';
-import { Tooltip } from '../../ui/Tooltip';
+import { IconButton } from '../../ui/buttons';
 import { SlidersIcon } from '../../ui/voice-icons';
 import { CameraButton } from '../CameraControls';
 import { useVoiceView } from '../hooks';
@@ -40,15 +40,12 @@ function SettingsButton() {
   const { overlays } = useServices();
   const label = t('voice.view.settings');
   return (
-    <Tooltip content={label}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button"
-        aria-label={label}
-        onClick={() => overlays.openSettings('voice')}
-      >
-        <SlidersIcon />
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button"
+      label={label}
+      onClick={() => overlays.openSettings('voice')}
+    >
+      <SlidersIcon />
+    </IconButton>
   );
 }

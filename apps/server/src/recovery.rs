@@ -22,9 +22,6 @@ pub use change::{
 pub use rules::{Action, Commitment, Pending, Phrase, WAIT, may_approve, only_key};
 pub use view::{approvers, view};
 
-/// The largest sealed snapshot, decoded (identity §14.6).
-pub const MAX_SNAPSHOT: usize = partycast_identity::MAX_SNAPSHOT_SEALED;
-
 const COLUMNS: &str = "commitment, created_at, created_by_key, \
     pending_action, pending_commitment, pending_at, pending_by_key";
 

@@ -6,6 +6,7 @@ import type { Administration } from '../admin/menu-entries';
 import { canSkipApproval } from '../admin/roles';
 import type { AdminServer } from '../admin/server';
 import { useI18n } from '../i18n/context';
+import { TextButton } from '../ui/buttons';
 
 export function NewMemberNotes({ server, admin }: { server: AdminServer; admin: Administration }) {
   const { t } = useI18n();
@@ -21,13 +22,9 @@ export function NewMemberNotes({ server, admin }: { server: AdminServer; admin: 
   return (
     <p className="note sidebar__notice" role="status">
       {t('shell.waiting', { count: waiting })}{' '}
-      <button
-        type="button"
-        className="text-button"
-        onClick={() => admin.open({ kind: 'settings', section: 'members' })}
-      >
+      <TextButton onClick={() => admin.open({ kind: 'settings', section: 'members' })}>
         {t('shell.review')}
-      </button>
+      </TextButton>
     </p>
   );
 }

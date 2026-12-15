@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use partycast_protocol::{
-    AuditAction, ChannelKind, EditMessage, Message, SendMessage, ServerFrame,
+    AuditAction, ChannelKind, EditMessage, Message, ReadState, SendMessage, ServerFrame,
 };
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -88,8 +88,7 @@ async fn history(
     let (page, limit) = query.page()?;
     let member_id = session.member.id;
     let list = state
-        .db
-        .call(move |connection| {
+        .read(move |connection| {
             visible_channel(connection, member_id, channel_id)?;
             if let Page::Around(id) = page {
                 let (target_channel, _) = visible_message(connection, member_id, id)?;
@@ -97,7 +96,7 @@ async fn history(
                     return Err(ApiError::missing("message"));
                 }
             }
-            Ok::<_, ApiError>(messages::list(connection, channel_id, page, limit)?)
+            Ok(messages::list(connection, channel_id, page, limit)?)
         })
         .await?;
     Ok(Json(list))
@@ -133,44 +132,47 @@ async fn send(
     }
     let (author_id, now) = (session.member.id, unix_time());
     let message = state
-        .write(move |connection, hub| store(connection, hub, channel_id, author_id, &request, now))
+        .transact(
+            move |transaction| store(transaction, channel_id, author_id, &request, now),
+            move |hub, (message, read_state)| {
+                let created = message.clone();
+                hub.broadcast(|seq| ServerFrame::MessageCreated {
+                    seq,
+                    message: created,
+                });
+                if let Some(read_state) = read_state {
+                    hub.notify(author_id, |seq| ServerFrame::ReadStateUpdated {
+                        seq,
+                        read_state,
+                    });
+                }
+                message
+            },
+        )
         .await?;
     Ok((StatusCode::CREATED, Json(message)))
 }
 
 /// Stores a new message and marks the channel read up to it for its author,
-/// who has evidently read everything before it.
+/// who has evidently read everything before it. Returns the message and the
+/// author's read state, to announce.
 fn store(
-    connection: &mut Connection,
-    hub: &Hub,
+    connection: &Connection,
     channel_id: u64,
     author_id: u64,
     request: &SendMessage,
     now: i64,
-) -> Result<Message, ApiError> {
-    let transaction = connection.transaction()?;
-    let channel = visible_channel(&transaction, author_id, channel_id)?;
+) -> Result<(Message, Option<ReadState>), ApiError> {
+    let channel = visible_channel(connection, author_id, channel_id)?;
     if channel.kind != ChannelKind::Text {
         return Err(ApiError::bad_request("only text channels hold messages"));
     }
-    check_reply(&transaction, channel_id, request.reply_to)?;
-    let message = messages::create(&transaction, channel_id, author_id, request, now)?;
-    let message = bind_files(&transaction, message, author_id, request)?;
-    channels::mark_read(&transaction, author_id, channel_id, message.id)?;
-    let read_state = channels::read_state(&transaction, author_id, channel_id)?;
-    transaction.commit()?;
-    let created = message.clone();
-    hub.broadcast(|seq| ServerFrame::MessageCreated {
-        seq,
-        message: created,
-    });
-    if let Some(read_state) = read_state {
-        hub.notify(author_id, |seq| ServerFrame::ReadStateUpdated {
-            seq,
-            read_state,
-        });
-    }
-    Ok(message)
+    check_reply(connection, channel_id, request.reply_to)?;
+    let message = messages::create(connection, channel_id, author_id, request, now)?;
+    let message = bind_files(connection, message, author_id, request)?;
+    channels::mark_read(connection, author_id, channel_id, message.id)?;
+    let read_state = channels::read_state(connection, author_id, channel_id)?;
+    Ok((message, read_state))
 }
 
 /// Edits one's own message.
@@ -202,20 +204,22 @@ async fn edit(
     }
     let (member_id, now) = (session.member.id, unix_time());
     let message = state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            let (_, author_id) = visible_message(&transaction, member_id, id)?;
-            if author_id != Some(member_id) {
-                return Err(ApiError::forbidden());
-            }
-            if request.content.is_empty() && records::count_of_message(&transaction, id)? == 0 {
-                return Err(ApiError::invalid_message());
-            }
-            let message = messages::edit(&transaction, id, &request.content, now)?;
-            transaction.commit()?;
-            updated(hub, &message);
-            Ok(message)
-        })
+        .transact(
+            move |transaction| {
+                let (_, author_id) = visible_message(transaction, member_id, id)?;
+                if author_id != Some(member_id) {
+                    return Err(ApiError::forbidden());
+                }
+                if request.content.is_empty() && records::count_of_message(transaction, id)? == 0 {
+                    return Err(ApiError::invalid_message());
+                }
+                Ok(messages::edit(transaction, id, &request.content, now)?)
+            },
+            |hub, message| {
+                updated(hub, &message);
+                message
+            },
+        )
         .await?;
     Ok(Json(message))
 }

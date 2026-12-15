@@ -262,6 +262,7 @@ function listen(room: Room, events: RoomEvents, playback: Playback, leaving: () 
         events.data(participant.identity, payload);
       }
     })
+    .on(RoomEvent.ParticipantConnected, (participant) => events.arrived(participant.identity))
     .on(RoomEvent.ParticipantDisconnected, (participant) => events.departed(participant.identity));
 }
 

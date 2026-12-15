@@ -6,7 +6,7 @@ import { fc } from '@fast-check/vitest';
 import { fingerprint, publicKeyString, signingKeyFromSeed } from '@partycast/identity';
 
 import { signMemberContext } from '../member-keys';
-import type { RegistryStorage, ServerEntry } from '../servers/registry';
+import type { ServerEntry } from '../servers/registry';
 import type { MemberSigner } from '../servers/sign-in';
 import { seed, serverOrigin } from './arbitraries';
 
@@ -47,24 +47,3 @@ export const serverEntries = fc.uniqueArray(serverEntry, {
   selector: (entry) => entry.origin,
   maxLength: 5,
 });
-
-/** Storage in memory, recording every write; `failWrites` makes writes reject. */
-export class MemoryStorage implements RegistryStorage {
-  readonly writes: string[] = [];
-  failWrites = false;
-
-  constructor(private text: string | undefined = undefined) {}
-
-  read(): Promise<string | undefined> {
-    return Promise.resolve(this.text);
-  }
-
-  write(text: string): Promise<void> {
-    if (this.failWrites) {
-      return Promise.reject(new Error('disk full'));
-    }
-    this.text = text;
-    this.writes.push(text);
-    return Promise.resolve();
-  }
-}

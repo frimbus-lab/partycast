@@ -3,12 +3,11 @@
 // Both the member list and the server settings ask through MemberActions' menu.
 
 import type { Member } from '@partycast/protocol';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { banMember, kickMember } from './api';
 import type { AdminServer } from './server';
-import { useRequest } from './useRequest';
 
 export type Removal = 'kick' | 'ban';
 

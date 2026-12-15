@@ -13,8 +13,8 @@ import {
   RENDERING,
   requireEmojiFont,
   SEED,
-  scenarios,
   screenshotter,
+  type VisualScenario,
 } from './visual-support';
 
 test.skip(process.platform !== 'linux', 'baselines are rendered on Linux');
@@ -39,7 +39,13 @@ test.afterEach(async () => {
   await removeProfile(profile);
 });
 
-for (const scenario of scenarios.filter(({ locale }) => locale === 'en')) {
+/** Pictures and file cards differ by theme only, so both themes in one language. */
+const THEMES: readonly VisualScenario[] = [
+  { theme: 'classic', locale: 'en' },
+  { theme: 'light', locale: 'en' },
+];
+
+for (const scenario of THEMES) {
   test(`attachments (${scenario.theme})`, async () => {
     await withApp(
       profile,

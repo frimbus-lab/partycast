@@ -45,16 +45,19 @@ async fn remove(
     state.limit(Limit::Change, Client::Member(actor))?;
     let now = state.now();
     state
-        .write(move |connection, hub| {
-            let transaction = connection.transaction()?;
-            may_recover(&transaction, actor, id)?;
-            if !recovery::remove_now(&transaction, (Some(actor), id), now)? {
-                return Ok(StatusCode::NO_CONTENT);
-            }
-            let (shared, approvers) = shared_view(&transaction, id, now)?;
-            transaction.commit()?;
-            hub.recovery_updated(id, shared, approvers);
-            Ok(StatusCode::NO_CONTENT)
-        })
+        .transact(
+            move |transaction| {
+                may_recover(transaction, actor, id)?;
+                // A member without a phrase stays as they were, and hears nothing.
+                let removed = recovery::remove_now(transaction, (Some(actor), id), now)?;
+                Ok((removed.then(|| shared_view(transaction, id, now))).transpose()?)
+            },
+            move |hub, removed| {
+                if let Some((shared, approvers)) = removed {
+                    hub.recovery_updated(id, shared, approvers);
+                }
+                StatusCode::NO_CONTENT
+            },
+        )
         .await
 }

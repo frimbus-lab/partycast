@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { signMemberContext } from '../member-keys';
 import { ServerRegistry } from '../servers/registry';
+import { MemoryFile } from '../test-support/devices';
 import { FakeServer } from '../test-support/fake-server';
-import { MemoryStorage } from '../test-support/servers';
 import { DeviceSessions } from './sessions';
 
 const ORIGIN = 'https://amigos.example.com';
@@ -24,7 +24,7 @@ async function setUp() {
   const sign = (context: Parameters<typeof signMemberContext>[1]) =>
     signMemberContext(seed, context);
   server.devices.enroll(sign({ ...fakeContext(server) }).key, 1);
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   const { origin, fingerprint, key, name } = server;
   await registry.save({ origin, fingerprint, key, name, addedAt: 0 });
   const onRevoked = vi.fn();

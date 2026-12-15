@@ -184,7 +184,7 @@ member saw names a stranger typed.
   participant and those it subscribes to, and guests publish nothing.
 - What the server relies on still holds for hidden participants, read in the
   same source and proven against a real LiveKit
-  (`apps/server/tests/livekit_watch.rs`): a hidden guest receives the member's
+  (`apps/server/tests/suite/livekit_watch.rs`): a hidden guest receives the member's
   tracks (`Room.Join` and `subscribeToExistingTracks` do not look at it);
   `participant_joined` and `participant_left` webhooks are sent for it
   (`pkg/telemetry/events.go`, `ParticipantActive` and `ParticipantLeft`, which

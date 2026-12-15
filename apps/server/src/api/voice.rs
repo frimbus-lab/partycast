@@ -47,8 +47,7 @@ async fn voice_token(
         return Err(ApiError::missing("channel"));
     }
     let channel = state
-        .db
-        .call(move |connection| visible_channel(connection, member_id, id))
+        .read(move |connection| visible_channel(connection, member_id, id))
         .await?;
     if channel.kind != ChannelKind::Voice {
         return Err(ApiError::bad_request("not a voice channel"));

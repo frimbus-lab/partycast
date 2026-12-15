@@ -112,16 +112,3 @@ describe('the dialog', () => {
     expect([outer.mock.calls.length, inner.mock.calls.length]).toEqual([0, 2]);
   });
 });
-
-describe('the sheet', () => {
-  it('is the same modal dialog, along the window’s end', () => {
-    render(
-      <Dialog options={{ label: 'Appearance', sheet: true, className: 'mine', close: vi.fn() }}>
-        <button type="button">Theme</button>
-      </Dialog>,
-    );
-    const sheet = screen.getByRole('dialog', { name: 'Appearance' });
-    expect(sheet.className).toBe('dialog dialog--sheet mine');
-    expect(sheet.parentElement?.className).toBe('overlay overlay--sheet');
-  });
-});

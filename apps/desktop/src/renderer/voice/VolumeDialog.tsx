@@ -8,7 +8,8 @@ import { volumeKey } from '../../shared/settings';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { useSettings } from '../store/hooks';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogButtons, DialogTitle } from '../ui/Dialog';
 import type { VoiceChannelsServer } from './VoiceChannels';
 import { DEFAULT_VOLUME, volumeOf, withVolume } from './volumes';
 
@@ -25,21 +26,20 @@ export function VolumeDialog({ server, memberId, close }: VolumeDialogProps) {
   const title = t('voice.volume.title', { name });
   return (
     <Dialog options={{ label: title, close, className: 'volume-dialog' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <VolumeSlider title={title} volume={volume} />
-      <div className="button-row dialog__buttons">
-        <button
-          type="button"
-          className="button button--quiet"
+      <DialogButtons>
+        <Button
+          variant="quiet"
           disabled={volume.shown === DEFAULT_VOLUME}
           onClick={() => volume.save(DEFAULT_VOLUME)}
         >
           {t('voice.volume.reset')}
-        </button>
-        <button type="button" className="button button--small" onClick={close}>
+        </Button>
+        <Button small onClick={close}>
           {t('voice.volume.done')}
-        </button>
-      </div>
+        </Button>
+      </DialogButtons>
     </Dialog>
   );
 }

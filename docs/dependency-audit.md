@@ -122,13 +122,13 @@ own code or a smaller crate), **Move** (out of the shipped build), **Watch**.
 
 ### Server, tests only
 
-| Crate                         | Version              | Used for                                                      | Exclusive | Verdict                                                                        |
-| ----------------------------- | -------------------- | ------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
-| `testcontainers`              | 0.28.0               | Starts LiveKit and its CLI in Docker, `tests/common/media.rs` | 45        | **Replace**, phase 4                                                           |
-| `proptest`, `proptest-derive` | 1.12.0, 0.9.0        | Property tests (ADR 0009)                                     | 9         | Keep                                                                           |
-| `rstest`                      | 0.29.0               | Parameterized tests                                           | 4         | Keep                                                                           |
-| `tokio-tungstenite`           | 0.30.0               | WebSocket client in tests                                     | 3         | Watch. `axum` 0.8.9 uses `tungstenite` 0.29, so test builds compile two copies |
-| `regex`, `crc32fast`, `tower` | 1.13.2, 1.5.6, 0.5.3 | Assertions and helpers                                        | 1 each    | Keep                                                                           |
+| Crate                         | Version              | Used for                                                            | Exclusive | Verdict                                                                        |
+| ----------------------------- | -------------------- | ------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| `testcontainers`              | 0.28.0               | Starts LiveKit and its CLI in Docker, `tests/suite/common/media.rs` | 45        | **Replace**, phase 4                                                           |
+| `proptest`, `proptest-derive` | 1.12.0, 0.9.0        | Property tests (ADR 0009)                                           | 9         | Keep                                                                           |
+| `rstest`                      | 0.29.0               | Parameterized tests                                                 | 4         | Keep                                                                           |
+| `tokio-tungstenite`           | 0.30.0               | WebSocket client in tests                                           | 3         | Watch. `axum` 0.8.9 uses `tungstenite` 0.29, so test builds compile two copies |
+| `regex`, `crc32fast`, `tower` | 1.13.2, 1.5.6, 0.5.3 | Assertions and helpers                                              | 1 each    | Keep                                                                           |
 
 ### `crates/identity`
 
@@ -370,7 +370,7 @@ As built:
 
 ### Phase 4: replace `testcontainers` (45 test-only crates)
 
-`tests/common/media.rs` starts two pinned images. A wrapper of about 100
+`tests/suite/common/media.rs` starts two pinned images. A wrapper of about 100
 lines around the `docker` command line does the same: run, read the mapped
 port, wait for readiness, remove on drop. This takes `bollard`, `tonic`,
 `prost`, `hyper-named-pipe` and the rest out of every test build: with the

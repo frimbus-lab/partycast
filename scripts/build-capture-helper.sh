@@ -2,7 +2,7 @@
 # Builds the Windows capture helper (ADR 0027) for one installer architecture and puts
 # it where apps/desktop/electron-builder.yml takes it from, with its crates' license
 # texts: apps/desktop/sidecar/win-<arch>/. Run on Windows before packaging, as the
-# release and desktop-build workflows do; Git Bash runs it there.
+# release and CI workflows do; Git Bash runs it there.
 #
 # Usage: scripts/build-capture-helper.sh <x64|arm64>
 set -euo pipefail

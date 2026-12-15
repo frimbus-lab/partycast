@@ -4,6 +4,7 @@
 import { Component, Fragment, type ReactNode } from 'react';
 
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 
 export function ChatBoundary({ name, children }: { name: string; children: ReactNode }) {
   const { t } = useI18n();
@@ -14,9 +15,9 @@ export function ChatBoundary({ name, children }: { name: string; children: React
           <div className="chat__placeholder" role="alert">
             <p>{t('chat.crashed', { name })}</p>
             <p>
-              <button type="button" className="button button--small" onClick={retry}>
+              <Button small onClick={retry}>
                 {t('chat.retry')}
-              </button>
+              </Button>
             </p>
           </div>
         </main>

@@ -2,9 +2,8 @@
 
 import { fc } from '@fast-check/vitest';
 import { siblingPublicKeys } from '@partycast/identity';
-
-import type { DirectoryStorage } from '../devices/directory';
 import type { SiblingDevice } from '../devices/directory-file';
+import type { DocumentStorage } from '../document';
 import { seed, serverOrigin } from './arbitraries';
 
 /** A device's public sibling keys and device id, from a random seed. */
@@ -29,7 +28,7 @@ export const sibling: fc.Arbitrary<SiblingDevice> = fc
   }));
 
 /** Storage in memory, recording writes and what was set aside. */
-export class MemoryFile implements DirectoryStorage {
+export class MemoryFile implements DocumentStorage {
   readonly writes: string[] = [];
   readonly asides: string[] = [];
   failWrites = false;

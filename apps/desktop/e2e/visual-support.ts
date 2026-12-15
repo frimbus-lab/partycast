@@ -1,6 +1,8 @@
-// Shared by the visual suites: the fixed rendering, the four scenarios (two themes, two
-// languages: PartyCast Classic, the default, and PartyCast Light), and screenshots named
-// for them. CONTRIBUTING.md says how baselines are made.
+// Shared by the visual suites: the fixed rendering, the two scenarios every suite renders
+// (PartyCast Classic, the default, in English, and PartyCast Light in Portuguese), and
+// screenshots named for them. Colours and the length of the text vary independently, so
+// each theme and each language is rendered once, not every pair of them.
+// CONTRIBUTING.md says how baselines are made.
 
 import { execFileSync } from 'node:child_process';
 
@@ -20,14 +22,15 @@ export const RENDERING = [
   '--password-store=basic',
 ];
 
+export interface VisualScenario {
+  readonly theme: 'classic' | 'light';
+  readonly locale: 'en' | 'pt-BR';
+}
+
 export const scenarios = [
   { theme: 'classic', locale: 'en' },
-  { theme: 'light', locale: 'en' },
-  { theme: 'classic', locale: 'pt-BR' },
   { theme: 'light', locale: 'pt-BR' },
-] as const;
-
-export type VisualScenario = (typeof scenarios)[number];
+] as const satisfies readonly VisualScenario[];
 
 /**
  * The baselines show emoji from the system's colour emoji font, as the app does (see

@@ -156,8 +156,16 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     logging::init();
     let config = cli.config.or_else(default_config);
-    let path = config.as_deref();
-    match cli.command {
+    run(cli.command, config.as_deref()).await
+}
+
+/// Runs `command` with the configuration at `path`, if any.
+#[expect(
+    clippy::too_many_lines,
+    reason = "a flat list: one arm for each command"
+)]
+async fn run(command: Command, path: Option<&Path>) -> anyhow::Result<()> {
+    match command {
         Command::Serve => partycast_server::serve(Config::load(path)?).await,
         Command::Fingerprint => {
             let key = keys::load(&Config::load(path)?.data_dir)?;
@@ -177,7 +185,17 @@ async fn main() -> anyhow::Result<()> {
         Command::Backup { command } => cli_backup::run(path, command).await,
         Command::UpdateCheck => cli_updates::check(&mut io::stdout()).await,
         Command::SelfUpdate => cli_updates::self_update(&mut io::stdout()).await,
-        tool => host_tool(tool, path).await,
+        // The self-hosting toolkit (ADR 0026).
+        Command::Rollback { yes } => cli_updates::rollback(path, yes),
+        Command::Setup(args) => {
+            exit_unless(partycast_server::setup::run(&args)?);
+            Ok(())
+        }
+        Command::Doctor(args) => {
+            exit_unless(partycast_server::doctor::run(path, &args).await?);
+            Ok(())
+        }
+        Command::Probe(args) => probe(&args),
     }
 }
 
@@ -208,23 +226,6 @@ async fn password(storage: &Storage, command: PasswordCommand) -> anyhow::Result
         }
     }
     Ok(())
-}
-
-/// The commands of the self-hosting toolkit (ADR 0026).
-async fn host_tool(command: Command, path: Option<&Path>) -> anyhow::Result<()> {
-    match command {
-        Command::Rollback { yes } => cli_updates::rollback(path, yes),
-        Command::Setup(args) => {
-            exit_unless(partycast_server::setup::run(&args)?);
-            Ok(())
-        }
-        Command::Doctor(args) => {
-            exit_unless(partycast_server::doctor::run(path, &args).await?);
-            Ok(())
-        }
-        Command::Probe(args) => probe(&args),
-        other => unreachable!("{other:?} is handled by main"),
-    }
 }
 
 /// `/etc/partycast/partycast.toml`, the file `setup` writes, when neither

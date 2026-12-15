@@ -4,14 +4,14 @@
 // phrase. The server answers alike whether or not there was a phrase, so neither the
 // question nor the answer pretends to know.
 
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import { ConfirmButtons } from './ConfirmButtons';
-import { FailureNote } from './Feedback';
 import type { MemberTarget } from './MemberDevicesDialog';
 import { removeMemberRecovery } from './member-api';
-import { useRequest } from './useRequest';
 
 export interface MemberPhraseDialogProps {
   readonly target: MemberTarget;
@@ -31,11 +31,11 @@ export function MemberPhraseDialog({ target, on }: MemberPhraseDialogProps) {
     t('memberPhrase.failed', { name, reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close: on.close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{t('memberPhrase.body', { name, community: server.connection.server.name })}</p>
       <p>{t('memberPhrase.after', { name })}</p>
       <p className="field-hint">{t('memberPhrase.unknown', { name })}</p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
       <ConfirmButtons
         pending={request.pending}
         words={{ act: t('memberPhrase.remove'), acting: t('memberPhrase.removing') }}

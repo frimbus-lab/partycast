@@ -2,9 +2,11 @@
 // this device and, once linking exists, its siblings. Parsing checks every field and
 // throws on anything else; `directory.ts` decides what a damaged file means.
 
-import { isBoxPublicKey, isDeviceId, isOrigin, parsePublicKey } from '@partycast/identity';
+import { isBoxPublicKey, isOrigin, parsePublicKey } from '@partycast/identity';
+import { z } from 'zod';
 
-export const DIRECTORY_VERSION = 1;
+import { documentFormat } from '../document';
+import { deviceId, wireInteger } from '../document-fields';
 
 /** A device of this person, as the directory keeps it. */
 export interface DirectoryDevice {
@@ -51,110 +53,55 @@ export interface DirectoryContents {
   readonly recovery?: RecoveryKeys;
 }
 
-/** The directory is not one this version can read: damaged, or from a newer version. */
-export class UnrecognizedDirectoryError extends Error {
-  override readonly name = 'UnrecognizedDirectoryError';
-}
+/** A sibling signing key, `ed25519:…`. */
+const signKey = z.string().refine(isSigningKey);
+const boxKey = z.string().refine(isBoxPublicKey);
 
-export function serializeDirectory(contents: DirectoryContents): string {
-  return `${JSON.stringify({ version: DIRECTORY_VERSION, ...contents }, null, 2)}\n`;
-}
+/** A recovery phrase's public keys, as every document that keeps them reads them. */
+export const recoveryKeys: z.ZodType<RecoveryKeys> = z.object({ key: signKey, boxKey });
 
-/** The directory in `text`. Throws `UnrecognizedDirectoryError` unless every part is valid. */
-export function parseDirectory(text: string): DirectoryContents {
-  const value = parseJson(text);
-  const { version, self, siblings, recovery } = isRecord(value) ? value : {};
-  const valid =
-    version === DIRECTORY_VERSION &&
-    isDevice(self) &&
-    Array.isArray(siblings) &&
-    siblings.every(isSibling) &&
-    (recovery === undefined || isRecovery(recovery));
-  if (!valid) {
-    throw new UnrecognizedDirectoryError('Unrecognized device directory');
-  }
-  const ids = [self, ...siblings].map((device) => device.deviceId);
-  if (new Set(ids).size !== ids.length) {
-    throw new UnrecognizedDirectoryError('The device directory lists a device twice');
-  }
-  const keys = recovery === undefined ? {} : { recovery: pickRecovery(recovery) };
-  return { self: pickDevice(self), siblings: siblings.map(pickSibling), ...keys };
-}
+const device = z.object({
+  deviceId,
+  label: z.string().nullable(),
+  signKey,
+  boxKey,
+  linkedBy: deviceId.nullable(),
+  linkedAt: wireInteger,
+});
 
-function pickRecovery({ key, boxKey }: RecoveryKeys): RecoveryKeys {
-  return { key, boxKey };
-}
+/** Key ids by origin. Not `z.record`, which skips a `__proto__` key instead of refusing it. */
+const keyIds = z.custom<Readonly<Record<string, number>>>(
+  (value) =>
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(([key, id]) => isOrigin(key) && wireInteger.safeParse(id).success),
+);
+
+const sibling = device.extend({ keyIds, revokedAt: wireInteger.exactOptional() });
+
+/** `devices.json`. */
+export const directoryFile = documentFormat<DirectoryContents>({
+  name: 'device directory',
+  version: 1,
+  schema: z
+    .object({ self: device, siblings: z.array(sibling), recovery: recoveryKeys.exactOptional() })
+    .refine(({ self, siblings }) => {
+      const ids = [self, ...siblings].map((listed) => listed.deviceId);
+      return new Set(ids).size === ids.length;
+    }, 'a device listed twice'),
+});
 
 /** Whether `value` holds a recovery phrase's public keys. */
 export function isRecovery(value: unknown): value is RecoveryKeys {
-  const { key, boxKey } = isRecord(value) ? value : {};
-  return isSigningKey(key) && typeof boxKey === 'string' && isBoxPublicKey(boxKey);
+  return recoveryKeys.safeParse(value).success;
 }
 
-function pickDevice(device: DirectoryDevice): DirectoryDevice {
-  const { deviceId, label, signKey, boxKey, linkedBy, linkedAt } = device;
-  return { deviceId, label, signKey, boxKey, linkedBy, linkedAt };
-}
-
-function pickSibling(sibling: SiblingDevice): SiblingDevice {
-  const { revokedAt } = sibling;
-  const revoked = revokedAt === undefined ? {} : { revokedAt };
-  return { ...pickDevice(sibling), keyIds: { ...sibling.keyIds }, ...revoked };
-}
-
-function isDevice(value: unknown): value is DirectoryDevice {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const { deviceId, label, signKey, boxKey, linkedBy, linkedAt } = value;
-  return (
-    typeof deviceId === 'string' &&
-    isDeviceId(deviceId) &&
-    (label === null || typeof label === 'string') &&
-    isSigningKey(signKey) &&
-    typeof boxKey === 'string' &&
-    isBoxPublicKey(boxKey) &&
-    (linkedBy === null || (typeof linkedBy === 'string' && isDeviceId(linkedBy))) &&
-    isWireInteger(linkedAt)
-  );
-}
-
-function isSibling(value: unknown): value is SiblingDevice {
-  if (!isDevice(value)) {
-    return false;
-  }
-  const { keyIds, revokedAt } = value as unknown as Record<string, unknown>;
-  return (
-    isRecord(keyIds) &&
-    (revokedAt === undefined || isWireInteger(revokedAt)) &&
-    Object.entries(keyIds).every(([origin, id]) => isOrigin(origin) && isWireInteger(id))
-  );
-}
-
-function isSigningKey(value: unknown): boolean {
-  if (typeof value !== 'string') {
-    return false;
-  }
+function isSigningKey(value: string): boolean {
   try {
     parsePublicKey(value);
     return true;
   } catch {
     return false;
   }
-}
-
-function isWireInteger(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) >= 0;
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new UnrecognizedDirectoryError('The device directory is not JSON');
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

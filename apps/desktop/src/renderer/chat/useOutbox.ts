@@ -1,9 +1,10 @@
 // One channel's outbox, as the view shows it: kept by the services' registry
-// (`outboxes.ts`), so it outlives the view. The seam for replies and silent sends in a
-// later change is `SendMessage`.
+// (`outboxes.ts`), so it outlives the view. The channel's chat (`channel-chat.ts`) adds
+// each message to the timeline once the server has created it. The seam for replies and
+// silent sends in a later change is `SendMessage`.
 
-import type { Attachment, Message, SendMessage } from '@partycast/protocol';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { Attachment, SendMessage } from '@partycast/protocol';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import type { ServerFailure } from '../../shared/servers';
 import { useServices } from '../app/services';
@@ -25,25 +26,9 @@ export interface OutboxModel {
   discard(localId: string): void;
 }
 
-export interface OutboxSource {
-  readonly connection: ServerConnection;
-  readonly channelId: number;
-  /** The created message, as soon as the server answers. */
-  readonly sent: (message: Message) => void;
-}
-
-export function useOutbox({ connection, channelId, sent }: OutboxSource): OutboxModel {
+export function useOutbox(connection: ServerConnection, channelId: number): OutboxModel {
   const outboxes = useServices().outboxes.for(connection);
   const outbox = useSyncExternalStore(outboxes.subscribe, () => outboxes.get(channelId));
-  useEffect(
-    () =>
-      outboxes.onSent((message) => {
-        if (message.channelId === channelId) {
-          sent(message);
-        }
-      }),
-    [outboxes, channelId, sent],
-  );
   return useMemo(
     () => ({
       pending: outbox.pending,

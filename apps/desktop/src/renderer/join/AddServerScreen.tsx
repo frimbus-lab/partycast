@@ -7,6 +7,7 @@ import { type FormEvent, useState } from 'react';
 import { TextField, useAutoFocus } from '../app/TextField';
 import { useI18n } from '../i18n/context';
 import { FirstRunRecover } from '../my-phrase/FirstRunRecover';
+import { Button, TextButton } from '../ui/buttons';
 
 export interface AddServerOptions {
   /** No server joined yet: welcome the user instead of offering a way back. */
@@ -30,13 +31,13 @@ export function AddServerScreen({ options }: { options: AddServerOptions }) {
         <Welcome firstRun={options.firstRun} />
         <LinkField form={form} />
         <div className="button-row">
-          <button type="submit" className="button button--primary">
+          <Button type="submit" variant="primary">
             {t('add.submit')}
-          </button>
+          </Button>
           {options.firstRun ? null : (
-            <button type="button" className="button button--quiet" onClick={options.back}>
+            <Button variant="quiet" onClick={options.back}>
               {t('add.back')}
-            </button>
+            </Button>
           )}
         </div>
         <ByAddress open={options.byAddress} />
@@ -51,10 +52,7 @@ function ByAddress({ open }: { open(): void }) {
   const { t } = useI18n();
   return (
     <p className="field-hint">
-      {t('joinAddress.offerHint')}{' '}
-      <button type="button" className="text-button" onClick={open}>
-        {t('joinAddress.offer')}
-      </button>
+      {t('joinAddress.offerHint')} <TextButton onClick={open}>{t('joinAddress.offer')}</TextButton>
     </p>
   );
 }
@@ -66,9 +64,7 @@ function OtherWays({ options }: { options: AddServerOptions }) {
     <>
       <p className="field-hint">
         {t('linkGuest.offerHint')}{' '}
-        <button type="button" className="text-button" onClick={options.linkDevice}>
-          {t('linkGuest.offer')}
-        </button>
+        <TextButton onClick={options.linkDevice}>{t('linkGuest.offer')}</TextButton>
       </p>
       <FirstRunRecover recovered={options.recovered} />
     </>

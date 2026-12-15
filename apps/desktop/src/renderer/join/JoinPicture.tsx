@@ -11,6 +11,7 @@ import { useDefaultPicture } from '../profile/useDefaultPicture';
 import { usePicturePick } from '../profile/usePicturePick';
 import { usePngUrl } from '../profile/usePngUrl';
 import { useSettings } from '../store/hooks';
+import { Button } from '../ui/buttons';
 
 interface JoinPictureProps {
   /** The picture chosen, if any, and choosing another or none. */
@@ -35,17 +36,13 @@ export function JoinPicture({ choice, nickname, disabled }: JoinPictureProps) {
       <legend className="field-label">{t('join.pictureLabel')}</legend>
       <PicturePreview picture={picture} nickname={nickname || profile.nickname} />
       <div className="button-row">
-        <button type="button" className="button button--small" onClick={() => void choose()}>
+        <Button small onClick={() => void choose()}>
           {t('join.choosePicture')}
-        </button>
+        </Button>
         {picture ? (
-          <button
-            type="button"
-            className="button button--small button--quiet"
-            onClick={() => onChange(undefined)}
-          >
+          <Button variant="quiet" small onClick={() => onChange(undefined)}>
             {t('join.useDefaultPicture')}
-          </button>
+          </Button>
         ) : null}
       </div>
       <p className="field-hint">{hint}</p>

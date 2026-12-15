@@ -11,8 +11,8 @@ import type { SnapshotServer } from '@partycast/identity';
 import type { Outcome } from '../../shared/phrase-window';
 import type { CommitOutcome } from '../../shared/recovery-phrase';
 import type { RecoveryKeys } from '../devices/directory-file';
-import type { Delivery } from '../devices/queue';
 import type { StepUpGrant } from '../devices/step-up';
+import type { Delivery } from '../retry-queue';
 import { Serial } from '../serial';
 import type { ServerEntry, ServerRegistry } from '../servers/registry';
 import {
