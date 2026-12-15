@@ -50,6 +50,10 @@ struct Claims<'a> {
 }
 
 /// LiveKit's `VideoGrant`: join one room, publish, subscribe.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "LiveKit's claims, as it names them"
+)]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct VideoGrant<'a> {

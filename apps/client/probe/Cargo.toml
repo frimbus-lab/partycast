@@ -12,7 +12,7 @@ publish.workspace = true
 default = ["sdk"]
 # The share, watch and voice commands. Without it the probe has `measure` only,
 # and builds and tests without libwebrtc.
-sdk = ["partycast-client-media/sdk", "dep:livekit", "dep:log", "dep:tokio"]
+sdk = ["partycast-client-media/sdk", "dep:livekit", "dep:log"]
 
 [dependencies]
 clap.workspace = true
@@ -23,7 +23,7 @@ serde.workspace = true
 serde_json.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, optional = true }
+tokio.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

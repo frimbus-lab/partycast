@@ -21,8 +21,8 @@ fn signature_matches(token: &AccessToken, secret: &str) -> bool {
 
 #[test]
 fn the_header_names_hs256() {
-    let header: Value = serde_json::from_slice(&BASE64URL_NOPAD.decode(HEADER.as_bytes()).unwrap())
-        .unwrap();
+    let header: Value =
+        serde_json::from_slice(&BASE64URL_NOPAD.decode(HEADER.as_bytes()).unwrap()).unwrap();
     assert_eq!(header, serde_json::json!({ "alg": "HS256", "typ": "JWT" }));
 }
 

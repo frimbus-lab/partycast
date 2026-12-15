@@ -111,7 +111,10 @@ impl ShareSettings {
 /// in its own shape, never enlarged, with even sides of at least two pixels, as
 /// Chromium sends a screen captured with an ideal size and nothing exact.
 pub fn fit_within(source: Size, bounds: Size) -> Size {
-    let (sw, sh) = (u64::from(source.width.max(1)), u64::from(source.height.max(1)));
+    let (sw, sh) = (
+        u64::from(source.width.max(1)),
+        u64::from(source.height.max(1)),
+    );
     let (bw, bh) = (u64::from(bounds.width), u64::from(bounds.height));
     let (width, height) = if sw <= bw && sh <= bh {
         (sw, sh)
