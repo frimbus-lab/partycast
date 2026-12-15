@@ -1,0 +1,32 @@
+[package]
+name = "partycast-media-probe"
+version = "0.0.1"
+description = "Measures screen sharing, watching and voice on the LiveKit Rust SDK against the Electron client (ADR 0039, phase R0)"
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["sdk"]
+# The share, watch and voice commands. Without it the probe has `measure` only,
+# and builds and tests without libwebrtc.
+sdk = ["partycast-client-media/sdk", "dep:livekit", "dep:log"]
+
+[dependencies]
+clap.workspace = true
+livekit = { workspace = true, optional = true }
+log = { workspace = true, optional = true }
+partycast-client-media.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

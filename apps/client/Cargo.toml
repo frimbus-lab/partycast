@@ -3,7 +3,7 @@
 # carry a UI framework. It uses `crates/protocol` and `crates/identity` by path.
 [workspace]
 resolver = "3"
-members = [".", "crates/core"]
+members = [".", "crates/core", "crates/media", "probe"]
 
 [workspace.package]
 edition = "2024"
@@ -14,15 +14,33 @@ publish = false
 
 [workspace.dependencies]
 partycast-client-core = { path = "crates/core" }
+# Media on the LiveKit Rust SDK. Its `sdk` feature links libwebrtc; without it the
+# crate builds the parts that need no SDK, so they can be tested anywhere.
+partycast-client-media = { path = "crates/media", default-features = false }
 
 # The UI framework (ADR 0039). Pre-1.0: a minor release may break the API, so the
 # version moves deliberately, and only the app crate may name these two.
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "wayland", "x11"] }
+# The command-line parser, with the server's lean feature set.
+clap = { version = "4.6.10", default-features = false, features = ["derive", "env", "error-context", "help", "std", "usage"] }
+data-encoding = "2.11.1"
+hmac = "0.13.0"
+# The LiveKit Rust SDK (ADR 0039, docs/research/rust-client-building-blocks.md §2).
+# It is pre-1.0 and releases often, so it moves deliberately. `glib-main-loop`
+# runs the GLib loop that screen capture through the Wayland portal needs.
+livekit = { version = "0.13.0", features = ["glib-main-loop"] }
+log = "0.4.35"
 proptest = "1.12.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.1"
+# Processor time and memory of processes, and the graphics adapters with their
+# load, for the media probe.
+sysinfo = { version = "0.40.5", default-features = false, features = ["gpu", "system"] }
 thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = "0.1.19"
 
 # The same lints as the server's workspace.
 [workspace.lints.rust]
