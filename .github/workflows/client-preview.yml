@@ -1,0 +1,120 @@
+name: Client preview
+
+# Policy: PartyCast Client Rust is a developer preview (ADR 0039) in a Cargo
+# workspace of its own, apps/client, which CI's Check job does not build. This
+# workflow checks it on Linux and builds it for Windows, macOS and Linux, on
+# pull requests and pushes to main that touch it or what it is built from. Each
+# build is kept 14 days as an artifact, for people trying the preview; nothing
+# here is a release. It runs on GitHub-hosted runners.
+on:
+  pull_request:
+    paths:
+      - apps/client/**
+      - apps/desktop/themes/**
+      - crates/protocol/**
+      - crates/identity/**
+      - mise.toml
+      - scripts/check-crate-age.mjs
+      - .github/workflows/client-preview.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/client/**
+      - apps/desktop/themes/**
+      - crates/protocol/**
+      - crates/identity/**
+      - mise.toml
+      - scripts/check-crate-age.mjs
+      - .github/workflows/client-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-preview-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Each job installs exactly the tools in its `install_args`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # What GPUI builds against on Linux (its Linux platform guide).
+  LINUX_PACKAGES: >-
+    pkg-config libfontconfig-dev libwayland-dev libxkbcommon-dev libxcb1-dev
+    libxkbcommon-x11-dev
+
+jobs:
+  check:
+    name: Check (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge base, for the release-age check of the lock file.
+          fetch-depth: 0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: >-
+            rust node
+            aqua:nextest-rs/nextest/cargo-nextest aqua:EmbarkStudios/cargo-deny
+          cache: true
+      - name: Install the libraries GPUI builds against
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # a list of package names, split on purpose
+          sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/client
+      - run: mise run client:check
+
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-2025
+            artifact: windows-x64
+            binary: partycast-client.exe
+          - name: macOS arm64
+            runner: macos-15
+            artifact: macos-arm64
+            binary: partycast-client
+          - name: Linux x64
+            runner: ubuntu-24.04
+            artifact: linux-x64
+            binary: partycast-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: rust
+          cache: true
+      - name: Install the libraries GPUI builds against
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # a list of package names, split on purpose
+          sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/client
+          key: release
+      - name: Build
+        working-directory: apps/client
+        run: cargo build --locked --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: partycast-client-rust-preview-${{ matrix.artifact }}
+          path: apps/client/target/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14

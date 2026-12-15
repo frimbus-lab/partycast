@@ -39,6 +39,23 @@ community. Read [`docs/architecture.md`](docs/architecture.md) for the rules,
   `mise run mutants:rust` (cargo-mutants, Linux only) run outside `check`,
   so run them when you change endpoints or core logic.
 
+## The Rust client preview
+
+`apps/client` is PartyCast Client Rust, a developer preview on GPUI
+([ADR 0039](docs/adr/0039-a-rust-client-as-a-developer-preview.md)). The Electron
+client in `apps/desktop` stays the released client.
+
+- It is a Cargo workspace of its own, with its own `Cargo.lock` and `deny.toml`.
+  Run cargo from `apps/client`, or use `mise run client:check` (lint, dependency
+  policy, release age, tests); `mise run check` does not cover it. Building it on
+  Linux needs the packages in `.github/workflows/client-preview.yml`.
+- `apps/client/crates/core` never names GPUI. Views name theme roles, never
+  colours.
+- Every control has a stable id, a role and a name, is reachable with Tab and
+  works with Enter or Space; its test uses the keyboard.
+- GPUI is pre-1.0 and newer than most models' knowledge: read its documentation
+  and examples for the pinned version before writing against it.
+
 ## Sources of truth
 
 - **Wire types:** `crates/protocol` is authoritative. After changing it, run

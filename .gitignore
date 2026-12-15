@@ -1,5 +1,7 @@
 # Build output
 /target/
+# PartyCast Client Rust is a Cargo workspace of its own (ADR 0039)
+/apps/client/target/
 node_modules/
 dist/
 out/

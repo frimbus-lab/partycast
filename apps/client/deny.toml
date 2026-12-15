@@ -1,0 +1,53 @@
+# cargo-deny policy for PartyCast Client Rust: `mise run client:deny`. The same
+# policy as the server's (../../deny.toml), with the licenses the UI framework's
+# tree adds.
+# Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+# RustSec vulnerabilities, unmaintained and unsound crates fail the check.
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Permissive licenses compatible with Apache-2.0, and MPL-2.0 for crates used
+# unmodified. Adding a license here needs a maintainer's review.
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "BSD-3-Clause",
+  "Unicode-3.0",
+  "Zlib",
+  "ISC",
+  # arrayref (via tiny-skia and resvg, which GPUI draws SVG with).
+  "BSD-2-Clause",
+  # tiny-keccak (via const-random and ahash, in GPUI's X11 input method): a
+  # public-domain dedication.
+  "CC0-1.0",
+  # dwrote (DirectWrite bindings, Windows text), option-ext (via dirs) and
+  # cbindgen (a build tool of GPUI's Apple platform). MPL-2.0 is copyleft per file: these
+  # crates are linked as published, never modified, so the app stays Apache-2.0
+  # and its notices must name them.
+  "MPL-2.0",
+]
+confidence-threshold = 0.93
+
+[bans]
+# A UI framework's tree carries many lagging majors; duplicates are reviewed, not fatal.
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace crates depend on each other by path.
+allow-wildcard-paths = true
+deny = [
+  { crate = "figment", reason = "replaced by apps/server/src/config" },
+  { crate = "age", reason = "replaced by apps/server/src/archive/age" },
+]
+
+[sources]
+# crates.io only: no git dependencies or alternative registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

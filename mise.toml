@@ -180,6 +180,38 @@ fi
 description = "Run every linter"
 depends = ["lint:rust", "lint:js", "lint:security", "lint:notices", "lint:typos", "lint:size", "lint:shell", "lint:docker"]
 
+# PartyCast Client Rust, the developer preview (ADR 0039). It is a Cargo
+# workspace of its own in apps/client, so these tasks, not `check`, cover it;
+# the "Client preview" workflow runs `client:check`.
+[tasks."client:run"]
+description = "Run PartyCast Client Rust, the developer preview"
+dir = "apps/client"
+run = "cargo run --locked"
+
+[tasks."client:lint"]
+description = "Client preview: check formatting and run clippy"
+dir = "apps/client"
+run = ["cargo fmt --all --check", "cargo clippy --locked --workspace --all-targets -- -D warnings"]
+
+[tasks."client:deny"]
+description = "Client preview: check dependencies for advisories, licenses, bans and sources (apps/client/deny.toml)"
+dir = "apps/client"
+run = "cargo deny --locked check --hide-inclusion-graph"
+
+[tasks."client:age"]
+description = "Client preview: fail if its Cargo.lock adds a crate release younger than the three-day window"
+env = { CARGO_LOCK = "apps/client/Cargo.lock" }
+run = "node scripts/check-crate-age.mjs"
+
+[tasks."client:test"]
+description = "Client preview: run its test suites with nextest"
+dir = "apps/client"
+run = "cargo nextest run --locked --workspace"
+
+[tasks."client:check"]
+description = "Everything the Client preview workflow checks"
+depends = ["client:lint", "client:deny", "client:age", "client:test"]
+
 [tasks."hooks:install"]
 description = "Opt in to the git hooks in lefthook.yml: fast checks before each commit and push"
 run = "lefthook install"

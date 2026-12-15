@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["apps/server", "crates/capture-sidecar", "crates/identity", "crates/protocol"]
+# PartyCast Client Rust, the developer preview, is a workspace of its own with its
+# own lock file, so the server's dependency tree does not carry GPUI (ADR 0039).
+exclude = ["apps/client"]
 
 [workspace.package]
 edition = "2024"
