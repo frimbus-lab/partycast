@@ -1,0 +1,61 @@
+# PartyCast Client Rust, a developer preview (ADR 0039): a Cargo workspace of its
+# own, beside the server's, so the server's lock file, licences and build do not
+# carry a UI framework. It uses `crates/protocol` and `crates/identity` by path.
+[workspace]
+resolver = "3"
+members = [".", "crates/core"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+repository = "https://github.com/frimbus-lab/partycast"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+partycast-client-core = { path = "crates/core" }
+
+# The UI framework (ADR 0039). Pre-1.0: a minor release may break the API, so the
+# version moves deliberately, and only the app crate may name these two.
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "wayland", "x11"] }
+proptest = "1.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+
+# The same lints as the server's workspace.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+too_many_lines = "deny"
+
+[package]
+name = "partycast-client"
+version = "0.0.1"
+description = "PartyCast Client Rust, a developer preview of the PartyCast client on GPUI"
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "partycast-client"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+partycast-client-core.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

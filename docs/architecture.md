@@ -32,17 +32,18 @@ and one hostname.
 
 ## Repository
 
-| Path                     | Contents                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| `apps/server`            | `partycast-server`                                                            |
-| `apps/desktop`           | Electron main process, preload bridge and React renderer                      |
-| `apps/watch`             | The watch page, where a guest watches a screen share in a browser             |
-| `crates/protocol`        | Wire types; source of the generated TypeScript in `packages/protocol`         |
-| `crates/identity`        | Rust reference implementation of the identity specification                   |
-| `crates/capture-sidecar` | `partycast-capture`, the Windows helper that captures one application's sound |
-| `packages/identity`      | TypeScript reference implementation, for Node.js and Electron main            |
-| `deploy/`                | Development configuration, container image, installers and templates          |
-| `docs/`                  | This document, the roadmap, ADRs and specifications                           |
+| Path                     | Contents                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server`            | `partycast-server`                                                                                                                              |
+| `apps/desktop`           | Electron main process, preload bridge and React renderer                                                                                        |
+| `apps/watch`             | The watch page, where a guest watches a screen share in a browser                                                                               |
+| `apps/client`            | PartyCast Client Rust, a developer preview on GPUI; a Cargo workspace of its own ([ADR 0039](adr/0039-a-rust-client-as-a-developer-preview.md)) |
+| `crates/protocol`        | Wire types; source of the generated TypeScript in `packages/protocol`                                                                           |
+| `crates/identity`        | Rust reference implementation of the identity specification                                                                                     |
+| `crates/capture-sidecar` | `partycast-capture`, the Windows helper that captures one application's sound                                                                   |
+| `packages/identity`      | TypeScript reference implementation, for Node.js and Electron main                                                                              |
+| `deploy/`                | Development configuration, container image, installers and templates                                                                            |
+| `docs/`                  | This document, the roadmap, ADRs and specifications                                                                                             |
 
 Rules:
 

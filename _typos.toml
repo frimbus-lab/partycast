@@ -23,6 +23,8 @@ extend-ignore-re = [
 # OpenType table tags, which the font check reads (apps/desktop/src/main/fonts).
 loca = "loca"
 trak = "trak"
+# The `scap` and `zed-scap` screen-capture crates, named in docs/research.
+scap = "scap"
 # Brazilian Portuguese: the invitation landing page (apps/server/src/landing/locale.rs),
 # the desktop pt-BR messages and the tests that read them.
 instale = "instale"

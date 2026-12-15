@@ -7,6 +7,7 @@
 # crate that depends on them. Without a merge base with origin/main, or after
 # a workspace-wide change, it runs the full test:js or test:rust instead. It
 # skips coverage and the slower jobs, which CI runs on the pull request.
+# A change under apps/client runs that workspace's own lint and tests instead.
 # Skip it once with `git push --no-verify` or `LEFTHOOK=0 git push`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,6 +32,18 @@ crate_of() {
 
 classify() {
   local crate
+  # PartyCast Client Rust is a Cargo workspace of its own (ADR 0039): its crates
+  # are not in the root workspace, and its own tasks check it.
+  case "$1" in
+    apps/client/Cargo.lock | apps/client/deny.toml)
+      mark client client_deps
+      return
+      ;;
+    apps/client/*)
+      mark client
+      return
+      ;;
+  esac
   case "$1" in
     mise.toml | lefthook.yml | scripts/pre-push.sh) mark rust rust_all js js_all drift actions shell docker deps ;;
     Cargo.toml | Cargo.lock | .cargo/* | .config/* | clippy.toml | rustfmt.toml | deny.toml) mark rust rust_all drift ;;
@@ -99,5 +112,13 @@ if [ -n "${want[rust_all]:-}" ]; then
 elif [ "${#crates[@]}" -gt 0 ]; then
   filter="$(printf 'rdeps(%s)\n' "${crates[@]}" | sort -u | paste -sd '|')"
   step cargo nextest run --locked --workspace -E "${filter}"
+fi
+if [ -n "${want[client_deps]:-}" ]; then
+  step mise run client:age
+  step mise run client:deny
+fi
+if [ -n "${want[client]:-}" ]; then
+  step mise run client:lint
+  step mise run client:test
 fi
 echo "pre-push: passed in ${SECONDS}s"
