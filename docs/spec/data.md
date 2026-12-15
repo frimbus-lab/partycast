@@ -415,9 +415,10 @@ its layers from the inside out:
 
 The scrypt work factor is fixed at `N = 2^18` (`log_n` 18): 256 MiB of
 memory and about a second of work on a small server, whatever host writes
-the archive. An importer accepts work factors up to 18, or up to about 16
-seconds of work on its own hardware if that is more (age's default bound),
-so an archive from any PartyCast server imports on any other.
+the archive. An importer accepts work factors up to 22 (4 GiB of memory),
+which is the bound of the `age` tool itself, and refuses a higher one before
+doing any of the work. So an archive from any PartyCast server imports on
+any other, and so does one that `age` wrote with a passphrase.
 
 An archive holds the server's private key, every message and every table of
 the database unchanged, devices, revoked keys and recovery included, so it

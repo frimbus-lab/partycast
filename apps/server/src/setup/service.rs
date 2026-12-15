@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::Context;
-use figment::providers::{Format, Toml};
 
 use super::change::{Action, Change, Outcome};
 use super::files;
@@ -241,7 +240,6 @@ fn invite_command(plan: &super::plan::Plan) -> Vec<String> {
 
 /// The `origin` of a configuration file, if it has one.
 fn origin(toml: &str) -> Option<String> {
-    figment::Figment::from(Toml::string(toml))
-        .extract_inner("origin")
-        .ok()
+    let table: toml::Table = toml.parse().ok()?;
+    table.get("origin")?.as_str().map(str::to_owned)
 }

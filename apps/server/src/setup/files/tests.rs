@@ -18,10 +18,7 @@ fn plan(tls: Tls, voice: bool, backups: bool) -> Plan {
 }
 
 fn load(toml: &str) -> crate::Config {
-    use figment::providers::{Format, Toml};
-    figment::Figment::from(Toml::string(toml))
-        .extract()
-        .unwrap()
+    toml::from_str(toml).unwrap()
 }
 
 #[test]
@@ -88,9 +85,8 @@ fn passphrases_are_long_and_differ() {
 proptest! {
     #[test]
     fn any_text_survives_quoting(text in "\\PC*|[\\x00-\\x1f\"\\\\]*") {
-        use figment::providers::{Format, Toml};
         let toml = format!("value = {}", quote(&text));
-        let read: String = figment::Figment::from(Toml::string(&toml)).extract_inner("value").unwrap();
-        prop_assert_eq!(read, text);
+        let read: toml::Table = toml.parse().unwrap();
+        prop_assert_eq!(read["value"].as_str(), Some(text.as_str()));
     }
 }

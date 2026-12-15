@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use figment::providers::Format;
-
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -21,9 +19,7 @@ fn config() -> TlsConfig {
 }
 
 fn toml_config(extra: &str) -> TlsConfig {
-    figment::Figment::from(figment::providers::Toml::string(extra))
-        .extract()
-        .unwrap()
+    toml::from_str(extra).unwrap()
 }
 
 #[test]

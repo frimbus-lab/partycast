@@ -4,11 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail, ensure};
-use figment::providers::Format;
 use partycast_identity::Origin;
 use serde::Deserialize;
 
 use super::prompt::Prompter;
+use crate::config::Sources;
 use crate::hosting;
 
 /// The answers file (`--answers`), for unattended runs. Every key is
@@ -43,9 +43,9 @@ impl Answers {
     pub fn read(path: &Path) -> anyhow::Result<Self> {
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("cannot read {}", path.display()))?;
-        figment::Figment::from(figment::providers::Toml::string(&text))
-            .extract()
-            .with_context(|| format!("{} is not a valid answers file", path.display()))
+        let name = path.display().to_string();
+        (Sources::of_text(&name, &text)?.parse())
+            .with_context(|| format!("{name} is not a valid answers file"))
     }
 
     /// `self`, with what `flags` gives replacing it.

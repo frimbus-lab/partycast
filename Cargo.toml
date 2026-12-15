@@ -13,7 +13,6 @@ publish = false
 partycast-identity = { path = "crates/identity" }
 partycast-protocol = { path = "crates/protocol" }
 
-age = "0.11.5"
 anyhow = "1.0.105"
 # The server password (ADR 0035): Argon2id in PHC string form.
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
@@ -24,7 +23,6 @@ crc32fast = "1.5.6"
 chacha20poly1305 = "0.11.0"
 data-encoding = "2.11.1"
 ed25519-dalek = "3.0.0"
-figment = { version = "0.10.19", features = ["toml", "env"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 getrandom = "0.4.3"
 hkdf = "0.13.0"
@@ -55,6 +53,9 @@ rustls-native-certs = "0.8.5"
 qrcodegen = "1.8.0"
 # `doctor`: free disk space (statvfs) and the effective user, without unsafe code.
 rustix = { version = "1.1.6", features = ["fs", "process"] }
+# Test only: inflates the age test vectors that are stored compressed. Already
+# in the tree through `image`.
+miniz_oxide = "0.9.1"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 proptest = "1.12.0"
 # Only for the fixed ephemeral key of the identity test vectors (feature `test-vectors`).
@@ -66,9 +67,12 @@ rstest = { version = "0.29.0", default-features = false }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 rusqlite = { version = "0.43.0", features = ["backup", "bundled", "fallible_uint"] }
 ruzstd = "0.9.1"
+# The passphrase of an archive: the scrypt stanza of the age format
+# (apps/server/src/archive/age). Only the function itself, no password hashes.
+scrypt = { version = "0.12.0", default-features = false }
 semver = "1.0.28"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 serde_path_to_error = "0.1.20"
 sha2 = "0.11.1"
 tar = { version = "0.4.46", default-features = false }
@@ -77,6 +81,8 @@ testcontainers = { version = "0.28.0", default-features = false }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-tungstenite = "0.30.0"
+# Parsing only: the server reads TOML and never writes it through this crate.
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["cors", "trace"] }
 tracing = "0.1.44"
@@ -123,6 +129,12 @@ scrypt.opt-level = 3
 salsa20.opt-level = 3
 pbkdf2.opt-level = 3
 sha2.opt-level = 3
+# An archive's payload is ChaCha20-Poly1305 (apps/server/src/archive/age), and
+# the age test vectors hold 50 MB of it, stored compressed.
+chacha20.opt-level = 3
+chacha20poly1305.opt-level = 3
+poly1305.opt-level = 3
+miniz_oxide.opt-level = 3
 # The server password's Argon2id (ADR 0035), so tests that join with it stay fast.
 argon2.opt-level = 3
 blake2.opt-level = 3

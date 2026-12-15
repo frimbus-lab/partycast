@@ -7,7 +7,6 @@ use std::fmt;
 use std::io::IsTerminal;
 use std::path::Path;
 
-use age::secrecy::SecretString;
 use anyhow::{Context, bail, ensure};
 use zeroize::Zeroizing;
 
@@ -22,9 +21,14 @@ pub const PASSPHRASE_FILE_ENV: &str = "PARTYCAST_BACKUP_PASSPHRASE_FILE";
 /// costs more memory than a container may have.
 pub const WORK_FACTOR: u8 = 18;
 
+/// The highest scrypt work factor an archive may ask for when it is opened:
+/// `N = 2^22`, which needs 4 GiB of memory. It is the bound of the `age`
+/// tool itself, so a file that `age --decrypt` opens, this server opens too.
+pub const MAX_WORK_FACTOR: u8 = 22;
+
 #[derive(Clone)]
 pub struct Passphrase {
-    secret: SecretString,
+    secret: Zeroizing<String>,
     work_factor: Option<u8>,
 }
 
@@ -38,10 +42,10 @@ impl Passphrase {
     /// # Errors
     /// Fails if `text` is empty.
     pub fn new(text: String) -> anyhow::Result<Self> {
-        let text = Zeroizing::new(text);
-        ensure!(!text.is_empty(), "the backup passphrase is empty");
+        let secret = Zeroizing::new(text);
+        ensure!(!secret.is_empty(), "the backup passphrase is empty");
         Ok(Self {
-            secret: SecretString::from(text.as_str()),
+            secret,
             work_factor: None,
         })
     }
@@ -56,17 +60,14 @@ impl Passphrase {
         self
     }
 
-    pub(crate) fn recipient(&self) -> age::scrypt::Recipient {
-        let mut recipient = age::scrypt::Recipient::new(self.secret.clone());
-        recipient.set_work_factor(self.work_factor.unwrap_or(WORK_FACTOR));
-        recipient
+    /// The bytes scrypt takes: the passphrase as it was given.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        self.secret.as_bytes()
     }
 
-    /// An identity that accepts archives up to work factor `max`.
-    pub(crate) fn identity(&self, max: u8) -> age::scrypt::Identity {
-        let mut identity = age::scrypt::Identity::new(self.secret.clone());
-        identity.set_max_work_factor(max);
-        identity
+    /// The scrypt work factor new archives are encrypted with.
+    pub(crate) fn work_factor(&self) -> u8 {
+        self.work_factor.unwrap_or(WORK_FACTOR)
     }
 
     /// Reads the passphrase from the environment, through `lookup`.
@@ -124,8 +125,7 @@ impl Passphrase {
 
     #[cfg(test)]
     pub(crate) fn expose(&self) -> &str {
-        use age::secrecy::ExposeSecret;
-        self.secret.expose_secret()
+        &self.secret
     }
 }
 

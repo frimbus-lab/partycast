@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 
 use super::plan::{Plan, Tls};
+use crate::config::Sources;
 use crate::hosting;
 
 /// The configuration file for `plan`. It is checked with the server's own
@@ -64,8 +65,7 @@ fn media_sections(plan: &Plan) -> String {
 /// # Errors
 /// Fails with the loader's error.
 pub fn check(toml: &str) -> anyhow::Result<()> {
-    use figment::providers::{Format, Toml};
-    let config: crate::Config = figment::Figment::from(Toml::string(toml)).extract()?;
+    let config: crate::Config = Sources::of_text("the configuration", toml)?.parse()?;
     crate::client_ip::ClientIpPolicy::new(&config)?;
     config.livekit()?;
     if let Some(tls) = &config.tls {

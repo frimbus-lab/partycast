@@ -5,3 +5,8 @@ apps/server/web/* text eol=lf
 # The identity tests hash the BIP-39 word list as published, one word and an LF per
 # line, so a Windows checkout must not turn its line endings into CRLF.
 crates/identity/src/phrase/english.txt text eol=lf
+
+# The age test vectors are binary files with a text preamble, and the tests
+# read them byte for byte.
+apps/server/tests/vectors/age/* -text
+apps/server/tests/vectors/age/README.md text
