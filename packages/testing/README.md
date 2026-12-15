@@ -35,6 +35,8 @@ test.prop([arbitrary('Member', { role: 'owner' })])('…', (member) => {
 - Prefer `arbitrary` in property tests. `build` and `buildList` draw a fresh
   value on every call, so a test must not depend on fields it did not
   override.
+- `buildList` gives the values of one list distinct `id`s, as a server does,
+  unless the overrides set the id.
 - An override for a property the schema lacks throws `TypeError`. A schema
   construct the factories do not understand throws `UnsupportedSchemaError`:
   teach `src/arbitraries.ts` the construct, with a test, rather than working
@@ -46,3 +48,6 @@ List `@partycast/testing/vitest-setup` in `setupFiles`. Builds in each test
 draw from a seed sequence that restarts before every test. A failing test
 prints the sequence's base, and `FC_SEED=<seed>` replays both that and
 fast-check property runs. Under Stryker the seed is fixed.
+
+The setup file also sets the time zone to UTC, so a test that reads a date
+gives the same result on every machine.

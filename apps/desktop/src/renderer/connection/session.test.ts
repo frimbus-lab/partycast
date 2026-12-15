@@ -20,7 +20,11 @@ describe('SessionKeeper', () => {
     expect(await keeper.token()).toEqual({ ok: true, token: 'fresh' });
     expect(await keeper.token()).toEqual({ ok: true, token: 'fresh' });
     expect(signIn).toHaveBeenCalledOnce();
-    clock.advance(3_600_000 - 60_000);
+    // A minute before it expires, to the millisecond.
+    clock.advance(3_600_000 - 60_000 - 1);
+    await keeper.token();
+    expect(signIn).toHaveBeenCalledOnce();
+    clock.advance(1);
     await keeper.token();
     expect(signIn).toHaveBeenCalledTimes(2);
   });

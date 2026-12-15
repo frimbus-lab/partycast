@@ -14,7 +14,7 @@ import {
   signRecover,
   verifyRecover,
 } from './recovery';
-import { authContext, bytes, fingerprintText, seed } from './test-support/arbitraries';
+import { authContext, bytes, fingerprintText, pair, seed } from './test-support/arbitraries';
 
 const entropy = bytes(16);
 const memberKey = seed.map((s) => publicKeyString(signingKeyFromSeed(s)));
@@ -28,9 +28,9 @@ describe('recovery keys (identity §14.2, §14.3)', () => {
     expect(keys.boxKey).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  test.prop([fingerprintText, fingerprintText, memberKey])(
+  test.prop([pair(fingerprintText), memberKey])(
     'commit to a recovery key differently on each server',
-    (a, b, key) => {
+    ([a, b], key) => {
       const commitment = recoveryCommitment(a, key);
       expect(isRecoveryCommitment(commitment)).toBe(true);
       expect(commitment === recoveryCommitment(b, key)).toBe(a === b);
@@ -52,9 +52,9 @@ describe('recovery keys (identity §14.2, §14.3)', () => {
 });
 
 describe('recovering (identity §14.4)', () => {
-  test.prop([entropy, authContext, memberKey, memberKey])(
+  test.prop([entropy, authContext, pair(memberKey)])(
     'binds the recovery signature to the new device key',
-    (e, context, a, b) => {
+    (e, context, [a, b]) => {
       expect(decode(recoverMessage(context, a)).split('\n')).toEqual([
         'partycast-recover-v1',
         context.origin,
@@ -80,7 +80,7 @@ describe('recovering (identity §14.4)', () => {
 });
 
 describe('checking a phrase (identity §14.5)', () => {
-  test.prop([entropy, entropy])('compares the derived recovery key with the kept one', (a, b) => {
+  test.prop([pair(entropy)])('compares the derived recovery key with the kept one', ([a, b]) => {
     const kept = recoveryPublicKeys(a).key;
     const same = Buffer.from(a).equals(Buffer.from(b));
     expect(checkPhrase(encodePhrase(b), kept)).toBe(same ? 'matches' : 'doesNotMatch');

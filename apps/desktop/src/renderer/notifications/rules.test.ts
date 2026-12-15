@@ -20,10 +20,20 @@ const context = (overrides: Partial<NotifyContext> = {}): NotifyContext => ({
   ...overrides,
 });
 
-/** A message in channel 1..3, by member 1..3, at any time, mentioning some of them. */
+/** A message in channel 1..3, by member 1..3, at any time, mentioning the reader or not. */
 const arrival = fc
-  .tuple(arbitrary('Message'), fc.integer({ min: 1, max: 3 }), fc.integer({ min: 1, max: 3 }))
-  .map(([message, channelId, authorId]) => ({ ...message, channelId, authorId }));
+  .tuple(
+    arbitrary('Message'),
+    fc.integer({ min: 1, max: 3 }),
+    fc.integer({ min: 1, max: 3 }),
+    fc.boolean(),
+  )
+  .map(([message, channelId, authorId, mentionsMe]) => ({
+    ...message,
+    channelId,
+    authorId,
+    mentions: [...message.mentions.filter((id) => id !== ME), ...(mentionsMe ? [ME] : [])],
+  }));
 const situation = fc.record({
   viewing: fc.option(
     fc.record({ origin: fc.constant(ORIGIN), channelId: fc.integer({ min: 1, max: 3 }) }),
@@ -38,18 +48,15 @@ const situation = fc.record({
 
 describe('when a message notifies', () => {
   test.prop([arrival, situation])(
-    'never for silent, own or replayed messages, or the channel on screen in a focused window',
+    'exactly when it is not silent, own, replayed or on screen in a focused window, and the level allows it',
     (message, { viewing, focused, replayed, level }) => {
       const settings = applyChange(emptySettings, { scope: { origin: ORIGIN }, level });
       const decision = decide(message, context({ viewing, focused, replayed, settings }));
       const seen = focused && viewing?.channelId === message.channelId;
-      if (message.silent === true || message.authorId === ME || seen || replayed) {
-        expect(decision.notify).toBe(false);
-      }
-      if (decision.notify) {
-        expect(decision.mention).toBe(message.mentions.includes(ME));
-        expect(level === 'all' || decision.mention).toBe(true);
-      }
+      const quiet = message.silent === true || message.authorId === ME || seen || replayed;
+      const mention = message.mentions.includes(ME);
+      const wanted = level === 'all' || (level === 'mentions' && mention);
+      expect(decision).toEqual(!quiet && wanted ? { notify: true, mention } : { notify: false });
     },
   );
 

@@ -157,10 +157,13 @@ describe('what a flow came to', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     next({ screen: 'enter', purpose: 'current', problem: { kind: 'notCurrent' } });
     expect(screen.getByRole('alert').textContent).toContain('not your current phrase');
-    for (const problem of [{ kind: 'address' }, { kind: 'server', reason: 'declined' }] as const) {
-      next({ screen: 'enter', purpose: 'recover', problem });
-      expect(screen.getByRole('alert').textContent).not.toBe('');
-    }
+    next({ screen: 'enter', purpose: 'recover', problem: { kind: 'address' } });
+    expect(screen.getByRole('alert').textContent).toContain('That address cannot be reached');
+    const declined = { kind: 'server', reason: 'declined' } as const;
+    next({ screen: 'enter', purpose: 'recover', problem: declined });
+    expect(screen.getByRole('alert').textContent).toBe(
+      'You did not connect to that server. Nothing was sent.',
+    );
     expect(replies).toEqual([{ action: 'cancel' }]);
   });
 });

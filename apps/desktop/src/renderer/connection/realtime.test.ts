@@ -204,6 +204,21 @@ describe('RealtimeClient', () => {
     expect(sockets.opened).toHaveLength(2);
   });
 
+  it('signs in again on a later 4001 too, once a new token was accepted', async () => {
+    const { sockets, session, status } = await connected();
+    sockets.last.closeWith(CLOSE.unauthorized);
+    await tick();
+    sockets.last.open();
+    sockets.last.receive(ready(11));
+    // The second token expires in its turn: one refusal, not the second in a row.
+    sockets.last.closeWith(CLOSE.unauthorized);
+    await tick();
+    expect(session.refreshes).toBe(2);
+    expect(status()).not.toBe('failed');
+    sockets.last.open();
+    expect(sockets.last.sent[0]).toMatchObject({ type: 'hello', token: 'token-3' });
+  });
+
   it('resumes from its cursor on 4002, with growing delays if it keeps falling behind', async () => {
     const { sockets, clock } = await connected(8);
     sockets.last.closeWith(CLOSE.lagging);

@@ -138,11 +138,13 @@ export function applyFrame(state: ServerState, frame: DeliveredFrame, now: numbe
   if (frame.type === 'ready') {
     const me = cleanMember(frame.member);
     const members = upsert(state.members, me.id, me);
+    const online = new Set(frame.online);
     // Servers that predate idle presence send no `presences`: everyone listed is online.
+    // A status for a member `online` does not list is ignored: idle members are online ones.
     const idle = (frame.presences ?? [])
+      .filter((presence) => online.has(presence.memberId))
       .filter((presence) => (presence.status as string) === 'idle')
       .map((presence) => presence.memberId);
-    const online = new Set(frame.online);
     const voice = voiceFromReady(frame.voice);
     return { ...state, me, members, online, idle: new Set(idle), voice };
   }

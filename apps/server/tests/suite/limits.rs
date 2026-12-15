@@ -222,17 +222,13 @@ async fn deleting_ones_own_message_is_not_audited() {
     let server = Server::new();
     let admin = server.member(Role::Admin, 1, "Ana").await;
     let body = json!({ "content": "typo" });
-    let (_, message) = server
+    let (status, message) = server
         .act(&admin, Method::POST, "/channels/1/messages", body)
         .await;
-    server
-        .act(
-            &admin,
-            Method::DELETE,
-            &format!("/messages/{}", message["id"]),
-            Value::Null,
-        )
-        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let path = format!("/messages/{}", message["id"]);
+    let (status, _) = server.act(&admin, Method::DELETE, &path, Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, log) = server
         .act(&admin, Method::GET, "/audit-log?limit=1", Value::Null)
         .await;
