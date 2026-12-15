@@ -5,6 +5,11 @@
 
 pub mod theme;
 
+// Joining servers and talking to them: the ports the app fills in, and the
+// connection itself.
+pub mod ports;
+pub mod servers;
+
 /// The name this developer preview goes by, in window titles and logs.
 pub const PRODUCT_NAME: &str = "PartyCast Client Rust";
 
