@@ -3,8 +3,8 @@
 
 import { useI18n } from '../i18n/context';
 import { isMac } from '../keyboard/shortcuts';
+import { IconButton } from '../ui/buttons';
 import { MembersIcon } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
 import { useMembersPanelContext } from './useMembersPanel';
 
 export function MembersToggle() {
@@ -17,19 +17,18 @@ export function MembersToggle() {
   const label = t(shown ? 'shell.hideMembers' : 'shell.showMembers');
   const mac = isMac(navigator.platform);
   return (
-    <Tooltip content={`${label} (${mac ? '⌘' : 'Ctrl'}+U)`} side="bottom">
-      <button
-        ref={panel.toggleRef}
-        type="button"
-        className="icon-button icon-button--small"
-        aria-label={t('shell.members')}
-        aria-pressed={shown}
-        aria-controls={shown ? 'members' : undefined}
-        aria-keyshortcuts={mac ? 'Meta+U' : 'Control+U'}
-        onClick={panel.toggle}
-      >
-        <MembersIcon />
-      </button>
-    </Tooltip>
+    <IconButton
+      ref={panel.toggleRef}
+      small
+      label={t('shell.members')}
+      tip={`${label} (${mac ? '⌘' : 'Ctrl'}+U)`}
+      side="bottom"
+      aria-pressed={shown}
+      aria-controls={shown ? 'members' : undefined}
+      aria-keyshortcuts={mac ? 'Meta+U' : 'Control+U'}
+      onClick={panel.toggle}
+    >
+      <MembersIcon />
+    </IconButton>
   );
 }

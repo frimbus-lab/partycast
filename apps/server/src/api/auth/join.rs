@@ -96,9 +96,8 @@ pub(super) async fn admit(
 
 async fn read_before(state: &AppState, key: String) -> Result<Before, ApiError> {
     state
-        .db
-        .call(move |connection| {
-            Ok::<_, ApiError>(Before {
+        .read(move |connection| {
+            Ok(Before {
                 member: members::find_by_key(connection, &key)?.is_some(),
                 banned: bans::is_banned(connection, &key)?,
                 stored: store::get(connection)?,

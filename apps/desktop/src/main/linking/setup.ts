@@ -32,9 +32,9 @@ export interface OpenLinkingOptions {
     readonly compare: ConfirmComparison;
     readonly joinRelay: (question: JoinRelayQuestion) => Promise<boolean>;
   };
-  /** Tells every window the device list changed. */
+  /** Tells the main window the device list changed. */
   readonly changed: () => void;
-  /** Tells every window the linking state changed. */
+  /** Tells the main window the linking state changed. */
   readonly notify: (state: LinkingState) => void;
   /** Tells the other siblings of a device this one linked (ADR 0032). */
   readonly announce?: (device: BundleDevice) => Promise<void>;

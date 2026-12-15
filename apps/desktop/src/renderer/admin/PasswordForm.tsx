@@ -7,11 +7,14 @@ import type { PasswordAccess } from '@partycast/protocol';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { PasswordField } from '../app/PasswordField';
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import type { Failure } from '../i18n/failures';
 import { failureMessage } from '../i18n/failures';
 import type { Translate } from '../i18n/types';
-import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/buttons';
+import { Dialog, DialogTitle } from '../ui/Dialog';
+import { FieldError } from '../ui/fields';
 import {
   PASSWORD_ROLES,
   type PasswordRole,
@@ -22,9 +25,7 @@ import {
 } from './access-api';
 import { roleWords, waysWithout } from './access-words';
 import { ConfirmButtons } from './ConfirmButtons';
-import { FailureNote } from './Feedback';
 import type { AdminServer } from './server';
-import { useRequest } from './useRequest';
 
 export interface PasswordFormProps {
   readonly server: AdminServer;
@@ -50,9 +51,9 @@ export function PasswordForm({ server, current, on }: PasswordFormProps) {
       <NewPassword server={server} current={current} on={on} />
       {current.set ? (
         <div className="button-row">
-          <button type="button" className="button button--danger" onClick={() => setRemoving(true)}>
+          <Button variant="danger" onClick={() => setRemoving(true)}>
             {t('access.remove')}
-          </button>
+          </Button>
         </div>
       ) : null}
       {removing ? (
@@ -96,11 +97,11 @@ function NewPassword({ server, current, on }: PasswordFormProps) {
       />
       <RoleChoice role={form.role} disabled={form.pending} change={form.choose} />
       {current.set ? <p className="field-hint">{t('access.roleHint')}</p> : null}
-      <FailureNote text={form.refused} />
+      <FieldError text={form.refused} />
       <div className="button-row">
-        <button type="submit" className="button button--primary" disabled={form.pending}>
+        <Button type="submit" variant="primary" disabled={form.pending}>
           {t(form.pending ? 'access.saving' : current.set ? 'access.change' : 'access.set')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -225,10 +226,10 @@ function RemoveDialog({ server, requests, on }: RemoveDialogProps) {
     request.failure && t('access.removeFailed', { reason: failureMessage(t, request.failure) });
   return (
     <Dialog options={{ label: title, alert: true, close: on.close, className: 'confirm' }}>
-      <h2 className="dialog__title">{title}</h2>
+      <DialogTitle>{title}</DialogTitle>
       <p>{t('access.removeBody', { ways })}</p>
       <p>{t('access.unaffected')}</p>
-      <FailureNote text={refused} />
+      <FieldError text={refused} />
       <ConfirmButtons
         pending={request.pending}
         words={{ act: t('access.remove'), acting: t('access.removing') }}

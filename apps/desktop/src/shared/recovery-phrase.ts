@@ -4,6 +4,8 @@
 // (`phrase-window.ts`); nothing here carries any of them. A flow opens the secure window
 // and resolves once it closes; progress and per-server states are typed summaries.
 
+import { type ApiOf, call, event, type Group } from './bridge-contract';
+
 /** What a phrase flow came to, once its window closed. */
 export type FlowOutcome =
   /** It ran to the end: a phrase made, recovered or checked. */
@@ -141,52 +143,37 @@ export type PhraseProgress =
 export type PhraseFlow = 'create' | 'recover' | 'check';
 
 /** `window.partycast.recoveryPhrase`: see the module comment. */
-export interface RecoveryPhraseApi {
-  status(): Promise<PhraseStatus>;
+export const recoveryPhraseContract = {
+  status: call<[], PhraseStatus>(),
   /**
    * Opens the secure window to make a phrase; where one exists, it replaces it, at once
    * with "I have my current phrase", or after seven days on each server.
    */
-  create(): Promise<FlowOutcome>;
+  create: call<[], FlowOutcome>(),
   /** Opens the secure window to recover every membership on this device. */
-  recover(): Promise<FlowOutcome>;
+  recover: call<[], FlowOutcome>(),
   /** Opens the secure window to check typed words against the phrase. Sends nothing. */
-  check(): Promise<FlowOutcome>;
+  check: call<[], FlowOutcome>(),
   /** Asks in a native dialog, then removes the phrase; each server waits seven days. */
-  remove(): Promise<ChangeOutcome>;
+  remove: call<[], ChangeOutcome>(),
   /** Asks in a native dialog, then trusts the pending change and approves it where it can. */
-  confirmChange(): Promise<ChangeOutcome>;
+  confirmChange: call<[], ChangeOutcome>(),
   /** Drops the pending change; this device keeps trusting what it trusted. */
-  declineChange(): Promise<ChangeOutcome>;
+  declineChange: call<[], ChangeOutcome>(),
   /** Asks in a native dialog, then approves a pending first phrase this device trusts. */
-  approve(): Promise<ChangeOutcome>;
+  approve: call<[], ChangeOutcome>(),
   /** Asks in a native dialog, then cancels the change pending on every server. */
-  cancelPending(): Promise<ChangeOutcome>;
-  dismissNudge(nudge: PhraseNudge): Promise<void>;
+  cancelPending: call<[], ChangeOutcome>(),
+  dismissNudge: call<[nudge: PhraseNudge]>(),
   /** A connection heard `recoveryUpdated` from `origin`: the main process asks it again. */
-  updated(origin: string): Promise<void>;
+  updated: call<[origin: string]>(),
   /** Calls `listener` whenever `status()` may have changed. */
-  onChange(listener: () => void): () => void;
-  onProgress(listener: (progress: PhraseProgress) => void): () => void;
-}
+  onChange: event(),
+  /** Calls `listener` with a flow's progress, for a screen in the main window to follow. */
+  onProgress: event<[progress: PhraseProgress]>(),
+} satisfies Group;
 
-export const PhraseChannel = {
-  status: 'phrase:status',
-  create: 'phrase:create',
-  recover: 'phrase:recover',
-  check: 'phrase:check',
-  remove: 'phrase:remove',
-  confirmChange: 'phrase:confirm-change',
-  declineChange: 'phrase:decline-change',
-  approve: 'phrase:approve',
-  cancelPending: 'phrase:cancel-pending',
-  dismissNudge: 'phrase:dismiss-nudge',
-  updated: 'phrase:updated',
-  /** Main to the main window: `status()` may have changed. */
-  changed: 'phrase:changed',
-  /** Main to the main window: carries a `PhraseProgress`. */
-  progress: 'phrase:progress',
-} as const;
+export type RecoveryPhraseApi = ApiOf<typeof recoveryPhraseContract>;
 
 export const isPhraseNudge = (value: unknown): value is PhraseNudge =>
   typeof value === 'string' && (PHRASE_NUDGES as readonly string[]).includes(value);

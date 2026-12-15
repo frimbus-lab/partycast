@@ -10,7 +10,6 @@ import {
   Ellipsis,
   Hash,
   Keyboard,
-  MessageSquareText,
   Pencil,
   Plus,
   Reply,
@@ -108,11 +107,6 @@ export function MembersIcon(props: Sized) {
 /** A hash: a text channel. */
 export function HashIcon(props: Sized) {
   return <Icon icon={Hash} {...sized(props)} />;
-}
-
-/** A speech bubble: a conversation with nothing in it yet. */
-export function ConversationIcon(props: Sized) {
-  return <Icon icon={MessageSquareText} {...sized(props)} />;
 }
 
 /** A bell struck through: a channel muted on this device. */

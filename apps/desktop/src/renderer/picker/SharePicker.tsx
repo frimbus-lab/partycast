@@ -15,8 +15,8 @@ import {
   soundsFor,
 } from '../../shared/capture';
 import { useI18n } from '../i18n/context';
+import { Button, IconButton } from '../ui/buttons';
 import { CloseIcon } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon } from '../ui/voice-icons';
 import { AudioChooser } from './AudioChooser';
 import { firstKind, firstSource, summary } from './choices';
@@ -107,16 +107,9 @@ export function PickerHeader({ close }: { close: () => void }) {
         <h1 className="picker__title">{t('voice.picker.title')}</h1>
         <p className="picker__subtitle">{t('voice.picker.subtitle')}</p>
       </div>
-      <Tooltip content={t('voice.picker.close')}>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('voice.picker.close')}
-          onClick={close}
-        >
-          <CloseIcon />
-        </button>
-      </Tooltip>
+      <IconButton label={t('voice.picker.close')} onClick={close}>
+        <CloseIcon />
+      </IconButton>
     </header>
   );
 }
@@ -136,18 +129,18 @@ function PickerFooter({ summary: text, actions }: { summary: string; actions: Fo
         {text}
       </p>
       <div className="button-row">
-        <button type="button" className="button button--quiet" onClick={actions.cancel}>
+        <Button variant="quiet" onClick={actions.cancel}>
           {t('voice.picker.cancel')}
-        </button>
-        <button
-          type="button"
-          className="button button--primary picker__share"
+        </Button>
+        <Button
+          variant="primary"
+          className="picker__share"
           disabled={!actions.share}
           onClick={actions.share}
         >
           <ScreenShareIcon />
           {t('voice.picker.share')}
-        </button>
+        </Button>
       </div>
     </footer>
   );

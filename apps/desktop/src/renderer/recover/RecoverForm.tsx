@@ -10,10 +10,13 @@ import type { Result, ServerFailure } from '../../shared/servers';
 import { useServices } from '../app/services';
 import { settle } from '../app/settle';
 import { TextField, useAutoFocus } from '../app/TextField';
+import { usePending } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { Ticket } from '../join/Ticket';
 import { nicknameMessage } from '../join/useJoin';
+import { Button } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { useFocusLater } from '../ui/useFocusLater';
 import { isPassing } from './recover-text';
 
@@ -48,9 +51,9 @@ export function RecoverForm({ handle, preview, on }: RecoverFormProps) {
           field={{ value: label, error: fieldError, disabled: pending, input }}
           change={setLabel}
         />
-        <button type="submit" className="button button--primary button--wide" disabled={pending}>
+        <Button type="submit" variant="primary" className="button--wide" disabled={pending}>
           {pending ? t('recover.recovering') : t('recover.submit')}
-        </button>
+        </Button>
         <RedeemNote note={note} />
       </form>
     </Ticket>
@@ -61,9 +64,9 @@ export function RecoverForm({ handle, preview, on }: RecoverFormProps) {
 function useRedeem(handle: string, on: RecoverFormEvents, input: ReturnType<typeof useAutoFocus>) {
   const { t } = useI18n();
   const { bridge } = useServices();
-  const [pending, setPending] = useState(false);
+  const { pending, run } = usePending();
   const outcome = useOutcome(on, input);
-  const submit = async (event: FormEvent, label: string) => {
+  const submit = (event: FormEvent, label: string) => {
     event.preventDefault();
     const check = label.trim() === '' ? undefined : checkNickname(label);
     outcome.setFieldError(check && !check.ok ? nicknameMessage(t, check) : undefined);
@@ -72,10 +75,8 @@ function useRedeem(handle: string, on: RecoverFormEvents, input: ReturnType<type
       return;
     }
     outcome.setNote(undefined);
-    setPending(true);
-    const result = await settle(bridge.recovery.redeem(handle, label), 'recover the membership');
-    setPending(false);
-    outcome.settled(result);
+    const redeem = () => settle(bridge.recovery.redeem(handle, label), 'recover the membership');
+    run(redeem, outcome.settled);
   };
   return { submit, pending, fieldError: outcome.fieldError, note: outcome.note };
 }
@@ -143,9 +144,5 @@ function RedeemNote({ note }: { note: Note | undefined }) {
       </p>
     );
   }
-  return note ? (
-    <p className="note note--error" role="alert">
-      {failureMessage(t, note.failure)}
-    </p>
-  ) : null;
+  return note ? <ErrorNote>{failureMessage(t, note.failure)}</ErrorNote> : null;
 }

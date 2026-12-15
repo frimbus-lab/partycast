@@ -6,6 +6,7 @@
 
 import { useI18n } from '../i18n/context';
 import { useSettingChange } from '../settings/useSettingChange';
+import { TextButton } from '../ui/buttons';
 import { useIdentityStatus } from './useIdentityStatus';
 
 export function IdentityNotice() {
@@ -29,9 +30,7 @@ export function IdentityNotice() {
   return (
     <div className="banner banner--dismissible">
       <p role="alert">{t('identity.unprotected')}</p>
-      <button type="button" className="text-button" onClick={() => void dismiss()}>
-        {t('identity.dismiss')}
-      </button>
+      <TextButton onClick={() => void dismiss()}>{t('identity.dismiss')}</TextButton>
     </div>
   );
 }

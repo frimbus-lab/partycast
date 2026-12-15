@@ -8,9 +8,12 @@ import { useState } from 'react';
 
 import type { DeviceAction, LinkedDevice } from '../../shared/linked-devices';
 import { useServices } from '../app/services';
+import { useRunning } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { LinkPanel } from '../linking/LinkPanel';
+import { Button, TextButton } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { DeviceRow } from './DeviceRow';
 import { actionText, canSignOut, type DeviceActionKind, deviceName } from './device-text';
 import { Notices } from './Notices';
@@ -48,12 +51,9 @@ function Devices({ devices, refresh, retry }: DevicesProps) {
   }
   if (devices.state === 'failed') {
     return (
-      <p className="note note--error" role="alert">
-        {t('myDevices.failed')}{' '}
-        <button type="button" className="text-button" onClick={retry}>
-          {t('myDevices.retry')}
-        </button>
-      </p>
+      <ErrorNote>
+        {t('myDevices.failed')} <TextButton onClick={retry}>{t('myDevices.retry')}</TextButton>
+      </ErrorNote>
     );
   }
   return <DeviceList list={devices.value.devices} refresh={refresh} />;
@@ -97,25 +97,25 @@ interface ActionPorts {
 function useDeviceActions(list: readonly LinkedDevice[], ports: ActionPorts): DeviceActions {
   const { t } = useI18n();
   const { bridge } = useServices();
-  const [busy, setBusy] = useState<string | null>(null);
+  const work = useRunning<string>();
   const run = (device: LinkedDevice, kind: DeviceActionKind, call: () => Promise<DeviceAction>) => {
-    setBusy(device.ref);
     const name = deviceName(t, device);
-    return call()
-      .then(
-        (result) => ports.report(reportOf(t, { kind, device, list }, result)),
-        (error: unknown) => {
-          console.error('Could not change the device', error);
-          ports.report({ text: t('myDevices.actionFailed'), device: name, children: [] });
-        },
-      )
-      .finally(() => {
-        setBusy(null);
-        ports.refresh();
-      });
+    const told = (report: Report) => {
+      ports.report(report);
+      ports.refresh();
+    };
+    return work.run(
+      device.ref,
+      call,
+      (result) => told(reportOf(t, { kind, device, list }, result)),
+      (error) => {
+        console.error('Could not change the device', error);
+        told({ text: t('myDevices.actionFailed'), device: name, children: [] });
+      },
+    );
   };
   return {
-    busy,
+    busy: work.running ?? null,
     rename: (device, label) =>
       run(device, 'rename', () => bridge.devices.rename(device.ref, label)),
     signOut: (device) =>
@@ -163,14 +163,9 @@ function ReportNote({
           </p>
           <div className="user-settings__actions">
             {children.map((child, index) => (
-              <button
-                key={child.ref}
-                type="button"
-                className="button button--small button--danger"
-                onClick={() => signOut(child)}
-              >
+              <Button key={child.ref} variant="danger" small onClick={() => signOut(child)}>
                 {t('myDevices.signOutLabel', { device: names[index] ?? '' })}
-              </button>
+              </Button>
             ))}
           </div>
         </>

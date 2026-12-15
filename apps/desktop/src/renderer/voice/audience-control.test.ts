@@ -111,6 +111,20 @@ describe('who watches the member’s share', () => {
     expect(watch().audience).toEqual([]);
   });
 
+  it('asks each participant who joins while it shares, and nobody while it does not', () => {
+    const { videos, sent, share, watch } = setup();
+    videos.events.arrived('3');
+    expect(sent()).toEqual([]);
+    share(true);
+    videos.events.arrived('5');
+    expect(sent().slice(1)).toEqual([[{ type: 'sync-request' }, ['5']]]);
+    videos.events.data('5', state('1'));
+    expect(watch().audience).toEqual([5]);
+    share(false);
+    videos.events.arrived('6');
+    expect(sent()).toHaveLength(2);
+  });
+
   it('leaves the view alone when who watches has not changed', () => {
     const { videos, share, setWatch } = setup();
     share(true);

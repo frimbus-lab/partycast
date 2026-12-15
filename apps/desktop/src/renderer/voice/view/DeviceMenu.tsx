@@ -12,10 +12,10 @@ import { useI18n } from '../../i18n/context';
 import type { Translate } from '../../i18n/types';
 import type { SettingsClient } from '../../settings/settings-client';
 import { useSettings } from '../../store/hooks';
+import { IconButton } from '../../ui/buttons';
 import { useMenuOpen } from '../../ui/DropdownMenu';
 import { ChevronDownIcon } from '../../ui/icons';
 import { Menu, type MenuEntry } from '../../ui/Menu';
-import { Tooltip } from '../../ui/Tooltip';
 
 type Changer = Pick<SettingsClient, 'changeFrom'>;
 
@@ -27,18 +27,15 @@ export function DeviceMenu({ kind }: { kind: DeviceKind }) {
   const label = t(`voice.view.devices.${kind}`);
   return (
     <>
-      <Tooltip content={label}>
-        <button
-          type="button"
-          className="icon-button voice-dock__more"
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={menu.at !== undefined}
-          onClick={(event) => menu.toggle(event.currentTarget, list)}
-        >
-          <ChevronDownIcon />
-        </button>
-      </Tooltip>
+      <IconButton
+        className="voice-dock__more"
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={menu.at !== undefined}
+        onClick={(event) => menu.toggle(event.currentTarget, list)}
+      >
+        <ChevronDownIcon />
+      </IconButton>
       {menu.at ? <Menu options={{ label, entries, at: menu.at, close: menu.close }} /> : null}
     </>
   );

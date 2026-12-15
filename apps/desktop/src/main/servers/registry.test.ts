@@ -1,23 +1,23 @@
 import { fc, test } from '@fast-check/vitest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { MemoryStorage, serverEntries, serverEntry, serverKeys } from '../test-support/servers';
-import {
-  keyMatches,
-  parseRegistry,
-  ServerRegistry,
-  serializeRegistry,
-  UnrecognizedRegistryError,
-} from './registry';
+import { MemoryFile } from '../test-support/devices';
+import { serverEntries, serverEntry, serverKeys } from '../test-support/servers';
+import { keyMatches, registryFile, ServerRegistry } from './registry';
+
+const parse = (servers: unknown) => registryFile.parse(JSON.stringify({ version: 1, servers }));
 
 describe('registry file', () => {
-  test.prop([serverEntries])('round-trips every registry', (entries) => {
-    expect(parseRegistry(serializeRegistry(entries))).toEqual(entries);
+  test.prop([serverEntries])('round-trips every registry', (servers) => {
+    const text = registryFile.serialize({ servers });
+    expect(registryFile.parse(text)).toEqual({ servers });
+    expect(registryFile.serialize(registryFile.parse(text))).toBe(text);
   });
 
   test.prop([serverEntries])('keeps only known fields', (entries) => {
-    const servers = entries.map((entry) => ({ ...entry, extra: true }));
-    expect(parseRegistry(JSON.stringify({ version: 1, servers }))).toEqual(entries);
+    expect(parse(entries.map((entry) => ({ ...entry, extra: true })))).toEqual({
+      servers: entries,
+    });
   });
 
   test.prop([
@@ -37,43 +37,28 @@ describe('registry file', () => {
       { signedOut: false },
     ),
   ])('refuses an entry that breaks any rule', (entry, otherKeys, change) => {
-    const servers = [{ ...entry, ...change }];
-    expect(() => parseRegistry(JSON.stringify({ version: 1, servers }))).toThrow();
-    const mismatched = [{ ...entry, key: otherKeys.key }];
+    expect(() => parse([{ ...entry, ...change }])).toThrow('Unrecognized server registry file');
     fc.pre(otherKeys.fingerprint !== entry.fingerprint);
-    expect(() => parseRegistry(JSON.stringify({ version: 1, servers: mismatched }))).toThrow();
+    expect(() => parse([{ ...entry, key: otherKeys.key }])).toThrow('not the pinned key');
   });
 
   test.prop([serverEntry])('refuses an origin listed twice', (entry) => {
-    const text = JSON.stringify({ version: 1, servers: [entry, { ...entry, addedAt: 0 }] });
-    expect(() => parseRegistry(text)).toThrow('twice');
+    expect(() => parse([entry, { ...entry, addedAt: 0 }])).toThrow('twice');
   });
 
-  it.each([
-    '{"version":2,"servers":[]}',
-    '{"servers":[]}',
-    '{"version":1,"servers":{}}',
-    '{"version":1,"servers":[null]}',
-    '[]',
-    'null',
-    '1',
-  ])('refuses %s', (text) => {
-    expect(() => parseRegistry(text)).toThrow('Unrecognized server registry file');
-  });
-
-  it('refuses text that is not JSON', () => {
-    expect(() => parseRegistry('{')).toThrow(UnrecognizedRegistryError);
+  it.each([undefined, {}, [null]])('refuses %j for its servers', (servers) => {
+    expect(() => parse(servers)).toThrow('Unrecognized server registry file');
   });
 });
 
 describe('ServerRegistry', () => {
   it('starts empty when nothing is stored', async () => {
-    const registry = await ServerRegistry.load(new MemoryStorage());
+    const registry = await ServerRegistry.load(new MemoryFile());
     expect(registry.list()).toEqual([]);
   });
 
   test.prop([serverEntries])('loads what it saved, in joining order', async (entries) => {
-    const storage = new MemoryStorage();
+    const storage = new MemoryFile();
     const registry = await ServerRegistry.load(storage);
     await Promise.all(entries.map((entry) => registry.save(entry)));
     const reloaded = await ServerRegistry.load(storage);
@@ -86,7 +71,7 @@ describe('ServerRegistry', () => {
   });
 
   test.prop([serverEntry, fc.string()])('replaces the entry for an origin', async (entry, name) => {
-    const registry = await ServerRegistry.load(new MemoryStorage());
+    const registry = await ServerRegistry.load(new MemoryFile());
     await registry.save(entry);
     await registry.save({ ...entry, name });
     expect(registry.list()).toEqual([{ ...entry, name }]);
@@ -96,7 +81,7 @@ describe('ServerRegistry', () => {
     'keeps its entries unchanged when a write fails, and recovers',
     async (first, second) => {
       fc.pre(first.origin !== second.origin);
-      const storage = new MemoryStorage();
+      const storage = new MemoryFile();
       const registry = await ServerRegistry.load(storage);
       await registry.save(first);
       storage.failWrites = true;
@@ -110,7 +95,7 @@ describe('ServerRegistry', () => {
 
   test.prop([serverEntries])('removes an entry once that is stored', async (entries) => {
     fc.pre(entries.length > 0);
-    const storage = new MemoryStorage();
+    const storage = new MemoryFile();
     const registry = await ServerRegistry.load(storage);
     await Promise.all(entries.map((entry) => registry.save(entry)));
     const [removed, ...kept] = entries;
@@ -123,7 +108,7 @@ describe('ServerRegistry', () => {
   test.prop([serverEntry, fc.maxSafeNat()])(
     'records a key id and a sign-out, and clears them',
     async (entry, keyId) => {
-      const storage = new MemoryStorage();
+      const storage = new MemoryFile();
       const registry = await ServerRegistry.load(storage);
       await registry.save(entry);
       await registry.patch(entry.origin, { keyId, signedOut: true });
@@ -136,13 +121,17 @@ describe('ServerRegistry', () => {
   );
 
   test.prop([serverEntry])('patches nothing for a server not joined', async (entry) => {
-    const registry = await ServerRegistry.load(new MemoryStorage());
+    const registry = await ServerRegistry.load(new MemoryFile());
     await registry.patch(entry.origin, { keyId: 1 });
     expect(registry.list()).toEqual([]);
   });
 
-  it('refuses to load a file it does not recognize', async () => {
-    await expect(ServerRegistry.load(new MemoryStorage('{"version":9}'))).rejects.toThrow();
+  it('sets a file it does not recognize aside, and starts with no servers', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = new MemoryFile('{"version":9}');
+    expect((await ServerRegistry.load(storage)).list()).toEqual([]);
+    expect(storage.asides).toEqual(['{"version":9}']);
+    expect(storage.writes).toEqual([]);
   });
 });
 

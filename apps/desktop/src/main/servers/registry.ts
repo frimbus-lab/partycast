@@ -1,6 +1,11 @@
 // The servers this device has joined, persisted as `servers.json` in the profile.
 
-import { fingerprint, isFingerprint, isOrigin } from '@partycast/identity';
+import { fingerprint as fingerprintOf } from '@partycast/identity';
+import { z } from 'zod';
+
+import { type Document, type DocumentStorage, documentFormat, openDocument } from '../document';
+import { fingerprint, origin, wireInteger } from '../document-fields';
+import { Serial } from '../serial';
 
 /** A joined server, as stored. `key` is the server's public key, pinned with `fingerprint`. */
 export interface ServerEntry {
@@ -30,39 +35,55 @@ export interface EntryPatch {
   readonly signedOut?: true | undefined;
 }
 
-/** Where the registry is kept; the production adapter is a private file in `userData`. */
-export interface RegistryStorage {
-  /** The stored text, or `undefined` if nothing has been stored yet. */
-  read(): Promise<string | undefined>;
-  /** Replaces the stored text atomically. */
-  write(text: string): Promise<void>;
+const entry = z
+  .object({
+    origin,
+    fingerprint,
+    key: z.string(),
+    name: z.string(),
+    addedAt: wireInteger,
+    keyId: wireInteger.exactOptional(),
+    signedOut: z.literal(true).exactOptional(),
+  })
+  .refine(({ key, fingerprint: pinned }) => keyMatches(key, pinned), 'not the pinned key');
+
+interface RegistryContents {
+  readonly servers: readonly ServerEntry[];
 }
 
-const VERSION = 1;
-
-/** The stored registry is not one this version can read: damaged, or from a newer version. */
-export class UnrecognizedRegistryError extends Error {
-  override readonly name = 'UnrecognizedRegistryError';
-}
+/** `servers.json`. A file this version cannot read is set aside, never overwritten. */
+export const registryFile = documentFormat<RegistryContents>({
+  name: 'server registry',
+  version: 1,
+  schema: z.object({
+    servers: z
+      .array(entry)
+      .refine(
+        (servers) => new Set(servers.map((server) => server.origin)).size === servers.length,
+        'an origin listed twice',
+      ),
+  }),
+});
 
 export class ServerRegistry {
-  /** Serializes writes, so the file always holds the latest complete registry. */
-  private queue: Promise<void> = Promise.resolve();
+  /** Writes run in order, so the file always holds the latest complete registry. */
+  private readonly serial = new Serial();
   private readonly listeners = new Set<() => void>();
 
   private constructor(
     private entries: ReadonlyMap<string, ServerEntry>,
-    private readonly storage: RegistryStorage,
+    private readonly document: Document<RegistryContents>,
   ) {}
 
   /**
-   * Loads the registry. Stored text this version does not recognize throws
-   * `UnrecognizedRegistryError`; it is never overwritten here.
+   * Loads the registry. One this version cannot read is moved aside, and the app starts
+   * with no servers: the device seed still holds every identity, so servers can be
+   * joined again.
    */
-  static async load(storage: RegistryStorage): Promise<ServerRegistry> {
-    const text = await storage.read();
-    const entries = text === undefined ? [] : parseRegistry(text);
-    return new ServerRegistry(new Map(entries.map((entry) => [entry.origin, entry])), storage);
+  static async load(storage: DocumentStorage): Promise<ServerRegistry> {
+    const document = await openDocument(storage, registryFile);
+    const entries = document.stored?.servers ?? [];
+    return new ServerRegistry(new Map(entries.map((entry) => [entry.origin, entry])), document);
   }
 
   /** Every server, in the order they were first joined. */
@@ -106,37 +127,15 @@ export class ServerRegistry {
 
   /** Stores a changed copy of the entries, then makes it current; writes run in order. */
   private update(change: (entries: Map<string, ServerEntry>) => Map<string, ServerEntry>) {
-    const run = this.queue.then(async () => {
+    return this.serial.run(async () => {
       const next = change(new Map(this.entries));
-      await this.storage.write(serializeRegistry([...next.values()]));
+      await this.document.write({ servers: [...next.values()] });
       this.entries = next;
       for (const listener of this.listeners) {
         listener();
       }
     });
-    this.queue = run.catch(() => undefined);
-    return run;
   }
-}
-
-/** The registry file's text for `entries`. */
-export function serializeRegistry(entries: readonly ServerEntry[]): string {
-  return `${JSON.stringify({ version: VERSION, servers: entries }, null, 2)}\n`;
-}
-
-/** The entries in a registry file. Throws unless every part of it is valid. */
-export function parseRegistry(text: string): ServerEntry[] {
-  const value = parseJson(text);
-  const { version, servers } = isRecord(value) ? value : {};
-  if (version !== VERSION || !Array.isArray(servers) || !servers.every(isServerEntry)) {
-    throw new UnrecognizedRegistryError('Unrecognized server registry file');
-  }
-  if (new Set(servers.map((entry) => entry.origin)).size !== servers.length) {
-    throw new UnrecognizedRegistryError('Server registry lists an origin twice');
-  }
-  return servers.map(({ origin, fingerprint, key, name, addedAt, keyId, signedOut }) =>
-    withPatch({ origin, fingerprint, key, name, addedAt }, { keyId, signedOut }),
-  );
 }
 
 /** `entry` with `change` applied, leaving out fields that are `undefined`. */
@@ -149,46 +148,11 @@ function withPatch(entry: ServerEntry, change: EntryPatch): ServerEntry {
   };
 }
 
-function isServerEntry(value: unknown): value is ServerEntry {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const { origin, fingerprint: pinned, key, name, addedAt, keyId, signedOut } = value;
-  return (
-    (keyId === undefined || isWireInteger(keyId)) &&
-    (signedOut === undefined || signedOut === true) &&
-    typeof origin === 'string' &&
-    isOrigin(origin) &&
-    typeof pinned === 'string' &&
-    isFingerprint(pinned) &&
-    typeof key === 'string' &&
-    keyMatches(key, pinned) &&
-    typeof name === 'string' &&
-    isWireInteger(addedAt)
-  );
-}
-
-function isWireInteger(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) >= 0;
-}
-
 /** Whether `key` is a well-formed public key whose fingerprint is `pinned`. */
 export function keyMatches(key: string, pinned: string): boolean {
   try {
-    return fingerprint(key) === pinned;
+    return fingerprintOf(key) === pinned;
   } catch {
     return false;
   }
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new UnrecognizedRegistryError('Server registry is not JSON');
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -5,9 +5,6 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { removeProfile, temporaryProfile, withApp as withAppOn } from './support';
 
-const SERVER_A = 'pc1-kzdvvj2umnduyauf35o36k6kw462mujv';
-const SERVER_B = `pc1-${'a'.repeat(32)}`;
-
 let userData: string;
 
 test.beforeEach(async () => {
@@ -20,26 +17,20 @@ test.afterEach(async () => {
 
 const withApp = <T>(run: (page: Page) => Promise<T>) => withAppOn(userData, run);
 
-const memberKey = (page: Page, fingerprint: string) =>
-  page.evaluate((fp) => window.partycast.identity.memberPublicKey(fp), fingerprint);
+test('keeps one device identity across restarts', async () => {
+  const seedFile = join(userData, 'device-seed.json');
+  const status = (page: Page) => page.evaluate(() => window.partycast.identity.status());
+  const first = await withApp(status);
+  const stored = await readFile(seedFile, 'utf8');
+  const again = await withApp(status);
 
-test('keeps one device identity across restarts, with a distinct key per server', async () => {
-  const first = await withApp(async (page) => ({
-    a: await memberKey(page, SERVER_A),
-    b: await memberKey(page, SERVER_B),
-    status: await page.evaluate(() => window.partycast.identity.status()),
-  }));
-  const again = await withApp((page) => memberKey(page, SERVER_A));
-
-  expect(first.a).toMatch(/^ed25519:[A-Za-z0-9_-]{43}$/);
-  expect(first.b).not.toBe(first.a);
-  expect(again).toBe(first.a);
-
-  const stored = JSON.parse(await readFile(join(userData, 'device-seed.json'), 'utf8'));
-  expect(stored.protection).toBe(first.status.protection);
+  // A seed the app could not read back would be replaced, and the file with it.
+  expect(await readFile(seedFile, 'utf8')).toBe(stored);
+  expect(again).toEqual(first);
+  expect(JSON.parse(stored).protection).toBe(first.protection);
   const expected = process.env.PARTYCAST_EXPECT_SEED_PROTECTION;
   if (expected) {
-    expect(first.status.protection).toBe(expected);
+    expect(first.protection).toBe(expected);
   }
 });
 
@@ -56,12 +47,6 @@ test('keeps a device directory, and lists this device without its device id', as
   const again = await withApp((page) => page.evaluate(() => window.partycast.devices.list()));
   expect(JSON.parse(await readFile(join(userData, 'devices.json'), 'utf8'))).toEqual(directory);
   expect(again.devices).toHaveLength(1);
-});
-
-test('rejects malformed fingerprints', async () => {
-  await withApp(async (page) => {
-    await expect(memberKey(page, 'pc1-NOT-A-FINGERPRINT')).rejects.toThrow();
-  });
 });
 
 test('isolates the renderer from Node.js and the network', async () => {

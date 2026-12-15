@@ -2,17 +2,18 @@
 
 import type { AuditEntry } from '@partycast/protocol';
 import { ScrollText } from 'lucide-react';
-
+import type { RequestState } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import type { ServerState } from '../store/server-state';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { EmptyState } from '../ui/placeholders';
 import { describeEntry } from './audit-text';
-import { FailureNote, Loading } from './Feedback';
+import { Loading } from './Feedback';
 import type { TabProps } from './server';
 import { useAuditLog } from './useAdminData';
 import { useDateTime } from './useDateTime';
-import type { RequestState } from './useRequest';
 
 export function AuditLogTab({ server }: TabProps) {
   const { t } = useI18n();
@@ -70,10 +71,10 @@ function OlderButton({ state, load }: { state: RequestState | undefined; load():
   const failure = state?.failure;
   return (
     <div className="audit-older">
-      <button type="button" className="button button--small" disabled={pending} onClick={load}>
+      <Button small disabled={pending} onClick={load}>
         {t(pending ? 'admin.loading' : 'admin.audit.older')}
-      </button>
-      <FailureNote
+      </Button>
+      <FieldError
         text={failure && t('admin.audit.olderFailed', { reason: failureMessage(t, failure) })}
       />
     </div>

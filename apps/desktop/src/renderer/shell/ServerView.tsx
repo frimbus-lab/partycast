@@ -21,10 +21,11 @@ import { SettingsButton } from '../settings/SettingsButton';
 import { useServerState } from '../store/hooks';
 import type { ServerConnection } from '../store/server-connection';
 import { presenceOf, type ServerState } from '../store/server-state';
+import { IconButton, TextButton } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 import { PlusIcon } from '../ui/icons';
 import type { MenuPlacement } from '../ui/Menu';
 import { EmptyState } from '../ui/placeholders';
-import { Tooltip } from '../ui/Tooltip';
 import { VoiceChannels } from '../voice/VoiceChannels';
 import { VoicePanel } from '../voice/VoicePanel';
 import { useVoiceShown } from '../voice/view/useWatch';
@@ -140,12 +141,9 @@ function Notice({ text, dismiss }: { text: string | undefined; dismiss(): void }
     return null;
   }
   return (
-    <p className="note note--error sidebar__notice" role="alert">
-      {text}{' '}
-      <button type="button" className="text-button" onClick={dismiss}>
-        {t('admin.dismiss')}
-      </button>
-    </p>
+    <ErrorNote className="sidebar__notice">
+      {text} <TextButton onClick={dismiss}>{t('admin.dismiss')}</TextButton>
+    </ErrorNote>
   );
 }
 
@@ -159,16 +157,13 @@ function ChannelsHeading({ admin }: { admin: Administration }) {
         {t('shell.channels')}
       </h2>
       {canManageChannels(admin.me) ? (
-        <Tooltip content={label}>
-          <button
-            type="button"
-            className="icon-button channels-heading__add"
-            aria-label={label}
-            onClick={() => admin.open({ kind: 'createChannel' })}
-          >
-            <PlusIcon />
-          </button>
-        </Tooltip>
+        <IconButton
+          className="channels-heading__add"
+          label={label}
+          onClick={() => admin.open({ kind: 'createChannel' })}
+        >
+          <PlusIcon />
+        </IconButton>
       ) : null}
     </div>
   );

@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
-import { Tooltip } from '../ui/Tooltip';
+import { IconButton, TextButton } from '../ui/buttons';
 import { CameraIcon, CameraOffIcon } from '../ui/voice-icons';
 import type { VoiceView } from './voice-session';
 
@@ -25,18 +25,16 @@ export function CameraButton({ view }: { view: VoiceView }) {
     });
   };
   return (
-    <Tooltip content={on ? t('voice.camera.off') : t('voice.camera.on')}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button"
-        aria-pressed={on}
-        aria-label={t('voice.camera.on')}
-        disabled={view.phase !== 'connected' || state === 'stopping'}
-        onClick={toggle}
-      >
-        {on ? <CameraIcon /> : <CameraOffIcon />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button"
+      label={t('voice.camera.on')}
+      tip={on ? t('voice.camera.off') : t('voice.camera.on')}
+      aria-pressed={on}
+      disabled={view.phase !== 'connected' || state === 'stopping'}
+      onClick={toggle}
+    >
+      {on ? <CameraIcon /> : <CameraOffIcon />}
+    </IconButton>
   );
 }
 
@@ -89,9 +87,5 @@ export function TurnOffBlurButton() {
         (error: unknown) => console.error('Could not turn off background blur', error),
       );
   };
-  return (
-    <button type="button" className="text-button" onClick={turnOff}>
-      {t('voice.blur.turnOff')}
-    </button>
-  );
+  return <TextButton onClick={turnOff}>{t('voice.blur.turnOff')}</TextButton>;
 }

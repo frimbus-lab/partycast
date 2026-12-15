@@ -13,7 +13,6 @@ import {
   type WebContents,
 } from 'electron';
 
-import { IpcChannel } from '../shared/api';
 import { type Locale, systemLocale } from '../shared/locale';
 import type { WindowChrome } from '../shared/window-chrome';
 import { MediaActivityStore } from './activity';
@@ -22,6 +21,7 @@ import { appLinkInboxes } from './app-links';
 import type { AppearanceHandlers } from './appearance';
 import { type Appearance, pickOpenFile, startAppearance } from './appearance-electron';
 import { readBounded } from './bounded-file';
+import { mainWindowSender } from './bridge';
 import type { CaptureGate } from './capture/gate';
 import { refusalText, refusedSwitch } from './capture-switches';
 import { receiveAppLinks } from './deep-links';
@@ -66,9 +66,11 @@ const rendererOrigin = originOf(rendererUrl);
 const allowlist = new NetworkAllowlist(
   devServerUrl ? [rendererOrigin, rendererOrigin.replace(/^http/, 'ws')] : [rendererOrigin],
 );
+/** Sends the main window the events of the bridge's contract (shared/api.ts). */
+const toMainWindow = mainWindowSender(mainWindow);
 const { inbox, pairingLinks, recoveryLinks } = appLinkInboxes((channel) => {
   showMainWindow();
-  mainWindow()?.webContents.send(channel);
+  toMainWindow(channel);
 });
 const activity = new MediaActivityStore();
 /** Answers the main window's "left voice" before a quit; set while one is awaited. */
@@ -146,7 +148,7 @@ async function start(): Promise<void> {
     tray?.refresh();
   };
   const profile = app.getPath('userData');
-  const appearance = await startAppearance(profile);
+  const appearance = await startAppearance(profile, toMainWindow);
   const settings = await startSettings(profile);
   const services = await startServices(profile, () => locale, settings, appearance);
   updates = await startUpdates(updateOptions(profile, settings, appearance, () => locale));
@@ -164,7 +166,7 @@ async function start(): Promise<void> {
     updates: updates.controller,
     automatic: () => settings.get().updates.automatic,
     show: openApp,
-    send: (command) => mainWindow()?.webContents.send(IpcChannel.appTrayCommand, command),
+    send: (command) => toMainWindow('app:onTrayCommand', command),
   });
   openMainWindow(appearance.chrome(settings.get().appearance), settings, updates);
   quitAtShutdown();
@@ -188,7 +190,7 @@ async function startServices(
   appearance: Appearance,
 ) {
   const options = { locale, settings, appearance, rendererOrigin, rendererUrl, mainWindow };
-  const capture = startSharing(options);
+  const capture = startSharing({ ...options, toMainWindow });
   appAudio = capture.appAudio;
   secureRenderer(appearance.fontFile, capture.gate);
   const window = windowServices(profile, settings, appearance.handlers);
@@ -200,6 +202,7 @@ async function startServices(
     pairingLinks,
     recoveryLinks,
     settings,
+    toMainWindow,
     profileHandlers: window.profile,
     phraseWindow: phraseWindowOptions({ settings, appearance, locale, devServer: devServerUrl }),
   });
@@ -225,6 +228,7 @@ function updateOptions(
 ) {
   return {
     profile,
+    toMainWindow,
     automatic: () => settings.get().updates.automatic,
     busy: activity.busy,
     beforeInstall: () => quit.prepare(),
@@ -279,7 +283,7 @@ function leaveVoice(): Promise<void> {
       voiceLeft = undefined;
       resolve();
     };
-    window.webContents.send(IpcChannel.appBeforeQuit);
+    toMainWindow('app:onBeforeQuit');
   });
 }
 
@@ -289,14 +293,10 @@ function secureRenderer(fontFile: (id: string) => string | undefined, capture: C
   hardenSession(session.defaultSession, rendererOrigin, allowlist, capture);
 }
 
-/** This device's settings; every window hears each change. */
+/** This device's settings; the main window hears each change. */
 async function startSettings(profile: string): Promise<SettingsStore> {
   const settings = await openSettings(profile);
-  settings.subscribe((value) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send(IpcChannel.settingsChanged, value);
-    }
-  });
+  settings.subscribe((value) => toMainWindow('settings:onChange', value));
   return settings;
 }
 
@@ -316,7 +316,7 @@ function setChrome(sender: WebContents, chrome: WindowChrome): void {
 
 /** Connections may have died during sleep; the renderer checks them at once on wake. */
 function forwardSystemResume(): void {
-  onSystemResume(() => mainWindow()?.webContents.send(IpcChannel.appResumed));
+  onSystemResume(() => toMainWindow('app:onResume'));
 }
 
 /** The system browser, the question before some links, and the throttle. */
@@ -341,7 +341,7 @@ async function startNotifications(
     timers: { setTimeout, clearTimeout },
     open: (target) => {
       showMainWindow();
-      mainWindow()?.webContents.send(IpcChannel.notificationOpen, target);
+      toMainWindow('notifications:onOpen', target);
     },
   });
   app.on('will-quit', () => center.stop());
@@ -351,7 +351,7 @@ async function startNotifications(
 /** Tells the renderer whenever the person goes idle or comes back. */
 function startIdleMonitor(): IdleMonitor {
   const idle = new IdleMonitor(systemIdleSource(), { setTimeout, clearTimeout }, (status) =>
-    mainWindow()?.webContents.send(IpcChannel.presenceChanged, status),
+    toMainWindow('presence:onChange', status),
   );
   idle.start();
   app.on('will-quit', () => idle.stop());

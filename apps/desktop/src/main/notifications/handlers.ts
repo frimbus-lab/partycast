@@ -10,12 +10,13 @@
 
 import { isOrigin } from '@partycast/identity';
 
+import type { contract } from '../../shared/api';
+import type { HandlersOf } from '../../shared/bridge-contract';
 import {
   allows,
   isNotificationRequest,
   isSettingsChange,
   type NotificationRequest,
-  type NotificationSettings,
   resolve,
   type SettingsChange,
 } from '../../shared/notifications';
@@ -42,26 +43,20 @@ export interface NotificationServices {
   readonly now: () => number;
 }
 
-export interface NotificationHandlers {
-  settings(): NotificationSettings;
-  /** Rejects with a TypeError for a change that is not valid. */
-  update(change: unknown): Promise<NotificationSettings>;
-  /** Whether a notification was shown (or joined a burst). */
-  show(request: unknown): boolean;
-  /** Throws a TypeError for anything but a count. */
-  setBadge(count: unknown): void;
-}
+export type NotificationHandlers = ReturnType<typeof notificationHandlers>;
 
-export function notificationHandlers(services: NotificationServices): NotificationHandlers {
+export function notificationHandlers(services: NotificationServices) {
   const nameOf = (origin: string) => (isOrigin(origin) ? services.serverName(origin) : undefined);
   return {
     settings: () => services.store.get(),
+    /** Rejects with a TypeError for a change that is not valid. */
     update: (change) =>
       isSettingsChange(change) &&
       nameOf(change.scope.origin) !== undefined &&
       fits(services, change)
         ? services.store.change(change)
         : Promise.reject(new TypeError('Invalid notification settings change')),
+    /** Whether a notification was shown (or joined a burst). */
     show: (request) => {
       const server = isNotificationRequest(request) ? nameOf(request.origin) : undefined;
       if (server === undefined || !isNotificationRequest(request)) {
@@ -74,13 +69,14 @@ export function notificationHandlers(services: NotificationServices): Notificati
       services.center.notify(cleaned(request, server));
       return true;
     },
+    /** Throws a TypeError for anything but a count. */
     setBadge: (count) => {
       if (!Number.isSafeInteger(count) || (count as number) < 0) {
         throw new TypeError('The badge takes a count');
       }
       services.badge(Math.min(count as number, MAX_BADGE));
     },
-  };
+  } satisfies HandlersOf<(typeof contract)['notifications']>;
 }
 
 /** Whether `change` keeps the server within its number of channels with settings. */

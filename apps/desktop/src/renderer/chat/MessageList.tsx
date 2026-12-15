@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { useTimeContext } from '../markdown/formatting';
+import { TextButton } from '../ui/buttons';
 import { ArrowDownIcon } from '../ui/icons';
 import { moveFocus } from '../ui/roving';
 import { Tooltip } from '../ui/Tooltip';
@@ -174,9 +175,7 @@ function HistoryEdge({ edge }: { edge: 'start' | 'end' }) {
       <li className="chat__notice" role="none">
         <p role="alert">
           {t('chat.loadFailed', { reason: failureMessage(t, load.failure) })}{' '}
-          <button type="button" className="text-button" onClick={history.reload}>
-            {t('chat.retry')}
-          </button>
+          <TextButton onClick={history.reload}>{t('chat.retry')}</TextButton>
         </p>
       </li>
     );

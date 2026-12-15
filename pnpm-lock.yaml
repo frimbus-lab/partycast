@@ -469,12 +469,6 @@ importers:
         specifier: 'catalog:'
         version: 4.11.0
     devDependencies:
-      '@stryker-mutator/core':
-        specifier: 'catalog:'
-        version: 10.1.1(@types/node@26.6.11)
-      '@stryker-mutator/vitest-runner':
-        specifier: 'catalog:'
-        version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@5.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

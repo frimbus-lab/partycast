@@ -62,7 +62,7 @@ describe('openServers', () => {
     expect(others).toEqual([]);
     expect(aside).toMatch(/^servers\.json\.corrupt-\d+$/);
     expect(await readFile(join(profile, aside ?? ''), 'utf8')).toBe('{"version":2}');
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('started with no servers'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Unrecognized server registry file'));
   });
 
   it('stops when the registry cannot be read at all', async () => {

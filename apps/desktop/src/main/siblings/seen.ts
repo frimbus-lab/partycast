@@ -5,8 +5,9 @@
 // window is refused by its `sentAt` (`receiver.ts`), so forgetting an id never lets an
 // old message back in.
 
-import type { DirectoryStorage } from '../devices/directory';
-import { isRecord } from '../linking/channel';
+import { z } from 'zod';
+
+import { type Document, type DocumentStorage, documentFormat, openDocument } from '../document';
 import { decodeBase64url } from '../linking/relay';
 import { Serial } from '../serial';
 
@@ -15,25 +16,32 @@ export const SEEN_WINDOW_S = 30 * 24 * 60 * 60;
 /** At most this many ids are kept. */
 export const MAX_SEEN = 20_000;
 
-const VERSION = 1;
+/** An id and when it was seen, in Unix seconds; the oldest first. */
+type Seen = readonly [id: string, at: number];
+
+const messageId = z.string().refine((text) => decodeBase64url(text)?.length === 16);
+
+/** `sibling-seen.json`. */
+const seenFile = documentFormat<{ readonly seen: readonly Seen[] }>({
+  name: 'sibling messages seen',
+  version: 1,
+  schema: z.object({ seen: z.array(z.tuple([messageId, z.int()])) }),
+  compact: true,
+});
 
 export class SeenIds {
   private readonly serial = new Serial();
 
   private constructor(
     private ids: Map<string, number>,
-    private readonly storage: DirectoryStorage,
+    private readonly document: Document<{ readonly seen: readonly Seen[] }>,
   ) {}
 
   /** Loads the ids; a damaged file is set aside and the list starts empty. */
-  static async open(storage: DirectoryStorage): Promise<SeenIds> {
-    const text = await storage.read();
-    const ids = text === undefined ? new Map<string, number>() : parse(text);
-    if (!ids) {
-      console.warn('Unrecognized list of sibling messages seen; setting it aside');
-      await storage.setAside();
-    }
-    return new SeenIds(ids ?? new Map(), storage);
+  static async open(storage: DocumentStorage): Promise<SeenIds> {
+    const document = await openDocument(storage, seenFile);
+    const seen = document.stored?.seen ?? [];
+    return new SeenIds(new Map(seen.slice(-MAX_SEEN)), document);
   }
 
   has(id: string): boolean {
@@ -47,31 +55,8 @@ export class SeenIds {
       next.delete(id);
       next.set(id, now);
       const kept = new Map([...next].slice(-MAX_SEEN));
-      await this.storage.write(`${JSON.stringify({ version: VERSION, seen: [...kept] })}\n`);
+      await this.document.write({ seen: [...kept] });
       this.ids = kept;
     });
   }
-}
-
-/** The ids in `text`, oldest first; `undefined` if it is not a list this version wrote. */
-function parse(text: string): Map<string, number> | undefined {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  const { version, seen } = isRecord(value) ? value : {};
-  const valid =
-    version === VERSION &&
-    Array.isArray(seen) &&
-    seen.every(
-      (entry: unknown) =>
-        Array.isArray(entry) &&
-        entry.length === 2 &&
-        typeof entry[0] === 'string' &&
-        decodeBase64url(entry[0])?.length === 16 &&
-        Number.isSafeInteger(entry[1]),
-    );
-  return valid ? new Map((seen as [string, number][]).slice(-MAX_SEEN)) : undefined;
 }

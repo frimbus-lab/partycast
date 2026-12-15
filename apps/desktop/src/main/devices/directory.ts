@@ -9,29 +9,19 @@
 
 import type { SiblingPublicKeys } from '@partycast/identity';
 
+import { type Document, type DocumentStorage, openDocument } from '../document';
 import { Serial } from '../serial';
 import {
   type DirectoryContents,
   type DirectoryDevice,
-  parseDirectory,
+  directoryFile,
   type RecoveryKeys,
   type SiblingDevice,
-  serializeDirectory,
-  UnrecognizedDirectoryError,
 } from './directory-file';
 
-/** Where the directory is kept; the production adapter is a private file in the profile. */
-export interface DirectoryStorage {
-  /** The stored text, or `undefined` if nothing has been stored yet. */
-  read(): Promise<string | undefined>;
-  /** Replaces the stored text atomically, readable only by the user where possible. */
-  write(text: string): Promise<void>;
-  /** Moves an unreadable directory aside, keeping it for the person or a later version. */
-  setAside(): Promise<void>;
-}
-
 export interface OpenDirectoryOptions {
-  readonly storage: DirectoryStorage;
+  /** Where the directory is kept; the production adapter is a private file in the profile. */
+  readonly storage: DocumentStorage;
   /** This device's public sibling keys, derived from the seed. */
   readonly self: SiblingPublicKeys;
   /** Unix seconds. */
@@ -43,18 +33,27 @@ export class DeviceDirectory {
 
   private constructor(
     private contents: DirectoryContents,
-    private readonly storage: DirectoryStorage,
+    private readonly document: Document<DirectoryContents>,
   ) {}
 
-  /** Loads the directory, creating it, or starting it again if it is damaged. */
+  /**
+   * Loads the directory, creating it, or starting it again if it is damaged or describes
+   * another seed's keys; the file it cannot use is set aside.
+   */
   static async open(options: OpenDirectoryOptions): Promise<DeviceDirectory> {
-    const { storage } = options;
-    const loaded = await load(options);
-    const directory = new DeviceDirectory(loaded.contents, storage);
-    if (loaded.write) {
-      await storage.write(serializeDirectory(loaded.contents));
+    const { storage, self } = options;
+    const document = await openDocument(storage, directoryFile);
+    const { stored } = document;
+    if (stored && isOurs(stored.self, self)) {
+      return new DeviceDirectory(stored, document);
     }
-    return directory;
+    if (stored) {
+      console.warn('The device directory belongs to another seed; starting it again');
+      await storage.setAside();
+    }
+    const contents = { self: newSelf(self, options.now()), siblings: [] };
+    await document.write(contents);
+    return new DeviceDirectory(contents, document);
   }
 
   get self(): DirectoryDevice {
@@ -152,7 +151,7 @@ export class DeviceDirectory {
   private change(next: (contents: DirectoryContents) => DirectoryContents): Promise<void> {
     return this.serial.run(async () => {
       const contents = next(this.contents);
-      await this.storage.write(serializeDirectory(contents));
+      await this.document.write(contents);
       this.contents = contents;
     });
   }
@@ -163,37 +162,10 @@ function withKeyId(keyIds: Readonly<Record<string, number>>, origin: string, key
   return keyId === undefined ? rest : { ...rest, [origin]: keyId };
 }
 
-/** The stored directory, or a new one with this device alone, which must then be written. */
-async function load(options: OpenDirectoryOptions) {
-  const { storage, self } = options;
-  const text = await storage.read();
-  if (text !== undefined) {
-    const contents = readable(text, self);
-    if (contents) {
-      return { contents, write: false };
-    }
-    await storage.setAside();
-  }
-  return { contents: { self: newSelf(self, options.now()), siblings: [] }, write: true };
-}
-
-/** The contents of `text`, if it parses and describes this device's keys. */
-function readable(text: string, self: SiblingPublicKeys): DirectoryContents | undefined {
-  try {
-    const contents = parseDirectory(text);
-    const { deviceId, signKey, boxKey } = contents.self;
-    const ours = deviceId === self.deviceId && signKey === self.signKey && boxKey === self.boxKey;
-    if (!ours) {
-      console.warn('The device directory belongs to another seed; starting it again');
-    }
-    return ours ? contents : undefined;
-  } catch (error) {
-    if (!(error instanceof UnrecognizedDirectoryError)) {
-      throw error;
-    }
-    console.warn(`${error.message}; setting it aside and starting it again`);
-    return undefined;
-  }
+/** Whether `stored` describes this device's keys. */
+function isOurs(stored: DirectoryDevice, self: SiblingPublicKeys): boolean {
+  const { deviceId, signKey, boxKey } = stored;
+  return deviceId === self.deviceId && signKey === self.signKey && boxKey === self.boxKey;
 }
 
 function newSelf(self: SiblingPublicKeys, now: number): DirectoryDevice {

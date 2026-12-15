@@ -45,8 +45,7 @@ async fn list_members(
     _session: Authenticated,
 ) -> Result<Json<Vec<Member>>, ApiError> {
     let members = state
-        .db
-        .call(|connection| Ok::<_, ApiError>(members::list(connection)?))
+        .read(|connection| Ok(members::list(connection)?))
         .await?;
     Ok(Json(members))
 }
@@ -80,7 +79,13 @@ async fn update_member(
     let role = known(update.role)?;
     let (actor_id, now) = (session.member.id, unix_time());
     let (member, voice) = state
-        .write(move |connection, hub| change_role(connection, hub, (actor_id, id), role, now))
+        .transact(
+            move |transaction| change_role(transaction, (actor_id, id), role, now),
+            |hub, (member, crossed)| {
+                let voice = crossed.map(|crossed| announce_role(hub, &member, crossed));
+                (member, voice.unwrap_or_default())
+            },
+        )
         .await?;
     if let Some(service) = &state.voice {
         service.perform(voice);
@@ -89,29 +94,26 @@ async fn update_member(
     Ok(Json(member))
 }
 
-/// Changes member `id`'s role on behalf of `actor_id`.
+/// Changes member `id`'s role on behalf of `actor_id`. Returns the member as
+/// they now are and whether they became or stopped being a new member, which
+/// is `None` for a repeated approval: it changes nothing, so nobody is told.
 fn change_role(
-    connection: &mut Connection,
-    hub: &Hub,
+    connection: &Connection,
     (actor_id, id): (u64, u64),
     role: Role,
     now: i64,
-) -> Result<(Member, Vec<Action>), ApiError> {
-    let transaction = connection.transaction()?;
-    let actor = current_role(&transaction, actor_id)?;
-    let member = members::get(&transaction, id)?.ok_or(ApiError::missing("member"))?;
+) -> Result<(Member, Option<bool>), ApiError> {
+    let actor = current_role(connection, actor_id)?;
+    let member = members::get(connection, id)?.ok_or(ApiError::missing("member"))?;
     if permissions::is_repeat_approval(actor, member.role, role) {
-        return Ok((member, Vec::new()));
+        return Ok((member, None));
     }
     if !permissions::can_change_role(actor, member.role, role) {
         return Err(ApiError::forbidden());
     }
-    set_role(&transaction, (actor_id, &member), role, now)?;
-    transaction.commit()?;
+    set_role(connection, (actor_id, &member), role, now)?;
     let crossed = (member.role == Role::NewMember) != (role == Role::NewMember);
-    let member = Member { role, ..member };
-    let voice = announce_role(hub, &member, crossed);
-    Ok((member, voice))
+    Ok((Member { role, ..member }, Some(crossed)))
 }
 
 /// Gives `member` `role` on behalf of `actor_id`, and records it. Made a new
@@ -173,8 +175,7 @@ async fn list_invitations(
     session.require(Permission::ManageInvitations)?;
     let now = unix_time();
     let list = state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(invitations::list_usable(connection, now)?))
+        .read(move |connection| Ok(invitations::list_usable(connection, now)?))
         .await?;
     Ok(Json(list))
 }
@@ -205,8 +206,7 @@ async fn create_invitation(
     let requested = new_invitation(&request, now)?;
     let creator = session.member.id;
     let (invitation, code) = state
-        .db
-        .call(move |connection| store_invitation(connection, creator, requested, now))
+        .commit(move |transaction| store_invitation(transaction, creator, requested, now))
         .await?;
     let link = state.identity.invitation_link(&code);
     Ok((
@@ -221,22 +221,20 @@ const MAX_INVITATION_LIMIT: u32 = 2_147_483_647;
 
 /// Stores the invitation `creator` asked for, with the role they may grant.
 fn store_invitation(
-    connection: &mut Connection,
+    connection: &Connection,
     creator: u64,
     requested: NewInvitation,
     now: i64,
 ) -> Result<(Invitation, String), ApiError> {
-    let transaction = connection.transaction()?;
-    let actor = current_role(&transaction, creator)?;
+    let actor = current_role(connection, creator)?;
     let role = permissions::invitation_role(actor, requested.role);
     if !permissions::can_invite_as(actor, role) {
         return Err(ApiError::forbidden());
     }
     let new = NewInvitation { role, ..requested };
-    let created = invitations::create(&transaction, &new, Some(creator), now)?;
+    let created = invitations::create(connection, &new, Some(creator), now)?;
     let change = invitations::created(&created.0, Some(creator));
-    audit::record(&transaction, change, now)?;
-    transaction.commit()?;
+    audit::record(connection, change, now)?;
     Ok(created)
 }
 
@@ -277,10 +275,8 @@ async fn revoke_invitation(
     let now = unix_time();
     let actor = Some(session.member.id);
     let revoked = state
-        .db
-        .call(move |connection| {
-            let transaction = connection.transaction()?;
-            let revoked = invitations::revoke(&transaction, id, now)?;
+        .commit(move |transaction| {
+            let revoked = invitations::revoke(transaction, id, now)?;
             if revoked {
                 let change = audit::Change {
                     actor,
@@ -288,10 +284,9 @@ async fn revoke_invitation(
                     target: Some(id),
                     detail: None,
                 };
-                audit::record(&transaction, change, now)?;
+                audit::record(transaction, change, now)?;
             }
-            transaction.commit()?;
-            Ok::<_, ApiError>(revoked)
+            Ok(revoked)
         })
         .await?;
     if revoked {
@@ -333,8 +328,7 @@ async fn audit_log(
         return Err(ApiError::bad_request("limit must be between 1 and 100"));
     }
     let entries = state
-        .db
-        .call(move |connection| Ok::<_, ApiError>(audit::list(connection, query.before, limit)?))
+        .read(move |connection| Ok(audit::list(connection, query.before, limit)?))
         .await?;
     Ok(Json(entries))
 }

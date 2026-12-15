@@ -4,10 +4,12 @@
 
 import { formatRecoveryLink, parseRecoveryLink } from '@partycast/identity';
 
+import type { HandlersOf } from '../../shared/bridge-contract';
 import { MAX_LABEL_LENGTH } from '../../shared/linked-devices';
 import { checkNickname } from '../../shared/nickname';
-import type { Recovered, RecoveryPreview } from '../../shared/recovery';
+import type { Recovered, recoveryContract } from '../../shared/recovery';
 import type { Result, ServerSummary } from '../../shared/servers';
+import { isText } from '../ipc-args';
 import { MAX_LINK_LENGTH } from '../servers/invitation';
 import { failure, success } from '../servers/result';
 import type { RecoveryLinks } from './links';
@@ -19,14 +21,7 @@ const MAX_HANDLE_LENGTH = 64;
 /** How long a copied recovery link may stay on the clipboard before it is cleared. */
 export const CLIPBOARD_CLEAR_MS = 10 * 60_000;
 
-export interface RecoveryHandlers {
-  open(link: unknown): string | null;
-  take(): string | null;
-  inspect(handle: unknown): Promise<Result<RecoveryPreview>>;
-  redeem(handle: unknown, label: unknown): Promise<Result<Recovered>>;
-  discard(handle: unknown): void;
-  copyLink(origin: unknown, link: unknown): Result<null>;
-}
+export type RecoveryHandlers = ReturnType<typeof recoveryHandlers>;
 
 /** The system clipboard, in production Electron's, and a timer to clear it. */
 export interface RecoveryClipboard {
@@ -44,7 +39,7 @@ export interface RecoveryHandlerPorts {
   readonly clipboard: RecoveryClipboard;
 }
 
-export function recoveryHandlers(ports: RecoveryHandlerPorts): RecoveryHandlers {
+export function recoveryHandlers(ports: RecoveryHandlerPorts) {
   const { service, links } = ports;
   return {
     open: (link) => (isText(link, MAX_LINK_LENGTH) ? links.open(link) : null),
@@ -60,7 +55,7 @@ export function recoveryHandlers(ports: RecoveryHandlerPorts): RecoveryHandlers 
       }
     },
     copyLink: (origin, link) => copyLink(ports, origin, link),
-  };
+  } satisfies HandlersOf<typeof recoveryContract>;
 }
 
 function redeem(
@@ -110,10 +105,6 @@ function copyLink(ports: RecoveryHandlerPorts, origin: unknown, link: unknown): 
     clearIfUnchanged().catch(() => console.warn('Could not clear the copied recovery link'));
   }, CLIPBOARD_CLEAR_MS);
   return success(null);
-}
-
-function isText(value: unknown, maxLength: number): value is string {
-  return typeof value === 'string' && value.length <= maxLength;
 }
 
 /** The service never rejects by design; if it does, the renderer still gets a `Result`. */

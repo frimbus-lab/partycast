@@ -3,6 +3,7 @@
 // the whole phrase may be typed or pasted into one field, and is spread over the others.
 
 import { useId } from 'react';
+import { Field } from '../ui/fields';
 
 export interface WordFieldProps {
   readonly label: string;
@@ -15,21 +16,20 @@ export function WordField({ label, value, invalid, onChange }: WordFieldProps) {
   const id = useId();
   return (
     <div className="phrase__field">
-      <label className="field-label" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className="text-input phrase__input"
-        type="text"
-        value={value}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <Field id={id} label={label}>
+        <input
+          id={id}
+          className="text-input phrase__input"
+          type="text"
+          value={value}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </Field>
     </div>
   );
 }

@@ -2,9 +2,8 @@ import { randomBytes } from 'node:crypto';
 
 import { siblingPublicKeys } from '@partycast/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { FIRST_DELAY_MS } from '../devices/queue';
 import { memberPublicKey } from '../member-keys';
+import { FIRST_DELAY_MS } from '../retry-queue';
 import { FakeServer } from '../test-support/fake-server';
 import { pngHeader } from '../test-support/pictures';
 import { link, receive, type SiblingDevice, settle, siblingDevice } from '../test-support/siblings';

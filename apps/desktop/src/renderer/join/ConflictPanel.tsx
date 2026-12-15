@@ -3,13 +3,16 @@
 // name the user joined, the safe choice comes first, and forgetting (which the main
 // process confirms natively) is secondary.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { InvitationPreview } from '../../shared/servers';
 import { useServices } from '../app/services';
 import { settle } from '../app/settle';
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
-import { type Failure, failureMessage } from '../i18n/failures';
+import { failureMessage } from '../i18n/failures';
+import { Button } from '../ui/buttons';
+import { ErrorNote } from '../ui/fields';
 
 export interface Conflict {
   readonly preview: InvitationPreview;
@@ -23,8 +26,6 @@ export interface ConflictEvents {
   /** The server was forgotten after the native confirmation. */
   forgotten(): void;
 }
-
-type Note = { readonly cancelled: true } | { readonly failure: Failure } | undefined;
 
 export function ConflictPanel({ conflict, on }: { conflict: Conflict; on: ConflictEvents }) {
   const { t } = useI18n();
@@ -73,31 +74,24 @@ function ConflictDetails({ preview }: { preview: InvitationPreview }) {
 
 function ConflictActions({ conflict, on }: { conflict: Conflict; on: ConflictEvents }) {
   const { t } = useI18n();
-  const { busy, note, forget } = useForget(conflict.preview.origin, on.forgotten);
+  const { busy, failure, forget } = useForget(conflict.preview.origin, on.forgotten);
+  const cancelled = failure?.reason === 'cancelled';
   return (
     <>
       <div className="button-row">
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() => on.keep(conflict.preview.origin)}
-        >
+        <Button variant="primary" onClick={() => on.keep(conflict.preview.origin)}>
           {t('conflict.keep', { name: conflict.pinnedName })}
-        </button>
-        <button type="button" className="button button--danger" onClick={forget} disabled={busy}>
+        </Button>
+        <Button variant="danger" onClick={forget} disabled={busy}>
           {t('conflict.forget')}
-        </button>
+        </Button>
       </div>
-      {note && 'cancelled' in note ? (
+      {cancelled ? (
         <p className="note" role="status">
           {t('conflict.forgetCancelled')}
         </p>
       ) : null}
-      {note && 'failure' in note ? (
-        <p className="note note--error" role="alert">
-          {failureMessage(t, note.failure)}
-        </p>
-      ) : null}
+      {failure && !cancelled ? <ErrorNote>{failureMessage(t, failure)}</ErrorNote> : null}
     </>
   );
 }
@@ -105,18 +99,8 @@ function ConflictActions({ conflict, on }: { conflict: Conflict; on: ConflictEve
 /** Forgets the server through the main process, which asks the user natively. */
 function useForget(origin: string, forgotten: () => void) {
   const { bridge } = useServices();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note>();
-  const forget = async () => {
-    setBusy(true);
-    setNote(undefined);
-    const result = await settle(bridge.servers.forget(origin), 'forget the server');
-    setBusy(false);
-    if (result.ok) {
-      forgotten();
-    } else {
-      setNote(result.reason === 'cancelled' ? { cancelled: true } : { failure: result });
-    }
-  };
-  return { busy, note, forget };
+  const request = useRequest();
+  const forget = () =>
+    request.run(() => settle(bridge.servers.forget(origin), 'forget the server'), forgotten);
+  return { busy: request.pending, failure: request.failure, forget };
 }

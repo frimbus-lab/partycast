@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 
 import type { Theme, ThemeSummary } from '../../shared/themes/theme';
 import { useI18n } from '../i18n/context';
+import { Button } from '../ui/buttons';
 
 export interface PickerProps {
   /** The group's legend, and its radio group's name: unique on the page, its setting's id. */
@@ -43,13 +44,9 @@ export function ThemePicker({ group, themes, chosen, on }: PickerProps) {
 function RemoveTheme({ theme, remove }: { theme: Theme; remove: (theme: Theme) => void }) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
-      className="button button--small button--quiet theme-card__remove"
-      onClick={() => remove(theme)}
-    >
+    <Button variant="quiet" small className="theme-card__remove" onClick={() => remove(theme)}>
       {t('settings.appearance.remove', { name: theme.name })}
-    </button>
+    </Button>
   );
 }
 

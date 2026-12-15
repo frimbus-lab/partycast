@@ -3,13 +3,11 @@
 
 import { join } from 'node:path';
 
-import { app, BrowserWindow, clipboard } from 'electron';
+import { app, clipboard } from 'electron';
 
-import { IpcChannel } from '../shared/api';
-import type { LinkingState } from '../shared/device-linking';
 import type { Locale } from '../shared/locale';
-import { PhraseChannel } from '../shared/recovery-phrase';
 import { attachmentHandlers } from './attachments/electron';
+import type { ToMainWindow } from './bridge';
 import { deviceHandlers } from './devices/handlers';
 import type { DeviceService } from './devices/service';
 import type { DeviceSessions } from './devices/sessions';
@@ -55,6 +53,8 @@ export interface StartServersOptions {
   readonly pairingLinks: PairingLinks;
   readonly recoveryLinks: RecoveryLinks;
   readonly settings: Pick<SettingsStore, 'get' | 'changeWith'>;
+  /** Tells the main window of devices, pairings and the recovery phrase changing. */
+  readonly toMainWindow: ToMainWindow;
   readonly profileHandlers: ProfileHandlers;
   /** The secure window of the recovery phrase: where its page is, and how it looks. */
   readonly phraseWindow: SecureWindowOptions;
@@ -68,11 +68,11 @@ interface Late {
 }
 
 export async function startServers(options: StartServersOptions) {
-  const { profile, locale, inbox } = options;
+  const { profile, locale, inbox, toMainWindow } = options;
   const identity = await DeviceIdentity.load(join(profile, 'device-seed.json'));
   const late: Late = {};
   const servers = await openServers(serverOptions(options, identity, late));
-  const started = await startDevices({ profile, locale, identity, servers });
+  const started = await startDevices({ profile, locale, identity, servers, toMainWindow });
   late.devices = started.service;
   late.sessions = started.sessions;
   const lateTrust: LateTrust = {};
@@ -148,7 +148,7 @@ async function startSiblings(
     servers,
     settings: options.settings,
     profileHandlers: options.profileHandlers,
-    changed: broadcastDevicesChanged,
+    changed: () => options.toMainWindow('devices:onChange'),
     recovery: started.trust,
   });
   devices.service.observe(synced.sync);
@@ -168,9 +168,9 @@ async function startPhrase(
     late: LateTrust;
   },
 ) {
-  const { locale } = options;
+  const { locale, toMainWindow } = options;
+  // The secure window hears none of the app's events: they go to the main window alone.
   const screens = new SecureWindow(options.phraseWindow);
-  const toApp = appWindowsBut(screens);
   const phrase = await openPhrase({
     ...{ profile: options.profile, trust: started.trust, late: started.late, screens },
     sign: started.identity.signAuth.bind(started.identity),
@@ -178,21 +178,12 @@ async function startPhrase(
     servers: started.servers,
     announce: (keys, proof) => started.siblings.recoveryChanged(keys, proof),
     confirm: (question) => confirmText(phraseText(locale(), question)),
-    changed: () => toApp(PhraseChannel.changed),
-    serversChanged: broadcastDevicesChanged,
-    progress: (progress) => toApp(PhraseChannel.progress, progress),
+    changed: () => toMainWindow('recoveryPhrase:onChange'),
+    serversChanged: () => toMainWindow('devices:onChange'),
+    progress: (progress) => toMainWindow('recoveryPhrase:onProgress', progress),
   });
   app.on('will-quit', phrase.stop);
   return phrase;
-}
-
-/** Sends to every window but the secure window, which hears none of the app's messages. */
-function appWindowsBut(screens: SecureWindow) {
-  return (channel: string, ...payload: unknown[]) => {
-    for (const window of BrowserWindow.getAllWindows().filter((w) => !screens.owns(w))) {
-      window.webContents.send(channel, ...payload);
-    }
-  };
 }
 
 /** `inspect` calls for recovery links: a person opens one link, maybe twice. */
@@ -221,7 +212,7 @@ function startRecovery(options: StartServersOptions, servers: ServerService) {
   });
 }
 
-/** Linking, its native dialogs in the app's language, its progress sent to every window. */
+/** Linking, its native dialogs in the app's language, its progress sent to the main window. */
 function startLinking(
   options: StartServersOptions,
   started: {
@@ -230,7 +221,7 @@ function startLinking(
     siblings: SiblingSync;
   },
 ) {
-  const { locale } = options;
+  const { locale, toMainWindow } = options;
   return openLinking({
     ...started,
     settings: options.settings,
@@ -240,8 +231,8 @@ function startLinking(
       compare: (question, signal) => confirmComparison(locale(), question, signal),
       joinRelay: (question) => confirmJoinRelay(locale(), question),
     },
-    changed: broadcastDevicesChanged,
-    notify: broadcastLinking,
+    changed: () => toMainWindow('devices:onChange'),
+    notify: (state) => toMainWindow('linking:onChange', state),
     announce: (device) => started.siblings.linked(device),
   });
 }
@@ -252,8 +243,9 @@ async function startDevices(options: {
   locale: () => Locale;
   identity: DeviceIdentity;
   servers: ServerService;
+  toMainWindow: ToMainWindow;
 }) {
-  const { profile, locale, identity, servers } = options;
+  const { profile, locale, identity, servers, toMainWindow } = options;
   const opened = await openDevices({
     profile,
     identity: {
@@ -264,22 +256,8 @@ async function startDevices(options: {
     registry: servers.registry,
     confirm: (question) => confirmStepUp(locale(), question),
     forget: (origin) => servers.remove(origin),
-    changed: broadcastDevicesChanged,
+    changed: () => toMainWindow('devices:onChange'),
   });
   app.on('will-quit', () => opened.queue.stop());
   return opened;
-}
-
-/** Tells every window the device list may have changed. */
-function broadcastDevicesChanged(): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send(IpcChannel.devicesChanged);
-  }
-}
-
-/** Tells every window how the running pairing stands. */
-function broadcastLinking(state: LinkingState): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send(IpcChannel.linkingChanged, state);
-  }
 }

@@ -33,7 +33,7 @@ struct Reply {
 }
 
 async fn request(files: Option<&'static Built>, method: Method, path: &str) -> Reply {
-    let page = Arc::new(WatchPage::with_files(ORIGIN, None, files));
+    let page = Arc::new(WatchPage::with_files(ORIGIN, files));
     let request = Request::builder()
         .method(method)
         .uri(path)
@@ -57,7 +57,7 @@ fn assert_secured(reply: &Reply) {
     let policy = reply.headers[CONTENT_SECURITY_POLICY].to_str().unwrap();
     assert_eq!(
         policy,
-        content_security_policy("https://amigos.example.com", None)
+        content_security_policy("https://amigos.example.com")
     );
     assert_eq!(reply.headers[X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert_eq!(reply.headers[REFERRER_POLICY], "no-referrer");
@@ -173,7 +173,7 @@ fn the_placeholder_says_the_page_is_missing_in_both_languages() {
 
 #[test]
 fn the_policy_allows_only_this_server() {
-    let policy = content_security_policy("https://amigos.example.com", None);
+    let policy = content_security_policy("https://amigos.example.com");
     assert_eq!(
         policy,
         "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; \
@@ -183,24 +183,11 @@ fn the_policy_allows_only_this_server() {
     assert!(!policy.contains("unsafe"), "{policy}");
 }
 
-#[test]
-fn the_policy_allows_the_named_livekit_in_both_forms() {
-    let headers = super::policy::security_headers(ORIGIN, Some("wss://media.example.com"));
-    let policy = headers[CONTENT_SECURITY_POLICY].to_str().unwrap();
-    assert!(
-        policy.contains(
-            "connect-src 'self' wss://amigos.example.com wss://media.example.com \
-             https://media.example.com;"
-        ),
-        "{policy}"
-    );
-}
-
 #[rstest]
 #[case::loopback("http://localhost:8480", "ws://localhost:8480")]
 #[case::secure("https://amigos.example.com", "wss://amigos.example.com")]
 fn the_policy_names_the_servers_own_socket(#[case] origin: &str, #[case] socket: &str) {
-    let policy = content_security_policy(origin, None);
+    let policy = content_security_policy(origin);
     assert!(
         policy.contains(&format!("connect-src 'self' {socket};")),
         "{policy}"
@@ -208,36 +195,21 @@ fn the_policy_names_the_servers_own_socket(#[case] origin: &str, #[case] socket:
 }
 
 #[rstest]
-#[case::secure(
-    "https://media.example.com/rtc",
-    Some("wss://media.example.com https://media.example.com")
-)]
-#[case::socket(
-    "wss://media.example.com",
-    Some("wss://media.example.com https://media.example.com")
-)]
-#[case::port(
-    "http://10.0.0.5:7880",
-    Some("ws://10.0.0.5:7880 http://10.0.0.5:7880")
-)]
-#[case::plain_socket("ws://10.0.0.5:7880/", Some("ws://10.0.0.5:7880 http://10.0.0.5:7880"))]
-#[case::query(
-    "https://media.example.com?x=1",
-    Some("wss://media.example.com https://media.example.com")
-)]
-#[case::other_scheme("ftp://media.example.com", None)]
+#[case::path("https://amigos.example.com/rtc", Some("wss://amigos.example.com"))]
+#[case::port("http://10.0.0.5:7880", Some("ws://10.0.0.5:7880"))]
+#[case::query("https://amigos.example.com?x=1", Some("wss://amigos.example.com"))]
+#[case::other_scheme("ftp://amigos.example.com", None)]
+#[case::socket_scheme("wss://amigos.example.com", None)]
 #[case::empty_host("https:///rtc", None)]
 #[case::injection("https://a.example.com;script-src", None)]
 #[case::list("https://a.example.com,b", None)]
-fn only_a_well_formed_livekit_origin_is_allowed(#[case] url: &str, #[case] origin: Option<&str>) {
-    let policy = content_security_policy(ORIGIN, Some(url));
-    match origin {
-        Some(origin) => assert!(policy.contains(&format!(" {origin};")), "{policy}"),
-        None => assert!(
-            policy.contains("connect-src 'self' wss://amigos.example.com;"),
-            "{policy}"
-        ),
-    }
+fn only_a_well_formed_origin_is_named(#[case] origin: &str, #[case] socket: Option<&str>) {
+    let policy = content_security_policy(origin);
+    let expected = match socket {
+        Some(socket) => format!("connect-src 'self' {socket};"),
+        None => "connect-src 'self';".to_owned(),
+    };
+    assert!(policy.contains(&expected), "{policy}");
 }
 
 #[rstest]

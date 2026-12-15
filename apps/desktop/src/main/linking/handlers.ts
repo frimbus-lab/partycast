@@ -2,31 +2,18 @@
 // argument is checked here; a malformed one is a typed outcome, never a call. Nothing
 // these return carries a digit's answer, a code, a key or the bundle.
 
-import { isOrigin } from '@partycast/identity';
-
-import {
-  type LinkingJoin,
-  type LinkingStart,
-  type LinkingState,
-  type LinkServerStatus,
-  MAX_LINKING_CODE_LENGTH,
-} from '../../shared/device-linking';
+import type { HandlersOf } from '../../shared/bridge-contract';
+import { type linkingContract, MAX_LINKING_CODE_LENGTH } from '../../shared/device-linking';
 import { MAX_LABEL_LENGTH } from '../../shared/linked-devices';
+import { isOriginText, isText } from '../ipc-args';
 import type { LinkingService } from './service';
 
-export interface LinkingHandlers {
-  start(): Promise<LinkingStart>;
-  join(code: unknown, label: unknown): Promise<LinkingJoin>;
-  cancel(): void;
-  state(): LinkingState | null;
-  retry(origin: unknown): Promise<LinkServerStatus>;
-  takeLink(): string | null;
-}
+export type LinkingHandlers = ReturnType<typeof linkingHandlers>;
 
 export function linkingHandlers(
   service: Pick<LinkingService, 'start' | 'join' | 'cancel' | 'state' | 'retry'>,
   links: { take(): string | null },
-): LinkingHandlers {
+) {
   return {
     start: () => logged(service.start(), 'start linking'),
     join: (code, label) => {
@@ -41,15 +28,11 @@ export function linkingHandlers(
     cancel: () => service.cancel(),
     state: () => service.state(),
     retry: (origin) =>
-      typeof origin === 'string' && isOrigin(origin)
+      isOriginText(origin)
         ? logged(service.retry(origin), 'retry a server')
         : Promise.resolve('failed'),
     takeLink: () => links.take(),
-  };
-}
-
-function isText(value: unknown, maxLength: number): value is string {
-  return typeof value === 'string' && value.length <= maxLength;
+  } satisfies HandlersOf<typeof linkingContract>;
 }
 
 /** Logs a failure the service did not foresee by its name only, then rejects. */

@@ -11,8 +11,9 @@ import { useI18n } from '../i18n/context';
 import { Avatar } from '../shell/Avatar';
 import { MemberActions } from '../shell/MemberActions';
 import { presenceOf } from '../store/server-state';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { Icon } from '../ui/Icon';
-import { FailureNote } from './Feedback';
 import { selectedSection } from './MemberRemoval';
 import { canApprove } from './roles';
 import type { AdminServer, TabProps } from './server';
@@ -59,7 +60,7 @@ function NewMemberRow({ server, member }: RowProps) {
         ) : null}
         <MemberActions server={server} member={member} options={{ focusAfter: selectedSection }} />
       </div>
-      <FailureNote text={approval.refused} />
+      <FieldError text={approval.refused} />
     </li>
   );
 }
@@ -72,15 +73,15 @@ interface ApproveButtonProps {
 function ApproveButton({ name, approval }: ApproveButtonProps) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
-      className="button button--small button--primary"
+    <Button
+      variant="primary"
+      small
       aria-label={t('admin.members.approveLabel', { name })}
       disabled={approval.pending}
       onClick={approval.approve}
     >
       <Icon icon={UserCheck} />
       {t('admin.members.approve')}
-    </button>
+    </Button>
   );
 }

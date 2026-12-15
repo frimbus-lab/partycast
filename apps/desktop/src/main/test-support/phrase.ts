@@ -27,7 +27,6 @@ import { ServerService } from '../servers/service';
 import { networkOf } from './device-service';
 import { MemoryFile } from './devices';
 import type { FakeServer } from './fake-server';
-import { MemoryStorage } from './servers';
 import { ScriptedConfirmations } from './service';
 
 export const clock = {
@@ -96,7 +95,7 @@ export function writer(overrides: Partial<Record<PhraseView['screen'], Respond>>
 
 /** A registry where this device's key is member `member` of each server of `on`. */
 async function joined(seed: Uint8Array, on: readonly FakeServer[], member: number) {
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   for (const [index, server] of on.entries()) {
     const keyId = server.devices.enroll(memberPublicKey(seed, server.fingerprint), member);
     const { origin, fingerprint, key, name } = server;

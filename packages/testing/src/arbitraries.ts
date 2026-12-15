@@ -16,9 +16,7 @@ const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   integer: ['minimum', 'maximum', 'format'],
   array: ['items'],
   object: ['properties', 'required'],
-  // Stryker disable next-line ArrayDeclaration: allowing a keyword no schema uses changes nothing
   boolean: [],
-  // Stryker disable next-line ArrayDeclaration: allowing a keyword no schema uses changes nothing
   null: [],
 };
 
@@ -91,7 +89,6 @@ export class SchemaCompiler {
     const types = typeList(schema.type, path);
     checkKeywords(
       schema,
-      // Stryker disable next-line ArrayDeclaration: unreachable, typeList() accepts only KEYWORDS
       ['type', ...types.flatMap((type) => ownValue(KEYWORDS, type) ?? [])],
       path,
     );

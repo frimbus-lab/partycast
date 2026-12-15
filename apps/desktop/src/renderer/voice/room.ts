@@ -48,6 +48,8 @@ export interface RoomEvents {
   audible(identities: readonly string[]): void;
   /** Another participant sent an audience message (voice.md §7). */
   data(from: string, payload: Uint8Array): void;
+  /** Another participant joined the room, as LiveKit tells this one, after it connected. */
+  arrived(identity: string): void;
   /** Another participant left the room. */
   departed(identity: string): void;
   /** The member's own camera stopped by itself: unplugged, or taken by the system. */

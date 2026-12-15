@@ -1,7 +1,9 @@
 // A labelled text input with its hint and, when there is one, its error, wired up for
 // screen readers: the error is announced and described with the hint.
 
-import { type InputHTMLAttributes, type Ref, useEffect, useId, useRef } from 'react';
+import { type InputHTMLAttributes, type Ref, useEffect, useRef } from 'react';
+
+import { Field } from '../ui/fields';
 
 export interface FieldText {
   readonly label: string;
@@ -15,26 +17,12 @@ export type FieldInput = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export function TextField({ text, input }: { text: FieldText; input: FieldInput }) {
-  const ids = { hint: useId(), error: useId() };
   return (
-    <>
-      <label htmlFor={input.id} className="field-label">
-        {text.label}
-      </label>
-      <input
-        {...input}
-        aria-invalid={text.error !== undefined}
-        aria-describedby={text.error ? `${ids.error} ${ids.hint}` : ids.hint}
-      />
-      {text.error ? (
-        <p id={ids.error} className="field-error" role="alert">
-          {text.error}
-        </p>
-      ) : null}
-      <p id={ids.hint} className="field-hint">
-        {text.hint}
-      </p>
-    </>
+    <Field id={input.id} label={text.label} hint={text.hint} error={text.error}>
+      {(describedBy) => (
+        <input {...input} aria-invalid={text.error !== undefined} aria-describedby={describedBy} />
+      )}
+    </Field>
   );
 }
 

@@ -3,20 +3,17 @@
 // left. An invitation's code is a bearer secret, so it is kept sealed to this device's
 // own sibling box key (`sibling-keys.ts`): the file alone cannot enroll anyone.
 
-import { isDeviceId, isFingerprint, isOrigin } from '@partycast/identity';
+import { z } from 'zod';
 
 import type { InvitationStatus } from '../../shared/sibling-sync';
-import { isRecord } from '../linking/channel';
-import { isWireInteger } from '../linking/messages';
+import { documentFormat } from '../document';
+import { base64url, deviceId, fingerprint, origin, wireInteger } from '../document-fields';
 import { keyMatches } from '../servers/registry';
 
-const VERSION = 1;
-const B64U = /^[A-Za-z0-9_-]+$/;
-const REF = /^[0-9a-f-]{36}$/;
 const MAX_NAME = 256;
 const MAX_SEALED_CODE = 256;
 
-export const INVITATION_STATUSES: readonly InvitationStatus[] = [
+const INVITATION_STATUSES: readonly InvitationStatus[] = [
   'unreachable',
   'keyInUse',
   'pinConflict',
@@ -59,86 +56,37 @@ export interface StoredLeft extends NoticeBase {
 
 export type StoredNotice = StoredInvitation | StoredLeft;
 
-export class UnrecognizedNoticesError extends Error {
-  override readonly name = 'UnrecognizedNoticesError';
-}
+const base = {
+  ref: z.string().regex(/^[0-9a-f-]{36}$/),
+  from: deviceId,
+  origin,
+  fingerprint,
+  name: z.string().max(MAX_NAME),
+};
 
-export function serializeNotices(notices: readonly StoredNotice[]): string {
-  return `${JSON.stringify({ version: VERSION, notices })}\n`;
-}
-
-export function parseNotices(text: string): StoredNotice[] {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new UnrecognizedNoticesError('The sibling notices are not JSON');
-  }
-  const { version, notices } = isRecord(value) ? value : {};
-  const parsed = Array.isArray(notices) ? notices.map(parseNotice) : [];
-  if (version !== VERSION || !Array.isArray(notices) || parsed.includes(undefined)) {
-    throw new UnrecognizedNoticesError('Unrecognized sibling notices');
-  }
-  return parsed as StoredNotice[];
-}
-
-function parseNotice(value: unknown): StoredNotice | undefined {
-  const fields = isRecord(value) ? value : {};
-  const base = parseBase(fields);
-  if (!base) {
-    return undefined;
-  }
-  if (fields.kind === 'left') {
-    return isWireInteger(fields.at) ? { kind: 'left', ...base, at: fields.at } : undefined;
-  }
-  return fields.kind === 'invitation' ? parseInvitation(base, fields) : undefined;
-}
-
-function parseBase(fields: Record<string, unknown>): NoticeBase | undefined {
-  const { ref, from, origin, fingerprint, name } = fields;
-  const valid =
-    typeof ref === 'string' &&
-    REF.test(ref) &&
-    typeof from === 'string' &&
-    isDeviceId(from) &&
-    typeof origin === 'string' &&
-    isOrigin(origin) &&
-    typeof fingerprint === 'string' &&
-    isFingerprint(fingerprint) &&
-    typeof name === 'string' &&
-    name.length <= MAX_NAME;
-  return valid ? { ref, from, origin, fingerprint, name } : undefined;
-}
-
-function parseInvitation(
-  base: NoticeBase,
-  fields: Record<string, unknown>,
-): StoredInvitation | undefined {
-  const { key, sealedCode, expiresAt, senderKeyId, status, attempts, nextAt } = fields;
-  const code =
-    sealedCode === null ||
-    (typeof sealedCode === 'string' &&
-      sealedCode.length <= MAX_SEALED_CODE &&
-      B64U.test(sealedCode));
-  const valid =
-    typeof key === 'string' &&
-    keyMatches(key, base.fingerprint) &&
-    code &&
-    (senderKeyId === null || isWireInteger(senderKeyId)) &&
-    INVITATION_STATUSES.includes(status as InvitationStatus) &&
-    [expiresAt, attempts, nextAt].every(isWireInteger);
-  if (!valid) {
-    return undefined;
-  }
-  return {
-    kind: 'invitation',
+const invitation = z
+  .object({
+    kind: z.literal('invitation'),
     ...base,
-    key,
-    sealedCode: sealedCode as string | null,
-    expiresAt: expiresAt as number,
-    senderKeyId: senderKeyId as number | null,
-    status: status as InvitationStatus,
-    attempts: attempts as number,
-    nextAt: nextAt as number,
-  };
-}
+    key: z.string(),
+    sealedCode: base64url.max(MAX_SEALED_CODE).nullable(),
+    expiresAt: wireInteger,
+    senderKeyId: wireInteger.nullable(),
+    status: z.enum(INVITATION_STATUSES),
+    attempts: wireInteger,
+    nextAt: wireInteger,
+  })
+  .refine(({ key, fingerprint: pinned }) => keyMatches(key, pinned), 'not the pinned key');
+
+const notice: z.ZodType<StoredNotice> = z.discriminatedUnion('kind', [
+  invitation,
+  z.object({ kind: z.literal('left'), ...base, at: wireInteger }),
+]);
+
+/** `sibling-notices.json`. */
+export const noticesFile = documentFormat<{ readonly notices: readonly StoredNotice[] }>({
+  name: 'sibling notices',
+  version: 1,
+  schema: z.object({ notices: z.array(notice) }),
+  compact: true,
+});

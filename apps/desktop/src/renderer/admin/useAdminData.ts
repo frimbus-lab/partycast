@@ -9,13 +9,12 @@ import type {
   ServerAccess,
 } from '@partycast/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
-
+import type { RequestState } from '../app/useRequest';
 import type { RestClient, RestResult } from '../connection/rest';
 import type { Failure } from '../i18n/failures';
 import { fetchServerAccess } from './access-api';
 import { AUDIT_PAGE_SIZE, fetchAuditLog, listBans, listInvitations } from './api';
 import { listRecoveryLinks } from './recovery-api';
-import type { RequestState } from './useRequest';
 
 export type Loaded<T> =
   | { readonly state: 'loading' }

@@ -41,8 +41,8 @@ include-operation-id = "signOut"
 headers = { Authorization = "Bearer ${PARTYCAST_SIGN_OUT_TOKEN}" }
 
 # The realtime endpoint only upgrades to a WebSocket, which Schemathesis cannot
-# speak; tests/realtime.rs and the smoke test cover it. The pairing relay is the
-# same, covered by tests/pairing.rs.
+# speak; tests/suite/realtime.rs and the smoke test cover it. The pairing relay is the
+# same, covered by tests/suite/pairing.rs.
 [[operations]]
 include-operation-id-regex = "^(openRealtime|joinPairingSlot)$"
 enabled = false

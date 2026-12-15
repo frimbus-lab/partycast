@@ -41,7 +41,7 @@ export interface ApplyPorts {
   readonly checkRevoked: () => Promise<void>;
   /** Unix seconds. */
   readonly now: () => number;
-  /** Tells every window the devices or servers may have changed. */
+  /** Tells the main window the devices or servers may have changed. */
   readonly changed: () => void;
 }
 

@@ -5,7 +5,7 @@
 
 import type { Channel } from '@partycast/protocol';
 import { type RefObject, useEffect, useState } from 'react';
-
+import { useRequest } from '../app/useRequest';
 import type { RestClient, RestResult } from '../connection/rest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
@@ -21,7 +21,6 @@ import type { Administration } from './menu-entries';
 import { canManageChannels, canOpenSettings, invitableRoles } from './roles';
 import { type ServerSection, ServerSettings } from './ServerSettings';
 import type { AdminServer } from './server';
-import { useRequest } from './useRequest';
 
 export type AdminDialog =
   | { readonly kind: 'createChannel'; readonly voice?: boolean }

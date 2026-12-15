@@ -10,8 +10,8 @@ import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
 import { inChannel } from '../store/voice-state';
+import { Button, IconButton } from '../ui/buttons';
 import { Select } from '../ui/controls';
-import { Tooltip } from '../ui/Tooltip';
 import { ScreenShareIcon, ScreenShareOffIcon } from '../ui/voice-icons';
 import { AudienceNote } from './AudienceNote';
 import type { ShareStrain } from './share-health';
@@ -39,20 +39,18 @@ export function ShareButton({ view }: { view: VoiceView }) {
   const label = sharing ? t('voice.share.stop') : t('voice.share.start');
   const run = sharing ? () => voice.stopSharing() : () => voice.share();
   return (
-    <Tooltip content={full && !sharing ? t('voice.share.full') : label}>
-      <button
-        type="button"
-        className="icon-button voice-panel__button"
-        aria-pressed={sharing}
-        aria-label={t('voice.share.start')}
-        disabled={(full && !sharing) || view.phase !== 'connected'}
-        onClick={() => {
-          run().catch((error: unknown) => console.error('Could not share the screen', error));
-        }}
-      >
-        {sharing ? <ScreenShareOffIcon /> : <ScreenShareIcon />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="voice-panel__button"
+      label={t('voice.share.start')}
+      tip={full && !sharing ? t('voice.share.full') : label}
+      aria-pressed={sharing}
+      disabled={(full && !sharing) || view.phase !== 'connected'}
+      onClick={() => {
+        run().catch((error: unknown) => console.error('Could not share the screen', error));
+      }}
+    >
+      {sharing ? <ScreenShareOffIcon /> : <ScreenShareIcon />}
+    </IconButton>
   );
 }
 
@@ -73,13 +71,9 @@ export function SharingNote({ view }: { view: VoiceView }) {
       <HealthNote share={view.share} />
       <div className="voice-panel__sharing-row">
         <QualitySelect quality={quality} />
-        <button
-          type="button"
-          className="button button--small button--danger"
-          onClick={() => void voice.stopSharing()}
-        >
+        <Button variant="danger" small onClick={() => void voice.stopSharing()}>
           {t('voice.share.stop')}
-        </button>
+        </Button>
       </div>
       <AudienceNote view={view} />
       <WatchLinkInvite view={view} />

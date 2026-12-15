@@ -5,14 +5,14 @@ import { join } from 'node:path';
 
 import type { SiblingPayload } from '@partycast/identity';
 
-import type { DeviceDirectory, DirectoryStorage } from '../devices/directory';
-import type { QueueClock } from '../devices/queue';
+import type { DeviceDirectory } from '../devices/directory';
 import type { DeviceService } from '../devices/service';
 import type { DeviceSessions } from '../devices/sessions';
-import { privateStorage } from '../devices/setup';
 import type { StepUpService } from '../devices/step-up';
+import { type DocumentStorage, privateStorage } from '../document';
 import type { RecoveryTrust } from '../phrase/trust';
 import type { ProfileHandlers } from '../profile/handlers';
+import type { QueueClock } from '../retry-queue';
 import { fetchNetwork, type ServerNetwork } from '../servers/network';
 import type { ServerRegistry } from '../servers/registry';
 import type { ServerService } from '../servers/service';
@@ -61,7 +61,7 @@ export interface OpenSiblingsOptions {
   /** The network the inbox is read on; it must take a body as large as a full inbox. */
   readonly inboxNetwork?: ServerNetwork;
   /** Where each file is kept; private files in the profile by default. */
-  readonly storage?: (name: string) => DirectoryStorage;
+  readonly storage?: (name: string) => DocumentStorage;
 }
 
 const systemClock: QueueClock = { now: () => Date.now(), setTimeout, clearTimeout };

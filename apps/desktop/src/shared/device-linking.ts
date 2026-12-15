@@ -5,6 +5,8 @@
 // submits a code, cancels and watches progress; it never sees the digits' answer, a
 // proof, an invitation code, a session key or the bundle.
 
+import { type ApiOf, call, event, type Group, taking } from './bridge-contract';
+
 /** The relay a pairing runs through: one of the host's servers. */
 export interface LinkingRelay {
   readonly origin: string;
@@ -130,34 +132,36 @@ export interface LinkingState {
  * `window.partycast.linking`. One pairing runs at a time. Every confirmation happens in
  * the main process's native dialogs, which the renderer cannot draw, answer or skip.
  */
-export interface DeviceLinkingApi {
+export const linkingContract = {
   /**
    * Host: opens a slot on a joined server that announces `pairing`, and resolves what to
    * show. The pairing runs on in the main process; `onChange` follows it.
    */
-  start(): Promise<LinkingStart>;
+  start: call<[], LinkingStart>(),
   /**
    * Guest, possibly at first run with no server: joins the pairing a short code or an app
    * link names, sending `label` as this device's name. The main process asks the person
    * in a native dialog before connecting, wherever the code or link came from.
    */
-  join(code: string, label: string): Promise<LinkingJoin>;
+  join: call<[code: string, label: string], LinkingJoin>(),
   /** Ends the running pairing, if any; the other device sees `peerLeft`. */
-  cancel(): Promise<void>;
+  cancel: call(),
   /** The running or last pairing; `null` when none has run since the app started. */
-  state(): Promise<LinkingState | null>;
+  state: call<[], LinkingState | null>(),
   /** Calls `listener` with the state after each change. */
-  onChange(listener: (state: LinkingState) => void): () => void;
+  onChange: event<[state: LinkingState]>(),
   /**
    * Guest: tries again a server that refused this device as `keyInUse`, after the person
    * left that other membership. Resolves the server's new status.
    */
-  retry(origin: string): Promise<LinkServerStatus>;
+  retry: call<[origin: string], LinkServerStatus>(),
   /** The latest pairing link opened with the app, once; `null` when there is none. */
-  takeLink(): Promise<string | null>;
+  takeLink: call<[], string | null>(),
   /** Calls `listener` with each pairing link opened while the app runs. */
-  onLink(listener: (link: string) => void): () => void;
-}
+  onLink: taking('takeLink'),
+} satisfies Group;
+
+export type DeviceLinkingApi = ApiOf<typeof linkingContract>;
 
 /** Short codes and links are short; longer input is refused unread. */
 export const MAX_LINKING_CODE_LENGTH = 512;

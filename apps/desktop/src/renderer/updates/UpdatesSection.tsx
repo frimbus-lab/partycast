@@ -7,9 +7,10 @@ import type { UpdateStatus } from '../../shared/updates';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
 import type { Translate } from '../i18n/types';
-import { FieldError } from '../settings/FieldError';
 import { useSettingChange } from '../settings/useSettingChange';
+import { Button } from '../ui/buttons';
 import { Switch } from '../ui/controls';
+import { FieldError } from '../ui/fields';
 import { useUpdateStatus } from './background';
 import { UpdateActions } from './UpdateActions';
 
@@ -60,13 +61,9 @@ function LatestFact({ version }: { version: string }) {
       <dt>{t('updates.latest')}</dt>
       <dd>
         {version}{' '}
-        <button
-          type="button"
-          className="button button--small button--quiet"
-          onClick={() => void updates.openReleaseNotes()}
-        >
+        <Button variant="quiet" small onClick={() => void updates.openReleaseNotes()}>
           {t('updates.releaseNotes')}
-        </button>
+        </Button>
       </dd>
     </>
   );

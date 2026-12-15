@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { serverOrigin } from '../test-support/arbitraries';
 import { label, MemoryFile, sibling, siblingKeys } from '../test-support/devices';
 import { DeviceDirectory } from './directory';
-import { parseDirectory, serializeDirectory } from './directory-file';
+import { directoryFile } from './directory-file';
 
 const NOW = 1_700_000_000;
 const now = () => NOW;
@@ -16,7 +16,10 @@ describe('the device directory file', () => {
     (keys, siblings) => {
       fc.pre(new Set([keys, ...siblings].map((d) => d.deviceId)).size === siblings.length + 1);
       const self = { ...keys, label: 'Desk', linkedBy: null, linkedAt: NOW };
-      expect(parseDirectory(serializeDirectory({ self, siblings }))).toEqual({ self, siblings });
+      expect(directoryFile.parse(directoryFile.serialize({ self, siblings }))).toEqual({
+        self,
+        siblings,
+      });
     },
   );
 
@@ -37,21 +40,29 @@ describe('the device directory file', () => {
     const device = { ...keys, label: null, linkedBy: null, linkedAt: NOW, keyIds: {} };
     const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
     const text = JSON.stringify({ version: 1, self, siblings: [{ ...device, ...change }] });
-    expect(() => parseDirectory(text)).toThrow('Unrecognized');
+    expect(() => directoryFile.parse(text)).toThrow('Unrecognized');
   });
 
   test.prop([siblingKeys])('refuses a device listed twice', (keys) => {
     const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
     const text = JSON.stringify({ version: 1, self, siblings: [{ ...self, keyIds: {} }] });
-    expect(() => parseDirectory(text)).toThrow('twice');
+    expect(() => directoryFile.parse(text)).toThrow('twice');
   });
 
-  it.each(['{', 'null', '{"version":2}', '{"version":1,"self":{},"siblings":[]}'])(
-    'refuses %s',
-    (text) => {
-      expect(() => parseDirectory(text)).toThrow();
-    },
-  );
+  it.each(['{"version":1}', '{"version":1,"self":{},"siblings":[]}'])('refuses %s', (text) => {
+    expect(() => directoryFile.parse(text)).toThrow();
+  });
+
+  it('refuses a key id under `__proto__`, which is no origin', () => {
+    const [keys, other] = fc.sample(siblingKeys, { numRuns: 2, seed: 3 });
+    const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
+    const device = { ...other, label: null, linkedBy: null, linkedAt: NOW, keyIds: {} };
+    const plain = JSON.stringify({ version: 1, self, siblings: [device] });
+    const text = plain.replace('"keyIds":{}', '"keyIds":{"__proto__":1}');
+    expect(directoryFile.parse(plain).siblings).toHaveLength(1);
+    expect(text).toContain('__proto__');
+    expect(() => directoryFile.parse(text)).toThrow('Unrecognized');
+  });
 });
 
 describe('DeviceDirectory', () => {
@@ -61,12 +72,12 @@ describe('DeviceDirectory', () => {
     const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
     expect(directory.self).toEqual(self);
     expect(directory.siblings).toEqual([]);
-    expect(parseDirectory(storage.text ?? '')).toEqual({ self, siblings: [] });
+    expect(directoryFile.parse(storage.text ?? '')).toEqual({ self, siblings: [] });
   });
 
   test.prop([siblingKeys, sibling])('loads what it stored, unchanged', async (keys, other) => {
     const self = { ...keys, label: 'Desk', linkedBy: null, linkedAt: 5 };
-    const storage = new MemoryFile(serializeDirectory({ self, siblings: [other] }));
+    const storage = new MemoryFile(directoryFile.serialize({ self, siblings: [other] }));
     const directory = await DeviceDirectory.open({ storage, self: keys, now });
     expect(directory.self).toEqual(self);
     expect(directory.find(other.deviceId)).toEqual(other);
@@ -74,13 +85,14 @@ describe('DeviceDirectory', () => {
     expect(storage.writes).toEqual([]);
   });
 
-  it.each(['{', '{"version":9}'])('sets a damaged file aside and starts again', async (text) => {
+  it('sets a damaged file aside and starts again with this device alone', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const [keys] = fc.sample(siblingKeys, 1) as [SiblingPublicKeys];
-    const storage = new MemoryFile(text);
+    const storage = new MemoryFile('{');
     const directory = await DeviceDirectory.open({ storage, self: keys, now });
-    expect(storage.asides).toEqual([text]);
+    expect(storage.asides).toEqual(['{']);
     expect(directory.self.deviceId).toBe(keys.deviceId);
+    expect(directoryFile.parse(storage.text ?? '')).toMatchObject({ siblings: [] });
     expect(warn).toHaveBeenCalled();
   });
 
@@ -90,7 +102,7 @@ describe('DeviceDirectory', () => {
       fc.pre(keys.deviceId !== others.deviceId);
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const self = { ...others, label: null, linkedBy: null, linkedAt: 5 };
-      const text = serializeDirectory({ self, siblings: [] });
+      const text = directoryFile.serialize({ self, siblings: [] });
       const storage = new MemoryFile(text);
       const directory = await DeviceDirectory.open({ storage, self: keys, now });
       expect(storage.asides).toEqual([text]);
@@ -98,19 +110,12 @@ describe('DeviceDirectory', () => {
     },
   );
 
-  it('lets a read error through, so the start-up says what failed', async () => {
-    const storage = new MemoryFile();
-    storage.read = () => Promise.reject(new Error('EACCES'));
-    const [keys] = fc.sample(siblingKeys, 1) as [SiblingPublicKeys];
-    await expect(DeviceDirectory.open({ storage, self: keys, now })).rejects.toThrow('EACCES');
-  });
-
   test.prop([siblingKeys, sibling, label, serverOrigin, fc.maxSafeNat()])(
     'renames devices and records sibling key ids, once stored',
     async (keys, other, name, origin, keyId) => {
       fc.pre(keys.deviceId !== other.deviceId);
       const self = { ...keys, label: null, linkedBy: null, linkedAt: 5 };
-      const storage = new MemoryFile(serializeDirectory({ self, siblings: [other] }));
+      const storage = new MemoryFile(directoryFile.serialize({ self, siblings: [other] }));
       const directory = await DeviceDirectory.open({ storage, self: keys, now });
       await directory.rename(keys.deviceId, name);
       await directory.rename(other.deviceId, 'Phone');
@@ -159,11 +164,11 @@ describe('the directory and linked devices keeping up to date', () => {
       const self = { ...keys, label: null, linkedBy: null, linkedAt: NOW };
       const recovery = { key: other.signKey, boxKey: other.boxKey };
       const contents = { self, siblings: [{ ...other, revokedAt: 3 }], recovery };
-      expect(parseDirectory(serializeDirectory(contents))).toEqual(contents);
+      expect(directoryFile.parse(directoryFile.serialize(contents))).toEqual(contents);
       const bad = JSON.stringify({ version: 1, self, siblings: [], recovery: { key: 'x' } });
-      expect(() => parseDirectory(bad)).toThrow('Unrecognized');
+      expect(() => directoryFile.parse(bad)).toThrow('Unrecognized');
       const late = JSON.stringify({ version: 1, self, siblings: [{ ...other, revokedAt: -1 }] });
-      expect(() => parseDirectory(late)).toThrow('Unrecognized');
+      expect(() => directoryFile.parse(late)).toThrow('Unrecognized');
     },
   );
 

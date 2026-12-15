@@ -7,9 +7,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryFile } from '../test-support/devices';
 import { serverKeys } from '../test-support/servers';
 import { MAX_NOTICES, SiblingNotices } from './notices';
-import { parseNotices, type StoredNotice, serializeNotices } from './notices-file';
-import { bounded, MAX_AGE_MS, MAX_OUTBOX_TEXT, MAX_POSTINGS, Outbox } from './outbox';
-import { type Posting, parseOutbox, serializeOutbox } from './outbox-file';
+import { noticesFile, type StoredNotice } from './notices-file';
+import { bounded, MAX_AGE_MS, MAX_OUTBOX_TEXT, MAX_POSTINGS } from './outbox';
+import { outboxFile, type Posting } from './outbox-file';
 import { MAX_SEEN, SEEN_WINDOW_S, SeenIds } from './seen';
 import { decodeMessage, MAX_SEALED_TEXT } from './wire';
 
@@ -33,32 +33,30 @@ const posting = (fields: Partial<Posting> = {}): Posting => ({
 
 describe('the outbox file', () => {
   it('round-trips, keeping only known fields', () => {
-    const entries = [posting(), posting({ attempts: 3 })];
-    expect(parseOutbox(serializeOutbox(entries))).toEqual(entries);
-    const extra = JSON.stringify({ version: 1, postings: [{ ...entries[0], extra: 1 }] });
-    expect(parseOutbox(extra)).toEqual([entries[0]]);
+    const postings = [posting(), posting({ attempts: 3 })];
+    const text = outboxFile.serialize({ postings });
+    expect(text).toBe(`${JSON.stringify({ version: 1, postings })}\n`);
+    expect(outboxFile.parse(text)).toEqual({ postings });
+    expect(outboxFile.serialize(outboxFile.parse(text))).toBe(text);
+    const extra = JSON.stringify({ version: 1, postings: [{ ...postings[0], extra: 1 }] });
+    expect(outboxFile.parse(extra)).toEqual({ postings: [postings[0]] });
   });
 
   it.each([
     { id: 'short' },
+    { id: '!'.repeat(22) },
     { to: 'x' },
     { origin: 'ftp://x' },
     { fingerprint: 'pc1-x' },
     { sealed: 'A'.repeat(MAX_SEALED_TEXT + 1) },
     { sealed: 'not base64!' },
+    { sealed: '' },
     { attempts: -1 },
+    { full: 1.5 },
+    { createdAt: '0' },
   ])('refuses %j', (change) => {
     const text = JSON.stringify({ version: 1, postings: [{ ...posting(), ...change }] });
-    expect(() => parseOutbox(text)).toThrow('Unrecognized sibling outbox');
-  });
-
-  it('refuses what is not JSON or another version, and opens it set aside', async () => {
-    expect(() => parseOutbox('{')).toThrow('not JSON');
-    const file = new MemoryFile(JSON.stringify({ version: 2, postings: [] }));
-    const clock = { now: () => 0, setTimeout, clearTimeout };
-    const outbox = await Outbox.open({ storage: file, clock, post: vi.fn(), onChange: vi.fn() });
-    expect(outbox.list()).toEqual([]);
-    expect(file.asides).toHaveLength(1);
+    expect(() => outboxFile.parse(text)).toThrow('Unrecognized sibling outbox file');
   });
 
   it('keeps it bounded: none too old, at most so many, at most so much text', () => {
@@ -95,8 +93,14 @@ describe('the notices file', () => {
   it('round-trips both kinds', () => {
     const { ref, from, origin, name } = invitation();
     const left = { kind: 'left', ref, from, origin, fingerprint, name, at: 3 };
-    const notices = [invitation(), left] as StoredNotice[];
-    expect(parseNotices(serializeNotices(notices))).toEqual(notices);
+    const notices = [invitation(), left, invitation({ sealedCode: null, senderKeyId: 4 })];
+    const contents = { notices: notices as StoredNotice[] };
+    const text = noticesFile.serialize(contents);
+    expect(text).toBe(`${JSON.stringify({ version: 1, notices })}\n`);
+    expect(noticesFile.parse(text)).toEqual(contents);
+    expect(noticesFile.serialize(noticesFile.parse(text))).toBe(text);
+    const extra = JSON.stringify({ version: 1, notices: [{ ...left, extra: 1 }] });
+    expect(noticesFile.parse(extra)).toEqual({ notices: [left] });
   });
 
   it.each([
@@ -107,17 +111,13 @@ describe('the notices file', () => {
     { sealedCode: 'A'.repeat(300) },
     { senderKeyId: 'x' },
     { name: 'x'.repeat(300) },
+    { from: 'x' },
+    { expiresAt: -1 },
+    { kind: 'left' },
+    { kind: 'left', at: -1 },
   ])('refuses %j', (change) => {
     const text = JSON.stringify({ version: 1, notices: [invitation(change)] });
-    expect(() => parseNotices(text)).toThrow('Unrecognized sibling notices');
-  });
-
-  it('starts empty from a damaged file, set aside', async () => {
-    expect(() => parseNotices('[')).toThrow('not JSON');
-    const file = new MemoryFile('{"version":9}');
-    const notices = await SiblingNotices.open(file, vi.fn());
-    expect(notices.list()).toEqual([]);
-    expect(file.asides).toHaveLength(1);
+    expect(() => noticesFile.parse(text)).toThrow('Unrecognized sibling notices file');
   });
 
   it('keeps at most so many, forgetting old ones and those of a server joined', async () => {
@@ -162,14 +162,18 @@ describe('the ids seen', () => {
     expect(seen.has(ids.at(-1)?.[0] ?? '')).toBe(true);
   });
 
-  it.each(['{', '{"version":1,"seen":[["short",1]]}', '{"version":1,"seen":[[1]]}'])(
-    'starts empty from %s, set aside',
-    async (text) => {
-      const file = new MemoryFile(text);
-      expect((await SeenIds.open(file)).has('x')).toBe(false);
-      expect(file.asides).toEqual([text]);
-    },
-  );
+  it.each([
+    '{"version":1,"seen":[["short",1]]}',
+    '{"version":1,"seen":[[1]]}',
+    `{"version":1,"seen":[["${id()}",1,2]]}`,
+    `{"version":1,"seen":[["${id()}",1.5]]}`,
+    '{"version":1,"seen":{}}',
+  ])('starts empty from %s, set aside', async (text) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const file = new MemoryFile(text);
+    expect((await SeenIds.open(file)).has('x')).toBe(false);
+    expect(file.asides).toEqual([text]);
+  });
 });
 
 describe('a listed inbox message', () => {

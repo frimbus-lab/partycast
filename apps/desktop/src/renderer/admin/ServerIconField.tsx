@@ -4,18 +4,18 @@
 // `serverUpdated`, this view included.
 
 import { ImagePlus, Trash2 } from 'lucide-react';
-
+import { useRequest } from '../app/useRequest';
 import { useI18n } from '../i18n/context';
 import { failureMessage } from '../i18n/failures';
 import { pngBlob, uploadPicture } from '../profile/api';
 import { PictureProblem } from '../profile/PictureProblem';
 import { usePicturePick } from '../profile/usePicturePick';
 import { ServerIcon } from '../shell/ServerIcon';
+import { Button } from '../ui/buttons';
+import { FieldError } from '../ui/fields';
 import { Icon } from '../ui/Icon';
 import { removeServerIcon, setServerIcon } from './api';
-import { FailureNote } from './Feedback';
 import type { TabProps } from './server';
-import { useRequest } from './useRequest';
 
 export function ServerIconField({ server }: TabProps) {
   const { t } = useI18n();
@@ -32,12 +32,7 @@ export function ServerIconField({ server }: TabProps) {
         className="server-icon-field__preview"
       />
       <div className="button-row">
-        <button
-          type="button"
-          className="button button--small"
-          disabled={change.pending}
-          onClick={change.choose}
-        >
+        <Button small disabled={change.pending} onClick={change.choose}>
           <Icon icon={ImagePlus} />
           {t(
             change.pending
@@ -46,22 +41,17 @@ export function ServerIconField({ server }: TabProps) {
                 ? 'admin.settings.iconChange'
                 : 'admin.settings.iconAdd',
           )}
-        </button>
+        </Button>
         {icon ? (
-          <button
-            type="button"
-            className="button button--small button--quiet"
-            disabled={change.pending}
-            onClick={change.remove}
-          >
+          <Button variant="quiet" small disabled={change.pending} onClick={change.remove}>
             <Icon icon={Trash2} />
             {t('admin.settings.iconRemove')}
-          </button>
+          </Button>
         ) : null}
       </div>
       <p className="field-hint">{t('admin.settings.iconHint')}</p>
       <PictureProblem problem={change.problem} />
-      <FailureNote text={change.refused} />
+      <FieldError text={change.refused} />
     </fieldset>
   );
 }

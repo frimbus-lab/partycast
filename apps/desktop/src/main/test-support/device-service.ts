@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 
 import { deliverQueued } from '../devices/delivery';
 import { DeviceDirectory } from '../devices/directory';
-import { type SiblingDevice, serializeDirectory } from '../devices/directory-file';
+import { directoryFile, type SiblingDevice } from '../devices/directory-file';
 import { RevocationQueue } from '../devices/queue';
 import { DeviceService } from '../devices/service';
 import { DeviceSessions } from '../devices/sessions';
@@ -18,7 +18,6 @@ import type { ServerNetwork } from '../servers/network';
 import { ServerRegistry } from '../servers/registry';
 import { MemoryFile } from './devices';
 import type { FakeServer } from './fake-server';
-import { MemoryStorage } from './servers';
 
 export const NOW_MS = 1_700_000_000_000;
 
@@ -41,7 +40,7 @@ export function networkOf(servers: readonly FakeServer[]): ServerNetwork {
 
 /** A registry of `servers`, each of which has this device's key as its member 1, 2… */
 async function joinedRegistry(seed: Uint8Array, servers: readonly FakeServer[]) {
-  const registry = await ServerRegistry.load(new MemoryStorage());
+  const registry = await ServerRegistry.load(new MemoryFile());
   for (const [index, server] of servers.entries()) {
     server.devices.enroll(memberPublicKey(seed, server.fingerprint), index + 1);
     const { origin, fingerprint, key, name } = server;
@@ -108,7 +107,7 @@ export async function deviceServiceFor(
   });
   const { stepUp, asked, confirm } = scriptedStepUp(seed, network);
   const self = siblingPublicKeys(seed);
-  const directoryText = serializeDirectory({
+  const directoryText = directoryFile.serialize({
     self: { ...self, label: null, linkedBy: null, linkedAt: 5 },
     siblings: laptop ? [laptop] : [],
   });

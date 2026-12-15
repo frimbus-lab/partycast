@@ -5,6 +5,7 @@
 import type { Device, Member } from '@partycast/protocol';
 import { useServices } from '../app/services';
 import { useI18n } from '../i18n/context';
+import { ErrorNote } from '../ui/fields';
 import { activityText, isRecent, lastActive, whenActive } from './recovery-activity';
 import type { Loaded } from './useAdminData';
 import { DevicesLoading, useDayFormat } from './useMemberDevices';
@@ -54,9 +55,7 @@ function DeviceActivity({ name, devices }: { name: string; devices: readonly Dev
         </ul>
       )}
       {isRecent(latest, now) && when !== undefined ? (
-        <p className="note note--error" role="alert">
-          {t('recoveryLinks.recent', { name, when })}
-        </p>
+        <ErrorNote>{t('recoveryLinks.recent', { name, when })}</ErrorNote>
       ) : null}
     </>
   );
