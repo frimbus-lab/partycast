@@ -55,8 +55,7 @@ export class Renderer {
   render(state: State): void {
     const entering = this.#shown !== state.kind;
     const stage = isStage(state);
-    const wasStage =
-      this.#shown === 'waiting' || this.#shown === 'watching' || this.#shown === 'reconnecting';
+    const wasStage = this.#stage;
     this.#shown = state.kind;
     this.#stage = stage;
     this.elements.card.hidden = stage;

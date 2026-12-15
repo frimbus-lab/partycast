@@ -15,6 +15,7 @@ import {
   BASE32_ALPHABET,
   bytes,
   fingerprintText,
+  nearly,
   originParts,
   referenceBase32,
 } from './test-support/arbitraries';
@@ -101,14 +102,26 @@ describe('recovery links (identity §13)', () => {
     }
   });
 
-  test.prop([fc.string()])('parse nothing that does not format back', (text) => {
-    const link = parseRecoveryLink(text);
-    if (link) {
-      expect([formatRecoveryLink(link), formatRecoveryAppLink(link)]).toContain(
-        text.replace(/\/r\/[^#]*/, `/r/${link.code}`),
-      );
-    }
-  });
+  const links = fc.tuple(appOrigin, code, fingerprint, fc.boolean()).map(
+    ([parts, c, f, app]) =>
+      (app ? formatRecoveryAppLink : formatRecoveryLink)({
+        origin: format(parts),
+        code: c,
+        fingerprint: f,
+      }) ?? '',
+  );
+
+  test.prop([fc.oneof(fc.string(), nearly(links))])(
+    'parse nothing that does not format back',
+    (text) => {
+      const link = parseRecoveryLink(text);
+      if (link) {
+        expect([formatRecoveryLink(link), formatRecoveryAppLink(link)]).toContain(
+          text.replace(/\/r\/[^#]*/, `/r/${link.code}`),
+        );
+      }
+    },
+  );
 
   it('refuses links without a scheme, a path or a single fragment', () => {
     const tail = `/r/${'a'.repeat(26)}#pc1-${'a'.repeat(32)}`;

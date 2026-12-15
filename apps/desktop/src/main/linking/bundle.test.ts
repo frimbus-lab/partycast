@@ -1,7 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
 import { fc, test } from '@fast-check/vitest';
-import { enrollmentCode, siblingPublicKeys } from '@partycast/identity';
+import {
+  enrollmentCode,
+  fingerprint,
+  publicKeyString,
+  siblingPublicKeys,
+  signingKeyFromSeed,
+} from '@partycast/identity';
 import { describe, expect, it } from 'vitest';
 
 import type { SiblingDevice } from '../devices/directory-file';
@@ -45,6 +51,20 @@ const bundles = fc
     };
     const shared = { profile: { nickname: 'Ana', custom: {} }, settings: { locale: 'en' } };
     return hostBundle({ directory }, { guest: { ...guest, label: null }, invited, shared });
+  });
+
+/** `count` servers a bundle may carry, each with its own origin and key. */
+const distinctServers = (count: number) =>
+  Array.from({ length: count }, (_, index) => {
+    const seedOf = new Uint8Array(32);
+    new DataView(seedOf.buffer).setUint32(0, index + 1);
+    const key = publicKeyString(signingKeyFromSeed(seedOf));
+    return {
+      origin: `https://s${index}.example.com`,
+      fingerprint: fingerprint(key),
+      key,
+      name: 'S',
+    };
   });
 
 /** The bundle as the guest receives it: JSON, through the wire. */
@@ -100,11 +120,15 @@ describe('the bundle', () => {
 
   it('is refused with too many servers or devices', () => {
     const bundle = fc.sample(bundles, 1)[0] as Bundle;
-    const server = { ...bundle.servers[0] };
-    const servers = Array.from({ length: MAX_BUNDLE_SERVERS + 1 }, () => server);
+    // As many as allowed are read, so it is the count alone that refuses one more.
+    const servers = distinctServers(MAX_BUNDLE_SERVERS + 1);
+    const allowed = parseBundle({ ...received(bundle), servers: servers.slice(1) });
+    expect(allowed?.servers).toHaveLength(MAX_BUNDLE_SERVERS);
     expect(parseBundle({ ...received(bundle), servers })).toBeUndefined();
     const device = { ...bundle.from, linkedBy: null, linkedAt: 0 };
     const devices = Array.from({ length: MAX_BUNDLE_DEVICES + 1 }, () => device);
+    const few = parseBundle({ ...received(bundle), devices: devices.slice(1) });
+    expect(few?.devices).toHaveLength(MAX_BUNDLE_DEVICES);
     expect(parseBundle({ ...received(bundle), devices })).toBeUndefined();
   });
 

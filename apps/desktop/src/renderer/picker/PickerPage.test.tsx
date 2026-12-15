@@ -161,6 +161,7 @@ describe('the share picker after Go live', () => {
 
   it('says every reason in English and Brazilian Portuguese', () => {
     const reasons = ['denied', 'sourceGone', 'disconnected', 'full', 'publish'] as const;
+    const said = new Set<string>();
     for (const locale of ['en', 'pt-BR'] as const) {
       for (const reason of reasons) {
         const bridge = renderPage(locale);
@@ -169,8 +170,11 @@ describe('the share picker after Go live', () => {
         const text = screen.getByRole('alert').textContent ?? '';
         expect(text).not.toContain('voice.picker');
         expect(text.length).toBeGreaterThan(40);
+        said.add(text);
         cleanup();
       }
     }
+    // Each reason has its own words in each language: none stands in for another.
+    expect(said.size).toBe(2 * reasons.length);
   });
 });

@@ -168,6 +168,31 @@ async fn admins_rename_and_delete_channels() {
 }
 
 #[tokio::test]
+async fn only_admins_rename_and_delete_channels() {
+    let server = Server::new();
+    let admin = server.new_member().role(Role::Admin).create().await;
+    let path = "/channels/1";
+    for role in [Role::Moderator, Role::Member] {
+        let actor = server.new_member().role(role).create().await;
+        let renamed = server
+            .act(&actor, Method::PATCH, path, json!({ "name": "mine" }))
+            .await;
+        assert_eq!(error(renamed), forbidden(), "a {role:?} renames");
+        let deleted = server.act(&actor, Method::DELETE, path, Value::Null).await;
+        assert_eq!(error(deleted), forbidden(), "a {role:?} deletes");
+    }
+    let (_, channels) = server
+        .act(&admin, Method::GET, "/channels", Value::Null)
+        .await;
+    let kept = channels.as_array().unwrap().iter().find(|c| c["id"] == 1);
+    assert_eq!(
+        kept.map(|c| &c["name"]),
+        Some(&json!("general")),
+        "the channel is as it was"
+    );
+}
+
+#[tokio::test]
 async fn out_of_range_input_is_a_bad_request() {
     let server = Server::new();
     let admin = server.member(Role::Admin, 1, "Ana").await;
