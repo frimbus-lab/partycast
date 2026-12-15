@@ -4,17 +4,20 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use axum::http::Uri;
-use figment::Figment;
-use figment::providers::{Env, Format, Toml};
 use partycast_identity::Origin;
 use partycast_protocol::AccessMode;
 use serde::{Deserialize, Deserializer};
 
+pub use self::sources::Unparsed;
+pub(crate) use self::sources::{Sources, Variables};
 pub use crate::attachments::AttachmentsConfig;
 pub use crate::backup::BackupConfig;
 use crate::client_ip::{AddressSet, ClientIpPolicy};
 use crate::media::{MediaConfig, MediaFeatures};
 use crate::tls::TlsConfig;
+
+mod sources;
+mod value;
 
 /// Server configuration: an optional TOML file, overridden by `PARTYCAST_*`
 /// environment variables (`PARTYCAST_SERVER_NAME` sets `server_name`; `__`
@@ -193,37 +196,6 @@ fn check_key(key_name: &str, secret_name: &str, key: &str, secret: &Secret) -> a
     Ok(())
 }
 
-/// A configuration section kept as written until it is needed, so that a
-/// section a server does not use is never checked. Never shown in `Debug`
-/// output, since it may hold secrets.
-#[derive(Clone, Default, Deserialize)]
-#[serde(transparent)]
-pub struct Unparsed(Option<figment::value::Value>);
-
-impl Unparsed {
-    pub fn is_present(&self) -> bool {
-        self.0.is_some()
-    }
-
-    fn parse<T: serde::de::DeserializeOwned>(&self) -> anyhow::Result<Option<T>> {
-        self.0
-            .as_ref()
-            .map(figment::value::Value::deserialize)
-            .transpose()
-            .map_err(anyhow::Error::from)
-    }
-}
-
-impl fmt::Debug for Unparsed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(if self.is_present() {
-            "Unparsed(<redacted>)"
-        } else {
-            "None"
-        })
-    }
-}
-
 /// A configuration value that never appears in `Debug` output or logs.
 #[derive(Clone, Deserialize)]
 #[serde(transparent)]
@@ -311,24 +283,16 @@ impl Storage {
     /// Fails when the file is unreadable, or `data_dir` or `backup` is
     /// absent or invalid.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
-        sources(path).extract().context("invalid configuration")
+        Self::from_sources(&Sources::read(path, &Variables::of_process())?)
     }
-}
 
-/// The file at `path`, if given, overridden by `PARTYCAST_*` variables.
-fn sources(path: Option<&Path>) -> Figment {
-    let mut figment = Figment::new();
-    if let Some(path) = path {
-        figment = figment.merge(Toml::file_exact(path));
+    /// [`Storage::load`], of sources already read.
+    ///
+    /// # Errors
+    /// Fails when `data_dir` or `backup` is absent or invalid.
+    fn from_sources(sources: &Sources) -> anyhow::Result<Self> {
+        sources.parse().context("invalid configuration")
     }
-    // `PARTYCAST_CONFIG` names the file itself and is read by the CLI; the
-    // backup passphrase is a secret read only where it is needed.
-    let env = Env::prefixed("PARTYCAST_").split("__").ignore(&[
-        "config",
-        "backup_passphrase",
-        "backup_passphrase_file",
-    ]);
-    figment.merge(env)
 }
 
 impl Config {
@@ -338,7 +302,15 @@ impl Config {
     /// Fails when the file is missing or unreadable, a key is unknown, or a
     /// required value (`origin`, `data_dir`, `server_name`) is absent or invalid.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
-        let config: Self = sources(path).extract().context("invalid configuration")?;
+        Self::from_sources(&Sources::read(path, &Variables::of_process())?)
+    }
+
+    /// [`Config::load`], of sources already read.
+    ///
+    /// # Errors
+    /// Fails when a key is unknown, or a required value is absent or invalid.
+    fn from_sources(sources: &Sources) -> anyhow::Result<Self> {
+        let config: Self = sources.parse().context("invalid configuration")?;
         ClientIpPolicy::new(&config)?;
         if let Some(url) = &config.download_url {
             anyhow::ensure!(

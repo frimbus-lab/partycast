@@ -5,8 +5,8 @@ dependency PartyCast has, says what each one costs, and proposes an ordered
 plan to shrink the list and bring small, security-critical pieces into the
 project's own code.
 
-Status: the advisory repairs of phase 0 and all of phase 1 are done. The
-inventory below describes the tree before them.
+Status: the advisory repairs of phase 0, all of phase 1 and phase 3 are done.
+The inventory below describes the tree before them.
 
 How the numbers were measured:
 
@@ -91,7 +91,7 @@ own code or a smaller crate), **Move** (out of the shipped build), **Watch**.
 | ------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
 | `age`                                                               | 0.11.5                         | Passphrase encryption of archives, 3 files                                                                      | 69        | **Replace**, phase 2                                                                                    |
 | `image`                                                             | 0.25.10                        | Decode PNG, JPEG, WebP avatars; re-encode PNG                                                                   | 19        | Keep. It parses untrusted input, which is where a maintained decoder matters most                       |
-| `figment`                                                           | 0.10.19                        | TOML file plus `PARTYCAST_*` overrides                                                                          | 13        | **Replace**, phase 3                                                                                    |
+| `figment`                                                           | 0.10.19                        | TOML file plus `PARTYCAST_*` overrides                                                                          | 13        | **Replaced**, phase 3                                                                                   |
 | `clap`                                                              | 4.6.10                         | Command line: 15 derive types, about 55 attributes                                                              | 12        | **Trim**, phase 1                                                                                       |
 | `tracing-subscriber`                                                | 0.3.23                         | Log output and `RUST_LOG` filter, 1 file                                                                        | 8         | **Trim**, phase 1                                                                                       |
 | `rusqlite`                                                          | 0.43.0                         | The database (ADR 0005), 55 files                                                                               | 7         | Keep                                                                                                    |
@@ -312,7 +312,7 @@ Not recommended as the end state: upgrading to `age` 0.13.0 (aged on
 most duplicates, but it adds `ml-kem`, `p256` and `sha3` and keeps the
 translation stack. It is a reasonable stopgap if this phase is postponed.
 
-### Phase 3: replace `figment` (8 crates)
+### Phase 3: replace `figment` (8 crates): done
 
 Configuration is one TOML file overridden by `PARTYCAST_*` variables, with
 `__` for nesting. Replace `figment` with the `toml` crate (parse only) and
@@ -329,6 +329,25 @@ about 80 lines that overlay the environment onto the parsed table.
   and no test touches global state, which removes a source of flaky tests.
 - Error messages for a wrong key or value must stay as clear as they are;
   compare them before and after.
+
+As built:
+
+- `apps/server/src/config/sources.rs` reads the file with `toml` 1.2.3 and
+  overlays the variables; `config/value.rs` reads a variable's text.
+- A variable's text means what it meant to `figment`: `true`, `3`,
+  `[invite, request]` and `{keep = 3}` are a boolean, a number, a list and a
+  table, and anything else is text. Before `figment` was removed, both
+  readers were run on 800,000 generated texts and agreed on each. One
+  difference is known: a whole number above 2^63 is now text.
+- 312 crates became 304 where phase 2 is not applied, and `Cargo.lock` lost
+  11 packages.
+- An error names the key and then the file or the variable that set it:
+  `update_check (set by PARTYCAST_UPDATE_CHECK): invalid type: string
+  "maybe", expected a boolean`.
+- A file that is not TOML is reported by line and column, and the line is
+  no longer quoted: it may hold a secret, and `doctor` cannot remove a secret
+  from its report when the file does not parse.
+- `cargo-deny` bans `figment`.
 
 ### Phase 4: replace `testcontainers` (45 test-only crates)
 
@@ -437,7 +456,7 @@ worth measuring:
 | 1    | 0          | Advisories done; baseline open                   | Check job green; baseline recorded                                           |
 | 2    | 1          | Done, in one pull request                        | 325 to 312 crates                                                            |
 | 3    | 2          | One pull request, reviewed as cryptographic code | 312 to 243 crates; 9 duplicated names left                                   |
-| 4    | 3          | One pull request                                 | 243 to 235 crates                                                            |
+| 4    | 3          | Done, in one pull request                        | 8 crates fewer: 243 to 235 once phase 2 is in                                |
 | 5    | 4          | One pull request                                 | Test-only tree 68 to about 23 crates; `Cargo.lock` 502 to about 335 packages |
 | 6    | Guardrails | One pull request                                 | Budgets enforced in `check`                                                  |
 | 7    | 5          | ADR, then two pull requests across two releases  | Desktop bundle 43 to 25 packages; signed updates                             |

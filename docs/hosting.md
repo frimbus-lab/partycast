@@ -404,7 +404,10 @@ back by deploying the older image tag and importing the backup
 The server reads one TOML file: `--config`, `PARTYCAST_CONFIG`, or
 `/etc/partycast/partycast.toml` when neither is given. `PARTYCAST_*`
 variables override it (`__` separates sections, as in
-`PARTYCAST_BACKUP__KEEP`). Unknown keys are errors.
+`PARTYCAST_BACKUP__KEEP`). A variable's text is read as `true` or `false`, a
+number, a list such as `[invite, request]`, or else as text. Put text that
+would read as something else in double quotes: `PARTYCAST_SERVER_NAME="123"`,
+with the quotes inside the value. Unknown keys are errors.
 
 | Key                                                               | Meaning                                                                                                                                         |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
