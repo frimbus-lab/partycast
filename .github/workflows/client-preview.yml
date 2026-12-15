@@ -13,6 +13,10 @@ on:
       - apps/desktop/themes/**
       - crates/protocol/**
       - crates/identity/**
+      # The client core's tests start a real server, built with the root
+      # workspace's dependency versions.
+      - apps/server/**
+      - Cargo.toml
       - mise.toml
       - scripts/check-crate-age.mjs
       - .github/workflows/client-preview.yml
@@ -23,6 +27,10 @@ on:
       - apps/desktop/themes/**
       - crates/protocol/**
       - crates/identity/**
+      # The client core's tests start a real server, built with the root
+      # workspace's dependency versions.
+      - apps/server/**
+      - Cargo.toml
       - mise.toml
       - scripts/check-crate-age.mjs
       - .github/workflows/client-preview.yml
