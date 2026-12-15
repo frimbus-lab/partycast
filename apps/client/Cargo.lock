@@ -3810,6 +3810,7 @@ dependencies = [
 name = "partycast-client"
 version = "0.0.1"
 dependencies = [
+ "accesskit",
  "anyhow",
  "gpui",
  "gpui_platform",

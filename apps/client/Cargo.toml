@@ -22,7 +22,9 @@ partycast-protocol = { path = "../../crates/protocol" }
 # version moves deliberately, and only the app crate may name these two.
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "wayland", "x11"] }
-# Already in the tree through GPUI: time zones (core) and the app's error type.
+# Already in the tree through GPUI: the composer's accessibility nodes, the app's
+# error type, and time zones (core).
+accesskit = "0.24.1"
 anyhow = "1.0.105"
 jiff = "0.2.46"
 proptest = "1.12.0"
@@ -58,6 +60,7 @@ name = "partycast-client"
 path = "src/main.rs"
 
 [dependencies]
+accesskit.workspace = true
 anyhow.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true

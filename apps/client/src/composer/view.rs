@@ -7,8 +7,8 @@ use gpui::{
 };
 use partycast_client_core::theme::{Role as Token, Theme};
 
-use super::Composer;
 use super::edit::WithEditing as _;
+use super::{Composer, accessible};
 use crate::chat::mark;
 use crate::style::{color, faded, radius, theme, ui_font};
 use crate::text::LaidOutText;
@@ -26,6 +26,7 @@ impl Render for Composer {
             .aria_label(LABEL)
             .aria_value(SharedString::from(self.content.clone()))
             .aria_placeholder(LABEL)
+            .a11y_synthetic_children(self.accessible_text())
             .track_focus(&self.focus)
             .key_context("Composer")
             .cursor(CursorStyle::IBeam)
@@ -45,6 +46,13 @@ impl Render for Composer {
 }
 
 impl Composer {
+    /// Adds the content's text runs and the selection to the accessibility tree.
+    fn accessible_text(&self) -> impl FnOnce(&mut gpui::A11ySubtreeBuilder) + 'static {
+        let (content, selected, reversed) =
+            (self.content.clone(), self.selected.clone(), self.reversed);
+        move |builder| accessible::add_text(builder, &content, &selected, reversed)
+    }
+
     /// The content, or the placeholder, with the selection and the composition
     /// marked, and the caret painted over it.
     fn text(&self, theme: &Theme, cx: &mut Context<Self>) -> LaidOutText {

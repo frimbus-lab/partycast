@@ -216,3 +216,53 @@ async fn a_screen_reader_finds_a_named_list_of_messages_and_a_named_composer(
     assert_eq!(inputs.len(), 1);
     assert_eq!(inputs[0]["aria"]["label"], "Message Demo channel");
 }
+
+fn painted_messages(conversation: &Entity<Conversation>, cx: &VisualTestContext) -> Vec<usize> {
+    conversation.read_with(cx, |conversation, _| {
+        let painted = conversation.painted.borrow();
+        painted.iter().map(|block| block.place.0).collect()
+    })
+}
+
+#[gpui::test]
+async fn the_list_starts_at_the_newest_message_and_keeps_its_place_on_resize(
+    cx: &mut TestAppContext,
+) {
+    let (shell, mut cx) = open(cx, 300).await;
+    let conversation = conversation(&shell, &cx);
+    assert!(painted_messages(&conversation, &cx).contains(&299));
+    cx.simulate_keystrokes("shift-tab shift-tab");
+    for _ in 0..12 {
+        cx.simulate_keystrokes("pageup");
+    }
+    let top = |cx: &mut VisualTestContext| {
+        conversation.read_with(cx, |conversation, _| {
+            conversation.list.logical_scroll_top().item_ix
+        })
+    };
+    let before = top(&mut cx);
+    assert!(painted_messages(&conversation, &cx).contains(&179));
+    for width in [640.0, 1400.0] {
+        cx.simulate_resize(gpui::size(px(width), px(700.0)));
+        cx.run_until_parked();
+        assert_eq!(top(&mut cx), before, "at {width} pixels wide");
+        assert!(painted_messages(&conversation, &cx).contains(&179));
+    }
+}
+
+#[gpui::test]
+async fn the_composer_exposes_its_text_as_lines_for_a_screen_reader(cx: &mut TestAppContext) {
+    let (shell, mut cx) = open(cx, 3).await;
+    focus_composer(&shell, &mut cx);
+    cx.simulate_input("bom dia");
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("ação");
+    let nodes = accessibility_nodes(&mut cx);
+    let runs: Vec<&str> = with_role(&nodes, "TextRun")
+        .iter()
+        .filter_map(|run| run["aria"]["value"].as_str())
+        .collect();
+    assert_eq!(runs, ["bom dia\n", "ação"]);
+    let inputs = with_role(&nodes, "MultilineTextInput");
+    assert_eq!(inputs[0]["aria"]["value"], "bom dia\nação");
+}

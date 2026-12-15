@@ -4,6 +4,7 @@
 //! placed at the caret. Enter sends, Shift+Enter starts a new line. Selection, the
 //! clipboard and editing keys are what that example gives; this is not an editor.
 
+mod accessible;
 mod edit;
 mod input;
 mod view;
