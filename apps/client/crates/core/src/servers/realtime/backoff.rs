@@ -24,6 +24,12 @@ pub fn backoff_delay(attempt: u32, random: f64) -> Duration {
     ceiling.mul_f64(random).max(BACKOFF_FLOOR)
 }
 
+/// The wait before attempt `attempt`: the backoff, or longer if the server
+/// asked for at least `at_least` (`Retry-After`).
+pub fn wait_before(attempt: u32, random: f64, at_least: Option<Duration>) -> Duration {
+    backoff_delay(attempt, random).max(at_least.unwrap_or_default())
+}
+
 /// A number in `[0, 1)` from the operating system's random source, or 1 if
 /// it gives none, which waits the longest.
 pub fn jitter() -> f64 {
@@ -61,6 +67,19 @@ mod tests {
             let ceiling = backoff_delay(attempt, 1.0);
             let expected = BACKOFF_BASE.saturating_mul(1 << attempt).min(BACKOFF_CAP);
             prop_assert_eq!(ceiling, expected);
+        }
+
+        #[test]
+        fn a_wait_honours_retry_after(
+            attempt in any::<u32>(),
+            random in 0.0..1.0_f64,
+            seconds in proptest::option::of(0..100_000_u64),
+        ) {
+            let at_least = seconds.map(Duration::from_secs);
+            let wait = wait_before(attempt, random, at_least);
+            prop_assert!(wait >= backoff_delay(attempt, random));
+            prop_assert!(wait >= at_least.unwrap_or_default());
+            prop_assert_eq!(wait, backoff_delay(attempt, random).max(at_least.unwrap_or_default()));
         }
 
         #[test]

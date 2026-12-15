@@ -69,6 +69,14 @@ impl RequestError {
         }
     }
 
+    /// How long the server asked to be left alone (`Retry-After`).
+    pub const fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Self::Server { retry_after, .. } => *retry_after,
+            _ => None,
+        }
+    }
+
     /// Whether the same request may succeed later without anything changing
     /// on this device: the network, an overloaded server, or a rate limit.
     pub const fn is_transient(&self) -> bool {
@@ -199,14 +207,19 @@ fn build(
 }
 
 /// The error an unsuccessful answer carries.
-fn failure(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> RequestError {
-    match serde_json::from_slice::<ApiError>(body) {
-        Ok(error) => RequestError::Server {
+/// A `429` keeps its meaning even without the specification's body.
+pub(crate) fn failure(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> RequestError {
+    let code = match serde_json::from_slice::<ApiError>(body) {
+        Ok(error) => Some(error.error),
+        Err(_) => (status == StatusCode::TOO_MANY_REQUESTS).then_some(ErrorCode::RateLimited),
+    };
+    match code {
+        Some(code) => RequestError::Server {
             status: status.as_u16(),
-            code: error.error,
+            code,
             retry_after: retry_after(headers),
         },
-        Err(_) => RequestError::Unexpected {
+        None => RequestError::Unexpected {
             status: status.as_u16(),
         },
     }
@@ -219,4 +232,47 @@ fn retry_after(headers: &HeaderMap) -> Option<Duration> {
     digits
         .then(|| value.parse().ok().map(Duration::from_secs))
         .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use hyper::header::HeaderValue;
+
+    use super::*;
+
+    fn headers(retry_after: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(RETRY_AFTER, HeaderValue::from_str(retry_after).unwrap());
+        headers
+    }
+
+    #[test]
+    fn an_error_body_gives_its_code_and_retry_after() {
+        let body = br#"{ "error": "busy", "message": "later" }"#;
+        let error = failure(StatusCode::SERVICE_UNAVAILABLE, &headers("7"), body);
+        assert_eq!(error.code(), Some(ErrorCode::Busy));
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(7)));
+    }
+
+    #[test]
+    fn a_429_without_the_body_is_still_rate_limited() {
+        let error = failure(StatusCode::TOO_MANY_REQUESTS, &headers("12"), b"");
+        assert_eq!(error.code(), Some(ErrorCode::RateLimited));
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(12)));
+        assert!(error.is_transient());
+    }
+
+    #[test]
+    fn a_retry_after_that_is_not_whole_seconds_is_ignored() {
+        for value in ["", "-1", "1.5", "Wed, 21 Oct 2026 07:28:00 GMT", "1234567"] {
+            let error = failure(StatusCode::TOO_MANY_REQUESTS, &headers(value), b"");
+            assert_eq!(error.retry_after(), None, "{value}");
+        }
+    }
+
+    #[test]
+    fn an_answer_that_is_not_the_protocols_is_unexpected() {
+        let error = failure(StatusCode::BAD_GATEWAY, &HeaderMap::new(), b"<html>");
+        assert_eq!(error, RequestError::Unexpected { status: 502 });
+    }
 }

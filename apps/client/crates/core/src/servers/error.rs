@@ -87,6 +87,15 @@ pub enum SignInError {
 }
 
 impl SignInError {
+    /// How long the server asked to be left alone (`Retry-After`).
+    pub const fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Self::RateLimited { retry_after } | Self::Busy { retry_after } => *retry_after,
+            Self::Request(error) => error.retry_after(),
+            _ => None,
+        }
+    }
+
     /// Whether trying again later may succeed with nothing changed here.
     pub const fn is_transient(&self) -> bool {
         match self {

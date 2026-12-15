@@ -6,10 +6,10 @@ use partycast_identity::Origin;
 use partycast_protocol::{API_V1, Cursor};
 use serde::Serialize;
 use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
+use tokio_tungstenite::tungstenite::{Error, Message};
 
-use crate::servers::http::RequestError;
+use crate::servers::http::{RequestError, failure};
 use crate::servers::link::authority;
 use crate::servers::net::{Io, Network};
 use crate::servers::session::SessionToken;
@@ -66,7 +66,7 @@ impl Socket {
             .max_frame_size(Some(MAX_FRAME_BYTES));
         let (stream, _) = tokio_tungstenite::client_async_with_config(url, io, Some(config))
             .await
-            .map_err(RequestError::unreachable)?;
+            .map_err(refusal)?;
         let mut socket = Self { stream };
         let hello = Hello {
             token: token.expose(),
@@ -99,5 +99,17 @@ impl Socket {
     /// Closes the connection politely; a failure here changes nothing.
     pub async fn close(mut self) {
         let _ = self.stream.close(None).await;
+    }
+}
+
+/// Why the upgrade failed: an HTTP answer such as `429 rate_limited` with its
+/// `Retry-After` (realtime.md §3), or the network.
+fn refusal(error: Error) -> RequestError {
+    match error {
+        Error::Http(response) => {
+            let body = response.body().as_deref().unwrap_or_default();
+            failure(response.status(), response.headers(), body)
+        }
+        other => RequestError::unreachable(other),
     }
 }

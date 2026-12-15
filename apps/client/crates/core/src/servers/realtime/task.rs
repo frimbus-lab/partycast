@@ -8,10 +8,11 @@ use partycast_protocol::{Cursor, ServerFrame, close};
 use serde::Deserialize;
 use tokio::sync::{mpsc, watch};
 
-use super::backoff::{backoff_delay, jitter};
+use super::backoff::{jitter, wait_before};
 use super::socket::{Incoming, Socket};
 use super::{ConnectionState, OfflineReason};
 use crate::servers::error::SignInError;
+use crate::servers::http::RequestError;
 use crate::servers::session::{SessionKeeper, SessionToken};
 
 /// An attempt that has not reached `ready` by then has failed. It only ends
@@ -39,6 +40,8 @@ pub(super) struct Task {
 /// How one connection, or the attempt at one, ended.
 enum Outcome {
     SignIn(SignInError),
+    /// The WebSocket could not be opened.
+    Refused(RequestError),
     /// No connection reached `ready`, and the server said nothing.
     Unreachable,
     Closed {
@@ -51,10 +54,17 @@ enum Outcome {
 }
 
 enum Next {
-    Retry,
+    /// Try again after the backoff, and at least as long as the server asked.
+    Retry(Option<Duration>),
     Renew(SessionToken),
     Stop(OfflineReason),
     Abandon,
+}
+
+/// How a handshake that did not reach `ready` ended.
+enum Failed {
+    Refused(RequestError),
+    Closed(Option<u16>),
 }
 
 /// The `seq` every event carries.
@@ -85,7 +95,7 @@ impl Task {
         loop {
             let outcome = self.connect(renew.take()).await;
             match self.next(outcome) {
-                Next::Retry => self.back_off().await,
+                Next::Retry(at_least) => self.back_off(at_least).await,
                 Next::Renew(token) => {
                     self.resuming(None);
                     renew = Some(token);
@@ -112,7 +122,8 @@ impl Task {
         let ready = tokio::time::timeout(READY_TIMEOUT, self.handshake(&token)).await;
         match ready {
             Ok(Ok(socket)) => self.read(socket, token).await,
-            Ok(Err(code)) => Outcome::Closed {
+            Ok(Err(Failed::Refused(error))) => Outcome::Refused(error),
+            Ok(Err(Failed::Closed(code))) => Outcome::Closed {
                 code,
                 token,
                 live_since: None,
@@ -123,22 +134,23 @@ impl Task {
 
     /// Opens a socket and reads until `ready`, which it applies and hands on.
     /// Fails with the close code if the connection ends first.
-    async fn handshake(&mut self, token: &SessionToken) -> Result<Socket, Option<u16>> {
+    async fn handshake(&mut self, token: &SessionToken) -> Result<Socket, Failed> {
         let keeper = Arc::clone(&self.keeper);
         let network = &keeper.context().network;
         let mut socket = Socket::open(network, keeper.origin(), token, self.cursor.as_ref())
             .await
-            .map_err(|_| None)?;
+            .map_err(Failed::Refused)?;
         loop {
             match socket.next().await {
                 Incoming::Text(text) => {
                     if let Ok(frame @ ServerFrame::Ready { .. }) = serde_json::from_str(&text) {
                         self.ready(&frame);
-                        self.events.send(frame).await.map_err(|_| None)?;
+                        let sent = self.events.send(frame).await;
+                        sent.map_err(|_| Failed::Closed(None))?;
                         return Ok(socket);
                     }
                 }
-                Incoming::Closed(code) => return Err(code),
+                Incoming::Closed(code) => return Err(Failed::Closed(code)),
             }
         }
     }
@@ -208,9 +220,10 @@ impl Task {
     fn next(&mut self, outcome: Outcome) -> Next {
         match outcome {
             Outcome::Abandoned => Next::Abandon,
-            Outcome::SignIn(error) if error.is_transient() => Next::Retry,
+            Outcome::SignIn(error) if error.is_transient() => Next::Retry(error.retry_after()),
             Outcome::SignIn(error) => Next::Stop(OfflineReason::SignInRefused(error)),
-            Outcome::Unreachable => Next::Retry,
+            Outcome::Refused(error) => Next::Retry(error.retry_after()),
+            Outcome::Unreachable => Next::Retry(None),
             Outcome::Closed {
                 code,
                 token,
@@ -254,19 +267,19 @@ impl Task {
                 if self.protocol_closes >= MAX_PROTOCOL_CLOSES {
                     Next::Stop(OfflineReason::ProtocolError)
                 } else {
-                    Next::Retry
+                    Next::Retry(None)
                 }
             }
             // 4002 (fell behind), 4008 (access changed), 1001 and network
             // failures: resume from the cursor, after a backoff.
-            _ => Next::Retry,
+            _ => Next::Retry(None),
         }
     }
 
     /// Waits before the next attempt, saying when it will start.
-    async fn back_off(&mut self) {
+    async fn back_off(&mut self, at_least: Option<Duration>) {
         let clock = Arc::clone(&self.keeper.context().clock);
-        let delay = backoff_delay(self.attempt, jitter());
+        let delay = wait_before(self.attempt, jitter(), at_least);
         self.attempt = self.attempt.saturating_add(1);
         // The wait starts now, so the deadline said below is already set.
         let wait = clock.sleep(delay);
