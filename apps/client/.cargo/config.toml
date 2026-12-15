@@ -1,0 +1,19 @@
+# Link flags the LiveKit Rust SDK's prebuilt libwebrtc needs, copied from the
+# SDK's own .cargo/config.toml, as its README asks of every program that links
+# it (apps/client/crates/media). Building the app without the media crate does
+# not need them, but works with them.
+
+# libwebrtc for Windows is built against the static C runtime.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# Without -ObjC the Objective-C categories in libwebrtc are not loaded, and its
+# static initializers abort the program as it starts.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-args=-ObjC"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "link-args=-ObjC"]

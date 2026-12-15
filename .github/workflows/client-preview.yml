@@ -6,6 +6,11 @@ name: Client preview
 # pull requests and pushes to main that touch it or what it is built from. Each
 # build is kept 14 days as an artifact, for people trying the preview; nothing
 # here is a release. It runs on GitHub-hosted runners.
+#
+# The media probe (apps/client/probe) is built the same way, for the owner to
+# run on computers with graphics cards, and each build first shares a generated
+# picture through a local `livekit-server --dev` and watches it back, which
+# proves the SDK's whole path without a graphics card.
 on:
   pull_request:
     paths:
@@ -15,6 +20,8 @@ on:
       - crates/identity/**
       - mise.toml
       - scripts/check-crate-age.mjs
+      - scripts/ci-libwebrtc-deps.sh
+      - scripts/media-probe-smoke.sh
       - .github/workflows/client-preview.yml
   push:
     branches: [main]
@@ -25,6 +32,8 @@ on:
       - crates/identity/**
       - mise.toml
       - scripts/check-crate-age.mjs
+      - scripts/ci-libwebrtc-deps.sh
+      - scripts/media-probe-smoke.sh
       - .github/workflows/client-preview.yml
   workflow_dispatch:
 
@@ -66,10 +75,19 @@ jobs:
           sudo apt-get update
           # shellcheck disable=SC2086 # a list of package names, split on purpose
           sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      # The media crate links the LiveKit SDK, which clippy and the tests build.
+      - name: Install what libwebrtc builds against
+        run: scripts/ci-libwebrtc-deps.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/client
       - run: mise run client:check
+      # Only `measure` is built without the SDK; check that this build stays sound.
+      - name: Lint and test the media crates without the SDK
+        working-directory: apps/client
+        run: |
+          cargo clippy --locked -p partycast-client-media -p partycast-media-probe --no-default-features --all-targets -- -D warnings
+          cargo nextest run --locked -p partycast-client-media -p partycast-media-probe --no-default-features
 
   build:
     name: Build (${{ matrix.name }})
@@ -117,4 +135,70 @@ jobs:
           name: partycast-client-rust-preview-${{ matrix.artifact }}
           path: apps/client/target/release/${{ matrix.binary }}
           if-no-files-found: error
+          retention-days: 14
+
+  probe:
+    name: Media probe (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-2025
+            artifact: windows-x64
+            binary: partycast-media-probe.exe
+            tools: rust github:livekit/livekit
+          - name: macOS arm64
+            runner: macos-15
+            artifact: macos-arm64
+            binary: partycast-media-probe
+            # Upstream publishes no macOS build of the server; Homebrew does.
+            tools: rust
+          - name: Linux x64
+            runner: ubuntu-24.04
+            artifact: linux-x64
+            binary: partycast-media-probe
+            tools: rust github:livekit/livekit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: ${{ matrix.tools }}
+          cache: true
+      - name: Install LiveKit
+        if: runner.os == 'macOS'
+        run: brew install livekit
+      # With NVENC and VA-API, so the Linux build can encode on the graphics card.
+      - name: Install what libwebrtc builds against
+        if: runner.os == 'Linux'
+        run: scripts/ci-libwebrtc-deps.sh --nvidia
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/client
+          key: probe-release
+      - name: Build
+        working-directory: apps/client
+        run: cargo build --locked --release -p partycast-media-probe
+      - name: Share and watch through a local LiveKit
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: scripts/media-probe-smoke.sh "apps/client/target/release/$BINARY" probe-smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: partycast-media-probe-${{ matrix.artifact }}
+          path: apps/client/target/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14
+      # The smoke run's reports name the encoder and decoder the SDK chose here.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: media-probe-smoke-${{ matrix.artifact }}
+          path: probe-smoke
+          if-no-files-found: warn
           retention-days: 14
