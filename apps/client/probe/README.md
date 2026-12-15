@@ -114,24 +114,24 @@ what, which game, and the graphics card if the report's `system.gpus` is empty.
 Each metric is reported per second, then as its median and its 5th and 95th
 percentile over the run. Processor percentages count one core as 100.
 
-| Metric | Meaning |
-| --- | --- |
-| `encoder_implementation` | The encoder libwebrtc chose. `NVENC`, `VideoToolbox` or `VAAPI` is the graphics card; `OpenH264` or `libvpx` is the processor. |
-| `decoder_implementation` | The same for decoding; `FFmpeg` and `libvpx` are the processor. |
-| `power_efficient_encoder` / `_decoder` | Whether libwebrtc considers that codec hardware-backed. |
-| `frames_captured_per_second` | Frames the capture handed to the share. |
-| `frames_encoded_per_second` | Frames the encoder produced; below the capture rate means frames were dropped before encoding. |
-| `encode_ms_per_frame` / `decode_ms_per_frame` | Average time to encode or decode one frame. |
-| `sent_bitrate_bps` / `received_bitrate_bps` | Bits per second actually sent or received. |
-| `target_bitrate_bps` | What the bandwidth estimate allowed the encoder. |
-| `quality_limitation_reason` | `cpu` or `bandwidth` when the encoder held back, else `none`. |
-| `key_frames_per_second`, `key_frames_total` | Full pictures sent; many mean the viewer kept asking to recover. |
-| `frames_decoded_per_second`, `frames_dropped_per_second` | Frames decoded, and frames the receiver threw away. |
-| `frames_delivered_per_second` | Decoded frames that reached the program. |
-| `jitter_buffer_ms_per_frame` | How long frames waited before decoding: part of the delay a viewer sees. |
-| `freezes_per_second` | Visible stalls in the received video. |
-| `packets_sent_per_second`, `packets_received_per_second`, `audio_level` | Voice traffic each way, and loudness from 0 to 1. |
-| `cpu_percent`, `cpu_share_percent` | Processor use; the second divides by all cores, as Task Manager does. |
-| `memory_bytes` | Resident memory; summed over several processes it counts shared memory more than once, so compare like with like. |
-| `gpu_percent`, `system_gpuN_percent` | Graphics card use by these processes, and in total, where the system reports it. |
-| `system_cpu_percent` | The whole computer's processor use. |
+| Metric                                                                  | Meaning                                                                                                                        |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `encoder_implementation`                                                | The encoder libwebrtc chose. `NVENC`, `VideoToolbox` or `VAAPI` is the graphics card; `OpenH264` or `libvpx` is the processor. |
+| `decoder_implementation`                                                | The same for decoding; `FFmpeg` and `libvpx` are the processor.                                                                |
+| `power_efficient_encoder` / `_decoder`                                  | Whether libwebrtc considers that codec hardware-backed.                                                                        |
+| `frames_captured_per_second`                                            | Frames the capture handed to the share.                                                                                        |
+| `frames_encoded_per_second`                                             | Frames the encoder produced; below the capture rate means frames were dropped before encoding.                                 |
+| `encode_ms_per_frame` / `decode_ms_per_frame`                           | Average time to encode or decode one frame.                                                                                    |
+| `sent_bitrate_bps` / `received_bitrate_bps`                             | Bits per second actually sent or received.                                                                                     |
+| `target_bitrate_bps`                                                    | What the bandwidth estimate allowed the encoder.                                                                               |
+| `quality_limitation_reason`                                             | `cpu` or `bandwidth` when the encoder held back, else `none`.                                                                  |
+| `key_frames_per_second`, `key_frames_total`                             | Full pictures sent; many mean the viewer kept asking to recover.                                                               |
+| `frames_decoded_per_second`, `frames_dropped_per_second`                | Frames decoded, and frames the receiver threw away.                                                                            |
+| `frames_delivered_per_second`                                           | Decoded frames that reached the program.                                                                                       |
+| `jitter_buffer_ms_per_frame`                                            | How long frames waited before decoding: part of the delay a viewer sees.                                                       |
+| `freezes_per_second`                                                    | Visible stalls in the received video.                                                                                          |
+| `packets_sent_per_second`, `packets_received_per_second`, `audio_level` | Voice traffic each way, and loudness from 0 to 1.                                                                              |
+| `cpu_percent`, `cpu_share_percent`                                      | Processor use; the second divides by all cores, as Task Manager does.                                                          |
+| `memory_bytes`                                                          | Resident memory; summed over several processes it counts shared memory more than once, so compare like with like.              |
+| `gpu_percent`, `system_gpuN_percent`                                    | Graphics card use by these processes, and in total, where the system reports it.                                               |
+| `system_cpu_percent`                                                    | The whole computer's processor use.                                                                                            |
